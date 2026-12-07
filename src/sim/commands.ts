@@ -1,0 +1,187 @@
+// Command validation, scheduling and execution (tick step 1).
+import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, ORDER_ATTACK_MOVE, ORDER_MOVE } from './constants.ts';
+import { acquireField, resolveGoalTile } from './flowfield.ts';
+import { takeHarvesterCommand } from './harvesters.ts';
+import { isqrt } from './intmath.ts';
+import { executeBuild, executeTrain } from './production.ts';
+import type { AnyCommand, BuildCommand, Command, TrainCommand, World } from './types.ts';
+import { requireInt } from './validate.ts';
+import { clearOrder, setOrder, setTarget, tileOf, toState } from './world.ts';
+import type { WorldState } from './world.ts';
+
+const UINT32_MAX = 4294967295;
+// The order of the first three fixes their hash codes; build and train came later.
+const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train'];
+
+export function commandTypeCode(type: AnyCommand['type']): number {
+  return COMMAND_TYPES.indexOf(type);
+}
+
+/** Validates a command of any kind and schedules a copy of it. */
+export function issueCommand(world: World, command: AnyCommand): void {
+  const state = toState(world);
+  const scheduled = validateCommand(state, command);
+  const pending = state.pending;
+  const at = insertionIndex(pending, scheduled);
+  if (at < pending.length && compareCommands(pending[at], scheduled) === 0) {
+    throw new Error(
+      `issueCommand: a command for tick ${scheduled.tick}, player ${scheduled.player}, seq ${scheduled.seq} is already scheduled`,
+    );
+  }
+  pending.splice(at, 0, scheduled);
+  // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
+  if (scheduled.type === 'build' || scheduled.type === 'train') state.matchRules = true;
+}
+
+function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
+  if (typeof command !== 'object' || command === null) throw new Error('issueCommand: command must be an object');
+  const { playerTeams } = state.config;
+  const tick = requireInt(command.tick, state.tick, INT32_MAX, 'command.tick (must not be in the past)');
+  const player = requireInt(command.player, 0, playerTeams.length - 1, 'command.player');
+  const seq = requireInt(command.seq, 0, UINT32_MAX, 'command.seq');
+  if (commandTypeCode(command.type) < 0) {
+    throw new Error(`command.type must be one of ${COMMAND_TYPES.join(', ')}, got ${String(command.type)}`);
+  }
+  if (command.type === 'build') return validateBuild(state, command, tick, player, seq);
+  if (command.type === 'train') return validateTrain(state, command, tick, player, seq);
+  return validateUnitCommand(state, command, tick, player, seq);
+}
+
+function validateUnitCommand(state: WorldState, command: Command, tick: number, player: number, seq: number): Command {
+  const { map } = state;
+  const units = validateUnitList(state, command.units);
+  if (command.type === 'stop') return { tick, player, seq, type: command.type, units, x: 0, y: 0 };
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  return { tick, player, seq, type: command.type, units, x, y };
+}
+
+function validateBuild(state: WorldState, command: BuildCommand, tick: number, player: number, seq: number): BuildCommand {
+  const { map } = state;
+  const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length - 1, 'command.typeIndex');
+  const tileX = requireInt(command.tileX, 0, map.width - 1, 'command.tileX');
+  const tileY = requireInt(command.tileY, 0, map.height - 1, 'command.tileY');
+  return { tick, player, seq, type: 'build', typeIndex, tileX, tileY };
+}
+
+function validateTrain(state: WorldState, command: TrainCommand, tick: number, player: number, seq: number): TrainCommand {
+  const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
+  const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length - 1, 'command.typeIndex');
+  return { tick, player, seq, type: 'train', structure, typeIndex };
+}
+
+function validateUnitList(state: WorldState, units: readonly number[]): number[] {
+  if (!Array.isArray(units)) throw new Error('command.units must be an array of entity indices');
+  for (let k = 0; k < units.length; k++) {
+    const index = units[k];
+    if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= state.capacity) {
+      throw new Error(`command.units[${k}] must be an entity index in [0, ${state.capacity - 1}], got ${String(index)}`);
+    }
+  }
+  const copy = units.slice();
+  const mark = state.commandMark;
+  let duplicate = NO_ENTITY;
+  for (const index of copy) {
+    if (mark[index] === 1) duplicate = index;
+    mark[index] = 1;
+  }
+  for (const index of copy) mark[index] = 0;
+  if (duplicate !== NO_ENTITY) throw new Error(`command.units lists entity ${duplicate} twice`);
+  // The order of the units has no effect on the result; sorting makes the scheduled command
+  // (and so the world hash) the same for every order the caller lists them in.
+  return copy.sort((a, b) => a - b);
+}
+
+function compareCommands(a: AnyCommand, b: AnyCommand): number {
+  if (a.tick !== b.tick) return a.tick - b.tick;
+  if (a.player !== b.player) return a.player - b.player;
+  return a.seq - b.seq;
+}
+
+/** Index at which `command` keeps `pending` sorted in descending order. */
+function insertionIndex(pending: readonly AnyCommand[], command: AnyCommand): number {
+  let low = 0;
+  let high = pending.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (compareCommands(pending[mid], command) > 0) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+/** Runs the commands scheduled for the current tick, ordered by (player, seq). */
+export function runCommands(state: WorldState): void {
+  const pending = state.pending;
+  while (pending.length > 0 && pending[pending.length - 1].tick === state.tick) {
+    const command = pending.pop();
+    if (command === undefined) throw new Error('runCommands: pending queue is inconsistent');
+    executeCommand(state, command);
+  }
+}
+
+function executeCommand(state: WorldState, command: AnyCommand): void {
+  if (command.type === 'build') executeBuild(state, command);
+  else if (command.type === 'train') executeTrain(state, command);
+  // The units of a defeated player were removed; its unit commands are ignored.
+  else if (state.defeated[command.player] === 0) executeUnitCommand(state, command);
+}
+
+function executeUnitCommand(state: WorldState, command: Command): void {
+  const units = command.units;
+  if (command.type === 'stop') {
+    for (let k = 0; k < units.length; k++) {
+      const i = units[k];
+      if (!isCommandable(state, i, command.player)) continue;
+      takeCommandIfHarvester(state, i);
+      clearOrder(state, i);
+      setTarget(state, i, NO_ENTITY);
+      state.ignoredTarget[i] = NO_ENTITY;
+    }
+    return;
+  }
+  let groupSize = 0;
+  for (let k = 0; k < units.length; k++) {
+    if (isCommandable(state, units[k], command.player)) groupSize += 1;
+  }
+  if (groupSize === 0) return;
+  const width = state.map.width;
+  const requestedTile = tileOf(state, command.x, command.y);
+  const goalTile = resolveGoalTile(state.ground, requestedTile);
+  const slot = acquireField(state.flow, goalTile);
+  // An impassable goal tile is replaced by the nearest passable one; aim at that tile's center.
+  const goalX = goalTile === requestedTile ? command.x : tileCenter(goalTile % width);
+  const goalY = goalTile === requestedTile ? command.y : tileCenter(Math.floor(goalTile / width));
+  const order = command.type === 'move' ? ORDER_MOVE : ORDER_ATTACK_MOVE;
+  for (let k = 0; k < units.length; k++) {
+    const i = units[k];
+    if (!isCommandable(state, i, command.player)) continue;
+    takeCommandIfHarvester(state, i);
+    setOrder(state, i, order, slot, goalX, goalY, arrivalRadius(state, i, groupSize));
+    // A new command may lead the unit to where a target it gave up on can be reached.
+    state.ignoredTarget[i] = NO_ENTITY;
+    if (order === ORDER_MOVE) setTarget(state, i, NO_ENTITY);
+  }
+}
+
+/** A live unit of the player; structures never move, so unit commands ignore them. */
+function isCommandable(state: WorldState, i: number, player: number): boolean {
+  return state.alive[i] === 1 && state.owner[i] === player && state.types.isStructure[state.typeIndex[i]] !== 1;
+}
+
+function takeCommandIfHarvester(state: WorldState, i: number): void {
+  if (state.types.isHarvester[state.typeIndex[i]] === 1) takeHarvesterCommand(state, i);
+}
+
+function tileCenter(tileCoordinate: number): number {
+  return (tileCoordinate << FP_SHIFT) + (FP_ONE >> 1);
+}
+
+/**
+ * A group of n bodies of radius r packs into a disc whose radius is a little more than r
+ * times the root of n; the root of 2 n r^2 leaves slack for the gaps. Never less than one tile.
+ */
+function arrivalRadius(state: WorldState, i: number, groupSize: number): number {
+  const radius = state.types.radius[state.typeIndex[i]];
+  return Math.max(FP_ONE, isqrt(2 * groupSize * radius * radius));
+}

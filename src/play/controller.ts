@@ -1,0 +1,386 @@
+// Selection, modes and orders of the human player (play-spec section 9). It reads the latest
+// snapshot through the view and sends intents; it never reads the DOM.
+
+import type { BuildRefusal, UnitTypeDef } from '../sim/index.ts';
+import type { EntityRef, Snapshot } from './protocol.ts';
+import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
+import { toFixedPoint, toWorld } from './convert.ts';
+import { buildButtons, trainButtons } from './hud-model.ts';
+
+const GROUP_COUNT = 9;
+/** The placement probe is repeated after this many ticks, because credits and units change. */
+const PROBE_REFRESH_TICKS = 6;
+const BUILD_REFUSALS: readonly BuildRefusal[] = ['defeated', 'not-buildable', 'requires', 'credits', 'placement'];
+const IDLE: Mode = Object.freeze({ kind: 'idle' });
+
+type SelectionKind = Controller['selectionKind'];
+type PlaceMode = Extract<Mode, { kind: 'place' }>;
+
+function sameRefs(a: readonly EntityRef[], b: readonly EntityRef[]): boolean {
+  return a.length === b.length && a.every((ref, i) => ref.id === b[i].id && ref.serial === b[i].serial);
+}
+
+function containsRef(list: readonly EntityRef[], ref: EntityRef): boolean {
+  return list.some((entry) => entry.id === ref.id && entry.serial === ref.serial);
+}
+
+function copyRefs(refs: readonly EntityRef[]): EntityRef[] {
+  return refs.map((ref) => ({ id: ref.id, serial: ref.serial }));
+}
+
+function checkGroup(group: number): number {
+  if (!Number.isInteger(group) || group < 1 || group > GROUP_COUNT) throw new Error(`controller: group must be 1 to ${GROUP_COUNT}, got ${group}`);
+  return group - 1;
+}
+
+export function createController(deps: ControllerDeps): Controller {
+  const { viewer, view, unitTypes, map } = deps;
+  let selection: readonly EntityRef[] = [];
+  let selectionKind: SelectionKind = 'none';
+  let mode: Mode = IDLE;
+  let revision = 0;
+  const groups: EntityRef[][] = Array.from({ length: GROUP_COUNT }, () => []);
+  let lastRequest = 0;
+  let lastProbeTick = 0;
+  /** World point of the last pointer move over the ground or an entity; null over nothing. */
+  let lastPointer: GroundPoint | null = null;
+
+  // --- Snapshot access -------------------------------------------------------------------------
+
+  function requireLatest(): Snapshot {
+    const snapshot = view.latest;
+    if (snapshot === null) throw new Error('controller: no snapshot yet');
+    return snapshot;
+  }
+
+  function typeOf(snapshot: Snapshot, row: number): UnitTypeDef {
+    const unitType = unitTypes[snapshot.typeIndex[row]];
+    if (unitType === undefined) throw new Error(`controller: row ${row} has unknown type index ${snapshot.typeIndex[row]}`);
+    return unitType;
+  }
+
+  function checkRow(snapshot: Snapshot, row: number): void {
+    if (!Number.isInteger(row) || row < 0 || row >= snapshot.count) {
+      throw new Error(`controller: row ${row} is outside the latest snapshot (${snapshot.count} rows)`);
+    }
+  }
+
+  function isStructure(snapshot: Snapshot, row: number): boolean {
+    return typeOf(snapshot, row).structure !== undefined;
+  }
+
+  function isOwnUnit(snapshot: Snapshot, row: number): boolean {
+    return snapshot.owner[row] === viewer && !isStructure(snapshot, row);
+  }
+
+  function refAt(snapshot: Snapshot, row: number): EntityRef {
+    return { id: snapshot.id[row], serial: snapshot.serial[row] };
+  }
+
+  /** The world point of a ground or entity hit (an entity at its latest position); null for none. */
+  function pointOf(hit: Hit): GroundPoint | null {
+    if (hit.kind === 'ground') return { x: hit.x, z: hit.z };
+    if (hit.kind === 'none') return null;
+    const snapshot = requireLatest();
+    checkRow(snapshot, hit.row);
+    return { x: toWorld(snapshot.x[hit.row]), z: toWorld(snapshot.y[hit.row]) };
+  }
+
+  /** The row of the structure that is the whole selection, or -1. */
+  function selectedStructureRow(): number {
+    return selectionKind === 'structure' ? view.rowOf(selection[0]) : -1;
+  }
+
+  // --- State changes ---------------------------------------------------------------------------
+
+  function setSelection(refs: readonly EntityRef[], kind: SelectionKind): void {
+    const nextKind: SelectionKind = refs.length === 0 ? 'none' : kind;
+    if (nextKind === selectionKind && sameRefs(refs, selection)) return;
+    selection = Object.freeze(copyRefs(refs));
+    selectionKind = nextKind;
+    revision++;
+    // An attack-move needs units to give the order to.
+    if (mode.kind === 'attackMove' && selectionKind !== 'units') setMode(IDLE);
+  }
+
+  function clearSelection(): void {
+    setSelection([], 'none');
+  }
+
+  function setMode(next: Mode): void {
+    // The page reports the pointer only in place mode, so a position from an earlier placement
+    // says nothing about where the pointer is when the next placement starts.
+    if (mode.kind === 'place' && next.kind !== 'place') lastPointer = null;
+    mode = next;
+    revision++;
+  }
+
+  function toIdle(): void {
+    if (mode.kind !== 'idle') setMode(IDLE);
+  }
+
+  // --- Orders ----------------------------------------------------------------------------------
+
+  function sendUnitOrder(type: 'move' | 'attackMove', point: GroundPoint, marker: MarkerKind): void {
+    deps.send({
+      type,
+      units: copyRefs(selection),
+      x: toFixedPoint(point.x, map.width),
+      y: toFixedPoint(point.z, map.height),
+    });
+    deps.marker(point.x, point.z, marker);
+  }
+
+  function orderFromIdle(hit: Hit): void {
+    const point = pointOf(hit);
+    if (point === null) return;
+    if (hit.kind === 'entity' && requireLatest().owner[hit.row] !== viewer) sendUnitOrder('attackMove', point, 'attack');
+    else sendUnitOrder('move', point, 'move');
+  }
+
+  // --- Placement -------------------------------------------------------------------------------
+
+  function placeMode(): PlaceMode | null {
+    return mode.kind === 'place' ? mode : null;
+  }
+
+  function sendProbe(place: PlaceMode, tile: { x: number; y: number }): void {
+    lastRequest++;
+    lastProbeTick = requireLatest().tick;
+    deps.probe(lastRequest, place.typeIndex, tile.x, tile.y);
+  }
+
+  /** Top-left tile of a footprint centred near (x, z), kept inside the map. */
+  function footprintTile(point: GroundPoint, footprint: number): { x: number; y: number } {
+    const clamp = (value: number, side: number): number => Math.min(Math.max(Math.round(value - footprint / 2), 0), side - footprint);
+    return { x: clamp(point.x, map.width), y: clamp(point.z, map.height) };
+  }
+
+  /** Moves the ghost to a tile and asks the worker about it. */
+  function placeAt(place: PlaceMode, tile: { x: number; y: number }): void {
+    const next: PlaceMode = { ...place, tile, refusal: 'pending' };
+    setMode(next);
+    sendProbe(next, tile);
+  }
+
+  function isBuildEnabled(typeIndex: number): boolean {
+    const snapshot = view.latest;
+    if (snapshot === null) return false;
+    return buildButtons(snapshot, viewer, unitTypes).some((button) => button.typeIndex === typeIndex && button.enabled);
+  }
+
+  function placeClick(place: PlaceMode, shift: boolean): void {
+    if (place.refusal !== null || place.tile === null) {
+      deps.notify('cannot-place');
+      return;
+    }
+    deps.send({ type: 'build', typeIndex: place.typeIndex, tileX: place.tile.x, tileY: place.tile.y });
+    if (shift) placeAt(place, place.tile);
+    else toIdle();
+  }
+
+  // --- Selection rules -------------------------------------------------------------------------
+
+  /** The row of an entity hit on one of the viewer's entities, else -1. */
+  function ownHitRow(hit: Hit): number {
+    if (hit.kind !== 'entity') return -1;
+    const snapshot = requireLatest();
+    checkRow(snapshot, hit.row);
+    return snapshot.owner[hit.row] === viewer ? hit.row : -1;
+  }
+
+  function selectClick(hit: Hit, shift: boolean): void {
+    const row = ownHitRow(hit);
+    if (row < 0) {
+      if (!shift) clearSelection();
+      return;
+    }
+    const snapshot = requireLatest();
+    const ref = refAt(snapshot, row);
+    if (isStructure(snapshot, row)) setSelection([ref], 'structure');
+    else if (!shift || selectionKind !== 'units') setSelection([ref], 'units');
+    else if (containsRef(selection, ref)) setSelection(selection.filter((entry) => entry.id !== ref.id || entry.serial !== ref.serial), 'units');
+    else setSelection([...selection, ref], 'units');
+  }
+
+  function ownUnitRefs(rows: readonly number[]): EntityRef[] {
+    const snapshot = requireLatest();
+    const refs: EntityRef[] = [];
+    for (const row of rows) {
+      checkRow(snapshot, row);
+      if (!isOwnUnit(snapshot, row)) continue;
+      const ref = refAt(snapshot, row);
+      if (!containsRef(refs, ref)) refs.push(ref);
+    }
+    return refs;
+  }
+
+  /** Keeps the entities that still live and belong to the viewer. */
+  function liveOwn(refs: readonly EntityRef[]): EntityRef[] {
+    const snapshot = requireLatest();
+    return refs.filter((ref) => {
+      const row = view.rowOf(ref);
+      return row >= 0 && snapshot.owner[row] === viewer;
+    });
+  }
+
+  function kindOfRefs(refs: readonly EntityRef[]): SelectionKind {
+    if (refs.length === 0) return 'none';
+    const snapshot = requireLatest();
+    return isStructure(snapshot, view.rowOf(refs[0])) ? 'structure' : 'units';
+  }
+
+  function repeatProbeIfStale(snapshot: Snapshot): void {
+    const place = placeMode();
+    if (place !== null && place.tile !== null && snapshot.tick - lastProbeTick >= PROBE_REFRESH_TICKS) sendProbe(place, place.tile);
+  }
+
+  function reportRejected(snapshot: Snapshot): void {
+    const before = view.previous;
+    if (before !== null && snapshot.rejected[viewer] > before.rejected[viewer]) deps.notify('rejected');
+  }
+
+  return {
+    get selection() {
+      return selection;
+    },
+    get selectionKind() {
+      return selectionKind;
+    },
+    get mode() {
+      return mode;
+    },
+    get revision() {
+      return revision;
+    },
+
+    onSnapshot() {
+      const snapshot = requireLatest();
+      const kept = liveOwn(selection);
+      if (kept.length !== selection.length) setSelection(kept, selectionKind);
+      for (let i = 0; i < GROUP_COUNT; i++) groups[i] = liveOwn(groups[i]);
+      repeatProbeIfStale(snapshot);
+      reportRejected(snapshot);
+    },
+
+    leftClick(hit, shift) {
+      const place = placeMode();
+      if (place !== null) {
+        placeClick(place, shift);
+        return;
+      }
+      if (mode.kind === 'attackMove') {
+        const point = pointOf(hit);
+        if (point === null) return;
+        sendUnitOrder('attackMove', point, 'attack');
+        toIdle();
+        return;
+      }
+      selectClick(hit, shift);
+    },
+
+    doubleClick(hit, onScreen) {
+      if (hit.kind !== 'entity') return;
+      const snapshot = requireLatest();
+      checkRow(snapshot, hit.row);
+      if (!isOwnUnit(snapshot, hit.row)) return;
+      const typeIndex = snapshot.typeIndex[hit.row];
+      const sameType = onScreen.filter((row) => {
+        checkRow(snapshot, row);
+        return snapshot.typeIndex[row] === typeIndex;
+      });
+      // The hit unit may project just outside the window, so it can be missing from onScreen.
+      if (!sameType.includes(hit.row)) sameType.push(hit.row);
+      setSelection(ownUnitRefs(sameType.sort((a, b) => a - b)), 'units');
+    },
+
+    boxSelect(rows, shift) {
+      const refs = ownUnitRefs(rows);
+      if (!shift) setSelection(refs, 'units');
+      else if (refs.length === 0) return;
+      else if (selectionKind === 'units') setSelection([...selection, ...refs.filter((ref) => !containsRef(selection, ref))], 'units');
+      else setSelection(refs, 'units');
+    },
+
+    rightClick(hit) {
+      if (mode.kind !== 'idle') {
+        toIdle();
+        return;
+      }
+      if (selectionKind === 'units') orderFromIdle(hit);
+    },
+
+    pointerMove(hit) {
+      lastPointer = pointOf(hit);
+      const place = placeMode();
+      if (place === null || lastPointer === null) return;
+      const tile = footprintTile(lastPointer, place.footprint);
+      if (place.tile !== null && place.tile.x === tile.x && place.tile.y === tile.y) return;
+      placeAt(place, tile);
+    },
+
+    startAttackMove() {
+      if (selectionKind === 'units' && mode.kind !== 'attackMove') setMode({ kind: 'attackMove' });
+    },
+
+    stop() {
+      if (selectionKind === 'units') deps.send({ type: 'stop', units: copyRefs(selection) });
+    },
+
+    startPlacing(typeIndex) {
+      if (!Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= unitTypes.length) {
+        throw new Error(`controller: unknown type index ${typeIndex}`);
+      }
+      if (!isBuildEnabled(typeIndex)) return;
+      const footprint = unitTypes[typeIndex].structure?.footprint;
+      if (footprint === undefined) throw new Error(`controller: type ${unitTypes[typeIndex].id} has a build button but no footprint`);
+      const place: PlaceMode = { kind: 'place', typeIndex, footprint, tile: null, refusal: 'pending' };
+      if (lastPointer === null) setMode(place);
+      else placeAt(place, footprintTile(lastPointer, footprint));
+    },
+
+    train(typeIndex) {
+      if (!Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= unitTypes.length) {
+        throw new Error(`controller: unknown type index ${typeIndex}`);
+      }
+      const row = selectedStructureRow();
+      if (row < 0) return;
+      const snapshot = requireLatest();
+      const enabled = trainButtons(snapshot, viewer, unitTypes, deps.maxUnitsPerPlayer, row).some(
+        (button) => button.typeIndex === typeIndex && button.enabled,
+      );
+      if (enabled) deps.send({ type: 'train', structure: refAt(snapshot, row), typeIndex });
+    },
+
+    cancel() {
+      if (mode.kind !== 'idle') toIdle();
+      else clearSelection();
+    },
+
+    assignGroup(group) {
+      groups[checkGroup(group)] = copyRefs(selection);
+    },
+
+    recallGroup(group) {
+      const live = liveOwn(groups[checkGroup(group)]);
+      if (live.length > 0) setSelection(live, kindOfRefs(live));
+    },
+
+    onProbe(request, refusal) {
+      if (refusal !== null && !BUILD_REFUSALS.includes(refusal)) throw new Error(`controller: unknown build refusal ${String(refusal)}`);
+      const place = placeMode();
+      if (place === null || request !== lastRequest || place.refusal === refusal) return;
+      setMode({ ...place, refusal });
+    },
+
+    orderTo(x, z) {
+      if (selectionKind !== 'units') return;
+      if (mode.kind === 'attackMove') {
+        sendUnitOrder('attackMove', { x, z }, 'attack');
+        toIdle();
+      } else {
+        sendUnitOrder('move', { x, z }, 'move');
+      }
+    },
+  };
+}

@@ -1,0 +1,247 @@
+// Page logic: the command bar and top bar model (play-spec section 10).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
+import type { UnitTypeDef } from '../src/sim/index.ts';
+import {
+  TYPE_LABELS,
+  buildButtons,
+  formatClock,
+  playerStats,
+  queueOf,
+  selectionRings,
+  summarize,
+  trainButtons,
+} from '../src/play/hud-model.ts';
+import { createMatchView } from '../src/play/view.ts';
+import { fixed, footprintCentre, makeSnapshot, type EntitySpec } from './helpers/snapshots.ts';
+
+const HQ = matchTypeIndex('headquarters');
+const BARRACKS = matchTypeIndex('barracks');
+const FACTORY = matchTypeIndex('factory');
+const HARVESTER = matchTypeIndex('harvester');
+const RIFLE = matchTypeIndex('infantry_rifle');
+const ROCKET = matchTypeIndex('infantry_rocket');
+const SCOUT = matchTypeIndex('vehicle_scout');
+const TANK = matchTypeIndex('vehicle_tank');
+const CAP = 80;
+
+function structure(id: number, owner: number, typeIndex: number, tileX: number, extra: Partial<EntitySpec> = {}): EntitySpec {
+  const footprint = MATCH_UNIT_TYPES[typeIndex].structure!.footprint;
+  return { id, typeIndex, owner, x: footprintCentre(tileX, footprint), y: footprintCentre(4, footprint), ...extra };
+}
+
+function unit(id: number, owner: number, typeIndex: number, extra: Partial<EntitySpec> = {}): EntitySpec {
+  return { id, typeIndex, owner, x: fixed(10 + id), y: fixed(20), ...extra };
+}
+
+function reasons(buttons: { reason: string | null }[]): (string | null)[] {
+  return buttons.map((b) => b.reason);
+}
+
+test('labels of the eight types', () => {
+  assert.deepEqual(
+    MATCH_UNIT_TYPES.map((unitType) => TYPE_LABELS[unitType.id]),
+    ['Headquarters', 'Barracks', 'Factory', 'Harvester', 'Rifleman', 'Rocket soldier', 'Scout car', 'Tank'],
+  );
+});
+
+test('buildButtons: one per buildable structure type, ascending, with cost, seconds and hotkeys', () => {
+  const buttons = buildButtons(makeSnapshot({ credits: [10_000, 0] }), 0, MATCH_UNIT_TYPES);
+  assert.deepEqual(
+    buttons.map((b) => [b.typeIndex, b.id, b.label, b.cost, b.seconds, b.hotkey]),
+    [
+      [HQ, 'headquarters', 'Headquarters', 3000, 60, 'Z'],
+      [BARRACKS, 'barracks', 'Barracks', 500, 15, 'X'],
+      [FACTORY, 'factory', 'Factory', 1200, 25, 'C'],
+    ],
+  );
+});
+
+test('buildButtons: requires (with the missing labels) comes before credits', () => {
+  const nothing = buildButtons(makeSnapshot({ credits: [100, 0] }), 0, MATCH_UNIT_TYPES);
+  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires']);
+  assert.deepEqual(nothing[1].missing, ['Headquarters']);
+  assert.deepEqual(nothing[2].missing, ['Barracks']);
+  assert.equal(nothing[1].enabled, false);
+
+  const withHq = buildButtons(makeSnapshot({ credits: [600, 0], entities: [structure(0, 0, HQ, 2)] }), 0, MATCH_UNIT_TYPES);
+  assert.deepEqual(reasons(withHq), ['credits', null, 'requires']);
+  assert.deepEqual(withHq[1].missing, []);
+  assert.equal(withHq[1].enabled, true);
+});
+
+test('buildButtons: a structure under construction or of another player satisfies nothing', () => {
+  const snapshot = makeSnapshot({
+    credits: [5000, 5000],
+    entities: [structure(0, 0, HQ, 2, { constructionLeft: 10 }), structure(1, 1, HQ, 10), structure(2, 1, BARRACKS, 20)],
+  });
+  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires']);
+  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null]);
+});
+
+test('trainButtons: one per produced type with hotkeys by position; empty for anything but a complete own structure', () => {
+  const snapshot = makeSnapshot({
+    credits: [5000, 5000],
+    entities: [
+      structure(0, 0, BARRACKS, 2),
+      structure(1, 0, BARRACKS, 8, { constructionLeft: 5 }),
+      structure(2, 1, BARRACKS, 14),
+      unit(3, 0, RIFLE),
+      structure(4, 0, HQ, 20),
+    ],
+  });
+  const buttons = trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 0);
+  assert.deepEqual(
+    buttons.map((b) => [b.typeIndex, b.label, b.cost, b.seconds, b.hotkey, b.enabled]),
+    [
+      [RIFLE, 'Rifleman', 100, 5, 'Z', true],
+      [ROCKET, 'Rocket soldier', 200, 7, 'X', true],
+    ],
+  );
+  assert.deepEqual(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 1), [], 'under construction');
+  assert.deepEqual(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 2), [], "another player's structure");
+  assert.deepEqual(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 3), [], 'a unit');
+  assert.deepEqual(
+    trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 4).map((b) => b.typeIndex),
+    [HARVESTER],
+  );
+  assert.throws(() => trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 5), /outside/);
+});
+
+test('trainButtons: credits, then queue-full, then unit-cap', () => {
+  const full = [RIFLE, RIFLE, RIFLE, RIFLE, RIFLE];
+  const at = (credits: number, queue: number[], cap: number) =>
+    reasons(trainButtons(makeSnapshot({ credits: [credits, 0], entities: [structure(0, 0, BARRACKS, 2, { queue })] }), 0, MATCH_UNIT_TYPES, cap, 0));
+  assert.deepEqual(at(150, [], CAP), [null, 'credits']);
+  assert.deepEqual(at(50, full, 5), ['credits', 'credits'], 'credits before queue-full and unit-cap');
+  assert.deepEqual(at(5000, full, 5), ['queue-full', 'queue-full'], 'queue-full before unit-cap');
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 2), ['unit-cap', 'unit-cap']);
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null]);
+});
+
+test('trainButtons: requires comes first, with the missing labels', () => {
+  // A variant of the match data in which the tank also needs a barracks.
+  const types: UnitTypeDef[] = MATCH_UNIT_TYPES.map((unitType, i) =>
+    i === TANK ? { ...unitType, build: { ...unitType.build!, requires: [BARRACKS] } } : unitType,
+  );
+  const snapshot = makeSnapshot({ credits: [10, 0], entities: [structure(0, 0, FACTORY, 2)] });
+  const buttons = trainButtons(snapshot, 0, types, CAP, 0);
+  assert.deepEqual(reasons(buttons), ['credits', 'requires']);
+  assert.deepEqual(buttons[1].missing, ['Barracks']);
+  assert.deepEqual(buttons.map((b) => b.typeIndex), [SCOUT, TANK]);
+});
+
+test('the unit cap counts live non-structure units plus every queue entry of the player', () => {
+  const entities = [
+    structure(0, 0, BARRACKS, 2, { queue: [RIFLE] }),
+    structure(1, 0, HQ, 8, { queue: [HARVESTER, HARVESTER] }),
+    unit(2, 0, HARVESTER),
+    unit(3, 0, TANK),
+    unit(4, 1, RIFLE),
+    structure(5, 1, BARRACKS, 20, { queue: [RIFLE, RIFLE, RIFLE] }),
+  ];
+  const snapshot = makeSnapshot({ credits: [5000, 5000], entities });
+  // 1 + 2 queued, 2 units: 5.
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 5, 0)), ['unit-cap', 'unit-cap']);
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 6, 0)), [null, null]);
+});
+
+test('queueOf: entries, progress of the first entry, waiting', () => {
+  const entities = [
+    structure(0, 0, BARRACKS, 2, { queue: [ROCKET, RIFLE], queueTicksLeft: 63 }),
+    structure(1, 0, BARRACKS, 8, { queue: [RIFLE], queueTicksLeft: 0 }),
+    structure(2, 0, BARRACKS, 14),
+  ];
+  const snapshot = makeSnapshot({ entities });
+  assert.deepEqual(queueOf(snapshot, 0, MATCH_UNIT_TYPES), {
+    entries: [
+      { typeIndex: ROCKET, label: 'Rocket soldier' },
+      { typeIndex: RIFLE, label: 'Rifleman' },
+    ],
+    progress: 1 - 63 / 210,
+    waiting: false,
+  });
+  assert.deepEqual(queueOf(snapshot, 1, MATCH_UNIT_TYPES), { entries: [{ typeIndex: RIFLE, label: 'Rifleman' }], progress: 1, waiting: true });
+  assert.deepEqual(queueOf(snapshot, 2, MATCH_UNIT_TYPES), { entries: [], progress: 0, waiting: false });
+});
+
+test('summarize: titles, groups by ascending type, details for one entity', () => {
+  const entities = [
+    structure(0, 0, BARRACKS, 2, { hp: 500, constructionLeft: 90 }),
+    unit(1, 0, TANK, { hp: 700 }),
+    unit(2, 0, RIFLE, { hp: 80 }),
+    unit(3, 0, RIFLE, { hp: 60 }),
+    unit(4, 0, RIFLE, { hp: 50 }),
+    unit(5, 0, HARVESTER, { hp: 300, cargo: 120 }),
+    structure(6, 0, HQ, 20, { hp: 3000 }),
+  ];
+  const snapshot = makeSnapshot({ entities });
+  const rifleMax = MATCH_UNIT_TYPES[RIFLE].maxHp;
+  const tankMax = MATCH_UNIT_TYPES[TANK].maxHp;
+
+  const riflemen = summarize(snapshot, [2, 3, 4], MATCH_UNIT_TYPES);
+  assert.equal(riflemen.title, '3 Riflemen');
+  assert.deepEqual(riflemen.groups, [{ typeIndex: RIFLE, label: 'Rifleman', count: 3, hp: 190, maxHp: 3 * rifleMax }]);
+  assert.equal(riflemen.single, null);
+
+  const mixed = summarize(snapshot, [4, 1, 2, 3, 5], MATCH_UNIT_TYPES);
+  assert.equal(mixed.title, '5 units');
+  assert.deepEqual(mixed.groups.map((g) => [g.typeIndex, g.count]), [[HARVESTER, 1], [RIFLE, 3], [TANK, 1]]);
+
+  const tank = summarize(snapshot, [1], MATCH_UNIT_TYPES);
+  assert.equal(tank.title, 'Tank');
+  assert.deepEqual(tank.single, { hp: 700, maxHp: tankMax, cargo: null, construction: null });
+
+  assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 300, cargo: { carried: 120, capacity: 250 }, construction: null });
+  assert.deepEqual(summarize(snapshot, [0], MATCH_UNIT_TYPES), {
+    title: 'Barracks',
+    groups: [{ typeIndex: BARRACKS, label: 'Barracks', count: 1, hp: 500, maxHp: 1200 }],
+    single: { hp: 500, maxHp: 1200, cargo: null, construction: 1 - 90 / 450 },
+  });
+  assert.equal(summarize(snapshot, [6], MATCH_UNIT_TYPES).single?.construction, null);
+  assert.deepEqual(summarize(snapshot, [], MATCH_UNIT_TYPES), { title: '', groups: [], single: null });
+  assert.equal(summarize(makeSnapshot({ entities: [unit(0, 0, SCOUT), unit(1, 0, SCOUT)] }), [0, 1], MATCH_UNIT_TYPES).title, '2 Scout cars');
+});
+
+test('playerStats: credits, live units, the cap, structures, defeat', () => {
+  const entities = [structure(0, 0, HQ, 2, { queue: [HARVESTER] }), structure(1, 0, BARRACKS, 8, { constructionLeft: 3 }), unit(2, 0, RIFLE), unit(3, 1, RIFLE)];
+  const snapshot = makeSnapshot({ credits: [1234, 99], defeated: [0, 1], entities });
+  assert.deepEqual(playerStats(snapshot, 0, MATCH_UNIT_TYPES, CAP), { credits: 1234, units: 1, unitCap: CAP, structures: 2, defeated: false });
+  assert.deepEqual(playerStats(snapshot, 1, MATCH_UNIT_TYPES, CAP), { credits: 99, units: 1, unitCap: CAP, structures: 0, defeated: true });
+  assert.throws(() => playerStats(snapshot, 2, MATCH_UNIT_TYPES, CAP), /not a player/);
+});
+
+test('formatClock: game time as m:ss', () => {
+  assert.equal(formatClock(0), '0:00');
+  assert.equal(formatClock(29), '0:00');
+  assert.equal(formatClock(30), '0:01');
+  assert.equal(formatClock(1800), '1:00');
+  assert.equal(formatClock(30 * 125 + 29), '2:05');
+  assert.equal(formatClock(216_000), '120:00');
+  assert.throws(() => formatClock(-1), /non-negative/);
+  assert.throws(() => formatClock(1.5), /non-negative/);
+});
+
+test('selectionRings: a ring per unit at its interpolated position, a square per structure; gone entities are skipped', () => {
+  const view = createMatchView(1);
+  view.push(makeSnapshot({ tick: 1, entities: [unit(0, 0, TANK, { x: fixed(4), y: fixed(6) })] }), 0);
+  view.push(
+    makeSnapshot({ tick: 2, entities: [unit(0, 0, TANK, { x: fixed(6), y: fixed(8) }), structure(1, 0, BARRACKS, 10)] }),
+    33,
+  );
+  const rings = selectionRings(
+    view,
+    [
+      { id: 0, serial: 1 },
+      { id: 1, serial: 1 },
+      { id: 2, serial: 1 },
+    ],
+    MATCH_UNIT_TYPES,
+    0.5,
+  );
+  assert.deepEqual(rings, [
+    { x: 5, z: 7, size: (2.6 * MATCH_UNIT_TYPES[TANK].radius) / 1024, square: false },
+    { x: 11.5, z: 5.5, size: 3, square: true },
+  ]);
+});

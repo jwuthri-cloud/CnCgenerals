@@ -1,0 +1,105 @@
+{
+  "models": [
+    {
+      "id": "demo-tank",
+      "file": "models/demo-tank/demo-tank.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "parts": { "turret": "Turret" },
+      "teamColor": { "mode": "materials", "materials": ["Team"] }
+    },
+    {
+      "id": "demo-soldier",
+      "file": "models/demo-soldier/demo-soldier.glb",
+      "kind": "infantry",
+      "lengthTiles": 0.45,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["Team"] },
+      "animations": { "idle": "idle" }
+    },
+    {
+      "id": "humvee-madtrollstudio",
+      "file": "models/humvee-madtrollstudio/humvee.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.5,
+      "yawDegrees": 90,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
+      "id": "m939-truck-jtoastie",
+      "file": "models/m939-truck-jtoastie/m939-truck.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.9,
+      "yawDegrees": 90,
+      "teamColor": { "mode": "materials", "materials": ["Body", "Body2"] }
+    },
+    {
+      "id": "tank-zsky",
+      "file": "models/tank-zsky/tank.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "parts": { "turret": "Turret" },
+      "teamColor": { "mode": "materials", "materials": ["Green_SuperTank"] }
+    },
+    {
+      "id": "jeep-zsky",
+      "file": "models/jeep-zsky/jeep.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.5,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["DarkGreen_Jeep"] }
+    },
+    {
+      "id": "pickup-zsky",
+      "file": "models/pickup-zsky/pickup.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.9,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["DarkGreen_ScoutCar"] }
+    },
+    {
+      "id": "radio-station-zsky",
+      "file": "models/radio-station-zsky/radio-station.glb",
+      "kind": "building",
+      "lengthTiles": 3.4,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "materials", "materials": ["Green_RadioStation"] }
+    },
+    {
+      "id": "quarter-zsky",
+      "file": "models/quarter-zsky/quarter.glb",
+      "kind": "building",
+      "lengthTiles": 2.9,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "materials", "materials": ["Orange_Quarter"] }
+    },
+    {
+      "id": "storage-zsky",
+      "file": "models/storage-zsky/storage.glb",
+      "kind": "building",
+      "lengthTiles": 2.3,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "materials", "materials": ["Color_Storage.001"] }
+    },
+    {
+      "id": "soldier-rifle-jtoastie",
+      "file": "models/soldier-rifle-jtoastie/soldier-rifle.glb",
+      "kind": "infantry",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["Jacket", "Pants"] },
+      "animations": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "soldier-rocket-jtoastie",
+      "file": "models/soldier-rocket-jtoastie/soldier-rocket.glb",
+      "kind": "infantry",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["Jacket", "Pants"] },
+      "animations": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    }
+  ]
+}

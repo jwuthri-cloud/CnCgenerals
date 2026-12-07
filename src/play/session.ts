@@ -1,0 +1,239 @@
+// A match with an optional human player (play-spec section 6): the match of src/match/match.ts,
+// plus entity serials, the interval hashes and the human player's commands for the replay.
+// No clock, no randomness and no floating-point value: the session is as deterministic as the
+// simulation. The computer players come from the factory the caller passes; this file never
+// imports src/ai.
+
+import { MATCH_UNIT_TYPES } from '../data/match-data.ts';
+import type { MatchMap } from '../match/map-file.ts';
+import { createMatch, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
+import { FP_SHIFT, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent, type ReplayFile } from './protocol.ts';
+
+export type SessionOptions = {
+  seed: number;
+  map: MatchMap;
+  mapSources: Readonly<Record<string, string>>;
+  humanPlayer: number | null;
+  maxTicks: number;
+};
+
+export type Session = {
+  readonly world: World;
+  readonly humanPlayer: number | null;
+  readonly over: boolean;
+  /** Per entity index (length world.capacity): how many entities have used the index. 0 = never used. */
+  readonly serial: Uint32Array;
+  /** Schedules the intent as a command for the tick of the next step. false = nothing was scheduled. */
+  submit(intent: PlayerIntent): boolean;
+  step(): void;
+  /** Throws while the match runs. */
+  result(): MatchResult;
+  replay(): ReplayFile;
+};
+
+/** The snapshot stores type indices in 8 bits and entity indices in 16 bits. */
+const MAX_TYPES = 255;
+const MAX_CAPACITY = 65_535;
+const UINT32_MAX = 0xffff_ffff;
+
+export function createSession(options: SessionOptions, createAi: AiFactory): Session {
+  const { seed, map, mapSources, humanPlayer, maxTicks } = options;
+  if (humanPlayer !== null) requireInteger(humanPlayer, 0, map.players.length - 1, 'session humanPlayer');
+  if (MATCH_UNIT_TYPES.length > MAX_TYPES) {
+    throw new Error(`session: the match data has ${MATCH_UNIT_TYPES.length} types; a snapshot holds at most ${MAX_TYPES}`);
+  }
+  const sources = copySources(mapSources);
+  // The human player's slot gets a player that never acts, so that createMatch keeps its call
+  // sequence: with humanPlayer null the session is exactly the match of createMatch.
+  const playerFactory: AiFactory = (ai) => (ai.player === humanPlayer ? idlePlayer(ai.player) : createAi(ai));
+  const match = createMatch({ seed, map, maxTicks }, playerFactory);
+  const { world } = match;
+  if (world.capacity > MAX_CAPACITY) {
+    throw new Error(`session: world capacity ${world.capacity} is above ${MAX_CAPACITY}; a snapshot holds 16-bit entity indices`);
+  }
+  const serial = new Uint32Array(world.capacity);
+  const wasAlive = new Uint8Array(world.capacity);
+  const hashes: number[] = [];
+  const commands: AnyCommand[] = [];
+  /**
+   * hashWorld before the first command scheduled for the current tick. hashWorld covers the
+   * pending commands, and a replay leaves out the commands that have not run yet, so its final
+   * hash must be the hash of the world without them.
+   */
+  let hashBeforeWaiting: { tick: number; hash: number } | null = null;
+  updateSerials(world, serial, wasAlive);
+
+  function submit(intent: PlayerIntent): boolean {
+    if (humanPlayer === null) throw new Error('submit: this session has no human player');
+    if (match.over) throw new Error(`submit: the match is over at tick ${world.tick}`);
+    validateIntent(world, intent);
+    const command = toCommand(intent, humanPlayer);
+    if (command === null) return false;
+    if (hashBeforeWaiting === null || hashBeforeWaiting.tick !== world.tick) hashBeforeWaiting = { tick: world.tick, hash: hashWorld(world) };
+    issueCommand(world, command);
+    commands.push(copyCommand(command));
+    return true;
+  }
+
+  /** The command of a validated intent, with its stale refs dropped; null when nothing is left to order. */
+  function toCommand(intent: PlayerIntent, player: number): AnyCommand | null {
+    const head = { tick: world.tick, player, seq: commands.length };
+    switch (intent.type) {
+      case 'move':
+      case 'attackMove': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 ? null : { ...head, type: intent.type, units, x: intent.x, y: intent.y };
+      }
+      case 'stop': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 ? null : { ...head, type: 'stop', units, x: 0, y: 0 };
+      }
+      case 'build':
+        return { ...head, type: 'build', typeIndex: intent.typeIndex, tileX: intent.tileX, tileY: intent.tileY };
+      case 'train':
+        if (!isCurrent(intent.structure)) return null;
+        return { ...head, type: 'train', structure: intent.structure.id, typeIndex: intent.typeIndex };
+    }
+  }
+
+  /** Entity indices of the refs that still name a live unit (not a structure) of the player. */
+  function liveUnitsOf(refs: readonly EntityRef[], player: number): number[] {
+    const units: number[] = [];
+    for (const ref of refs) {
+      if (!isCurrent(ref) || world.owner[ref.id] !== player) continue;
+      if (world.config.unitTypes[world.typeIndex[ref.id]].structure !== undefined) continue;
+      units.push(ref.id);
+    }
+    return units;
+  }
+
+  /** The ref names the entity that lives at its index now. */
+  function isCurrent(ref: EntityRef): boolean {
+    return world.alive[ref.id] === 1 && serial[ref.id] === ref.serial;
+  }
+
+  /** hashWorld now, without the commands that wait for the current tick. */
+  function finalHash(): number {
+    const waiting = commands.length > 0 && commands[commands.length - 1].tick === world.tick;
+    if (!waiting) return hashWorld(world);
+    if (hashBeforeWaiting === null || hashBeforeWaiting.tick !== world.tick) {
+      throw new Error(`replay: no hash of tick ${world.tick} from before its waiting commands`);
+    }
+    return hashBeforeWaiting.hash;
+  }
+
+  return {
+    world,
+    humanPlayer,
+    get over() {
+      return match.over;
+    },
+    serial,
+    submit,
+    step() {
+      match.step();
+      updateSerials(world, serial, wasAlive);
+      if (world.tick % HASH_INTERVAL_TICKS === 0) hashes.push(hashWorld(world));
+    },
+    result: () => match.result(),
+    replay(): ReplayFile {
+      return {
+        format: REPLAY_FORMAT,
+        seed,
+        mapName: map.name,
+        mapSources: { ...sources },
+        humanPlayer,
+        // A command scheduled for the current tick has not run yet; the next replay holds it, and
+        // the final hash is the one of the world before it was scheduled.
+        commands: commands.filter((command) => command.tick < world.tick).map(copyCommand),
+        endTick: world.tick,
+        hashes: hashes.slice(),
+        finalHash: finalHash(),
+        result: match.over ? match.result() : null,
+      };
+    },
+  };
+}
+
+function idlePlayer(player: number): AiPlayer {
+  return { player, think() {} };
+}
+
+/** serial[i] grows by 1 each time index i goes from not alive to alive. */
+function updateSerials(world: World, serial: Uint32Array, wasAlive: Uint8Array): void {
+  for (let i = 0; i < world.highWater; i++) {
+    const alive = world.alive[i];
+    if (alive === 1 && wasAlive[i] === 0) serial[i] += 1;
+    wasAlive[i] = alive;
+  }
+}
+
+function copySources(sources: Readonly<Record<string, string>>): Record<string, string> {
+  if (typeof sources !== 'object' || sources === null) throw new Error('session mapSources must be an object');
+  const copy: Record<string, string> = {};
+  for (const [file, hash] of Object.entries(sources)) {
+    if (typeof hash !== 'string') throw new Error(`session mapSources["${file}"] must be a string`);
+    copy[file] = hash;
+  }
+  return copy;
+}
+
+function copyCommand(command: AnyCommand): AnyCommand {
+  if (command.type === 'build' || command.type === 'train') return { ...command };
+  return { ...command, units: command.units.slice() };
+}
+
+// ---------------------------------------------------------------- intent validation
+
+/** Throws on an intent that no well-behaved page can send. Staleness is not checked here. */
+function validateIntent(world: World, intent: PlayerIntent): void {
+  if (typeof intent !== 'object' || intent === null) throw new Error('intent must be an object');
+  const { width, height } = world.config.map;
+  switch (intent.type) {
+    case 'move':
+    case 'attackMove':
+      validateUnitRefs(world, intent.units);
+      requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
+      requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
+      return;
+    case 'stop':
+      validateUnitRefs(world, intent.units);
+      return;
+    case 'build':
+      requireInteger(intent.typeIndex, 0, world.config.unitTypes.length - 1, 'intent.typeIndex');
+      requireInteger(intent.tileX, 0, width - 1, 'intent.tileX');
+      requireInteger(intent.tileY, 0, height - 1, 'intent.tileY');
+      return;
+    case 'train':
+      validateRef(world, intent.structure, 'intent.structure');
+      requireInteger(intent.typeIndex, 0, world.config.unitTypes.length - 1, 'intent.typeIndex');
+      return;
+    default:
+      throw new Error(`intent.type must be move, attackMove, stop, build or train, got ${String((intent as { type: unknown }).type)}`);
+  }
+}
+
+function validateUnitRefs(world: World, units: readonly EntityRef[]): void {
+  if (!Array.isArray(units)) throw new Error('intent.units must be an array of entity refs');
+  const seen = new Uint8Array(world.capacity);
+  // An index loop, not forEach: a hole of a sparse array must fail as a missing ref.
+  for (let k = 0; k < units.length; k++) {
+    const ref = units[k];
+    validateRef(world, ref, `intent.units[${k}]`);
+    if (seen[ref.id] === 1) throw new Error(`intent.units lists entity ${ref.id} twice`);
+    seen[ref.id] = 1;
+  }
+}
+
+function validateRef(world: World, ref: EntityRef, label: string): void {
+  if (typeof ref !== 'object' || ref === null) throw new Error(`${label} must be an entity ref { id, serial }`);
+  requireInteger(ref.id, 0, world.capacity - 1, `${label}.id`);
+  requireInteger(ref.serial, 1, UINT32_MAX, `${label}.serial`);
+}
+
+function requireInteger(value: unknown, min: number, max: number, label: string): void {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${label} must be an integer in [${min}, ${max}], got ${String(value)}`);
+  }
+}

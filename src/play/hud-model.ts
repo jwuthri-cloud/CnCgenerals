@@ -1,0 +1,251 @@
+// What the command bar and the top bar show, as pure functions of a snapshot (play-spec section 10).
+// The button checks repeat checks of the simulation for display only; the simulation decides.
+
+import { FP_ONE, QUEUE_LIMIT, TICKS_PER_SECOND, type BuildDef, type UnitTypeDef } from '../sim/index.ts';
+import type { EntityRef, Snapshot } from './protocol.ts';
+import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, QueueView, RingItem, SelectionSummary } from './types.ts';
+
+export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze({
+  headquarters: 'Headquarters',
+  barracks: 'Barracks',
+  factory: 'Factory',
+  harvester: 'Harvester',
+  infantry_rifle: 'Rifleman',
+  infantry_rocket: 'Rocket soldier',
+  vehicle_scout: 'Scout car',
+  vehicle_tank: 'Tank',
+});
+
+/** Hotkeys of the buttons by their position in a list. */
+const HOTKEYS = ['Z', 'X', 'C', 'V', 'B', 'N'] as const;
+/** Ring diameter as a multiple of the unit's body radius. */
+const RING_SCALE = 2.6;
+
+export function labelOf(unitType: UnitTypeDef): string {
+  const label = TYPE_LABELS[unitType.id];
+  if (label === undefined) throw new Error(`hud: no label for type id ${JSON.stringify(unitType.id)}`);
+  return label;
+}
+
+/** "Rifleman" -> "Riflemen", "Tank" -> "Tanks". */
+function pluralOf(label: string): string {
+  return label.endsWith('man') ? `${label.slice(0, -3)}men` : `${label}s`;
+}
+
+function typeAt(unitTypes: readonly UnitTypeDef[], typeIndex: number): UnitTypeDef {
+  const unitType = unitTypes[typeIndex];
+  if (unitType === undefined) throw new Error(`hud: unknown type index ${typeIndex}`);
+  return unitType;
+}
+
+function buildOf(unitTypes: readonly UnitTypeDef[], typeIndex: number): BuildDef {
+  const build = typeAt(unitTypes, typeIndex).build;
+  if (build === undefined) throw new Error(`hud: type ${unitTypes[typeIndex].id} has no build block`);
+  return build;
+}
+
+function checkPlayer(snapshot: Snapshot, player: number): void {
+  if (!Number.isInteger(player) || player < 0 || player >= snapshot.credits.length) {
+    throw new Error(`hud: player ${player} is not a player of the snapshot`);
+  }
+}
+
+function checkRow(snapshot: Snapshot, row: number): void {
+  if (!Number.isInteger(row) || row < 0 || row >= snapshot.count) {
+    throw new Error(`hud: row ${row} is outside the snapshot (${snapshot.count} rows)`);
+  }
+}
+
+function isStructureRow(snapshot: Snapshot, row: number, unitTypes: readonly UnitTypeDef[]): boolean {
+  return typeAt(unitTypes, snapshot.typeIndex[row]).structure !== undefined;
+}
+
+/** Type indices of the complete structures the player owns. */
+function completeStructureTypes(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): Set<number> {
+  const owned = new Set<number>();
+  for (let row = 0; row < snapshot.count; row++) {
+    if (snapshot.owner[row] === player && snapshot.constructionLeft[row] === 0 && isStructureRow(snapshot, row, unitTypes)) {
+      owned.add(snapshot.typeIndex[row]);
+    }
+  }
+  return owned;
+}
+
+/** Live units that are not structures plus every queue entry of the player: what the unit cap counts. */
+export function unitsTowardCap(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): number {
+  let total = 0;
+  for (let row = 0; row < snapshot.count; row++) {
+    if (snapshot.owner[row] !== player) continue;
+    total += isStructureRow(snapshot, row, unitTypes) ? snapshot.queueLength[row] : 1;
+  }
+  return total;
+}
+
+function hotkeyAt(position: number): string {
+  const hotkey = HOTKEYS[position];
+  if (hotkey === undefined) throw new Error(`hud: no hotkey for button ${position + 1}; at most ${HOTKEYS.length} buttons fit`);
+  return hotkey;
+}
+
+function button(unitTypes: readonly UnitTypeDef[], typeIndex: number, position: number, reason: ButtonReason | null, missing: string[]): ButtonState {
+  const unitType = typeAt(unitTypes, typeIndex);
+  const build = buildOf(unitTypes, typeIndex);
+  return {
+    typeIndex,
+    id: unitType.id,
+    label: labelOf(unitType),
+    cost: build.cost,
+    seconds: Math.ceil(build.ticks / TICKS_PER_SECOND),
+    hotkey: hotkeyAt(position),
+    enabled: reason === null,
+    reason,
+    missing,
+  };
+}
+
+function missingLabels(build: BuildDef, owned: ReadonlySet<number>, unitTypes: readonly UnitTypeDef[]): string[] {
+  return build.requires.filter((required) => !owned.has(required)).map((required) => labelOf(typeAt(unitTypes, required)));
+}
+
+/** Checks 3 and 4 of match-spec 4.4, in that order. */
+export function buildButtons(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): ButtonState[] {
+  checkPlayer(snapshot, player);
+  const owned = completeStructureTypes(snapshot, player, unitTypes);
+  const credits = snapshot.credits[player];
+  const buttons: ButtonState[] = [];
+  unitTypes.forEach((unitType, typeIndex) => {
+    if (unitType.structure === undefined || unitType.build === undefined) return;
+    const missing = missingLabels(unitType.build, owned, unitTypes);
+    const reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < unitType.build.cost ? 'credits' : null;
+    buttons.push(button(unitTypes, typeIndex, buttons.length, reason, missing));
+  });
+  return buttons;
+}
+
+/** Checks 4 to 7 of match-spec 4.5, in that order. Empty for a row that is not a complete structure of the player. */
+export function trainButtons(
+  snapshot: Snapshot,
+  player: number,
+  unitTypes: readonly UnitTypeDef[],
+  maxUnitsPerPlayer: number,
+  structureRow: number,
+): ButtonState[] {
+  checkPlayer(snapshot, player);
+  checkRow(snapshot, structureRow);
+  const structure = typeAt(unitTypes, snapshot.typeIndex[structureRow]).structure;
+  if (structure === undefined || snapshot.owner[structureRow] !== player || snapshot.constructionLeft[structureRow] !== 0) return [];
+  const owned = completeStructureTypes(snapshot, player, unitTypes);
+  const credits = snapshot.credits[player];
+  const queueFull = snapshot.queueLength[structureRow] >= QUEUE_LIMIT;
+  const atCap = unitsTowardCap(snapshot, player, unitTypes) >= maxUnitsPerPlayer;
+  return structure.produces.map((typeIndex, position) => {
+    const build = buildOf(unitTypes, typeIndex);
+    const missing = missingLabels(build, owned, unitTypes);
+    let reason: ButtonReason | null = null;
+    if (missing.length > 0) reason = 'requires';
+    else if (credits < build.cost) reason = 'credits';
+    else if (queueFull) reason = 'queue-full';
+    else if (atCap) reason = 'unit-cap';
+    return button(unitTypes, typeIndex, position, reason, missing);
+  });
+}
+
+export function queueOf(snapshot: Snapshot, structureRow: number, unitTypes: readonly UnitTypeDef[]): QueueView {
+  checkRow(snapshot, structureRow);
+  const length = snapshot.queueLength[structureRow];
+  const entries: QueueView['entries'] = [];
+  for (let slot = 0; slot < length; slot++) {
+    const typeIndex = snapshot.queueTypes[structureRow * QUEUE_LIMIT + slot];
+    entries.push({ typeIndex, label: labelOf(typeAt(unitTypes, typeIndex)) });
+  }
+  if (entries.length === 0) return { entries, progress: 0, waiting: false };
+  const ticksLeft = snapshot.queueTicksLeft[structureRow];
+  return {
+    entries,
+    progress: 1 - ticksLeft / buildOf(unitTypes, entries[0].typeIndex).ticks,
+    waiting: ticksLeft === 0,
+  };
+}
+
+function summaryTitle(groups: SelectionSummary['groups']): string {
+  if (groups.length === 0) return '';
+  if (groups.length > 1) return `${groups.reduce((sum, group) => sum + group.count, 0)} units`;
+  const [group] = groups;
+  return group.count === 1 ? group.label : `${group.count} ${pluralOf(group.label)}`;
+}
+
+function singleDetails(snapshot: Snapshot, row: number, unitTypes: readonly UnitTypeDef[]): SelectionSummary['single'] {
+  const unitType = typeAt(unitTypes, snapshot.typeIndex[row]);
+  const constructionLeft = snapshot.constructionLeft[row];
+  return {
+    hp: snapshot.hp[row],
+    maxHp: unitType.maxHp,
+    cargo: unitType.harvester === undefined ? null : { carried: snapshot.cargo[row], capacity: unitType.harvester.capacity },
+    construction: constructionLeft > 0 ? 1 - constructionLeft / buildOf(unitTypes, snapshot.typeIndex[row]).ticks : null,
+  };
+}
+
+export function summarize(snapshot: Snapshot, rows: readonly number[], unitTypes: readonly UnitTypeDef[]): SelectionSummary {
+  const byType = new Map<number, SelectionSummary['groups'][number]>();
+  for (const row of rows) {
+    checkRow(snapshot, row);
+    const typeIndex = snapshot.typeIndex[row];
+    const unitType = typeAt(unitTypes, typeIndex);
+    let group = byType.get(typeIndex);
+    if (group === undefined) {
+      group = { typeIndex, label: labelOf(unitType), count: 0, hp: 0, maxHp: 0 };
+      byType.set(typeIndex, group);
+    }
+    group.count += 1;
+    group.hp += snapshot.hp[row];
+    group.maxHp += unitType.maxHp;
+  }
+  const groups = [...byType.values()].sort((a, b) => a.typeIndex - b.typeIndex);
+  return {
+    title: summaryTitle(groups),
+    groups,
+    single: rows.length === 1 ? singleDetails(snapshot, rows[0], unitTypes) : null,
+  };
+}
+
+/** `units` counts live units that are not structures; `unitCap` is the match's cap. */
+export function playerStats(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[], maxUnitsPerPlayer: number): PlayerStats {
+  checkPlayer(snapshot, player);
+  let units = 0;
+  let structures = 0;
+  for (let row = 0; row < snapshot.count; row++) {
+    if (snapshot.owner[row] !== player) continue;
+    if (isStructureRow(snapshot, row, unitTypes)) structures++;
+    else units++;
+  }
+  return { credits: snapshot.credits[player], units, unitCap: maxUnitsPerPlayer, structures, defeated: snapshot.defeated[player] === 1 };
+}
+
+/** Game time as "m:ss". */
+export function formatClock(tick: number): string {
+  if (!Number.isInteger(tick) || tick < 0) throw new Error(`hud: tick must be a non-negative integer, got ${tick}`);
+  const seconds = Math.floor(tick / TICKS_PER_SECOND);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+const ringPosition: GroundPoint = { x: 0, z: 0 };
+
+/** A ring per selected unit at its interpolated position; a square per selected structure. Gone entities are skipped. */
+export function selectionRings(view: MatchView, selection: readonly EntityRef[], unitTypes: readonly UnitTypeDef[], alpha: number): RingItem[] {
+  const snapshot = view.latest;
+  if (snapshot === null) return [];
+  const rings: RingItem[] = [];
+  for (const ref of selection) {
+    const row = view.rowOf(ref);
+    if (row < 0) continue;
+    const unitType = typeAt(unitTypes, snapshot.typeIndex[row]);
+    view.positionOf(row, alpha, ringPosition);
+    const footprint = unitType.structure?.footprint;
+    rings.push(
+      footprint === undefined
+        ? { x: ringPosition.x, z: ringPosition.z, size: (RING_SCALE * unitType.radius) / FP_ONE, square: false }
+        : { x: ringPosition.x, z: ringPosition.z, size: footprint, square: true },
+    );
+  }
+  return rings;
+}

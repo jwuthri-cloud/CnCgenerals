@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/sim",
+    "src/data",
+    "src/scenario",
+    "src/match",
+    "src/ai",
+    "src/play",
+    "src/web",
+    "test",
+    "bench"
+  ],
+  "exclude": [
+    "src/web/render-page.ts",
+    "src/web/play-page.ts"
+  ]
+}

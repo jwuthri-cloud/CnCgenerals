@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/render",
+    "src/web/render-page.ts",
+    "src/web/play-page.ts"
+  ]
+}

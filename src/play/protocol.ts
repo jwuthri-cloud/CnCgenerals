@@ -1,0 +1,115 @@
+// Messages between the match page and its worker, the snapshot the worker sends after a tick,
+// and the replay file (contract: docs/spike/play-spec.md, sections 6 and 7).
+// Types and constants only: this file runs nothing.
+
+import type { AnyCommand, BuildRefusal } from '../sim/index.ts';
+import type { MatchResult } from '../match/match.ts';
+
+/** The replay stores a world hash after every HASH_INTERVAL_TICKS ticks. */
+export const HASH_INTERVAL_TICKS = 300;
+/** Tick limit of a match on the page: 2 hours of game time. */
+export const PLAY_MAX_TICKS = 216_000;
+export const REPLAY_FORMAT = 1;
+
+/** Game speed as a multiple of 30 ticks per second; 'max' runs as fast as the worker can. */
+export type Speed = 1 | 2 | 4 | 8 | 'max';
+export const SPEEDS: readonly Speed[] = [1, 2, 4, 8, 'max'];
+
+/**
+ * An entity across slot reuse. `id` is the entity index of the simulation; `serial` counts the
+ * entities that have used that index (the first one has serial 1).
+ */
+export type EntityRef = { id: number; serial: number };
+
+/** What the human player asks for. The session turns it into a command of the simulation. */
+export type PlayerIntent =
+  | { type: 'move' | 'attackMove'; units: readonly EntityRef[]; x: number; y: number } // x, y: fixed point
+  | { type: 'stop'; units: readonly EntityRef[] }
+  | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
+  | { type: 'train'; structure: EntityRef; typeIndex: number };
+
+/**
+ * The world after a tick, for the page. Row r of every per-entity array describes one live
+ * entity; rows are in ascending entity index. Positions are fixed point (1 tile = 1024).
+ */
+export type Snapshot = {
+  /** world.tick: the number of ticks done. */
+  tick: number;
+  /** The match is over; no later snapshot follows. */
+  over: boolean;
+  /** Live entities = length of every per-entity array. */
+  count: number;
+  id: Uint16Array;
+  serial: Uint32Array;
+  typeIndex: Uint8Array;
+  owner: Uint8Array;
+  /** STATE_IDLE, STATE_MOVING or STATE_ATTACKING of the simulation. */
+  state: Uint8Array;
+  x: Int32Array;
+  y: Int32Array;
+  /** 0..1023; 0 points to +x, 256 to +y. */
+  facing: Uint16Array;
+  hp: Int32Array;
+  /** Row of the entity's target in this snapshot, or -1. */
+  targetRow: Int32Array;
+  /** Ticks until a structure is complete; 0 = complete or not a structure. */
+  constructionLeft: Int32Array;
+  /** Credits a harvester carries. */
+  cargo: Int32Array;
+  /** Entries in the production queue of a structure. */
+  queueLength: Uint8Array;
+  /** QUEUE_LIMIT type indices per row (QUEUE_LIMIT of src/sim/index.ts), first entry first; entries past queueLength are 0. */
+  queueTypes: Uint8Array;
+  /** Ticks left of the first queue entry; 0 with a non-empty queue: it waits for a free exit tile. */
+  queueTicksLeft: Int32Array;
+  /** Per player. */
+  credits: Int32Array;
+  rejected: Int32Array;
+  defeated: Uint8Array;
+  /** Credits left per resource node, in the order of the map file. */
+  resourceAmount: Int32Array;
+};
+
+/** Page to worker. */
+export type PlayRequest =
+  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed }
+  | { kind: 'intent'; intent: PlayerIntent }
+  | { kind: 'speed'; speed: Speed }
+  | { kind: 'pause'; paused: boolean }
+  /** Would a build of this type at this tile pass its checks now? Answered by a 'probe' event with the same request number. */
+  | { kind: 'probe'; request: number; typeIndex: number; tileX: number; tileY: number }
+  /** Asks for the replay up to now. Answered by a 'replay' event. */
+  | { kind: 'saveReplay' };
+
+/** Worker to page. */
+export type PlayEvent =
+  | { kind: 'snapshot'; snapshot: Snapshot }
+  | { kind: 'probe'; request: number; refusal: BuildRefusal | null }
+  | { kind: 'replay'; replay: ReplayFile }
+  /** Sent once, after the last snapshot and before the final 'replay' event. */
+  | { kind: 'ended'; result: MatchResult }
+  /** The worker stopped. */
+  | { kind: 'error'; message: string };
+
+/**
+ * Everything needed to run a match again: the seed, the map's identity and the human player's
+ * commands. The hashes let a second run prove that it is the same match.
+ */
+export type ReplayFile = {
+  format: typeof REPLAY_FORMAT;
+  seed: number;
+  mapName: string;
+  /** SHA-256 of the map's source files, copied from map.json: the replay runs only on that map. */
+  mapSources: Record<string, string>;
+  humanPlayer: number | null;
+  /** The human player's commands as scheduled, in the order they were submitted; seq = position in this list. */
+  commands: AnyCommand[];
+  /** world.tick when the replay was taken. */
+  endTick: number;
+  /** hashWorld at ticks 300, 600, ... up to endTick. */
+  hashes: number[];
+  /** hashWorld at endTick. */
+  finalHash: number;
+  /** The result when the match was over at endTick, else null. */
+  result: MatchResult | null;
+};

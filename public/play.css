@@ -1,0 +1,156 @@
+/* Match page (docs/spike/play-spec.md, section 12). The dark panels follow the benchmark HUD (src/render/hud.ts). */
+
+/* Bottom edge of the top bar in CSS pixels; the HUD keeps it up to date while the top bar wraps. */
+:root { --play-top-bar-bottom: 46px; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b222c; }
+#play-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+/* Takes the pointer for the game; the HUD panels inside it take their own clicks. */
+#overlay { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+#status {
+  position: fixed; top: calc(var(--play-top-bar-bottom) + 8px); left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: none;
+  padding: 2px 10px; border-radius: 4px; background: rgba(15, 19, 26, 0.75); color: #d5dce6;
+  font: 600 11px/1.6 ui-monospace, monospace; max-width: 90vw; overflow-wrap: anywhere;
+}
+
+.play-hud {
+  position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  font: 500 12px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: #d5dce6;
+  font-variant-numeric: tabular-nums;
+  --play-bg: rgba(15, 19, 26, 0.88); --play-line: rgba(255, 255, 255, 0.09); --play-dim: #8793a3;
+  --play-blue: #2f6fe4; --play-red: #d8433a; --play-gold: #f2c14e; --play-green: #5fc46d;
+  /* Command bar around the button grid alone: three 92 px columns, two 5 px gaps, padding and border. */
+  --play-command-width: 304px;
+  /*
+   * Minimap canvas: 200 px, smaller on narrow or short windows so that the game keeps most of the
+   * window; never below 120 px. 46 px = what the command bar keeps free next to the minimap canvas,
+   * so that the two panels fit side by side.
+   */
+  --play-minimap-size: clamp(120px, min(100vw - var(--play-command-width) - 46px, 28vh), 200px);
+}
+/* Classes below set display; the hidden attribute must still hide. */
+.play-hud [hidden] { display: none !important; }
+.play-panel {
+  position: absolute; pointer-events: auto; background: var(--play-bg);
+  border: 1px solid var(--play-line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Top bar */
+.play-top {
+  top: 8px; left: 8px; right: 8px; min-height: 38px; padding: 4px 12px; box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px;
+}
+/* Groups wrap on a narrow window, so that no stat runs past the screen edge (watch mode shows both players). */
+.play-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.play-player { gap: 12px; }
+.play-player-name { font-weight: 700; letter-spacing: 0.04em; }
+.play-stat { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.play-label { color: var(--play-dim); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+.play-value { font-size: 14px; font-weight: 600; color: #f1f4f8; }
+.play-credits { color: var(--play-gold); }
+.play-speeds { gap: 4px; }
+
+/* Buttons */
+.play-button {
+  padding: 3px 9px; border: 1px solid var(--play-line); border-radius: 5px; cursor: pointer;
+  background: linear-gradient(#232b37, #1a212b); color: #d5dce6; font: inherit; font-size: 11px;
+}
+.play-button:hover { border-color: rgba(255, 255, 255, 0.28); background: linear-gradient(#2b3442, #1f2732); }
+.play-button[aria-pressed="true"] { border-color: var(--play-blue); box-shadow: inset 0 0 0 1px var(--play-blue); color: #fff; }
+
+/* Minimap */
+.play-minimap { left: 8px; bottom: 8px; padding: 6px; }
+#minimap { display: block; width: var(--play-minimap-size); height: var(--play-minimap-size); border-radius: 4px; cursor: crosshair; touch-action: none; }
+
+/* Command bar */
+.play-command {
+  right: 8px; bottom: 8px; padding: 8px; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 8px;
+  /* Never over the minimap panel on the left (canvas + padding + margins). */
+  max-width: calc(100vw - var(--play-minimap-size) - 46px); box-sizing: border-box;
+}
+.play-selection {
+  width: 176px; min-height: 120px; box-sizing: border-box; padding: 7px 8px; display: flex; flex-direction: column; gap: 5px;
+  border: 1px solid var(--play-line); border-radius: 6px; background: rgba(255, 255, 255, 0.03);
+}
+.play-selection-title { flex-shrink: 0; font-size: 13px; font-weight: 600; color: #f1f4f8; }
+/* When the panel has a height limit (narrow or short windows), the lines scroll and the title and hint stay. */
+.play-selection-lines { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; }
+.play-line { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; row-gap: 2px; }
+.play-line-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.play-line-value { color: var(--play-dim); }
+.play-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.play-bar-fill { height: 100%; width: 0; background: var(--play-green); }
+.play-bar[data-kind="progress"] .play-bar-fill { background: var(--play-gold); }
+.play-hint { flex-shrink: 0; margin-top: auto; color: var(--play-dim); font-size: 11px; }
+.play-hint:empty { display: none; }
+
+.play-grid { display: grid; grid-template-columns: repeat(3, 92px); grid-auto-rows: 60px; gap: 5px; align-content: start; }
+.play-command-button {
+  position: relative; padding: 5px 6px; text-align: left; display: flex; flex-direction: column; gap: 1px;
+  border: 1px solid var(--play-line); border-radius: 6px; cursor: pointer;
+  background: linear-gradient(#232b37, #1a212b); color: #d5dce6; font: inherit; font-size: 11px;
+}
+.play-command-button:hover:enabled { border-color: rgba(255, 255, 255, 0.28); background: linear-gradient(#2b3442, #1f2732); }
+.play-command-button:disabled { cursor: not-allowed; opacity: 0.55; }
+.play-command-button.play-active { border-color: var(--play-blue); box-shadow: inset 0 0 0 1px var(--play-blue); color: #fff; opacity: 1; }
+/* Labels break between words only; the longest one ("Headquarters") fits a cell at 10px. */
+.play-command-label { font-weight: 600; color: #f1f4f8; padding-right: 14px; font-size: 10px; overflow-wrap: normal; }
+.play-command-detail { color: var(--play-gold); font-size: 10px; }
+.play-command-reason { color: #e08a7e; font-size: 9px; line-height: 1.15; }
+.play-command-hotkey { position: absolute; top: 4px; right: 6px; font-size: 9px; color: var(--play-dim); }
+
+/*
+ * Narrow windows: the command bar is as wide as the button grid, and the selection panel spans it
+ * above the buttons (order 1 puts it on the upper line of the wrap-reverse flex box), so that the
+ * buttons keep their place while the panel grows.
+ */
+@media (max-width: 735px) {
+  .play-command { width: var(--play-command-width); }
+  .play-selection { flex: 1 1 100%; order: 1; width: auto; min-height: 64px; max-height: clamp(64px, 18vh, 160px); }
+}
+/*
+ * Short windows: the selection panel has no minimum height. Next to the buttons it gets at most
+ * 160 px, so that a selection of many types with the place hint leaves the game most of the window.
+ */
+@media (max-height: 600px) {
+  .play-selection { min-height: 0; }
+}
+@media (max-height: 600px) and (min-width: 736px) {
+  .play-selection { max-height: 160px; }
+}
+/* Very narrow windows (the minimap is at its 120 px floor): the command bar sits above the minimap. */
+@media (max-width: 469px) {
+  .play-command { max-width: calc(100vw - 16px); bottom: calc(var(--play-minimap-size) + 30px); }
+}
+
+/* Messages */
+.play-messages {
+  position: absolute; top: calc(var(--play-top-bar-bottom) + 38px); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.play-message {
+  padding: 4px 14px; border-radius: 5px; background: rgba(15, 19, 26, 0.88); border: 1px solid rgba(216, 67, 58, 0.6);
+  color: #f1f4f8; font-weight: 600;
+}
+
+/* End screen */
+.play-end {
+  position: absolute; inset: 0; pointer-events: auto; z-index: 5;
+  display: flex; align-items: center; justify-content: center; background: rgba(8, 10, 14, 0.55);
+}
+.play-end-card { position: static; padding: 22px 30px; min-width: 300px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.play-end-title { margin: 0; font-size: 28px; color: #f1f4f8; }
+.play-end[data-result="victory"] .play-end-title { color: var(--play-gold); }
+.play-end[data-result="defeat"] .play-end-title { color: var(--play-red); }
+.play-end-time { margin: 0; color: var(--play-dim); }
+.play-end-table { border-collapse: collapse; }
+.play-end-table th { color: var(--play-dim); font-size: 10px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 10px; }
+.play-end-table td { padding: 4px 10px; text-align: center; }
+.play-end-player { font-weight: 700; text-align: left; }
+.play-again { margin-top: 6px; padding: 6px 18px; font-size: 13px; }
+
+/* Selection box of a drag on the overlay */
+.play-drag-box {
+  position: fixed; z-index: 15; pointer-events: none; box-sizing: border-box;
+  border: 1px solid rgba(110, 255, 140, 0.9); background: rgba(110, 255, 140, 0.12); box-shadow: 0 0 6px rgba(110, 255, 140, 0.5);
+}
+.play-drag-box[hidden] { display: none; }

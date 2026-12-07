@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Worker tick timing test</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/web/worker-page.js"
+    onerror="document.getElementById('status').textContent = 'ERROR: could not load src/web/worker-page.js'"></script>
+</head>
+<body>
+  <h1>Worker tick timing test</h1>
+  <p>Runs the two-army scenario in a module Web Worker as fast as it can and times each step with <code>performance.now()</code>. Percentiles include every tick, the first one too.</p>
+  <dl>
+    <dt>Status</dt><dd id="status">LOADING</dd>
+    <dt>User agent</dt><dd id="user-agent"></dd>
+    <dt>Cross-origin isolated</dt><dd id="isolated"></dd>
+    <dt>Options</dt><dd id="options"></dd>
+    <dt>Ticks</dt><dd id="ticks"></dd>
+    <dt>First tick</dt><dd id="first-tick"></dd>
+    <dt>p50</dt><dd id="p50"></dd>
+    <dt>p95</dt><dd id="p95"></dd>
+    <dt>p99</dt><dd id="p99"></dd>
+    <dt>Max</dt><dd id="max"></dd>
+    <dt>Mean</dt><dd id="mean"></dd>
+    <dt>Final hash</dt><dd id="final-hash"></dd>
+    <dt>Report file</dt><dd id="report-file"></dd>
+  </dl>
+  <p><a href="./index.html">All test pages</a></p>
+</body>
+</html>

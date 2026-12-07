@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gate run</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/web/gate-page.js"
+    onerror="document.getElementById('status').textContent = 'ERROR: could not load src/web/gate-page.js'"></script>
+</head>
+<body>
+  <h1>Gate run</h1>
+  <p>Runs every browser check of the spike, about 3 minutes. <strong>Keep this window on screen and as large as you play</strong>: a hidden or covered window gives no valid frame times. The render runs open by themselves; the page comes back here and shows DONE.</p>
+  <dl>
+    <dt>Status</dt><dd id="status">LOADING</dd>
+    <dt>User agent</dt><dd id="user-agent"></dd>
+    <dt>Determinism</dt><dd id="determinism"></dd>
+    <dt>Tick timing</dt><dd id="timing"></dd>
+    <dt>Render runs</dt><dd id="render"></dd>
+  </dl>
+  <p>Results are saved in the <code>results/</code> folder. Check them with <code>node bench/gate-report.ts</code>.</p>
+  <p><a href="./index.html">All test pages</a></p>
+</body>
+</html>

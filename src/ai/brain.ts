@@ -1,0 +1,551 @@
+// The scripted computer player (match contract, section 7). It reads the whole world and
+// acts only through the command sink it is given. All state is integers and arrays indexed
+// by entity or type, so two brains with the same seed and the same world history issue the
+// same commands.
+import { FP_ONE } from '../sim/index.ts';
+import type { AnyCommand, World } from '../sim/index.ts';
+import { NO_SITE, findSite } from './placement.ts';
+import { createAiRandom, randomBelow } from './random.ts';
+import type { AiRandom } from './random.ts';
+import { findRoles } from './roles.ts';
+import type { Roles } from './roles.ts';
+import { createScan, scanWorld } from './scan.ts';
+import type { WorldScan } from './scan.ts';
+
+export const THINK_INTERVAL = 15;
+
+const HARVESTER_BASE_TARGET = 4;
+const HARVESTER_EXTRA_CHOICES = 3; // seeded 0 to 2 more
+// Harvesters are trained only while the map holds this many times their cost in credits.
+const HARVESTER_PAYBACK_FACTOR = 2;
+// Section 4.5 queue limit; the economy may fill a queue, the army keeps it short.
+const HARVESTER_QUEUE_LIMIT = 5;
+const ARMY_QUEUE_TARGET = 2;
+
+const FIRST_ATTACK_MIN = 8;
+const FIRST_ATTACK_CHOICES = 7; // seeded 8 to 14
+const ATTACK_SIZE_STEP = 4;
+const ATTACK_SIZE_LIMIT = 40;
+// An attack ends when the army is below 1/ATTACK_RETREAT_DIVISOR of its size at launch.
+const ATTACK_RETREAT_DIVISOR = 3;
+
+const DEFENCE_RADIUS = 12 * FP_ONE;
+// Staging point: this percentage of the way from the base to the centre of the map.
+const STAGING_PERCENT = 30;
+// Idle combat units farther than this from the staging point are sent back to it.
+const STAGING_RADIUS = 6 * FP_ONE;
+
+// An army at least SUPERIORITY_FACTOR times the enemy's combat units, and at least
+// SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+// beaten enemy time to rebuild.
+const SUPERIORITY_FACTOR = 3;
+const SUPERIORITY_MIN_ARMY = 4;
+// Without army growth for this long, the player attacks with what it has: it is broke,
+// capped or has lost its production, and waiting would never end the match.
+const ARMY_STALL_TICKS = 1800;
+// An attack that has not damaged an enemy structure for this long switches to the next
+// nearest one: its target may be out of reach, or the army may idle outside the base.
+const ATTACK_STALL_TICKS = 1800;
+
+const NONE = -1;
+
+// A stuck harvester steps this far to its side (a quarter turn from its facing); when that
+// move ends, the simulation sends it back to work by itself (section 4.7).
+const SIDESTEP = 2 * FP_ONE;
+// Unit steps of the 8 directions of an angle (0 = +x, 256 = +y, 1024 a full turn).
+const DIRECTION_DX = [1, 1, 0, -1, -1, -1, 0, 1];
+const DIRECTION_DY = [0, 1, 1, 1, 0, -1, -1, -1];
+const ANGLE_PER_DIRECTION_SHIFT = 7;
+const QUARTER_TURN_DIRECTIONS = 2;
+
+/** Which production structures the army favours: the first of the build order, the last, or all alike. */
+export type Doctrine = 'infantry' | 'vehicles' | 'mixed';
+const DOCTRINES: readonly Doctrine[] = ['infantry', 'vehicles', 'mixed'];
+const FAVOURED_WEIGHT = 3;
+const PLAIN_WEIGHT = 1;
+const MIXED_WEIGHT = 2;
+
+export type AiProfile = {
+  readonly doctrine: Doctrine;
+  readonly harvesterTarget: number;
+  readonly firstAttackSize: number;
+};
+
+export type IssueCommand = (world: World, command: AnyCommand) => void;
+
+export type AiBrain = {
+  readonly player: number;
+  readonly profile: AiProfile;
+  /** Thinks when world.tick is player + k * THINK_INTERVAL; passes every command to `issue`. */
+  think(world: World, issue: IssueCommand): void;
+};
+
+/** Everything the brain keeps from one think to the next. */
+type BrainState = {
+  readonly player: number;
+  readonly profile: AiProfile;
+  readonly random: AiRandom;
+  seq: number;
+  lastThinkTick: number;
+  bound: BoundWorld | null;
+  attackSize: number;
+  attacking: boolean;
+  launchSize: number;
+  targetSkip: number;
+  lastProgressTick: number;
+  lastEnemyStructureHp: number;
+  defending: boolean;
+  lastArmyCount: number;
+  lastGrowthTick: number;
+  pendingPick: number;
+};
+
+/** The world the brain plays in, with the buffers sized for it. */
+type BoundWorld = {
+  readonly world: World;
+  readonly roles: Roles;
+  readonly typeWeight: Int32Array;
+  readonly scan: WorldScan;
+  readonly blocked: Uint8Array;
+  readonly stagingX: number;
+  readonly stagingY: number;
+};
+
+/** Per-think working values. */
+type Turn = {
+  readonly world: World;
+  readonly bound: BoundWorld;
+  readonly issue: IssueCommand;
+  budget: number;
+  units: number; // own units plus queued entries, for the unit cap
+};
+
+export function createAiBrain(options: { player: number; seed: number }): AiBrain {
+  const { player, seed } = options;
+  if (!Number.isInteger(player) || player < 0) {
+    throw new Error(`computer player: player must be a non-negative integer, got ${String(player)}`);
+  }
+  const random = createAiRandom(seed);
+  const profile: AiProfile = {
+    doctrine: DOCTRINES[randomBelow(random, DOCTRINES.length)],
+    harvesterTarget: HARVESTER_BASE_TARGET + randomBelow(random, HARVESTER_EXTRA_CHOICES),
+    firstAttackSize: FIRST_ATTACK_MIN + randomBelow(random, FIRST_ATTACK_CHOICES),
+  };
+  const state: BrainState = {
+    player,
+    profile,
+    random,
+    seq: 0,
+    lastThinkTick: NONE,
+    bound: null,
+    attackSize: profile.firstAttackSize,
+    attacking: false,
+    launchSize: 0,
+    targetSkip: 0,
+    lastProgressTick: 0,
+    lastEnemyStructureHp: 0,
+    defending: false,
+    lastArmyCount: 0,
+    lastGrowthTick: 0,
+    pendingPick: NONE,
+  };
+  return { player, profile, think: (world, issue) => think(state, world, issue) };
+}
+
+function think(state: BrainState, world: World, issue: IssueCommand): void {
+  const bound = bindWorld(state, world);
+  const tick = world.tick;
+  if (tick < state.player || (tick - state.player) % THINK_INTERVAL !== 0) return;
+  if (tick === state.lastThinkTick) throw new Error(`computer player ${state.player}: think called twice at tick ${tick}`);
+  state.lastThinkTick = tick;
+  if (world.defeated[state.player] === 1) return;
+
+  const scan = bound.scan;
+  scanWorld(world, state.player, bound.roles, scan);
+  const turn: Turn = { world, bound, issue, budget: world.credits[state.player], units: scan.units + scan.queued };
+  buildStructures(state, turn);
+  trainHarvesters(state, turn);
+  trainArmy(state, turn);
+  commandArmy(state, turn);
+  freeStuckHarvesters(state, turn);
+}
+
+/** The first think binds the brain to its world; a later think with another world is an error. */
+function bindWorld(state: BrainState, world: World): BoundWorld {
+  if (state.bound !== null) {
+    if (state.bound.world !== world) throw new Error(`computer player ${state.player}: think called with a different world`);
+    return state.bound;
+  }
+  const { config } = world;
+  if (state.player >= config.playerTeams.length) {
+    throw new Error(`computer player: player ${state.player} is not in a world of ${config.playerTeams.length} players`);
+  }
+  const roles = findRoles(config.unitTypes);
+  const { width, height } = config.map;
+  const home = homeTile(world, state.player, roles);
+  const centreX = (width * FP_ONE) >> 1;
+  const centreY = (height * FP_ONE) >> 1;
+  state.bound = {
+    world,
+    roles,
+    typeWeight: doctrineWeights(state.profile.doctrine, roles),
+    scan: createScan(world.capacity, roles.typeCount),
+    blocked: new Uint8Array(width * height),
+    stagingX: home.x + Math.trunc(((centreX - home.x) * STAGING_PERCENT) / 100),
+    stagingY: home.y + Math.trunc(((centreY - home.y) * STAGING_PERCENT) / 100),
+  };
+  return state.bound;
+}
+
+/** Centre of the player's first structure at the time of binding: its home for staging. */
+function homeTile(world: World, player: number, roles: Roles): { x: number; y: number } {
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] === 1 && world.owner[i] === player && roles.isStructure[world.typeIndex[i]] === 1) {
+      return { x: world.x[i], y: world.y[i] };
+    }
+  }
+  throw new Error(`computer player ${player}: owns no structure when it first thinks`);
+}
+
+function doctrineWeights(doctrine: Doctrine, roles: Roles): Int32Array {
+  const weights = new Int32Array(roles.typeCount);
+  const last = roles.buildOrder.length - 1;
+  for (let t = 0; t < roles.typeCount; t++) {
+    const category = roles.category[t];
+    if (category === NONE) continue;
+    if (doctrine === 'mixed') weights[t] = MIXED_WEIGHT;
+    else if (doctrine === 'infantry') weights[t] = category === 0 ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+    else weights[t] = category === last ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+  }
+  return weights;
+}
+
+function send(state: BrainState, turn: Turn, command: AnyCommand): void {
+  turn.issue(turn.world, command);
+  state.seq += 1;
+}
+
+function attackMove(state: BrainState, turn: Turn, units: Int32Array, count: number, x: number, y: number): void {
+  if (count === 0) return;
+  const list: number[] = [];
+  for (let k = 0; k < count; k++) list.push(units[k]);
+  send(state, turn, { tick: turn.world.tick, player: state.player, seq: state.seq, type: 'attackMove', units: list, x, y });
+}
+
+/** Squared distance from entity i to the fixed-point point (x, y); below 2^53 on any valid map. */
+function distSq(world: World, i: number, x: number, y: number): number {
+  const dx = world.x[i] - x;
+  const dy = world.y[i] - y;
+  return dx * dx + dy * dy;
+}
+
+function requirementsMet(roles: Roles, scan: WorldScan, typeIndex: number): boolean {
+  for (const r of roles.requires[typeIndex]) {
+    if (scan.completeOfType[r] === 0) return false;
+  }
+  return true;
+}
+
+function underUnitCap(turn: Turn): boolean {
+  const cap = turn.world.config.maxUnitsPerPlayer;
+  return cap === undefined || turn.units < cap;
+}
+
+// ---- Rule 2: build order ----
+
+/** The first structure of the build order that the player does not have; NONE when it has them all. */
+function nextInBuildOrder(roles: Roles, scan: WorldScan): number {
+  for (const t of roles.buildOrder) {
+    if (scan.liveOfType[t] === 0) return t;
+  }
+  return NONE;
+}
+
+/** At most one build per think: a lost headquarters first, then the next structure of the build order. */
+function buildStructures(state: BrainState, turn: Turn): void {
+  const { roles, scan } = turn.bound;
+  if (scan.anchor === NONE) return;
+  if (scan.liveOfType[roles.headquartersType] === 0 && tryBuild(state, turn, roles.headquartersType)) return;
+  const next = nextInBuildOrder(roles, scan);
+  if (next !== NONE) tryBuild(state, turn, next);
+}
+
+function tryBuild(state: BrainState, turn: Turn, typeIndex: number): boolean {
+  const { roles, scan, blocked } = turn.bound;
+  const cost = roles.cost[typeIndex];
+  if (turn.budget < cost || !requirementsMet(roles, scan, typeIndex)) return false;
+  const site = findSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
+  if (site === NO_SITE) return false;
+  const width = turn.world.config.map.width;
+  send(state, turn, {
+    tick: turn.world.tick,
+    player: state.player,
+    seq: state.seq,
+    type: 'build',
+    typeIndex,
+    tileX: site % width,
+    tileY: Math.floor(site / width),
+  });
+  turn.budget -= cost;
+  return true;
+}
+
+// ---- Rule 1: economy ----
+
+function trainHarvesters(state: BrainState, turn: Turn): void {
+  const { roles, scan } = turn.bound;
+  const type = roles.harvesterType;
+  const cost = roles.cost[type];
+  if (scan.resourcesLeft < cost * HARVESTER_PAYBACK_FACTOR) return;
+  let count = scan.harvesters + scan.queuedHarvesters;
+  while (count < state.profile.harvesterTarget && turn.budget >= cost && underUnitCap(turn)) {
+    const producer = shortestQueue(turn, (structureType) => roles.trainsHarvester[structureType] === 1, HARVESTER_QUEUE_LIMIT);
+    if (producer === NONE) return;
+    train(state, turn, producer, type);
+    count += 1;
+  }
+}
+
+/** The own complete structure accepted by `accepts` with the shortest queue below `limit`; ties to the lower index. */
+function shortestQueue(turn: Turn, accepts: (structureType: number) => boolean, limit: number): number {
+  const { world } = turn;
+  const { scan } = turn.bound;
+  let best = NONE;
+  for (let k = 0; k < scan.structureCount; k++) {
+    const s = scan.structures[k];
+    if (world.constructionLeft[s] !== 0 || !accepts(world.typeIndex[s]) || scan.queueLength[s] >= limit) continue;
+    if (best === NONE || scan.queueLength[s] < scan.queueLength[best]) best = s;
+  }
+  return best;
+}
+
+function train(state: BrainState, turn: Turn, structure: number, typeIndex: number): void {
+  send(state, turn, { tick: turn.world.tick, player: state.player, seq: state.seq, type: 'train', structure, typeIndex });
+  turn.budget -= turn.bound.roles.cost[typeIndex];
+  turn.units += 1;
+  turn.bound.scan.queueLength[structure] += 1;
+}
+
+// ---- Rule 3: army production ----
+
+/**
+ * While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
+ * unit picked by the doctrine weights, keeping back the cost of the next structure of the
+ * build order. A pick that cannot be paid yet is kept for the next think, so cheap units do
+ * not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
+ * player spends what it has left on what it can afford.
+ */
+function trainArmy(state: BrainState, turn: Turn): void {
+  const { roles, scan } = turn.bound;
+  const broke = scan.resourcesLeft === 0 && scan.cargo === 0;
+  const next = nextInBuildOrder(roles, scan);
+  const reserve = next === NONE || broke ? 0 : roles.cost[next];
+  const candidates: number[] = [];
+  while (underUnitCap(turn)) {
+    trainableCombatTypes(turn, candidates);
+    if (candidates.length === 0) return;
+    if (!candidates.includes(state.pendingPick)) state.pendingPick = weightedPick(state, turn, candidates);
+    let pick = state.pendingPick;
+    if (turn.budget - reserve < roles.cost[pick]) {
+      if (!broke) return;
+      const affordable = candidates.filter((t) => roles.cost[t] <= turn.budget);
+      if (affordable.length === 0) return;
+      pick = weightedPick(state, turn, affordable);
+    }
+    const producer = shortestQueue(turn, (structureType) => roles.trainsCombat[structureType].includes(pick), ARMY_QUEUE_TARGET);
+    train(state, turn, producer, pick);
+    state.pendingPick = NONE;
+  }
+}
+
+/** Combat types that a complete own structure with a short queue can train now, ascending. */
+function trainableCombatTypes(turn: Turn, out: number[]): void {
+  const { world } = turn;
+  const { roles, scan } = turn.bound;
+  out.length = 0;
+  for (let k = 0; k < scan.structureCount; k++) {
+    const s = scan.structures[k];
+    if (world.constructionLeft[s] !== 0 || scan.queueLength[s] >= ARMY_QUEUE_TARGET) continue;
+    for (const t of roles.trainsCombat[world.typeIndex[s]]) {
+      if (!out.includes(t) && requirementsMet(roles, scan, t)) out.push(t);
+    }
+  }
+  out.sort((a, b) => a - b);
+}
+
+function weightedPick(state: BrainState, turn: Turn, candidates: readonly number[]): number {
+  const weights = turn.bound.typeWeight;
+  let total = 0;
+  for (const t of candidates) total += weights[t];
+  let roll = randomBelow(state.random, total);
+  for (const t of candidates) {
+    roll -= weights[t];
+    if (roll < 0) return t;
+  }
+  throw new Error('weightedPick: the roll is outside the total weight');
+}
+
+// ---- Rules 4 to 6: staging, attack, defence ----
+
+function commandArmy(state: BrainState, turn: Turn): void {
+  const { scan } = turn.bound;
+  const tick = turn.world.tick;
+  if (scan.combatCount > state.lastArmyCount) state.lastGrowthTick = tick;
+  state.lastArmyCount = scan.combatCount;
+
+  if (state.attacking) {
+    if (scan.combatCount * ATTACK_RETREAT_DIVISOR < state.launchSize) endAttack(state, turn);
+    else continueAttack(state, turn);
+    return;
+  }
+  const threat = nearestThreat(turn);
+  if (threat !== NONE) {
+    defend(state, turn, threat);
+    return;
+  }
+  state.defending = false;
+  const army = scan.combatCount;
+  const stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
+  const superior = army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatCount;
+  if (scan.enemyStructureCount > 0 && (army >= state.attackSize || stalled || superior)) launchAttack(state, turn);
+  else sendIdleToStaging(state, turn);
+}
+
+function launchAttack(state: BrainState, turn: Turn): void {
+  const { scan } = turn.bound;
+  state.attacking = true;
+  state.defending = false;
+  state.launchSize = scan.combatCount;
+  state.targetSkip = 0;
+  state.lastProgressTick = turn.world.tick;
+  state.lastEnemyStructureHp = scan.enemyStructureHp;
+  sendToTarget(state, turn, scan.combat, scan.combatCount);
+}
+
+/**
+ * Every think of an attack sends the idle units to the target again, so the army hunts
+ * until no enemy structure is left. Without damage to any enemy structure for
+ * ATTACK_STALL_TICKS, the whole army moves on to the next nearest structure.
+ */
+function continueAttack(state: BrainState, turn: Turn): void {
+  const { scan } = turn.bound;
+  const tick = turn.world.tick;
+  if (scan.enemyStructureHp < state.lastEnemyStructureHp) state.lastProgressTick = tick;
+  state.lastEnemyStructureHp = scan.enemyStructureHp;
+  if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS) {
+    state.targetSkip += 1;
+    state.lastProgressTick = tick;
+    sendToTarget(state, turn, scan.combat, scan.combatCount);
+    return;
+  }
+  sendToTarget(state, turn, scan.idle, scan.idleCount);
+}
+
+function endAttack(state: BrainState, turn: Turn): void {
+  const { scan, stagingX, stagingY } = turn.bound;
+  state.attacking = false;
+  state.attackSize = Math.min(ATTACK_SIZE_LIMIT, state.attackSize + ATTACK_SIZE_STEP);
+  state.lastGrowthTick = turn.world.tick;
+  attackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
+}
+
+/**
+ * Attack-moves `units` to the enemy structure that is the (targetSkip mod n)-th nearest to
+ * the mean position of the whole army (rounded toward the map centre), by centre distance;
+ * ties go to the lower index.
+ */
+function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: number): void {
+  const { world } = turn;
+  const { scan } = turn.bound;
+  if (count === 0 || scan.combatCount === 0 || scan.enemyStructureCount === 0) return;
+  const { width, height } = world.config.map;
+  const meanX = symmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
+  const meanY = symmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
+  const rank = state.targetSkip % scan.enemyStructureCount;
+  const target = rankedNearest(world, scan.enemyStructures, scan.enemyStructureCount, meanX, meanY, rank);
+  attackMove(state, turn, units, count, world.x[target], world.y[target]);
+}
+
+/**
+ * The mean of `count` positions whose sum is `sum`, rounded toward the map centre `centre`, so
+ * the mean of half-turned positions is the half-turned mean (Math.floor rounds down on both
+ * halves of the map).
+ */
+function symmetricMean(sum: number, count: number, centre: number): number {
+  return centre + Math.trunc((sum - count * centre) / count);
+}
+
+/** The entity of `list` at position `rank` when ordered by squared distance to (x, y), then index. */
+function rankedNearest(world: World, list: Int32Array, count: number, x: number, y: number, rank: number): number {
+  const order = Array.from(list.subarray(0, count));
+  order.sort((a, b) => distSq(world, a, x, y) - distSq(world, b, x, y) || a - b);
+  return order[rank];
+}
+
+/**
+ * The enemy combat unit nearest to one of the player's structures, within DEFENCE_RADIUS of
+ * that structure's edge; ties go to the lower index. NONE when there is none.
+ */
+function nearestThreat(turn: Turn): number {
+  const { world } = turn;
+  const { roles, scan } = turn.bound;
+  let best = NONE;
+  let bestDistSq = 0;
+  for (let k = 0; k < scan.enemyCombatCount; k++) {
+    const e = scan.enemyCombat[k];
+    for (let m = 0; m < scan.structureCount; m++) {
+      const s = scan.structures[m];
+      const reach = DEFENCE_RADIUS + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1);
+      const d = distSq(world, e, world.x[s], world.y[s]);
+      if (d > reach * reach) continue;
+      if (best === NONE || d < bestDistSq) {
+        best = e;
+        bestDistSq = d;
+      }
+    }
+  }
+  return best;
+}
+
+/** The whole army answers a new threat; while it lasts, idle units join it. */
+function defend(state: BrainState, turn: Turn, threat: number): void {
+  const { scan } = turn.bound;
+  const { x, y } = turn.world;
+  if (state.defending) attackMove(state, turn, scan.idle, scan.idleCount, x[threat], y[threat]);
+  else attackMove(state, turn, scan.combat, scan.combatCount, x[threat], y[threat]);
+  state.defending = true;
+}
+
+/** New units, and units back from a fight, gather at the staging point. */
+function sendIdleToStaging(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { scan, stagingX, stagingY } = turn.bound;
+  const far: number[] = [];
+  for (let k = 0; k < scan.idleCount; k++) {
+    const i = scan.idle[k];
+    if (distSq(world, i, stagingX, stagingY) > STAGING_RADIUS * STAGING_RADIUS) far.push(i);
+  }
+  attackMove(state, turn, Int32Array.from(far), far.length, stagingX, stagingY);
+}
+
+// ---- Harvesters that block each other ----
+
+/**
+ * Two harvesters that meet exactly head-on stay stuck: each steps aside to its own right, so
+ * the two move apart.
+ */
+function freeStuckHarvesters(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { scan } = turn.bound;
+  // Clamped to [1, side - 1] on each axis: a range that a half turn maps onto itself.
+  const maxX = world.config.map.width * FP_ONE - 1;
+  const maxY = world.config.map.height * FP_ONE - 1;
+  for (let k = 0; k < scan.stuckCount; k++) {
+    const i = scan.stuck[k];
+    const facingDirection = ((world.facing[i] + (1 << (ANGLE_PER_DIRECTION_SHIFT - 1))) >> ANGLE_PER_DIRECTION_SHIFT) & 7;
+    const side = (facingDirection + QUARTER_TURN_DIRECTIONS) & 7;
+    const x = Math.min(maxX, Math.max(1, world.x[i] + DIRECTION_DX[side] * SIDESTEP));
+    const y = Math.min(maxY, Math.max(1, world.y[i] + DIRECTION_DY[side] * SIDESTEP));
+    send(state, turn, { tick: world.tick, player: state.player, seq: state.seq, type: 'move', units: [i], x, y });
+  }
+}

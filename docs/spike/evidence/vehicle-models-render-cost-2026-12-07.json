@@ -1,0 +1,46 @@
+{
+  "question": "What do real 3D vehicle models cost per frame against the built-in shapes?",
+  "date": "2026-12-07",
+  "machine": "the developer's laptop, Chromium 156 in the app's browser pane",
+  "caveat": "The app window was not on screen: requestAnimationFrame ran at about 15 frames per second, so no frame-time (requestAnimationFrame delta) number here is valid. The numbers below are per-frame costs that do not depend on the frame rate: the time of a forced frame (draw plus a one-pixel read that waits for the GPU), and the GPU timer-query time and CPU time per frame of the benchmark page. The benchmark page itself marked every run as invalid timing and did not upload it; the values were read from window.__benchResult. Canvas 984 x 1746 in every run.",
+  "control": "models=0: built-in shapes",
+  "intervention": "models=1: scout car = humvee-madtrollstudio (8,148 triangles), harvester = m939-truck-jtoastie (9,938 triangles)",
+  "match": {
+    "page": "/play.html?watch=1&seed=4&speed=8&models=<0|1>",
+    "sourceHash": "6b8c23b91c57",
+    "method": "paused at tick 5000; 30 warm-up frames, then 300 forced frames: window.__play.renderNow() followed by gl.readPixels of one pixel; milliseconds per frame",
+    "sceneAtTick5000": { "harvester": 4, "vehicle_scout": 1, "vehicle_tank": 9, "infantry_rocket": 24, "infantry_rifle": 16, "structures": 6, "trianglesOfModels": 47900 },
+    "runs": [
+      { "order": 1, "models": 1, "tick": 5000, "units": [28, 26], "p50": 3.36, "p95": 4.23, "mean": 3.421, "min": 2.215, "max": 7.455 },
+      { "order": 2, "models": 0, "tick": 5000, "units": [28, 26], "p50": 3.195, "p95": 3.735, "mean": 3.209, "min": 2.055, "max": 5.245 },
+      { "order": 3, "models": 1, "tick": 5000, "units": [28, 26], "p50": 3.17, "p95": 3.66, "mean": 3.106, "min": 1.79, "max": 5.87 },
+      { "order": 4, "models": 0, "tick": 5194, "units": [26, 22], "p50": 3.075, "p95": 3.5, "mean": 2.969, "min": 1.74, "max": 4.125, "excluded": "paused 194 ticks late: another scene (no harvesters left)" },
+      { "order": 5, "models": 0, "tick": 5238, "units": [26, 22], "p50": 2.475, "p95": 3.535, "mean": 2.623, "min": 1.415, "max": 4.29, "excluded": "paused 238 ticks late: another scene (no harvesters left)" },
+      { "order": 6, "models": 1, "tick": 5000, "units": [28, 26], "p50": 3.13, "p95": 3.55, "mean": 2.923, "min": 1.455, "max": 5.725 },
+      { "order": 7, "models": 0, "tick": 5000, "units": [28, 26], "p50": 3.19, "p95": 3.55, "mean": 3.189, "min": 1.965, "max": 4.955 }
+    ]
+  },
+  "benchmark": {
+    "page": "/render.html?bench=1&units=500&seconds=10&models=<0|1>",
+    "sourceHash": "2e65cfdf8581",
+    "scene": { "units": 500, "infantry_rifle": 100, "infantry_rocket": 100, "vehicle_scout": 150, "vehicle_tank": 150, "trianglesOfModelsPerPass": 1222200 },
+    "method": "window.__benchResult of each run: gpuMs from the timer-query extension, cpuMs = time of the frame callback; frame p50 was 66.7 ms in every run (throttled page)",
+    "runs": [
+      { "order": 1, "models": 1, "frames": 114, "drawCalls": 93, "cpuP50": 1.8449997901916504, "cpuP95": 4.440000057220459, "gpuP50": 11.190291, "gpuP95": 14.167041, "gpuMean": 9.787261175438596 },
+      { "order": 2, "models": 0, "frames": 118, "drawCalls": 108, "cpuP50": 2.080000162124634, "cpuP95": 4.664999961853027, "gpuP50": 5.293583, "gpuP95": 6.972333, "gpuMean": 5.477070813559323 },
+      { "order": 3, "models": 1, "frames": 117, "drawCalls": 93, "cpuP50": 1.7249999046325684, "cpuP95": 4.269999980926514, "gpuP50": 11.040708, "gpuP95": 15.250833, "gpuMean": 10.01143805084746 },
+      { "order": 4, "models": 0, "frames": 117, "drawCalls": 108, "cpuP50": 2.0850000381469727, "cpuP95": 4.420000076293945, "gpuP50": 5.591458, "gpuP95": 6.997333, "gpuMean": 5.647190220338983 },
+      { "order": 5, "models": 1, "frames": 118, "drawCalls": 93, "cpuP50": 1.7300000190734863, "cpuP95": 4.75, "gpuP50": 8.99025, "gpuP95": 14.348333, "gpuMean": 8.539762983050847 },
+      { "order": 6, "models": 0, "frames": 118, "drawCalls": 108, "cpuP50": 2.0199999809265137, "cpuP95": 4.4049999713897705, "gpuP50": 5.381791, "gpuP95": 6.781125, "gpuMean": 5.504282627118641 }
+    ]
+  },
+  "matchResultCheck": {
+    "page": "/play.html?watch=1&seed=4&speed=max",
+    "sourceHash": "2e65cfdf8581",
+    "ticks": 6314,
+    "winner": 1,
+    "finalHash": 2581276989,
+    "sameAsBeforeTheChange": true,
+    "sameAsNode": true
+  }
+}

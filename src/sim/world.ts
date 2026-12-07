@@ -1,0 +1,510 @@
+// World state: public structure-of-arrays fields plus the private fields of the simulation.
+import {
+  ACQUISITION_CELL_TILES_SHIFT,
+  DEFAULT_MAX_ENTITIES,
+  FP_SHIFT,
+  HARVEST_NONE,
+  HARVEST_SEEK,
+  NO_CHASE,
+  NO_ENTITY,
+  NO_FIELD,
+  NO_NODE,
+  ORDER_NONE,
+  QUEUE_LIMIT,
+  SEPARATION_CELL_TILES_SHIFT,
+  STATE_IDLE,
+} from './constants.ts';
+import { addFieldRef, createFlowCache, releaseFieldRef } from './flowfield.ts';
+import type { FlowCache } from './flowfield.ts';
+import { seedRandom } from './random.ts';
+import { createGrid } from './spatial.ts';
+import { axisTile } from './symmetry.ts';
+import type { SpatialGrid } from './spatial.ts';
+import type {
+  AnyCommand,
+  BuildDef,
+  HarvesterDef,
+  MapData,
+  ResourceNode,
+  SimConfig,
+  StructureDef,
+  UnitTypeDef,
+  World,
+} from './types.ts';
+import { requireInt, validateConfig } from './validate.ts';
+
+const WORLD_BRAND: unique symbol = Symbol('sim.world');
+const NO_TYPES: readonly number[] = Object.freeze([]);
+
+/** Unit type properties unpacked into typed arrays, index = type index. */
+type UnitTypeTable = {
+  readonly armorClass: Int32Array;
+  readonly maxHp: Int32Array;
+  readonly radius: Int32Array;
+  readonly speed: Int32Array;
+  readonly sight: Int32Array;
+  readonly hasWeapon: Uint8Array;
+  readonly damage: Int32Array;
+  readonly damageType: Int32Array;
+  readonly range: Int32Array;
+  readonly cooldownTicks: Int32Array;
+  /** Largest radius of a type that is not a structure: the reach of separation. */
+  readonly maxRadius: number;
+  readonly isStructure: Uint8Array;
+  readonly footprint: Int32Array; // tiles; 0 for a type that is not a structure
+  readonly isDropOff: Uint8Array;
+  /** Added to range and sight when the type is the target: its radius for a structure, else 0. */
+  readonly edgeRadius: Int32Array;
+  readonly maxEdgeRadius: number;
+  readonly isHarvester: Uint8Array;
+  readonly harvestCapacity: Int32Array;
+  readonly gatherTicks: Int32Array;
+  readonly buildable: Uint8Array; // the type has a build block
+  readonly buildCost: Int32Array;
+  readonly buildTicks: Int32Array;
+  readonly requires: readonly (readonly number[])[];
+  readonly produces: readonly (readonly number[])[];
+  readonly anyStructure: boolean;
+  readonly anyHarvester: boolean;
+};
+
+export type WorldState = World & {
+  readonly [WORLD_BRAND]: true;
+  /**
+   * A private copy of config.map. Object.freeze does not freeze the bytes of a typed array, so
+   * config.map.passable can still be written from outside; the blocked-tile state (ground) is
+   * restored from this copy, which nothing outside the simulation can reach.
+   */
+  readonly map: MapData;
+  /**
+   * The map with the blocked tiles of section 4.1: passable[t] is 1 when the map tile is
+   * passable and no live structure covers it. Movement, spawning, goal tiles and flow fields read it.
+   */
+  readonly ground: MapData;
+  /** The blocked tiles changed since flow fields and orders were last updated (section 4.1). */
+  groundChanged: boolean;
+  readonly types: UnitTypeTable;
+  /** Armor table percent of damage type d against armor class a at d * armorClasses + a. */
+  readonly armorPercent: Int32Array;
+  readonly armorClasses: number;
+  readonly playerCount: number;
+  /**
+   * The world uses a match feature (section 4.10): a structure or harvester type, resources,
+   * start credits, or a build or train command. Only then is the match state hashed.
+   */
+  matchRules: boolean;
+  // Private per-entity fields.
+  readonly order: Uint8Array; // ORDER_*
+  readonly goalX: Int32Array;
+  readonly goalY: Int32Array;
+  /** Distance to the goal at which the order counts as done. */
+  readonly arriveRadius: Int32Array;
+  /** Flow cache slot of the order, or NO_FIELD. */
+  readonly fieldSlot: Int32Array;
+  readonly target: Int32Array; // entity index or NO_ENTITY
+  readonly cooldown: Int32Array; // ticks until the weapon may fire
+  /** While chasing: the smallest distance to the target so far; NO_CHASE otherwise. */
+  readonly chaseBest: Int32Array;
+  /** While chasing: ticks since chaseBest last fell. */
+  readonly chaseStall: Int32Array;
+  /** A target the unit gave up chasing (see CHASE_PATIENCE_TICKS), or NO_ENTITY. */
+  readonly ignoredTarget: Int32Array;
+  /** Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..]. */
+  readonly queueType: Uint16Array;
+  readonly queueLength: Uint8Array;
+  /** Ticks left for the first queue entry; 0 while it waits for a free exit tile. */
+  readonly queueTimer: Int32Array;
+  readonly harvestState: Uint8Array; // HARVEST_*
+  readonly harvestTimer: Int32Array; // gather ticks left
+  readonly harvestNode: Int32Array; // node of the trip, or NO_NODE
+  readonly harvestDock: Int32Array; // drop-off structure of the trip, or NO_ENTITY
+  // Private per-player fields.
+  /** 1 once the player has owned a structure (section 4.8). */
+  readonly ownedStructure: Uint8Array;
+  /** Live structures, complete or under construction. */
+  readonly liveStructures: Int32Array;
+  /** Per tile: the resource node on it, or NO_NODE. */
+  readonly nodeAtTile: Int32Array;
+  // Free entity indices; spawning pops the most recently freed one.
+  readonly freeStack: Int32Array;
+  freeCount: number;
+  random: number;
+  /** Commands not yet run, sorted by (tick, player, seq) descending: the next one is last. */
+  readonly pending: AnyCommand[];
+  /** Grid of live entities that are not structures, for separation. */
+  readonly grid: SpatialGrid;
+  /** Grid with one layer per team, so that target acquisition reads only enemies. */
+  readonly acquisitionGrid: SpatialGrid;
+  readonly flow: FlowCache;
+  // Per-tick scratch, fully rewritten every tick before it is read.
+  readonly engagement: Uint8Array; // ENGAGE_*
+  readonly deltaX: Int32Array;
+  readonly deltaY: Int32Array;
+  readonly pushX: Int32Array;
+  readonly pushY: Int32Array;
+  /** Scratch for duplicate checks in issueCommand; all zero between calls. */
+  readonly commandMark: Uint8Array;
+};
+
+/**
+ * Validates the config and builds a world on a frozen copy of it, so that later changes to
+ * the caller's objects cannot reach the simulation.
+ */
+export function createWorld(config: SimConfig): World {
+  validateConfig(config);
+  const own = copyConfig(config);
+  const capacity = own.maxEntities ?? DEFAULT_MAX_ENTITIES;
+  const map = copyMap(own.map);
+  const ground = copyMap(own.map);
+  const players = own.playerTeams.length;
+  const types = buildTypeTable(own.unitTypes);
+  const resources = own.resources ?? [];
+  const startCredits = own.startCredits ?? 0;
+  const state: WorldState = {
+    [WORLD_BRAND]: true,
+    config: own,
+    tick: 0,
+    capacity,
+    highWater: 0,
+    alive: new Uint8Array(capacity),
+    typeIndex: new Uint16Array(capacity),
+    owner: new Uint8Array(capacity),
+    x: new Int32Array(capacity),
+    y: new Int32Array(capacity),
+    facing: new Uint16Array(capacity),
+    hp: new Int32Array(capacity),
+    state: new Uint8Array(capacity),
+    credits: new Int32Array(players).fill(startCredits),
+    defeated: new Uint8Array(players),
+    rejected: new Int32Array(players),
+    constructionLeft: new Int32Array(capacity),
+    cargo: new Int32Array(capacity),
+    resourceCount: resources.length,
+    resourceTileX: Int32Array.from(resources, (node) => node.tileX),
+    resourceTileY: Int32Array.from(resources, (node) => node.tileY),
+    resourceAmount: Int32Array.from(resources, (node) => node.amount),
+    map,
+    ground,
+    groundChanged: false,
+    types,
+    armorPercent: Int32Array.from(own.armorTable.flat()),
+    armorClasses: own.armorTable[0].length,
+    playerCount: players,
+    matchRules: types.anyStructure || types.anyHarvester || resources.length > 0 || startCredits > 0,
+    order: new Uint8Array(capacity),
+    goalX: new Int32Array(capacity),
+    goalY: new Int32Array(capacity),
+    arriveRadius: new Int32Array(capacity),
+    fieldSlot: new Int32Array(capacity).fill(NO_FIELD),
+    target: new Int32Array(capacity).fill(NO_ENTITY),
+    cooldown: new Int32Array(capacity),
+    chaseBest: new Int32Array(capacity).fill(NO_CHASE),
+    chaseStall: new Int32Array(capacity),
+    ignoredTarget: new Int32Array(capacity).fill(NO_ENTITY),
+    queueType: new Uint16Array(capacity * QUEUE_LIMIT),
+    queueLength: new Uint8Array(capacity),
+    queueTimer: new Int32Array(capacity),
+    harvestState: new Uint8Array(capacity),
+    harvestTimer: new Int32Array(capacity),
+    harvestNode: new Int32Array(capacity).fill(NO_NODE),
+    harvestDock: new Int32Array(capacity).fill(NO_ENTITY),
+    ownedStructure: new Uint8Array(players),
+    liveStructures: new Int32Array(players),
+    nodeAtTile: nodeTileIndex(map, resources),
+    freeStack: new Int32Array(capacity),
+    freeCount: 0,
+    random: seedRandom(own.seed),
+    pending: [],
+    grid: createGrid(map.width, map.height, SEPARATION_CELL_TILES_SHIFT, new Uint8Array(players), types.isStructure, capacity),
+    acquisitionGrid: createGrid(
+      map.width,
+      map.height,
+      ACQUISITION_CELL_TILES_SHIFT,
+      teamLayers(own.playerTeams),
+      new Uint8Array(own.unitTypes.length),
+      capacity,
+    ),
+    flow: createFlowCache(ground),
+    engagement: new Uint8Array(capacity),
+    deltaX: new Int32Array(capacity),
+    deltaY: new Int32Array(capacity),
+    pushX: new Int32Array(capacity),
+    pushY: new Int32Array(capacity),
+    commandMark: new Uint8Array(capacity),
+  };
+  return state;
+}
+
+/** A frozen deep copy of a validated config; the map gets its own passable array. */
+function copyConfig(config: SimConfig): SimConfig {
+  const copy: SimConfig = {
+    seed: config.seed,
+    map: copyMap(config.map),
+    unitTypes: Object.freeze(config.unitTypes.map(copyUnitType)),
+    armorTable: Object.freeze(config.armorTable.map((row) => Object.freeze(row.slice()))),
+    playerTeams: Object.freeze(config.playerTeams.slice()),
+  };
+  if (config.maxEntities !== undefined) copy.maxEntities = config.maxEntities;
+  if (config.resources !== undefined) copy.resources = Object.freeze(config.resources.map(copyResourceNode));
+  if (config.startCredits !== undefined) copy.startCredits = config.startCredits;
+  if (config.maxUnitsPerPlayer !== undefined) copy.maxUnitsPerPlayer = config.maxUnitsPerPlayer;
+  return Object.freeze(copy);
+}
+
+/** A frozen map object with its own passable array. */
+function copyMap(map: MapData): MapData {
+  return Object.freeze({ width: map.width, height: map.height, passable: Uint8Array.from(map.passable) });
+}
+
+function copyUnitType(def: UnitTypeDef): UnitTypeDef {
+  const { id, armorClass, maxHp, radius, speed, sight, weapon } = def;
+  const weaponCopy =
+    weapon === null
+      ? null
+      : Object.freeze({
+          damage: weapon.damage,
+          damageType: weapon.damageType,
+          range: weapon.range,
+          cooldownTicks: weapon.cooldownTicks,
+        });
+  const copy: UnitTypeDef = { id, armorClass, maxHp, radius, speed, sight, weapon: weaponCopy };
+  if (def.structure !== undefined) copy.structure = copyStructure(def.structure);
+  if (def.harvester !== undefined) copy.harvester = copyHarvester(def.harvester);
+  if (def.build !== undefined) copy.build = copyBuild(def.build);
+  return Object.freeze(copy);
+}
+
+function copyStructure(def: StructureDef): StructureDef {
+  return Object.freeze({ footprint: def.footprint, dropOff: def.dropOff, produces: Object.freeze(def.produces.slice()) });
+}
+
+function copyHarvester(def: HarvesterDef): HarvesterDef {
+  return Object.freeze({ capacity: def.capacity, gatherTicks: def.gatherTicks });
+}
+
+function copyBuild(def: BuildDef): BuildDef {
+  return Object.freeze({ cost: def.cost, ticks: def.ticks, requires: Object.freeze(def.requires.slice()) });
+}
+
+function copyResourceNode(node: ResourceNode): ResourceNode {
+  return Object.freeze({ tileX: node.tileX, tileY: node.tileY, amount: node.amount });
+}
+
+function nodeTileIndex(map: MapData, resources: readonly ResourceNode[]): Int32Array {
+  const index = new Int32Array(map.width * map.height).fill(NO_NODE);
+  resources.forEach((node, n) => {
+    index[node.tileY * map.width + node.tileX] = n;
+  });
+  return index;
+}
+
+/** Layer per player for the acquisition grid: the rank of the player's team id among all team ids. */
+function teamLayers(playerTeams: readonly number[]): Uint8Array {
+  const teamIds = playerTeams.toSorted((a, b) => a - b).filter((team, k, sorted) => k === 0 || team !== sorted[k - 1]);
+  return Uint8Array.from(playerTeams, (team) => teamIds.indexOf(team));
+}
+
+function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
+  const count = types.length;
+  const table = {
+    armorClass: new Int32Array(count),
+    maxHp: new Int32Array(count),
+    radius: new Int32Array(count),
+    speed: new Int32Array(count),
+    sight: new Int32Array(count),
+    hasWeapon: new Uint8Array(count),
+    damage: new Int32Array(count),
+    damageType: new Int32Array(count),
+    range: new Int32Array(count),
+    cooldownTicks: new Int32Array(count),
+    isStructure: new Uint8Array(count),
+    footprint: new Int32Array(count),
+    isDropOff: new Uint8Array(count),
+    edgeRadius: new Int32Array(count),
+    isHarvester: new Uint8Array(count),
+    harvestCapacity: new Int32Array(count),
+    gatherTicks: new Int32Array(count),
+    buildable: new Uint8Array(count),
+    buildCost: new Int32Array(count),
+    buildTicks: new Int32Array(count),
+  };
+  let maxRadius = 0;
+  let maxEdgeRadius = 0;
+  for (let t = 0; t < count; t++) {
+    const def = types[t];
+    table.armorClass[t] = def.armorClass;
+    table.maxHp[t] = def.maxHp;
+    table.radius[t] = def.radius;
+    table.speed[t] = def.speed;
+    table.sight[t] = def.sight;
+    if (def.weapon !== null) {
+      table.hasWeapon[t] = 1;
+      table.damage[t] = def.weapon.damage;
+      table.damageType[t] = def.weapon.damageType;
+      table.range[t] = def.weapon.range;
+      table.cooldownTicks[t] = def.weapon.cooldownTicks;
+    }
+    if (def.structure !== undefined) {
+      table.isStructure[t] = 1;
+      table.footprint[t] = def.structure.footprint;
+      table.isDropOff[t] = def.structure.dropOff ? 1 : 0;
+      table.edgeRadius[t] = def.radius;
+      maxEdgeRadius = Math.max(maxEdgeRadius, def.radius);
+    } else {
+      maxRadius = Math.max(maxRadius, def.radius);
+    }
+    if (def.harvester !== undefined) {
+      table.isHarvester[t] = 1;
+      table.harvestCapacity[t] = def.harvester.capacity;
+      table.gatherTicks[t] = def.harvester.gatherTicks;
+    }
+    if (def.build !== undefined) {
+      table.buildable[t] = 1;
+      table.buildCost[t] = def.build.cost;
+      table.buildTicks[t] = def.build.ticks;
+    }
+  }
+  return {
+    ...table,
+    maxRadius,
+    maxEdgeRadius,
+    requires: types.map((def) => def.build?.requires ?? NO_TYPES),
+    produces: types.map((def) => def.structure?.produces ?? NO_TYPES),
+    anyStructure: table.isStructure.includes(1),
+    anyHarvester: table.isHarvester.includes(1),
+  };
+}
+
+/** The private state behind a World. Throws if the object was not made by createWorld. */
+export function toState(world: World): WorldState {
+  if (typeof world !== 'object' || world === null || (world as Partial<WorldState>)[WORLD_BRAND] !== true) {
+    throw new Error('world must be created by createWorld');
+  }
+  return world as WorldState;
+}
+
+/** The tile that holds the point (x, y); a point on a tile boundary is resolved by axisTile. */
+export function tileOf(state: WorldState, x: number, y: number): number {
+  const { width, height } = state.map;
+  return axisTile(y, height, x, width) * width + axisTile(x, width, y, height);
+}
+
+export function spawnUnit(world: World, typeIndex: number, owner: number, x: number, y: number): number {
+  const state = toState(world);
+  const { unitTypes, playerTeams } = state.config;
+  const { map } = state;
+  requireInt(typeIndex, 0, unitTypes.length - 1, 'spawnUnit typeIndex');
+  requireInt(owner, 0, playerTeams.length - 1, 'spawnUnit owner');
+  requireInt(x, 0, (map.width << FP_SHIFT) - 1, 'spawnUnit x');
+  requireInt(y, 0, (map.height << FP_SHIFT) - 1, 'spawnUnit y');
+  if (state.types.isStructure[typeIndex] === 1) {
+    throw new Error(`spawnUnit: type ${typeIndex} (${unitTypes[typeIndex].id}) is a structure; use spawnStructure`);
+  }
+  if (state.ground.passable[tileOf(state, x, y)] !== 1) {
+    throw new Error(`spawnUnit: tile at (${x}, ${y}) is blocked`);
+  }
+  requireFreeIndex(state, 'spawnUnit');
+  return addEntity(state, typeIndex, owner, x, y);
+}
+
+export function requireFreeIndex(state: WorldState, label: string): void {
+  if (!hasFreeIndex(state)) throw new Error(`${label}: world is full (capacity ${state.capacity})`);
+}
+
+/** Creates an entity on a free index with every field reset; the caller has checked the input and the free index. */
+export function addEntity(state: WorldState, typeIndex: number, owner: number, x: number, y: number): number {
+  const index = takeFreeIndex(state);
+  state.alive[index] = 1;
+  state.typeIndex[index] = typeIndex;
+  state.owner[index] = owner;
+  state.x[index] = x;
+  state.y[index] = y;
+  state.facing[index] = 0;
+  state.hp[index] = state.types.maxHp[typeIndex];
+  state.state[index] = STATE_IDLE;
+  state.order[index] = ORDER_NONE;
+  state.goalX[index] = 0;
+  state.goalY[index] = 0;
+  state.arriveRadius[index] = 0;
+  state.fieldSlot[index] = NO_FIELD;
+  state.target[index] = NO_ENTITY;
+  state.cooldown[index] = 0;
+  state.chaseBest[index] = NO_CHASE;
+  state.chaseStall[index] = 0;
+  state.ignoredTarget[index] = NO_ENTITY;
+  state.constructionLeft[index] = 0;
+  state.cargo[index] = 0;
+  state.queueLength[index] = 0;
+  state.queueTimer[index] = 0;
+  state.harvestState[index] = state.types.isHarvester[typeIndex] === 1 ? HARVEST_SEEK : HARVEST_NONE;
+  state.harvestTimer[index] = 0;
+  state.harvestNode[index] = NO_NODE;
+  state.harvestDock[index] = NO_ENTITY;
+  return index;
+}
+
+/** An entity index is free for addEntity. */
+export function hasFreeIndex(state: WorldState): boolean {
+  return state.freeCount > 0 || state.highWater < state.capacity;
+}
+
+function takeFreeIndex(state: WorldState): number {
+  if (state.freeCount > 0) {
+    state.freeCount -= 1;
+    return state.freeStack[state.freeCount];
+  }
+  requireFreeIndex(state, 'addEntity');
+  state.highWater += 1;
+  return state.highWater - 1;
+}
+
+export function countAlive(world: World, owner: number): number {
+  const state = toState(world);
+  requireInt(owner, 0, state.config.playerTeams.length - 1, 'countAlive owner');
+  let count = 0;
+  for (let i = 0; i < state.highWater; i++) {
+    if (state.alive[i] === 1 && state.owner[i] === owner) count += 1;
+  }
+  return count;
+}
+
+/** The entity is alive and of a structure type. */
+export function isStructure(state: WorldState, i: number): boolean {
+  return state.alive[i] === 1 && state.types.isStructure[state.typeIndex[i]] === 1;
+}
+
+/** Replaces the order of entity `i` with one that follows the flow field in `slot`. */
+export function setOrder(
+  state: WorldState,
+  i: number,
+  order: number,
+  slot: number,
+  goalX: number,
+  goalY: number,
+  arriveRadius: number,
+): void {
+  clearOrder(state, i);
+  addFieldRef(state.flow, slot);
+  state.order[i] = order;
+  state.fieldSlot[i] = slot;
+  state.goalX[i] = goalX;
+  state.goalY[i] = goalY;
+  state.arriveRadius[i] = arriveRadius;
+}
+
+export function clearOrder(state: WorldState, i: number): void {
+  if (state.fieldSlot[i] !== NO_FIELD) releaseFieldRef(state.flow, state.fieldSlot[i]);
+  state.order[i] = ORDER_NONE;
+  state.fieldSlot[i] = NO_FIELD;
+  state.goalX[i] = 0;
+  state.goalY[i] = 0;
+  state.arriveRadius[i] = 0;
+}
+
+/** Sets the target of entity `i` and restarts the chase bookkeeping when the target changes. */
+export function setTarget(state: WorldState, i: number, target: number): void {
+  if (state.target[i] === target) return;
+  state.target[i] = target;
+  state.chaseBest[i] = NO_CHASE;
+  state.chaseStall[i] = 0;
+}

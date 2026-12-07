@@ -1,0 +1,120 @@
+// Match setup (docs/spike/match-spec.md, section 8): the world from a baked map and the
+// match data, one complete start structure per player and its start harvesters.
+
+import { FP_ONE, FP_SHIFT, createWorld, isFarPoint, spawnStructure, spawnUnit, type World } from '../sim/index.ts';
+import { MATCH_ARMOR_TABLE, MATCH_START, MATCH_UNIT_TYPES } from '../data/match-data.ts';
+import type { MatchMap } from './map-file.ts';
+
+export const MATCH_PLAYER_COUNT = 2;
+
+/** The exit-tile rule (section 4.5) searches rings 1 to 3 around the footprint. */
+const EXIT_RING_LIMIT = 3;
+const HALF_TILE = FP_ONE >> 1;
+
+/**
+ * Creates the world of a match: player p plays on team p, every player gets a complete start
+ * structure at its start tile and MATCH_START.harvesterCount harvesters next to it.
+ */
+export function setupMatchWorld(seed: number, matchMap: MatchMap): World {
+  if (matchMap.players.length !== MATCH_PLAYER_COUNT) {
+    throw new Error(
+      `match setup: map "${matchMap.name}" has ${matchMap.players.length} players; a match needs exactly ${MATCH_PLAYER_COUNT}`,
+    );
+  }
+  const world = createWorld({
+    seed,
+    map: matchMap.map,
+    unitTypes: MATCH_UNIT_TYPES,
+    armorTable: MATCH_ARMOR_TABLE,
+    playerTeams: matchMap.players.map((_, player) => player),
+    resources: matchMap.resources,
+    startCredits: MATCH_START.credits,
+    maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
+  });
+  // Every start structure is placed before any harvester, so no harvester can stand on
+  // the footprint of a structure that is placed later.
+  const structures = matchMap.players.map((start, player) =>
+    spawnStructure(world, MATCH_START.structure, player, start.tileX, start.tileY),
+  );
+  const blocked = blockedTiles(world);
+  structures.forEach((structure, player) => {
+    for (let n = 0; n < MATCH_START.harvesterCount; n++) {
+      const tile = setupExitTile(world, blocked, structure);
+      blocked[tile] = 1;
+      const { width } = world.config.map;
+      spawnUnit(world, MATCH_START.harvester, player, tileCentre(tile % width), tileCentre(Math.floor(tile / width)));
+    }
+  });
+  return world;
+}
+
+function tileCentre(tile: number): number {
+  return (tile << FP_SHIFT) + HALF_TILE;
+}
+
+/** 1 where the map tile is impassable or a live structure covers it (section 4.1). */
+function blockedTiles(world: World): Uint8Array {
+  const { width, passable } = world.config.map;
+  const blocked = new Uint8Array(passable.length);
+  for (let tile = 0; tile < passable.length; tile++) blocked[tile] = passable[tile] === 1 ? 0 : 1;
+  for (let i = 0; i < world.highWater; i++) {
+    const side = footprintSide(world, i);
+    if (world.alive[i] !== 1 || side === 0) continue;
+    const left = footprintLeft(world.x[i], side);
+    const top = footprintLeft(world.y[i], side);
+    for (let ty = top; ty < top + side; ty++) {
+      for (let tx = left; tx < left + side; tx++) blocked[ty * width + tx] = 1;
+    }
+  }
+  return blocked;
+}
+
+/** Footprint side in tiles, or 0 when entity i is not a structure. */
+function footprintSide(world: World, i: number): number {
+  return world.config.unitTypes[world.typeIndex[i]].structure?.footprint ?? 0;
+}
+
+/** Inverse of the position rule of section 3: position = tile * 1024 + footprint * 512. */
+function footprintLeft(position: number, side: number): number {
+  return (position - side * HALF_TILE) >> FP_SHIFT;
+}
+
+/**
+ * The exit-tile rule of section 4.5 with `blocked` as the blocked tiles: of the free tiles at
+ * Chebyshev distance 1 from the footprint, the one whose centre is nearest to the centre point
+ * of the map, ties to the lower tile index when the structure's centre is on the near half of
+ * the map and to the higher one on the far half (isFarPoint); then rings 2 and 3. The setup
+ * marks each chosen tile as blocked, so applying the rule twice gives two different tiles.
+ */
+function setupExitTile(world: World, blocked: Uint8Array, structure: number): number {
+  const { width, height } = world.config.map;
+  const side = footprintSide(world, structure);
+  const left = footprintLeft(world.x[structure], side);
+  const top = footprintLeft(world.y[structure], side);
+  const centreX = (width << FP_SHIFT) >> 1;
+  const centreY = (height << FP_SHIFT) >> 1;
+  const farHalf = isFarPoint(world.x[structure], world.y[structure], width, height);
+  for (let ring = 1; ring <= EXIT_RING_LIMIT; ring++) {
+    let best = -1;
+    let bestDistSq = 0;
+    for (let ty = top - ring; ty <= top + side - 1 + ring; ty++) {
+      for (let tx = left - ring; tx <= left + side - 1 + ring; tx++) {
+        const onRing = ty === top - ring || ty === top + side - 1 + ring || tx === left - ring || tx === left + side - 1 + ring;
+        if (!onRing || tx < 0 || ty < 0 || tx >= width || ty >= height) continue;
+        const tile = ty * width + tx;
+        if (blocked[tile] === 1) continue;
+        const dx = tileCentre(tx) - centreX;
+        const dy = tileCentre(ty) - centreY;
+        const distSq = dx * dx + dy * dy;
+        if (best === -1 || distSq < bestDistSq || (distSq === bestDistSq && (farHalf ? tile > best : tile < best))) {
+          best = tile;
+          bestDistSq = distSq;
+        }
+      }
+    }
+    if (best !== -1) return best;
+  }
+  throw new Error(
+    `match setup: no free tile within ${EXIT_RING_LIMIT} tiles of the start structure at tile (${left}, ${top})`,
+  );
+}

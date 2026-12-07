@@ -1,0 +1,152 @@
+// The build and train commands (match contract, sections 4.4 and 4.5) and the per-tick
+// construction and production step.
+import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_TILE, QUEUE_LIMIT } from './constants.ts';
+import { advanceConstruction, isCompleteStructure, isPlaceable, nearestRingTile, placeStructure } from './structures.ts';
+import type { BuildCommand, BuildRefusal, TrainCommand, TrainRefusal, World } from './types.ts';
+import { requireInt } from './validate.ts';
+import { addEntity, hasFreeIndex, toState } from './world.ts';
+import type { WorldState } from './world.ts';
+
+export function productionQueueLength(world: World, structure: number): number {
+  const state = toState(world);
+  requireInt(structure, 0, state.capacity - 1, 'productionQueueLength structure');
+  return state.queueLength[structure];
+}
+
+/** Runs a build command; a failed check drops it and counts it in `rejected`. */
+export function executeBuild(state: WorldState, command: BuildCommand): void {
+  if (!tryBuild(state, command)) state.rejected[command.player] += 1;
+}
+
+/** Runs a train command; a failed check drops it and counts it in `rejected`. */
+export function executeTrain(state: WorldState, command: TrainCommand): void {
+  if (!tryTrain(state, command)) state.rejected[command.player] += 1;
+}
+
+/**
+ * The first failed check of section 4.4, in its order, or null when all pass. Shared by the
+ * build command and buildRefusal, so that the answer and the command cannot differ.
+ */
+export function buildCheck(state: WorldState, player: number, typeIndex: number, tileX: number, tileY: number): BuildRefusal | null {
+  const { types } = state;
+  if (state.defeated[player] === 1) return 'defeated';
+  if (types.isStructure[typeIndex] !== 1 || types.buildable[typeIndex] !== 1) return 'not-buildable';
+  if (!ownsRequirements(state, player, typeIndex)) return 'requires';
+  if (state.credits[player] < types.buildCost[typeIndex]) return 'credits';
+  if (!isPlaceable(state, player, typeIndex, tileX, tileY)) return 'placement';
+  return null;
+}
+
+/**
+ * The first failed check of section 4.5, in its order, or null when all pass. Shared by the
+ * train command and trainRefusal, so that the answer and the command cannot differ.
+ */
+export function trainCheck(state: WorldState, player: number, structure: number, typeIndex: number): TrainRefusal | null {
+  const { types } = state;
+  if (state.defeated[player] === 1) return 'defeated';
+  if (!isCompleteStructure(state, structure) || state.owner[structure] !== player) return 'structure';
+  if (!types.produces[state.typeIndex[structure]].includes(typeIndex) || types.buildable[typeIndex] !== 1) return 'not-produced';
+  if (!ownsRequirements(state, player, typeIndex)) return 'requires';
+  if (state.credits[player] < types.buildCost[typeIndex]) return 'credits';
+  if (state.queueLength[structure] >= QUEUE_LIMIT) return 'queue-full';
+  const cap = state.config.maxUnitsPerPlayer;
+  if (cap !== undefined && unitsAndQueuedEntries(state, player) >= cap) return 'unit-cap';
+  return null;
+}
+
+/** The checks of section 4.4; on success the cost is paid and construction starts. */
+function tryBuild(state: WorldState, command: BuildCommand): boolean {
+  const { player, typeIndex, tileX, tileY } = command;
+  if (buildCheck(state, player, typeIndex, tileX, tileY) !== null) return false;
+  // Not a check of section 4.4: the structure must appear at once, so a full world rejects it.
+  if (!hasFreeIndex(state)) return false;
+  state.credits[player] -= state.types.buildCost[typeIndex];
+  placeStructure(state, typeIndex, player, tileX, tileY, state.types.buildTicks[typeIndex]);
+  return true;
+}
+
+/** The checks of section 4.5; on success the cost is paid and the entry joins the queue. */
+function tryTrain(state: WorldState, command: TrainCommand): boolean {
+  const { player, structure, typeIndex } = command;
+  if (trainCheck(state, player, structure, typeIndex) !== null) return false;
+  const { types } = state;
+  state.credits[player] -= types.buildCost[typeIndex];
+  const length = state.queueLength[structure];
+  state.queueType[structure * QUEUE_LIMIT + length] = typeIndex;
+  state.queueLength[structure] = length + 1;
+  if (length === 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
+  return true;
+}
+
+/** The player owns a complete structure of every type in build.requires of `typeIndex`. */
+function ownsRequirements(state: WorldState, player: number, typeIndex: number): boolean {
+  const required = state.types.requires[typeIndex];
+  for (let k = 0; k < required.length; k++) {
+    if (!ownsCompleteStructureOfType(state, player, required[k])) return false;
+  }
+  return true;
+}
+
+function ownsCompleteStructureOfType(state: WorldState, player: number, typeIndex: number): boolean {
+  for (let i = 0; i < state.highWater; i++) {
+    if (state.typeIndex[i] === typeIndex && state.owner[i] === player && isCompleteStructure(state, i)) return true;
+  }
+  return false;
+}
+
+/** Live entities of the player that are not structures, plus the entries in all its queues. */
+function unitsAndQueuedEntries(state: WorldState, player: number): number {
+  const { alive, owner, typeIndex, types, queueLength } = state;
+  let count = 0;
+  for (let i = 0; i < state.highWater; i++) {
+    if (alive[i] !== 1 || owner[i] !== player) continue;
+    count += types.isStructure[typeIndex[i]] === 1 ? queueLength[i] : 1;
+  }
+  return count;
+}
+
+/** Tick step 2: construction and production, by ascending entity index. */
+export function advanceStructures(state: WorldState): void {
+  if (!state.types.anyStructure) return;
+  const { alive, typeIndex, types, constructionLeft, queueLength } = state;
+  for (let i = 0; i < state.highWater; i++) {
+    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] !== 1) continue;
+    if (constructionLeft[i] > 0) advanceConstruction(state, i);
+    else if (queueLength[i] > 0) advanceQueue(state, i);
+  }
+}
+
+/**
+ * The first entry counts down; at 0 its unit appears, idle, on the exit tile and the next entry
+ * starts. With no free exit tile, or no free entity index (a full world, which section 4.5
+ * does not define), the entry waits at 0 and tries again on the next tick.
+ */
+function advanceQueue(state: WorldState, s: number): void {
+  const { queueType, queueTimer } = state;
+  if (queueTimer[s] > 0) queueTimer[s] -= 1;
+  if (queueTimer[s] > 0 || !hasFreeIndex(state)) return;
+  const tile = exitTile(state, s);
+  if (tile === NO_TILE) return;
+  const first = s * QUEUE_LIMIT;
+  const width = state.ground.width;
+  const half = FP_ONE >> 1;
+  addEntity(state, queueType[first], state.owner[s], ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+  const length = state.queueLength[s] - 1;
+  queueType.copyWithin(first, first + 1, first + 1 + length);
+  state.queueLength[s] = length;
+  queueTimer[s] = length > 0 ? state.types.buildTicks[queueType[first]] : 0;
+}
+
+/**
+ * Of the free tiles at Chebyshev distance 1 from the footprint, the one nearest to the centre
+ * of the map; then distance 2, then 3. NO_TILE when all three rings are blocked.
+ */
+export function exitTile(state: WorldState, s: number): number {
+  const centreX = (state.ground.width << FP_SHIFT) >> 1;
+  const centreY = (state.ground.height << FP_SHIFT) >> 1;
+  for (let ring = 1; ring <= EXIT_RING_LIMIT; ring++) {
+    const tile = nearestRingTile(state, s, ring, centreX, centreY);
+    if (tile !== NO_TILE) return tile;
+  }
+  return NO_TILE;
+}

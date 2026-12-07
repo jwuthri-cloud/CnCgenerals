@@ -1,0 +1,29 @@
+// Public API of the simulation core (sim-spec section 4, match-spec section 3).
+export { FP_ONE, FP_SHIFT, QUEUE_LIMIT, STATE_ATTACKING, STATE_IDLE, STATE_MOVING, TICKS_PER_SECOND } from './constants.ts';
+export type {
+  AnyCommand,
+  BuildCommand,
+  BuildDef,
+  BuildRefusal,
+  Command,
+  CommandType,
+  HarvesterDef,
+  MapData,
+  ResourceNode,
+  SimConfig,
+  StructureDef,
+  TrainCommand,
+  TrainRefusal,
+  UnitTypeDef,
+  WeaponDef,
+  World,
+} from './types.ts';
+export { createWorld, countAlive, spawnUnit } from './world.ts';
+export { issueCommand } from './commands.ts';
+export { step } from './step.ts';
+export { hashWorld } from './hash.ts';
+export { canPlaceStructure, spawnStructure } from './structures.ts';
+export { productionQueueLength } from './production.ts';
+export { buildRefusal, entityTarget, productionQueueEntry, productionTicksLeft, trainRefusal } from './inspect.ts';
+export { isMatchOver, winnerTeam } from './defeat.ts';
+export { isFarPoint } from './symmetry.ts';

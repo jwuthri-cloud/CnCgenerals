@@ -1,0 +1,2084 @@
+{
+  "slug": "rts-spike-unit-models-real-s1",
+  "version": 2,
+  "correction": "Version 1 of this file said that every run drew 500 units. That was wrong: the first runs used the page without bench=1, which draws only the units that player 0 can see (250 at the start, measured in the page; more as enemy units come into view). A review found it. The runs under runs.all500 were made after that, with bench=1, and are the result. The earlier runs are kept under runs.unitsInViewOnly.",
+  "question": "What do real 3D models for every unit cost per frame against the built-in shapes, at 500 units?",
+  "hypothesis": "Real models for every unit kind of the benchmark scene raise the cost of a frame, but a frame stays below 16.7 ms (60 frames per second) on the development laptop.",
+  "date": "2026-12-07",
+  "measuredAtUtc": {
+    "unitsInViewOnly": "2026-12-07, about 20:25 to 20:50",
+    "all500": "2026-12-07, 20:58 to 21:02 (see the file names)"
+  },
+  "machine": "the developer laptop: Apple M4 Max, macOS 27.2.1, Chromium in the desktop app browser pane",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+  "commit": "none: the repository has no commit yet",
+  "seed": 1,
+  "canvas": [
+    2048,
+    1536
+  ],
+  "devicePixelRatio": 2,
+  "control": "models=0: every unit is a shape built in code",
+  "intervention": "models=1: every unit is a real model: scout car = humvee-madtrollstudio, tank = tank-zsky, rifle soldier = soldier-rifle-jtoastie, rocket soldier = soldier-rocket-jtoastie. Both soldier models are animated on the GPU from a texture of joint matrices.",
+  "scene": {
+    "all500": {
+      "page": "/render.html?bench=1&units=500&seconds=600&models=<0|1> (other options at their defaults: 4 shadow cascades, bloom, fog, health bars, 20 particle systems, seed 1). With fog on (the default) the page draws only the units that player 0 can see, unless bench=1 is set: then it draws every unit. seconds=600 keeps the page's own meter from finishing.",
+      "unitsDrawn": 500,
+      "unitsByKind": {
+        "infantry_rifle": 100,
+        "infantry_rocket": 100,
+        "vehicle_scout": 150,
+        "vehicle_tank": 150
+      },
+      "trianglesPerUnit": {
+        "infantry_rifle": 4829,
+        "infantry_rocket": 4817,
+        "vehicle_scout": 8148,
+        "vehicle_tank": 2796
+      },
+      "modelTrianglesPerColourPass": 2606200,
+      "drawCalls": {
+        "shapes": 108,
+        "models": 93
+      }
+    },
+    "unitsInViewOnly": {
+      "page": "/render.html?units=500&models=<0|1> (no bench=1)",
+      "unitsDrawn": "250 at the start (50 rifle soldiers, 50 rocket soldiers, 75 scout cars, 75 tanks: counted in the page). The number grows as enemy units come into view; it was not counted during the runs. A reviewer who repeated the fog mask in Node got 284 after 10 s."
+    }
+  },
+  "caveat": "The app window was covered or not in view: in the 12 runs with 500 units the page got 6 real animation frames per second before the run and 2 after it (recorded per run as realFramesPerSecondBefore and After), and about 1 per second while the page's own benchmark ran. So the page's own frame-time benchmark is not valid and the gate measure of the spike (frame time on screen) is NOT measured. The numbers are costs of frames that the measurement script forces.",
+  "method": {
+    "script": "unit-models-render-cost-method-2026-12-07.js",
+    "rawRuns": "unit-models-render-cost-runs-2026-12-07.json (every frame of the 12 runs with all 500 units)",
+    "perFrame": "wallMs = the page frame function plus gl.readPixels of one pixel, which waits for the GPU. cpuMs = the frame function alone: the page's JavaScript (mock feed steps, fog mask, part updates, HUD) and the WebGL command encoding. gpuMs: in the runs with all 500 units, the GPU frame time of Babylon.js (its timer query between beginFrame and endFrame, the counter that the benchmark page uses; one sample per resolved query, about every second frame); in the earlier runs, a timer query of the script around the frame function.",
+    "backToBack": "120 warm-up frames, then 600 timed frames without a pause, synthetic timestamps 1/60 s apart.",
+    "paced": "60 warm-up frames, then 480 timed frames with real timestamps; a frame starts 16.7 ms or more after the one before. The loop reached 42 to 48 frames per second with 500 units (39 to 44 in the earlier runs). Stalls: 8 frames of the 4 paced runs with 500 units took 0.14 to 0.59 s inside the frame function (shapes 1, models 3, models 2, shapes 2); no frame of a back-to-back run took longer than 0.1 s. Their cause was not measured. They make the mean, the maximum and the p99 (the 5th largest of 480 frames) unusable there; use p50 and p95.",
+    "oneFramePerSecond": "The benchmark page itself (bench=1&units=500&seconds=10) while it got 1 animation frame per second: its GPU timer and CPU time, about 10 frames per run. Its 20 particle systems were not active (0 active particles, 40 draw calls fewer), and its CPU time holds up to 8 simulation steps of the mock feed per frame, so these numbers are not comparable with the forced frames.",
+    "order": {
+      "all500BackToBack": "shapes, models, models, shapes, shapes, models, models, shapes",
+      "all500Paced": "shapes, models, models, shapes",
+      "unitsInViewOnlyBackToBack": "shapes, models, models, shapes, shapes, models, models, shapes",
+      "unitsInViewOnlyPaced": "shapes, models, models, shapes"
+    },
+    "unitOfAnalysis": "One run. The frames inside a run are not independent.",
+    "afterARun": "After a back-to-back run the script hands the page back to the real requestAnimationFrame. The next real timestamp is earlier than the last synthetic one, so the page computes a time step below 0 and stops with the error \"baked clips: the time step must be a finite number of milliseconds at or above 0\" (models=1). This happens after the timed frames and after the result is sent; it does not happen in the game, where timestamps only grow.",
+    "notControlled": "Whether the app window is covered. It changes how many real animation frames the page gets and may change the load on the GPU from the window compositor. In all 12 runs with 500 units the page got 6 real frames per second before and 2 after the run."
+  },
+  "runs": {
+    "all500": {
+      "backToBack": [
+        {
+          "order": 1,
+          "file": "results/forced-frames-2026-12-07T20-58-46-513Z.json",
+          "protocol": "back-to-back",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 383.453,
+          "wallMs": {
+            "n": 600,
+            "p50": 2.22,
+            "p95": 4.07,
+            "p99": 4.54,
+            "mean": 2.581,
+            "min": 1.725,
+            "max": 5.905
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.305,
+            "p95": 0.585,
+            "p99": 0.755,
+            "mean": 0.345,
+            "min": 0.175,
+            "max": 0.94
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 2.292,
+            "p95": 4.653,
+            "p99": 5.25,
+            "mean": 2.605,
+            "min": 1.166,
+            "max": 6.73
+          }
+        },
+        {
+          "order": 2,
+          "file": "results/forced-frames-2026-12-07T20-59-00-211Z.json",
+          "protocol": "back-to-back",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 186.129,
+          "wallMs": {
+            "n": 600,
+            "p50": 5.285,
+            "p95": 5.815,
+            "p99": 6.125,
+            "mean": 5.331,
+            "min": 4.62,
+            "max": 13.58
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.39,
+            "p95": 0.71,
+            "p99": 0.835,
+            "mean": 0.408,
+            "min": 0.165,
+            "max": 0.925
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 5.255,
+            "p95": 5.583,
+            "p99": 6.258,
+            "mean": 5.101,
+            "min": 4.071,
+            "max": 9.319
+          }
+        },
+        {
+          "order": 3,
+          "file": "results/forced-frames-2026-12-07T20-59-23-847Z.json",
+          "protocol": "back-to-back",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 189.657,
+          "wallMs": {
+            "n": 600,
+            "p50": 5.145,
+            "p95": 5.77,
+            "p99": 6.1,
+            "mean": 5.232,
+            "min": 4.625,
+            "max": 7.57
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.315,
+            "p95": 0.655,
+            "p99": 0.75,
+            "mean": 0.364,
+            "min": 0.17,
+            "max": 2.305
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 5.296,
+            "p95": 5.571,
+            "p99": 7.604,
+            "mean": 5.169,
+            "min": 4.085,
+            "max": 11.058
+          }
+        },
+        {
+          "order": 4,
+          "file": "results/forced-frames-2026-12-07T20-59-36-547Z.json",
+          "protocol": "back-to-back",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 327.476,
+          "wallMs": {
+            "n": 600,
+            "p50": 2.76,
+            "p95": 4.81,
+            "p99": 5.36,
+            "mean": 3.019,
+            "min": 2.01,
+            "max": 6.395
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.355,
+            "p95": 0.61,
+            "p99": 0.775,
+            "mean": 0.385,
+            "min": 0.21,
+            "max": 2.59
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 2.552,
+            "p95": 5.542,
+            "p99": 7.43,
+            "mean": 3.107,
+            "min": 1.401,
+            "max": 8.188
+          }
+        },
+        {
+          "order": 5,
+          "file": "results/forced-frames-2026-12-07T20-59-49-274Z.json",
+          "protocol": "back-to-back",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0&seed=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 303.782,
+          "wallMs": {
+            "n": 600,
+            "p50": 3.245,
+            "p95": 4.87,
+            "p99": 5.955,
+            "mean": 3.247,
+            "min": 1.73,
+            "max": 7.28
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.43,
+            "p95": 0.69,
+            "p99": 0.84,
+            "mean": 0.444,
+            "min": 0.195,
+            "max": 1.02
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 3.54,
+            "p95": 7.112,
+            "p99": 7.991,
+            "mean": 3.654,
+            "min": 1.163,
+            "max": 10.383
+          }
+        },
+        {
+          "order": 6,
+          "file": "results/forced-frames-2026-12-07T21-00-02-955Z.json",
+          "protocol": "back-to-back",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 188.081,
+          "wallMs": {
+            "n": 600,
+            "p50": 5.235,
+            "p95": 5.855,
+            "p99": 6.095,
+            "mean": 5.282,
+            "min": 4.66,
+            "max": 6.755
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.315,
+            "p95": 0.535,
+            "p99": 0.67,
+            "mean": 0.341,
+            "min": 0.17,
+            "max": 0.88
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 5.207,
+            "p95": 7.308,
+            "p99": 9.555,
+            "mean": 5.296,
+            "min": 4.048,
+            "max": 10.854
+          }
+        },
+        {
+          "order": 7,
+          "file": "results/forced-frames-2026-12-07T21-00-16-604Z.json",
+          "protocol": "back-to-back",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 190.478,
+          "wallMs": {
+            "n": 600,
+            "p50": 5.145,
+            "p95": 5.645,
+            "p99": 5.985,
+            "mean": 5.217,
+            "min": 4.725,
+            "max": 6.315
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.32,
+            "p95": 0.595,
+            "p99": 0.735,
+            "mean": 0.359,
+            "min": 0.195,
+            "max": 1.01
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 5.259,
+            "p95": 6.145,
+            "p99": 7.878,
+            "mean": 5.203,
+            "min": 4.063,
+            "max": 11.731
+          }
+        },
+        {
+          "order": 8,
+          "file": "results/forced-frames-2026-12-07T21-00-29-315Z.json",
+          "protocol": "back-to-back",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 317.589,
+          "wallMs": {
+            "n": 600,
+            "p50": 3.025,
+            "p95": 5.12,
+            "p99": 5.925,
+            "mean": 3.109,
+            "min": 1.71,
+            "max": 6.89
+          },
+          "cpuMs": {
+            "n": 600,
+            "p50": 0.39,
+            "p95": 0.66,
+            "p99": 0.745,
+            "mean": 0.41,
+            "min": 0.185,
+            "max": 0.93
+          },
+          "gpuMs": {
+            "n": 300,
+            "p50": 3.131,
+            "p95": 7.234,
+            "p99": 8.434,
+            "mean": 3.341,
+            "min": 1.17,
+            "max": 10.761
+          }
+        }
+      ],
+      "paced": [
+        {
+          "order": 1,
+          "file": "results/forced-frames-2026-12-07T21-00-58-831Z.json",
+          "protocol": "paced",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0&seed=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 47.761,
+          "wallMs": {
+            "n": 480,
+            "p50": 4.59,
+            "p95": 6.505,
+            "p99": 13.55,
+            "mean": 5.457,
+            "min": 2.745,
+            "max": 298.875
+          },
+          "cpuMs": {
+            "n": 480,
+            "p50": 0.485,
+            "p95": 0.745,
+            "p99": 8.79,
+            "mean": 1.242,
+            "min": 0.295,
+            "max": 293.645
+          },
+          "gpuMs": {
+            "n": 240,
+            "p50": 4.87,
+            "p95": 8.881,
+            "p99": 9.839,
+            "mean": 5.365,
+            "min": 1.315,
+            "max": 12.769
+          }
+        },
+        {
+          "order": 2,
+          "file": "results/forced-frames-2026-12-07T21-01-23-289Z.json",
+          "protocol": "paced",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 44.408,
+          "wallMs": {
+            "n": 480,
+            "p50": 6.075,
+            "p95": 12.325,
+            "p99": 21.125,
+            "mean": 9.238,
+            "min": 5.085,
+            "max": 505.12
+          },
+          "cpuMs": {
+            "n": 480,
+            "p50": 0.45,
+            "p95": 0.685,
+            "p99": 13.545,
+            "mean": 2.508,
+            "min": 0.23,
+            "max": 488.11
+          },
+          "gpuMs": {
+            "n": 240,
+            "p50": 5.599,
+            "p95": 10.688,
+            "p99": 14.435,
+            "mean": 6.639,
+            "min": 4.062,
+            "max": 15.726
+          }
+        },
+        {
+          "order": 3,
+          "file": "results/forced-frames-2026-12-07T21-01-47-261Z.json",
+          "protocol": "paced",
+          "models": 1,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 93,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 42.191,
+          "wallMs": {
+            "n": 480,
+            "p50": 6.105,
+            "p95": 13.18,
+            "p99": 22.3,
+            "mean": 9.116,
+            "min": 5.17,
+            "max": 585.645
+          },
+          "cpuMs": {
+            "n": 480,
+            "p50": 0.45,
+            "p95": 0.745,
+            "p99": 10.45,
+            "mean": 2.224,
+            "min": 0.255,
+            "max": 572.13
+          },
+          "gpuMs": {
+            "n": 240,
+            "p50": 5.751,
+            "p95": 13.236,
+            "p99": 20.439,
+            "mean": 7.003,
+            "min": 4.089,
+            "max": 22.183
+          }
+        },
+        {
+          "order": 4,
+          "file": "results/forced-frames-2026-12-07T21-02-10-759Z.json",
+          "protocol": "paced",
+          "models": 0,
+          "page": "/render.html?bench=1&units=500&seconds=600&models=0",
+          "sourceHash": "6021d8c01b667f9114da25bfa8188cd7f97697997c069c6b6fa25ca2d3f68eed",
+          "canvas": [
+            2048,
+            1536
+          ],
+          "devicePixelRatio": 2,
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+          "unitsDrawn": 500,
+          "drawCalls": 108,
+          "realFramesPerSecondBefore": 6,
+          "realFramesPerSecondAfter": 2,
+          "timedFramesPerSecond": 42.109,
+          "wallMs": {
+            "n": 480,
+            "p50": 4.67,
+            "p95": 6.89,
+            "p99": 14.535,
+            "mean": 6.576,
+            "min": 2.585,
+            "max": 493.625
+          },
+          "cpuMs": {
+            "n": 480,
+            "p50": 0.48,
+            "p95": 0.77,
+            "p99": 10.84,
+            "mean": 2.288,
+            "min": 0.275,
+            "max": 488.285
+          },
+          "gpuMs": {
+            "n": 240,
+            "p50": 4.708,
+            "p95": 8.605,
+            "p99": 9.548,
+            "mean": 5.251,
+            "min": 1.503,
+            "max": 10.026
+          }
+        }
+      ]
+    },
+    "unitsInViewOnly": {
+      "backToBack": [
+        {
+          "order": 1,
+          "models": 0,
+          "wallMs": {
+            "p50": 3.12,
+            "p95": 4.605,
+            "mean": 3.201,
+            "min": 2,
+            "max": 6.205
+          },
+          "cpuMs": {
+            "p50": 0.365,
+            "p95": 0.575,
+            "mean": 0.384,
+            "min": 0.185,
+            "max": 0.975
+          },
+          "gpuMs": {
+            "p50": 3.631,
+            "p95": 6.546,
+            "mean": 3.721,
+            "min": 1.39,
+            "max": 9.142
+          }
+        },
+        {
+          "order": 2,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.675,
+            "p95": 4.07,
+            "mean": 3.659,
+            "min": 3.05,
+            "max": 8.365
+          },
+          "cpuMs": {
+            "p50": 0.245,
+            "p95": 0.425,
+            "mean": 0.265,
+            "min": 0.13,
+            "max": 0.66
+          },
+          "gpuMs": {
+            "p50": 3.811,
+            "p95": 4.136,
+            "mean": 3.573,
+            "min": 2.542,
+            "max": 14.485
+          }
+        },
+        {
+          "order": 3,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.66,
+            "p95": 4.055,
+            "mean": 3.649,
+            "min": 3.105,
+            "max": 8.38
+          },
+          "cpuMs": {
+            "p50": 0.24,
+            "p95": 0.42,
+            "mean": 0.26,
+            "min": 0.145,
+            "max": 0.605
+          },
+          "gpuMs": {
+            "p50": 3.796,
+            "p95": 4.171,
+            "mean": 3.583,
+            "min": 2.541,
+            "max": 15.208
+          }
+        },
+        {
+          "order": 4,
+          "models": 0,
+          "wallMs": {
+            "p50": 2.25,
+            "p95": 4.03,
+            "mean": 2.571,
+            "min": 1.625,
+            "max": 6.245
+          },
+          "cpuMs": {
+            "p50": 0.325,
+            "p95": 0.565,
+            "mean": 0.345,
+            "min": 0.16,
+            "max": 0.93
+          },
+          "gpuMs": {
+            "p50": 2.223,
+            "p95": 4.78,
+            "mean": 2.585,
+            "min": 1.086,
+            "max": 10.051
+          }
+        },
+        {
+          "order": 5,
+          "models": 0,
+          "wallMs": {
+            "p50": 3.145,
+            "p95": 4.99,
+            "mean": 3.327,
+            "min": 2.14,
+            "max": 5.805
+          },
+          "cpuMs": {
+            "p50": 0.39,
+            "p95": 0.64,
+            "mean": 0.413,
+            "min": 0.17,
+            "max": 0.9
+          },
+          "gpuMs": {
+            "p50": 3.373,
+            "p95": 6.344,
+            "mean": 3.518,
+            "min": 1.491,
+            "max": 10.035
+          }
+        },
+        {
+          "order": 6,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.78,
+            "p95": 4.225,
+            "mean": 3.844,
+            "min": 3.14,
+            "max": 8.96
+          },
+          "cpuMs": {
+            "p50": 0.275,
+            "p95": 0.485,
+            "mean": 0.3,
+            "min": 0.165,
+            "max": 0.73
+          },
+          "gpuMs": {
+            "p50": 3.855,
+            "p95": 4.495,
+            "mean": 3.686,
+            "min": 2.546,
+            "max": 8.135
+          }
+        },
+        {
+          "order": 7,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.67,
+            "p95": 4.08,
+            "mean": 3.646,
+            "min": 3.085,
+            "max": 4.39
+          },
+          "cpuMs": {
+            "p50": 0.24,
+            "p95": 0.435,
+            "mean": 0.267,
+            "min": 0.145,
+            "max": 0.645
+          },
+          "gpuMs": {
+            "p50": 3.803,
+            "p95": 4.251,
+            "mean": 3.568,
+            "min": 2.546,
+            "max": 6.253
+          }
+        },
+        {
+          "order": 8,
+          "models": 0,
+          "wallMs": {
+            "p50": 2.645,
+            "p95": 4.845,
+            "mean": 2.865,
+            "min": 1.615,
+            "max": 6.775
+          },
+          "cpuMs": {
+            "p50": 0.345,
+            "p95": 0.61,
+            "mean": 0.368,
+            "min": 0.16,
+            "max": 0.865
+          },
+          "gpuMs": {
+            "p50": 2.683,
+            "p95": 6.684,
+            "mean": 3.06,
+            "min": 1.098,
+            "max": 8.928
+          }
+        }
+      ],
+      "paced": [
+        {
+          "order": 1,
+          "models": 0,
+          "timedFramesPerSecond": 42.77,
+          "wallMs": {
+            "p50": 4.265,
+            "p95": 6.78,
+            "mean": 4.587,
+            "min": 2.54,
+            "max": 24.18,
+            "p99": 7.545
+          },
+          "cpuMs": {
+            "p50": 0.415,
+            "p95": 0.635,
+            "mean": 0.548,
+            "min": 0.255,
+            "max": 18.77,
+            "p99": 1.205
+          },
+          "gpuMs": {
+            "p50": 3.642,
+            "p95": 8.795,
+            "mean": 4.651,
+            "min": 1.249,
+            "max": 12.784,
+            "p99": 11.814
+          }
+        },
+        {
+          "order": 2,
+          "models": 1,
+          "timedFramesPerSecond": 43.77,
+          "wallMs": {
+            "p50": 5.26,
+            "p95": 10.66,
+            "mean": 6.907,
+            "min": 3.635,
+            "max": 508.3,
+            "p99": 14.935
+          },
+          "cpuMs": {
+            "p50": 0.41,
+            "p95": 0.635,
+            "mean": 1.516,
+            "min": 0.225,
+            "max": 497.345,
+            "p99": 2.175
+          },
+          "gpuMs": {
+            "p50": 4.92,
+            "p95": 10.401,
+            "mean": 5.427,
+            "min": 2.575,
+            "max": 18.135,
+            "p99": 15.307
+          }
+        },
+        {
+          "order": 3,
+          "models": 1,
+          "timedFramesPerSecond": 38.67,
+          "wallMs": {
+            "p50": 5.42,
+            "p95": 12.715,
+            "mean": 7.837,
+            "min": 3.73,
+            "max": 684.395,
+            "p99": 17.635
+          },
+          "cpuMs": {
+            "p50": 0.435,
+            "p95": 0.67,
+            "mean": 1.979,
+            "min": 0.225,
+            "max": 671.64,
+            "p99": 8.635
+          },
+          "gpuMs": {
+            "p50": 5.1,
+            "p95": 12.595,
+            "mean": 5.881,
+            "min": 2.571,
+            "max": 18.618,
+            "p99": 16.884
+          }
+        },
+        {
+          "order": 4,
+          "models": 0,
+          "timedFramesPerSecond": 44.19,
+          "wallMs": {
+            "p50": 4.71,
+            "p95": 7,
+            "mean": 5.877,
+            "min": 2.345,
+            "max": 327.805,
+            "p99": 16.09
+          },
+          "cpuMs": {
+            "p50": 0.455,
+            "p95": 0.715,
+            "mean": 1.664,
+            "min": 0.235,
+            "max": 323.695,
+            "p99": 10.845
+          },
+          "gpuMs": {
+            "p50": 4.19,
+            "p95": 8.537,
+            "mean": 4.932,
+            "min": 1.4,
+            "max": 13.34,
+            "p99": 11.129
+          }
+        }
+      ],
+      "firstTry": [
+        {
+          "order": 1,
+          "models": 0,
+          "wallMs": {
+            "p50": 1.94,
+            "p95": 2.92,
+            "mean": 2.05,
+            "max": 3.9
+          }
+        },
+        {
+          "order": 2,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.355,
+            "p95": 3.93,
+            "mean": 3.42,
+            "max": 4.39
+          }
+        },
+        {
+          "order": 3,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.545,
+            "p95": 3.995,
+            "mean": 3.567,
+            "min": 3.11,
+            "max": 5.11
+          }
+        },
+        {
+          "order": 4,
+          "models": 0,
+          "wallMs": {
+            "p50": 1.835,
+            "p95": 4.56,
+            "mean": 2.313,
+            "min": 1.615,
+            "max": 6.05
+          }
+        },
+        {
+          "order": 5,
+          "models": 0,
+          "wallMs": {
+            "p50": 3.49,
+            "p95": 5.36,
+            "mean": 3.726,
+            "min": 2.67,
+            "max": 6.67
+          }
+        },
+        {
+          "order": 6,
+          "models": 1,
+          "wallMs": {
+            "p50": 3.37,
+            "p95": 3.81,
+            "mean": 3.418,
+            "min": 3.115,
+            "max": 4.32
+          }
+        }
+      ]
+    },
+    "oneFramePerSecond": [
+      {
+        "order": 1,
+        "models": 1,
+        "gpuMs": {
+          "p50": 16.3,
+          "mean": 15.6
+        },
+        "cpuMs": {
+          "p50": 3.29
+        },
+        "drawCalls": 53,
+        "note": "values read with 1 to 2 decimals"
+      },
+      {
+        "order": 2,
+        "models": 0,
+        "gpuMs": {
+          "p50": 3.864708,
+          "mean": 4.1409914,
+          "max": 5.514
+        },
+        "cpuMs": {
+          "p50": 2.71,
+          "mean": 3.4055
+        },
+        "drawCalls": 68
+      },
+      {
+        "order": 3,
+        "models": 1,
+        "gpuMs": {
+          "p50": 13.559666,
+          "mean": 14.593145,
+          "max": 16.953375
+        },
+        "cpuMs": {
+          "p50": 4.605,
+          "mean": 4.259
+        },
+        "drawCalls": 53
+      },
+      {
+        "order": 4,
+        "models": 0,
+        "gpuMs": {
+          "p50": 4.039458,
+          "mean": 3.9658742,
+          "max": 4.190499
+        },
+        "cpuMs": {
+          "p50": 2.56,
+          "mean": 3.9835
+        },
+        "drawCalls": 68
+      }
+    ]
+  },
+  "summary": {
+    "all500": {
+      "backToBack": {
+        "wallMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.988954,
+              "sd": 0.287526,
+              "min": 2.581175,
+              "max": 3.246767
+            },
+            "models": {
+              "runs": 4,
+              "mean": 5.265196,
+              "sd": 0.051853,
+              "min": 5.216583,
+              "max": 5.33085
+            },
+            "difference": 2.276242,
+            "ratio": 1.761551,
+            "crossDifferences": {
+              "min": 1.969817,
+              "max": 2.749675
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.8125,
+              "sd": 0.441975,
+              "min": 2.22,
+              "max": 3.245
+            },
+            "models": {
+              "runs": 4,
+              "mean": 5.2025,
+              "sd": 0.069462,
+              "min": 5.145,
+              "max": 5.285
+            },
+            "difference": 2.39,
+            "ratio": 1.849778,
+            "crossDifferences": {
+              "min": 1.9,
+              "max": 3.065
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 4.7175,
+              "sd": 0.45206,
+              "min": 4.07,
+              "max": 5.12
+            },
+            "models": {
+              "runs": 4,
+              "mean": 5.77125,
+              "sd": 0.091047,
+              "min": 5.645,
+              "max": 5.855
+            },
+            "difference": 1.05375,
+            "ratio": 1.22337,
+            "crossDifferences": {
+              "min": 0.525,
+              "max": 1.785
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 1.79375,
+              "sd": 0.144417,
+              "min": 1.71,
+              "max": 2.01
+            },
+            "models": {
+              "runs": 4,
+              "mean": 4.6575,
+              "sd": 0.048391,
+              "min": 4.62,
+              "max": 4.725
+            },
+            "difference": 2.86375,
+            "ratio": 2.596516,
+            "crossDifferences": {
+              "min": 2.61,
+              "max": 3.015
+            }
+          }
+        },
+        "gpuMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 3.176569,
+              "sd": 0.442186,
+              "min": 2.604767,
+              "max": 3.65366
+            },
+            "models": {
+              "runs": 4,
+              "mean": 5.192197,
+              "sd": 0.081379,
+              "min": 5.100697,
+              "max": 5.296327
+            },
+            "difference": 2.015627,
+            "ratio": 1.63453,
+            "crossDifferences": {
+              "min": 1.447037,
+              "max": 2.69156
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.87875,
+              "sd": 0.563301,
+              "min": 2.292,
+              "max": 3.54
+            },
+            "models": {
+              "runs": 4,
+              "mean": 5.25425,
+              "sd": 0.036509,
+              "min": 5.207,
+              "max": 5.296
+            },
+            "difference": 2.3755,
+            "ratio": 1.825185,
+            "crossDifferences": {
+              "min": 1.667,
+              "max": 3.004
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 6.13525,
+              "sd": 1.253037,
+              "min": 4.653,
+              "max": 7.234
+            },
+            "models": {
+              "runs": 4,
+              "mean": 6.15175,
+              "sd": 0.816028,
+              "min": 5.571,
+              "max": 7.308
+            },
+            "difference": 0.0165,
+            "ratio": 1.002689,
+            "crossDifferences": {
+              "min": -1.663,
+              "max": 2.655
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 1.225,
+              "sd": 0.117368,
+              "min": 1.163,
+              "max": 1.401
+            },
+            "models": {
+              "runs": 4,
+              "mean": 4.06675,
+              "sd": 0.015457,
+              "min": 4.048,
+              "max": 4.085
+            },
+            "difference": 2.84175,
+            "ratio": 3.319796,
+            "crossDifferences": {
+              "min": 2.647,
+              "max": 2.922
+            }
+          }
+        },
+        "cpuMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.395942,
+              "sd": 0.042014,
+              "min": 0.344742,
+              "max": 0.444408
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.367867,
+              "sd": 0.028384,
+              "min": 0.341092,
+              "max": 0.40785
+            },
+            "difference": -0.028075,
+            "ratio": 0.929093,
+            "crossDifferences": {
+              "min": -0.103317,
+              "max": 0.063108
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.37,
+              "sd": 0.053072,
+              "min": 0.305,
+              "max": 0.43
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.335,
+              "sd": 0.036742,
+              "min": 0.315,
+              "max": 0.39
+            },
+            "difference": -0.035,
+            "ratio": 0.905405,
+            "crossDifferences": {
+              "min": -0.115,
+              "max": 0.085
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.63625,
+              "sd": 0.0475,
+              "min": 0.585,
+              "max": 0.69
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.62375,
+              "sd": 0.07554,
+              "min": 0.535,
+              "max": 0.71
+            },
+            "difference": -0.0125,
+            "ratio": 0.980354,
+            "crossDifferences": {
+              "min": -0.155,
+              "max": 0.125
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.19125,
+              "sd": 0.01493,
+              "min": 0.175,
+              "max": 0.21
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.175,
+              "sd": 0.01354,
+              "min": 0.165,
+              "max": 0.195
+            },
+            "difference": -0.01625,
+            "ratio": 0.915033,
+            "crossDifferences": {
+              "min": -0.045,
+              "max": 0.02
+            }
+          }
+        },
+        "permutationTestOnMeanWallMs": {
+          "sides": 2,
+          "splits": 70,
+          "asLargeAsSeen": 2,
+          "p": 0.029,
+          "smallestPossibleP": 0.029
+        }
+      },
+      "paced": {
+        "wallMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 4.63,
+              "sd": 0.056569,
+              "min": 4.59,
+              "max": 4.67
+            },
+            "models": {
+              "runs": 2,
+              "mean": 6.09,
+              "sd": 0.021213,
+              "min": 6.075,
+              "max": 6.105
+            },
+            "difference": 1.46,
+            "ratio": 1.315335,
+            "crossDifferences": {
+              "min": 1.405,
+              "max": 1.515
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 6.6975,
+              "sd": 0.272236,
+              "min": 6.505,
+              "max": 6.89
+            },
+            "models": {
+              "runs": 2,
+              "mean": 12.7525,
+              "sd": 0.604576,
+              "min": 12.325,
+              "max": 13.18
+            },
+            "difference": 6.055,
+            "ratio": 1.904069,
+            "crossDifferences": {
+              "min": 5.435,
+              "max": 6.675
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 2.665,
+              "sd": 0.113137,
+              "min": 2.585,
+              "max": 2.745
+            },
+            "models": {
+              "runs": 2,
+              "mean": 5.1275,
+              "sd": 0.060104,
+              "min": 5.085,
+              "max": 5.17
+            },
+            "difference": 2.4625,
+            "ratio": 1.924015,
+            "crossDifferences": {
+              "min": 2.34,
+              "max": 2.585
+            }
+          }
+        },
+        "gpuMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 4.789,
+              "sd": 0.114551,
+              "min": 4.708,
+              "max": 4.87
+            },
+            "models": {
+              "runs": 2,
+              "mean": 5.675,
+              "sd": 0.10748,
+              "min": 5.599,
+              "max": 5.751
+            },
+            "difference": 0.886,
+            "ratio": 1.185007,
+            "crossDifferences": {
+              "min": 0.729,
+              "max": 1.043
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 8.743,
+              "sd": 0.195161,
+              "min": 8.605,
+              "max": 8.881
+            },
+            "models": {
+              "runs": 2,
+              "mean": 11.962,
+              "sd": 1.801708,
+              "min": 10.688,
+              "max": 13.236
+            },
+            "difference": 3.219,
+            "ratio": 1.36818,
+            "crossDifferences": {
+              "min": 1.807,
+              "max": 4.631
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 1.409,
+              "sd": 0.132936,
+              "min": 1.315,
+              "max": 1.503
+            },
+            "models": {
+              "runs": 2,
+              "mean": 4.0755,
+              "sd": 0.019092,
+              "min": 4.062,
+              "max": 4.089
+            },
+            "difference": 2.6665,
+            "ratio": 2.892477,
+            "crossDifferences": {
+              "min": 2.559,
+              "max": 2.774
+            }
+          }
+        },
+        "cpuMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.4825,
+              "sd": 0.003536,
+              "min": 0.48,
+              "max": 0.485
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.45,
+              "sd": 0,
+              "min": 0.45,
+              "max": 0.45
+            },
+            "difference": -0.0325,
+            "ratio": 0.932642,
+            "crossDifferences": {
+              "min": -0.035,
+              "max": -0.03
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.7575,
+              "sd": 0.017678,
+              "min": 0.745,
+              "max": 0.77
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.715,
+              "sd": 0.042426,
+              "min": 0.685,
+              "max": 0.745
+            },
+            "difference": -0.0425,
+            "ratio": 0.943894,
+            "crossDifferences": {
+              "min": -0.085,
+              "max": 0
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.285,
+              "sd": 0.014142,
+              "min": 0.275,
+              "max": 0.295
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.2425,
+              "sd": 0.017678,
+              "min": 0.23,
+              "max": 0.255
+            },
+            "difference": -0.0425,
+            "ratio": 0.850877,
+            "crossDifferences": {
+              "min": -0.065,
+              "max": -0.02
+            }
+          }
+        }
+      }
+    },
+    "unitsInViewOnly": {
+      "backToBack": {
+        "wallMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.991,
+              "sd": 0.34121,
+              "min": 2.571,
+              "max": 3.327
+            },
+            "models": {
+              "runs": 4,
+              "mean": 3.6995,
+              "sd": 0.096494,
+              "min": 3.646,
+              "max": 3.844
+            },
+            "difference": 0.7085,
+            "ratio": 1.236877,
+            "crossDifferences": {
+              "min": 0.319,
+              "max": 1.273
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.79,
+              "sd": 0.42722,
+              "min": 2.25,
+              "max": 3.145
+            },
+            "models": {
+              "runs": 4,
+              "mean": 3.69625,
+              "sd": 0.056181,
+              "min": 3.66,
+              "max": 3.78
+            },
+            "difference": 0.90625,
+            "ratio": 1.324821,
+            "crossDifferences": {
+              "min": 0.515,
+              "max": 1.53
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 4.6175,
+              "sd": 0.422621,
+              "min": 4.03,
+              "max": 4.99
+            },
+            "models": {
+              "runs": 4,
+              "mean": 4.1075,
+              "sd": 0.079004,
+              "min": 4.055,
+              "max": 4.225
+            },
+            "difference": -0.51,
+            "ratio": 0.889551,
+            "crossDifferences": {
+              "min": -0.935,
+              "max": 0.195
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 1.845,
+              "sd": 0.266051,
+              "min": 1.615,
+              "max": 2.14
+            },
+            "models": {
+              "runs": 4,
+              "mean": 3.095,
+              "sd": 0.037639,
+              "min": 3.05,
+              "max": 3.14
+            },
+            "difference": 1.25,
+            "ratio": 1.677507,
+            "crossDifferences": {
+              "min": 0.91,
+              "max": 1.525
+            }
+          }
+        },
+        "gpuMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 3.221,
+              "sd": 0.506171,
+              "min": 2.585,
+              "max": 3.721
+            },
+            "models": {
+              "runs": 4,
+              "mean": 3.6025,
+              "sd": 0.056015,
+              "min": 3.568,
+              "max": 3.686
+            },
+            "difference": 0.3815,
+            "ratio": 1.118441,
+            "crossDifferences": {
+              "min": -0.153,
+              "max": 1.101
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 2.9775,
+              "sd": 0.642776,
+              "min": 2.223,
+              "max": 3.631
+            },
+            "models": {
+              "runs": 4,
+              "mean": 3.81625,
+              "sd": 0.02655,
+              "min": 3.796,
+              "max": 3.855
+            },
+            "difference": 0.83875,
+            "ratio": 1.281696,
+            "crossDifferences": {
+              "min": 0.165,
+              "max": 1.632
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 6.0885,
+              "sd": 0.883436,
+              "min": 4.78,
+              "max": 6.684
+            },
+            "models": {
+              "runs": 4,
+              "mean": 4.26325,
+              "sd": 0.161824,
+              "min": 4.136,
+              "max": 4.495
+            },
+            "difference": -1.82525,
+            "ratio": 0.700214,
+            "crossDifferences": {
+              "min": -2.548,
+              "max": -0.285
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 1.26625,
+              "sd": 0.205446,
+              "min": 1.086,
+              "max": 1.491
+            },
+            "models": {
+              "runs": 4,
+              "mean": 2.54375,
+              "sd": 0.00263,
+              "min": 2.541,
+              "max": 2.546
+            },
+            "difference": 1.2775,
+            "ratio": 2.008885,
+            "crossDifferences": {
+              "min": 1.05,
+              "max": 1.46
+            }
+          }
+        },
+        "cpuMs": {
+          "mean": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.3775,
+              "sd": 0.028572,
+              "min": 0.345,
+              "max": 0.413
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.273,
+              "sd": 0.018239,
+              "min": 0.26,
+              "max": 0.3
+            },
+            "difference": -0.1045,
+            "ratio": 0.723179,
+            "crossDifferences": {
+              "min": -0.153,
+              "max": -0.045
+            }
+          },
+          "p50": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.35625,
+              "sd": 0.027801,
+              "min": 0.325,
+              "max": 0.39
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.25,
+              "sd": 0.016833,
+              "min": 0.24,
+              "max": 0.275
+            },
+            "difference": -0.10625,
+            "ratio": 0.701754,
+            "crossDifferences": {
+              "min": -0.15,
+              "max": -0.05
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.5975,
+              "sd": 0.034278,
+              "min": 0.565,
+              "max": 0.64
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.44125,
+              "sd": 0.029826,
+              "min": 0.42,
+              "max": 0.485
+            },
+            "difference": -0.15625,
+            "ratio": 0.738494,
+            "crossDifferences": {
+              "min": -0.22,
+              "max": -0.08
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 4,
+              "mean": 0.16875,
+              "sd": 0.011815,
+              "min": 0.16,
+              "max": 0.185
+            },
+            "models": {
+              "runs": 4,
+              "mean": 0.14625,
+              "sd": 0.014361,
+              "min": 0.13,
+              "max": 0.165
+            },
+            "difference": -0.0225,
+            "ratio": 0.866667,
+            "crossDifferences": {
+              "min": -0.055,
+              "max": 0.005
+            }
+          }
+        },
+        "permutationTestOnMeanWallMs": {
+          "sides": 2,
+          "splits": 70,
+          "asLargeAsSeen": 2,
+          "p": 0.029,
+          "smallestPossibleP": 0.029
+        }
+      },
+      "paced": {
+        "wallMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 4.4875,
+              "sd": 0.314663,
+              "min": 4.265,
+              "max": 4.71
+            },
+            "models": {
+              "runs": 2,
+              "mean": 5.34,
+              "sd": 0.113137,
+              "min": 5.26,
+              "max": 5.42
+            },
+            "difference": 0.8525,
+            "ratio": 1.189972,
+            "crossDifferences": {
+              "min": 0.55,
+              "max": 1.155
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 6.89,
+              "sd": 0.155563,
+              "min": 6.78,
+              "max": 7
+            },
+            "models": {
+              "runs": 2,
+              "mean": 11.6875,
+              "sd": 1.453104,
+              "min": 10.66,
+              "max": 12.715
+            },
+            "difference": 4.7975,
+            "ratio": 1.696299,
+            "crossDifferences": {
+              "min": 3.66,
+              "max": 5.935
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 2.4425,
+              "sd": 0.137886,
+              "min": 2.345,
+              "max": 2.54
+            },
+            "models": {
+              "runs": 2,
+              "mean": 3.6825,
+              "sd": 0.067175,
+              "min": 3.635,
+              "max": 3.73
+            },
+            "difference": 1.24,
+            "ratio": 1.507677,
+            "crossDifferences": {
+              "min": 1.095,
+              "max": 1.385
+            }
+          }
+        },
+        "gpuMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 3.916,
+              "sd": 0.387495,
+              "min": 3.642,
+              "max": 4.19
+            },
+            "models": {
+              "runs": 2,
+              "mean": 5.01,
+              "sd": 0.127279,
+              "min": 4.92,
+              "max": 5.1
+            },
+            "difference": 1.094,
+            "ratio": 1.279367,
+            "crossDifferences": {
+              "min": 0.73,
+              "max": 1.458
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 8.666,
+              "sd": 0.182434,
+              "min": 8.537,
+              "max": 8.795
+            },
+            "models": {
+              "runs": 2,
+              "mean": 11.498,
+              "sd": 1.551392,
+              "min": 10.401,
+              "max": 12.595
+            },
+            "difference": 2.832,
+            "ratio": 1.326794,
+            "crossDifferences": {
+              "min": 1.606,
+              "max": 4.058
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 1.3245,
+              "sd": 0.106773,
+              "min": 1.249,
+              "max": 1.4
+            },
+            "models": {
+              "runs": 2,
+              "mean": 2.573,
+              "sd": 0.002828,
+              "min": 2.571,
+              "max": 2.575
+            },
+            "difference": 1.2485,
+            "ratio": 1.94262,
+            "crossDifferences": {
+              "min": 1.171,
+              "max": 1.326
+            }
+          }
+        },
+        "cpuMs": {
+          "p50": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.435,
+              "sd": 0.028284,
+              "min": 0.415,
+              "max": 0.455
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.4225,
+              "sd": 0.017678,
+              "min": 0.41,
+              "max": 0.435
+            },
+            "difference": -0.0125,
+            "ratio": 0.971264,
+            "crossDifferences": {
+              "min": -0.045,
+              "max": 0.02
+            }
+          },
+          "p95": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.675,
+              "sd": 0.056569,
+              "min": 0.635,
+              "max": 0.715
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.6525,
+              "sd": 0.024749,
+              "min": 0.635,
+              "max": 0.67
+            },
+            "difference": -0.0225,
+            "ratio": 0.966667,
+            "crossDifferences": {
+              "min": -0.08,
+              "max": 0.035
+            }
+          },
+          "min": {
+            "shapes": {
+              "runs": 2,
+              "mean": 0.245,
+              "sd": 0.014142,
+              "min": 0.235,
+              "max": 0.255
+            },
+            "models": {
+              "runs": 2,
+              "mean": 0.225,
+              "sd": 0,
+              "min": 0.225,
+              "max": 0.225
+            },
+            "difference": -0.02,
+            "ratio": 0.918367,
+            "crossDifferences": {
+              "min": -0.03,
+              "max": -0.01
+            }
+          }
+        }
+      }
+    }
+  },
+  "observationAtDisplayRate": {
+    "what": "For a short time the page was animated at the rate of the display. A script call counted the frames of the page with models=1 and all 500 units (bench=1&seconds=600) over 3 s.",
+    "frames": 360,
+    "seconds": 3.00089,
+    "gpuFrameTimeMs": {
+      "last": 8.396,
+      "averageOfLastSecond": 7.215
+    },
+    "limits": "One window of 3 s, one arm (no shapes run in that state), values copied from the browser tool result. A sign that the model scene can hold 120 frames per second on this laptop; not a benchmark."
+  },
+  "reading": {
+    "measured": [
+      "All 500 units, frames back to back (4 runs of 600 frames per arm): a frame costs 2.99 ms with shapes (runs 2.58 to 3.25) and 5.27 ms with models (runs 5.22 to 5.33): 2.28 ms more, a factor of 1.76. Every model run is above every shape run; the exact two-sided permutation test on the run means gives p = 0.029, the smallest value that 4 runs against 4 can give. The run order was fixed, not random, so this p describes the 8 runs; it is not a designed test.",
+      "The p95 of a frame, back to back: 4.72 ms with shapes, 5.77 ms with models.",
+      "The smallest GPU time of a run, back to back: 1.23 ms with shapes, 4.07 ms with models (mean of the 4 run minimums), a factor of 3.32. Paced: a factor of 2.89. The mean GPU time back to back: 3.18 against 5.19 ms, a factor of 1.63.",
+      "Paced at 42 to 48 frames per second (2 runs of 480 frames per arm): GPU time p50 4.79 against 5.68 ms, p95 8.74 against 11.96 ms; frame p50 4.63 against 6.09 ms, p95 6.70 against 12.75 ms.",
+      "The frame function alone (JavaScript and command encoding) shows no clear difference with all 500 units: 0.40 against 0.37 ms back to back (differences between single runs go both ways). Draw calls in a forced frame: 108 with shapes, 93 with models.",
+      "Back to back, the shape runs vary more between runs than the model runs (standard deviation of the run means 0.29 against 0.05 ms). In the paced runs it is the other way for the p95.",
+      "At 1 animation frame per second the page's own GPU timer shows a p50 of 3.86 and 4.04 ms for shapes and 16.30 and 13.56 ms for models.",
+      "Earlier runs, units in view only (250 at the start): 2.99 ms with shapes against 3.70 ms with models back to back. In the first try (3 runs per arm, another loop) one shape run was above all model runs."
+    ],
+    "inferred": [
+      "On this laptop a forced frame of 500 units as real models stays below 16.7 ms at the median and at the p95 in every run. This does not show that the frame time on screen does: the paced runs have stalls in both arms (see method.paced; their cause was not measured), which also spoil the p99.",
+      "The GPU work for the models is between 1.63 times (mean GPU time back to back) and about 3 times (smallest GPU time of a run: factor 2.89 to 3.32) the work for the shapes. The smallest time is one frame of a run; it is given because the GPU time of the shape runs varies a lot. The cause of the much larger GPU time at 1 frame per second was not measured; a GPU that slows its clock between rare frames is one reading.",
+      "A weaker GPU may miss 60 frames per second with these models where the shapes pass; no weaker GPU was measured. Lighter models are the likely fix, not tested: the Humvee has 8,148 triangles and gives 47% of the model triangles of the scene, the soldiers give 37%. A share of the triangles is not a share of the cost: the shadow passes draw every unit again, and the soldiers are animated in the vertex shader."
+    ],
+    "notMeasured": [
+      "The frame time on screen (requestAnimationFrame interval), which is the gate measure of the spike.",
+      "Any other machine or browser.",
+      "Structures drawn by models (the benchmark scene has none).",
+      "The GPU clock, and the effect of a covered app window on the forced frames."
+    ]
+  },
+  "followUp": "Measured later the same day: the jeep (1,942 triangles) in place of the Humvee as the scout car lowers the forced frame from 5.30 to 4.35 ms (scout-jeep-render-cost-2026-12-07.json). The project now uses the jeep."
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RTS spike test pages</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <h1>RTS spike test pages</h1>
+  <p><a href="./gate.html"><strong>Gate run</strong>: every browser check from one link</a> (about 3 minutes; keep the window on screen).</p>
+  <p><a href="./play.html"><strong>Play a match</strong></a> against the computer player, or <a href="./play.html?watch=1">watch two computer players</a> (<a href="./play.html?watch=1&amp;speed=max">as fast as possible</a>).</p>
+  <p>Single tests. Query parameters for the two simulation tests: <code>seed</code> (default 1), <code>unitsPerSide</code> (default 250), <code>ticks</code> (default 3000).</p>
+  <ul>
+    <li><a href="./hash.html">Determinism hash test (main thread)</a>, quick run: <a href="./hash.html?unitsPerSide=50&amp;ticks=300">50 units per side, 300 ticks</a></li>
+    <li><a href="./worker.html">Tick timing test (Web Worker)</a>, quick run: <a href="./worker.html?unitsPerSide=50&amp;ticks=300">50 units per side, 300 ticks</a></li>
+    <li><a href="./render.html">Render scene</a>, timed: <a href="./render.html?bench=1&amp;units=500&amp;seconds=30">500 units, 30 seconds</a></li>
+    <li><a href="./asset-sheet.html">Asset sheet</a>: every model in the three army colours, with its licence; one model large: <a href="./asset-sheet.html?model=demo-tank">demo tank</a></li>
+  </ul>
+  <p>Each test saves its result through <code>POST /report</code> to the <code>results/</code> folder.</p>
+</body>
+</html>

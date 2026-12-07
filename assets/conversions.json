@@ -1,0 +1,203 @@
+{
+  "conversions": [
+    {
+      "id": "tank-zsky",
+      "source": {
+        "obj": "zsky-vehicles-pack/extracted/Military_Vehicles_LP/OBJ/Super_Tank.obj",
+        "objSha256": "1253b81ba594efe7491c081c378a77fc0c934b5eaf3dab475ef0615e8a4cd691",
+        "mtlSha256": "24a007dceea19fe8f2ffb94e2ff6bc9fb5055e4dc24a32393578b02cd932fad0",
+        "archive": "https://opengameart.org/sites/default/files/military_vehicles_lp.zip",
+        "archiveSha256": "da5e2caf8324b2ad5566c0813b76ae556c2707f13d8b6a783c511bcadd2e64e4"
+      },
+      "output": "models/tank-zsky/tank.glb",
+      "parts": [
+        {
+          "name": "Turret",
+          "pivot": [
+            0,
+            0.21,
+            -0.39
+          ],
+          "boxes": [
+            {
+              "min": [
+                -0.9,
+                0.2,
+                -2
+              ],
+              "max": [
+                0.9,
+                1.1,
+                1
+              ]
+            },
+            {
+              "min": [
+                -0.15,
+                0.35,
+                0.5
+              ],
+              "max": [
+                0.15,
+                0.65,
+                2.3
+              ]
+            }
+          ]
+        }
+      ],
+      "ledger": {
+        "title": "Super Tank",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/vehicles-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The turret, its gun and the parts on it are split off as a node of their own so that the turret can turn. The game scales the model and paints one of its materials in an army colour."
+      }
+    },
+    {
+      "id": "radio-station-zsky",
+      "source": {
+        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/RadioStation.obj",
+        "objSha256": "1768dcc409deb108b54f094cf0790fa4753c19050eda490a37fd34ee13dfdc64",
+        "mtlSha256": "bfc80a4cefe6c5a3659d8c940d63c6919119507e57c5e2a97119580be3b08346",
+        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
+        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
+      },
+      "output": "models/radio-station-zsky/radio-station.glb",
+      "parts": [],
+      "ledger": {
+        "title": "Radio Station",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/military-base-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+      }
+    },
+    {
+      "id": "quarter-zsky",
+      "source": {
+        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/Quarter.obj",
+        "objSha256": "a8738ffb0d456ef9e052574064494cbff42b6d6fce0f1354c0a07b30e7429d36",
+        "mtlSha256": "9a81c70aa27374fb3e47a3b58895e5403836580cda36d17741bbc6df8ff0c0d0",
+        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
+        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
+      },
+      "output": "models/quarter-zsky/quarter.glb",
+      "parts": [],
+      "ledger": {
+        "title": "Quarter",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/military-base-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+      }
+    },
+    {
+      "id": "storage-zsky",
+      "source": {
+        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/Storage.obj",
+        "objSha256": "9efca3e6f7b32813fc2d46bc8b57bcb79689c8d5ccedb98c7e13c8435e400ea4",
+        "mtlSha256": "046f35da24964caea7ee0c6a103eeef229822f78bd1484798d08b11d658677e0",
+        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
+        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
+      },
+      "output": "models/storage-zsky/storage.glb",
+      "parts": [],
+      "ledger": {
+        "title": "Storage",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/military-base-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+      }
+    },
+    {
+      "id": "soldier-rifle-jtoastie",
+      "source": {
+        "glb": "soldier-jtoastie/soldier.glb",
+        "glbSha256": "68ad28b700b7b1b79688a19c03e7234e3e8a63c992749184ef743103d865fb5e",
+        "page": "https://poly.pizza/m/9wbCF0iWpu"
+      },
+      "output": "models/soldier-rifle-jtoastie/soldier-rifle.glb",
+      "soldier": "rifle",
+      "ledger": {
+        "title": "Soldier with a rifle",
+        "author": "J-Toastie",
+        "source": "https://poly.pizza/m/9wbCF0iWpu",
+        "licence": "CC-BY-3.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Rebuilt as a GLB by tools/convert-models.mjs: the model's triangles, normals, materials and skeleton are kept; texture coordinates are dropped (the model has no texture). The file's own animation, a standing clip from Mixamo, is removed. This project added its own clips (idle, walk, fire) and a rifle made of boxes that is rigid to the right hand. The game scales the model and paints two of its materials in an army colour."
+      }
+    },
+    {
+      "id": "soldier-rocket-jtoastie",
+      "source": {
+        "glb": "soldier-jtoastie/soldier.glb",
+        "glbSha256": "68ad28b700b7b1b79688a19c03e7234e3e8a63c992749184ef743103d865fb5e",
+        "page": "https://poly.pizza/m/9wbCF0iWpu"
+      },
+      "output": "models/soldier-rocket-jtoastie/soldier-rocket.glb",
+      "soldier": "rocket",
+      "ledger": {
+        "title": "Soldier with a launcher",
+        "author": "J-Toastie",
+        "source": "https://poly.pizza/m/9wbCF0iWpu",
+        "licence": "CC-BY-3.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Rebuilt as a GLB by tools/convert-models.mjs: the model's triangles, normals, materials and skeleton are kept; texture coordinates are dropped (the model has no texture). The file's own animation, a standing clip from Mixamo, is removed. This project added its own clips (idle, walk, fire) and a rocket launcher made of boxes that is rigid to the chest. The game scales the model and paints two of its materials in an army colour."
+      }
+    },
+    {
+      "id": "jeep-zsky",
+      "source": {
+        "obj": "zsky-vehicles-pack/extracted/Military_Vehicles_LP/OBJ/Jeep.obj",
+        "objSha256": "bb80ad9390d940815ae7b67184daca5cea98d096411bb603fa0eb866db153100",
+        "mtlSha256": "4546367d0118849999cb8ef6f1b3993f0637e0b8076b97f51e1c47ddd636cff9",
+        "archive": "https://opengameart.org/sites/default/files/military_vehicles_lp.zip",
+        "archiveSha256": "da5e2caf8324b2ad5566c0813b76ae556c2707f13d8b6a783c511bcadd2e64e4"
+      },
+      "output": "models/jeep-zsky/jeep.glb",
+      "parts": [],
+      "ledger": {
+        "title": "Jeep",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/vehicles-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+      }
+    },
+    {
+      "id": "pickup-zsky",
+      "source": {
+        "obj": "zsky-vehicles-pack/extracted/Military_Vehicles_LP/OBJ/Scout_Car.obj",
+        "objSha256": "d0bffa2efb09e88a843e562a3f9fd272b9e1e6a8344be8d972bafc7c82e525b5",
+        "mtlSha256": "fa66e4b39a76e050bdc7e42909432a69c75ba5d55e9b84eb0f69cabebe4c27a6",
+        "archive": "https://opengameart.org/sites/default/files/military_vehicles_lp.zip",
+        "archiveSha256": "da5e2caf8324b2ad5566c0813b76ae556c2707f13d8b6a783c511bcadd2e64e4"
+      },
+      "output": "models/pickup-zsky/pickup.glb",
+      "parts": [],
+      "ledger": {
+        "title": "Scout Car",
+        "author": "Zsky (https://www.patreon.com/Zsky)",
+        "source": "https://opengameart.org/content/vehicles-pack",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+      }
+    }
+  ]
+}

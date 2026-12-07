@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Determinism hash test</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/web/hash-page.js"
+    onerror="document.getElementById('status').textContent = 'ERROR: could not load src/web/hash-page.js'"></script>
+</head>
+<body>
+  <h1>Determinism hash test</h1>
+  <p>Runs the two-army scenario on the main thread and records <code>hashWorld</code> every 30 ticks.</p>
+  <dl>
+    <dt>Status</dt><dd id="status">LOADING</dd>
+    <dt>User agent</dt><dd id="user-agent"></dd>
+    <dt>Options</dt><dd id="options"></dd>
+    <dt>Progress</dt><dd id="progress"></dd>
+    <dt>Ticks</dt><dd id="ticks"></dd>
+    <dt>Final hash</dt><dd id="final-hash"></dd>
+    <dt>First 5 hashes</dt><dd id="first-hashes"></dd>
+    <dt>Last 5 hashes</dt><dd id="last-hashes"></dd>
+    <dt>Report file</dt><dd id="report-file"></dd>
+  </dl>
+  <p><a href="./index.html">All test pages</a></p>
+</body>
+</html>

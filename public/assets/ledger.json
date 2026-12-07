@@ -1,0 +1,148 @@
+{
+  "assets": [
+    {
+      "id": "demo-tank",
+      "file": "models/demo-tank/demo-tank.glb",
+      "sha256": "6a3497ac69d6d8853a3b432bfb611dec08417d6b87d12bff4b38e5f20b5de62a",
+      "title": "Demo tank",
+      "author": "this project",
+      "source": "tools/make-demo-models.mjs",
+      "licence": "own",
+      "licenceUrl": "",
+      "downloaded": "",
+      "changes": ""
+    },
+    {
+      "id": "demo-soldier",
+      "file": "models/demo-soldier/demo-soldier.glb",
+      "sha256": "d3281bfee0a604ecafdac2f537c41cc92643f04096e5cf8296240f2696cc1c75",
+      "title": "Demo soldier",
+      "author": "this project",
+      "source": "tools/make-demo-models.mjs",
+      "licence": "own",
+      "licenceUrl": "",
+      "downloaded": "",
+      "changes": ""
+    },
+    {
+      "id": "humvee-madtrollstudio",
+      "file": "models/humvee-madtrollstudio/humvee.glb",
+      "sha256": "7b00cd67ea18f22ab138a0bd91db814515e7459e1112747991aeb5d834de8023",
+      "title": "Humvee",
+      "author": "madtrollstudio",
+      "source": "https://poly.pizza/m/Ebryot9iKM",
+      "licence": "CC-BY-3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "downloaded": "2026-12-07",
+      "changes": "File unchanged. The game scales the model and mixes an army colour into its colours."
+    },
+    {
+      "id": "m939-truck-jtoastie",
+      "file": "models/m939-truck-jtoastie/m939-truck.glb",
+      "sha256": "146c6fc6c3a0c1e9424abe1710968b8056489ab601f0ce669ff57a0b09794ae4",
+      "title": "M939 Truck",
+      "author": "J-Toastie",
+      "source": "https://poly.pizza/m/y8lBpvMlim",
+      "licence": "CC-BY-3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "downloaded": "2026-12-07",
+      "changes": "File unchanged. The game scales the model and paints its body in an army colour."
+    },
+    {
+      "id": "tank-zsky",
+      "file": "models/tank-zsky/tank.glb",
+      "sha256": "656cd327304947fcacbab9c18bf4f03e1b84a53fdb62f4c070bf3955ccb18266",
+      "title": "Super Tank",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/vehicles-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The turret, its gun and the parts on it are split off as a node of their own so that the turret can turn. The game scales the model and paints one of its materials in an army colour."
+    },
+    {
+      "id": "radio-station-zsky",
+      "file": "models/radio-station-zsky/radio-station.glb",
+      "sha256": "7c3c44704059933b44ea1be5136f021e9c9449e83ab5d67670766f1a44358170",
+      "title": "Radio Station",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/military-base-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+    },
+    {
+      "id": "quarter-zsky",
+      "file": "models/quarter-zsky/quarter.glb",
+      "sha256": "3fe16057bf86ac697a7fb790531f672432b0405903a705ac3a7b1f2c94b8bfbd",
+      "title": "Quarter",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/military-base-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+    },
+    {
+      "id": "storage-zsky",
+      "file": "models/storage-zsky/storage.glb",
+      "sha256": "9f95ffa3969a19bf202c18c1475eb06eb2b68fcd83c91e9a6b7f9f9fd8bf3695",
+      "title": "Storage",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/military-base-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+    },
+    {
+      "id": "soldier-rifle-jtoastie",
+      "file": "models/soldier-rifle-jtoastie/soldier-rifle.glb",
+      "sha256": "57244bc158c91df7c03893a649b78721a56c7b464bc92c0615a4539cd86f3d01",
+      "title": "Soldier with a rifle",
+      "author": "J-Toastie",
+      "source": "https://poly.pizza/m/9wbCF0iWpu",
+      "licence": "CC-BY-3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Rebuilt as a GLB by tools/convert-models.mjs: the model's triangles, normals, materials and skeleton are kept; texture coordinates are dropped (the model has no texture). The file's own animation, a standing clip from Mixamo, is removed. This project added its own clips (idle, walk, fire) and a rifle made of boxes that is rigid to the right hand. The game scales the model and paints two of its materials in an army colour."
+    },
+    {
+      "id": "soldier-rocket-jtoastie",
+      "file": "models/soldier-rocket-jtoastie/soldier-rocket.glb",
+      "sha256": "bcfe45f2e9ed3e8780d1f400c0e13a46d8721d1ac4e067856888ed57745f8b53",
+      "title": "Soldier with a launcher",
+      "author": "J-Toastie",
+      "source": "https://poly.pizza/m/9wbCF0iWpu",
+      "licence": "CC-BY-3.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Rebuilt as a GLB by tools/convert-models.mjs: the model's triangles, normals, materials and skeleton are kept; texture coordinates are dropped (the model has no texture). The file's own animation, a standing clip from Mixamo, is removed. This project added its own clips (idle, walk, fire) and a rocket launcher made of boxes that is rigid to the chest. The game scales the model and paints two of its materials in an army colour."
+    },
+    {
+      "id": "jeep-zsky",
+      "file": "models/jeep-zsky/jeep.glb",
+      "sha256": "3ff465e64f650687fd8d70a5d927aa0ea568d9e4054aaf06a07107964a588028",
+      "title": "Jeep",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/vehicles-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+    },
+    {
+      "id": "pickup-zsky",
+      "file": "models/pickup-zsky/pickup.glb",
+      "sha256": "44495fe5ce5a114f31c3b15da913cfd7712ad2aa5b7bd1eb3822e2fb1ab649d5",
+      "title": "Scout Car",
+      "author": "Zsky (https://www.patreon.com/Zsky)",
+      "source": "https://opengameart.org/content/vehicles-pack",
+      "licence": "CC-BY-4.0",
+      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "downloaded": "2026-12-07",
+      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
+    }
+  ]
+}

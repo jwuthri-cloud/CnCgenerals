@@ -1,0 +1,22 @@
+{
+  "name": "rts-spike",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Spike for an original 3D RTS: deterministic simulation core and render benchmark",
+  "engines": {
+    "node": ">=25.2"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.ts\"",
+    "check:sim": "node tools/check-sim-purity.mjs",
+    "bench": "node bench/sim-tick-bench.ts",
+    "build": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "@babylonjs/core": "9.35.0",
+    "@types/node": "26.6.6",
+    "typescript": "6.0.3"
+  }
+}

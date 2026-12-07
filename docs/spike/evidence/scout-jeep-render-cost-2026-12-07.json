@@ -1,0 +1,1070 @@
+{
+  "slug": "rts-spike-scout-model-jeep-s1",
+  "question": "Does the jeep (1,942 triangles) in place of the Humvee (8,148 triangles) as the scout car lower the cost of a frame of the 500-unit benchmark scene?",
+  "hypothesis": "Yes. The scene has 150 scout cars; the jeep removes 36% of all model triangles of the scene, so the GPU time of a frame falls.",
+  "date": "2026-12-07",
+  "measuredAtUtc": "2026-12-07, 21:39 to 21:44 (see the file names)",
+  "machine": "the developer laptop: Apple M4 Max, macOS 27.2.1, Chromium in the desktop app browser pane",
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Max, Unspecified Version)",
+  "commit": "none: the repository has no commit yet",
+  "seed": 1,
+  "canvas": [
+    2048,
+    1536
+  ],
+  "devicePixelRatio": 2,
+  "control": {
+    "arm": "humvee",
+    "what": "The build with the Humvee as the scout car: the table UNIT_MODEL_IDS of src/render/match/unit-models.ts with vehicle_scout = humvee-madtrollstudio, everything else as in the jeep build.",
+    "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+    "modelTrianglesPerColourPass": 2606200,
+    "drawCalls": 93
+  },
+  "intervention": {
+    "arm": "jeep",
+    "what": "The build that the project keeps: vehicle_scout = jeep-zsky.",
+    "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+    "modelTrianglesPerColourPass": 1675300,
+    "drawCalls": 98
+  },
+  "scene": "Page /render.html?bench=1&units=500&seconds=600&models=1 (other options at their defaults: 4 shadow cascades, bloom, fog, health bars, 20 particle systems, seed 1). All 500 units are drawn: 150 scout cars, 150 tanks, 100 rifle soldiers, 100 rocket soldiers. The scene has no harvester, so the pickup that replaces the truck is not in this measurement.",
+  "caveat": "The app window was covered or not in view: the page got 13 to 18 real animation frames per second before a run and 3 to 13 after it (recorded per run), far below the rate of the display. So the page's own frame-time benchmark is not valid and the frame time on screen is NOT measured; my reading, not checked, is that the app window was not in view. The numbers are costs of frames that the measurement script forces. The earlier session had 6 real frames per second before a run and 2 after it: the state of the machine was not the same, which weakens every comparison between the two sessions.",
+  "method": {
+    "script": "unit-models-render-cost-method-2026-12-07.js, part A (measureAll500), unchanged",
+    "rawRuns": "scout-jeep-render-cost-runs-2026-12-07.json (every frame of the 12 runs)",
+    "perFrame": "wallMs = the page frame function plus gl.readPixels of one pixel, which waits for the GPU. gpuMs = the GPU frame time of Babylon.js (one sample per resolved timer query, about every second frame). cpuMs = the frame function alone.",
+    "backToBack": "120 warm-up frames, then 600 timed frames without a pause. 4 runs per arm.",
+    "paced": "60 warm-up frames, then 480 timed frames, each started 16.7 ms or more after the one before; the loop reached 45 to 52 frames per second. 2 runs per arm. Frames above 100 ms: 5 (humvee 2, jeep 2, jeep 0, humvee 1), 0.14 to 0.46 s. The time went into the frame function (cpuMs), not into the wait for the GPU; why is not known. Use p50 and p95 there, not the mean, the maximum or the p99.",
+    "order": {
+      "backToBack": "humvee, jeep, jeep, humvee, humvee, jeep, jeep, humvee",
+      "paced": "humvee, jeep, jeep, humvee"
+    },
+    "switchingBuilds": "Both arms ran in one session. Between runs of different arms one line of the table was changed and the page was built again (node tools/build.mjs); the build hash in each result file tells the arm, and the name of the scout-car mesh confirms it. The run order was fixed, not random.",
+    "unitOfAnalysis": "One run. The frames inside a run are not independent.",
+    "afterARun": "After a back-to-back run the script hands the page back to the real requestAnimationFrame. The next real timestamp is earlier than the last synthetic one, so the page computes a time step below 0 and stops with the error \"baked clips: the time step must be a finite number of milliseconds at or above 0\" (models=1). This happens after the timed frames and after the result is sent; it does not happen in the game, where timestamps only grow."
+  },
+  "runs": {
+    "backToBack": [
+      {
+        "order": 1,
+        "file": "results/forced-frames-2026-12-07T21-39-57-042Z.json",
+        "arm": "humvee",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 14,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 185.553,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 5.35,
+          "p95": 5.735,
+          "p99": 5.93,
+          "mean": 5.326,
+          "min": 4.695,
+          "max": 6
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.425,
+          "p95": 0.685,
+          "p99": 0.79,
+          "mean": 0.436,
+          "min": 0.19,
+          "max": 1.055
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 5.32,
+          "p95": 5.585,
+          "p99": 5.959,
+          "mean": 5.195,
+          "min": 4.054,
+          "max": 10.924
+        }
+      },
+      {
+        "order": 2,
+        "file": "results/forced-frames-2026-12-07T21-40-19-911Z.json",
+        "arm": "jeep",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 14,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 236.885,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 4.16,
+          "p95": 4.49,
+          "p99": 4.685,
+          "mean": 4.181,
+          "min": 3.735,
+          "max": 4.815
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.28,
+          "p95": 0.49,
+          "p99": 0.605,
+          "mean": 0.311,
+          "min": 0.175,
+          "max": 0.655
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 4.356,
+          "p95": 4.598,
+          "p99": 4.864,
+          "mean": 4.173,
+          "min": 3.164,
+          "max": 6.048
+        }
+      },
+      {
+        "order": 3,
+        "file": "results/forced-frames-2026-12-07T21-40-31-969Z.json",
+        "arm": "jeep",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 224.261,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 4.435,
+          "p95": 4.8,
+          "p99": 4.9,
+          "mean": 4.403,
+          "min": 3.76,
+          "max": 5.01
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.42,
+          "p95": 0.66,
+          "p99": 0.78,
+          "mean": 0.433,
+          "min": 0.175,
+          "max": 0.885
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 4.379,
+          "p95": 4.61,
+          "p99": 5.041,
+          "mean": 4.236,
+          "min": 3.141,
+          "max": 6.974
+        }
+      },
+      {
+        "order": 4,
+        "file": "results/forced-frames-2026-12-07T21-40-55-304Z.json",
+        "arm": "humvee",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 14,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 192.184,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 5.115,
+          "p95": 5.64,
+          "p99": 5.77,
+          "mean": 5.156,
+          "min": 4.655,
+          "max": 6.09
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.31,
+          "p95": 0.56,
+          "p99": 0.695,
+          "mean": 0.338,
+          "min": 0.17,
+          "max": 0.78
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 5.273,
+          "p95": 5.537,
+          "p99": 6.121,
+          "mean": 5.136,
+          "min": 4.064,
+          "max": 7.884
+        }
+      },
+      {
+        "order": 5,
+        "file": "results/forced-frames-2026-12-07T21-41-07-980Z.json",
+        "arm": "humvee",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 184.063,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 5.36,
+          "p95": 5.775,
+          "p99": 5.99,
+          "mean": 5.371,
+          "min": 4.69,
+          "max": 13.06
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.43,
+          "p95": 0.715,
+          "p99": 0.83,
+          "mean": 0.442,
+          "min": 0.175,
+          "max": 1.145
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 5.352,
+          "p95": 5.589,
+          "p99": 5.874,
+          "mean": 5.276,
+          "min": 4.061,
+          "max": 29.081
+        }
+      },
+      {
+        "order": 6,
+        "file": "results/forced-frames-2026-12-07T21-41-31-310Z.json",
+        "arm": "jeep",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 227.574,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 4.31,
+          "p95": 4.8,
+          "p99": 4.995,
+          "mean": 4.34,
+          "min": 3.775,
+          "max": 5.23
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.365,
+          "p95": 0.66,
+          "p99": 0.775,
+          "mean": 0.393,
+          "min": 0.18,
+          "max": 0.875
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 4.37,
+          "p95": 4.618,
+          "p99": 5.551,
+          "mean": 4.217,
+          "min": 3.174,
+          "max": 6.074
+        }
+      },
+      {
+        "order": 7,
+        "file": "results/forced-frames-2026-12-07T21-41-43-370Z.json",
+        "arm": "jeep",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 220.846,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 4.465,
+          "p95": 4.845,
+          "p99": 5.06,
+          "mean": 4.469,
+          "min": 3.87,
+          "max": 5.425
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.465,
+          "p95": 0.705,
+          "p99": 0.815,
+          "mean": 0.469,
+          "min": 0.21,
+          "max": 0.92
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 4.386,
+          "p95": 4.597,
+          "p99": 5.581,
+          "mean": 4.226,
+          "min": 3.159,
+          "max": 7.991
+        }
+      },
+      {
+        "order": 8,
+        "file": "results/forced-frames-2026-12-07T21-42-07-372Z.json",
+        "arm": "humvee",
+        "protocol": "back-to-back",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 4,
+        "timedFramesPerSecond": 184.427,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 600,
+          "p50": 5.355,
+          "p95": 5.775,
+          "p99": 5.99,
+          "mean": 5.358,
+          "min": 4.64,
+          "max": 13.13
+        },
+        "cpuMs": {
+          "n": 600,
+          "p50": 0.415,
+          "p95": 0.695,
+          "p99": 0.795,
+          "mean": 0.429,
+          "min": 0.17,
+          "max": 2.06
+        },
+        "gpuMs": {
+          "n": 300,
+          "p50": 5.312,
+          "p95": 5.593,
+          "p99": 7.002,
+          "mean": 5.244,
+          "min": 4.063,
+          "max": 29.297
+        }
+      }
+    ],
+    "paced": [
+      {
+        "order": 1,
+        "file": "results/forced-frames-2026-12-07T21-42-27-642Z.json",
+        "arm": "humvee",
+        "protocol": "paced",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 14,
+        "realFramesPerSecondAfter": 13,
+        "timedFramesPerSecond": 45.401,
+        "stallsOver100Ms": [
+          0.425,
+          0.326
+        ],
+        "wallMs": {
+          "n": 480,
+          "p50": 6.14,
+          "p95": 13.585,
+          "p99": 23.71,
+          "mean": 9.084,
+          "min": 5.12,
+          "max": 425.15
+        },
+        "cpuMs": {
+          "n": 480,
+          "p50": 0.47,
+          "p95": 0.755,
+          "p99": 11.815,
+          "mean": 2.187,
+          "min": 0.245,
+          "max": 409.555
+        },
+        "gpuMs": {
+          "n": 240,
+          "p50": 5.701,
+          "p95": 13.214,
+          "p99": 15.201,
+          "mean": 7.005,
+          "min": 4.058,
+          "max": 15.928
+        }
+      },
+      {
+        "order": 2,
+        "file": "results/forced-frames-2026-12-07T21-42-57-905Z.json",
+        "arm": "jeep",
+        "protocol": "paced",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 14,
+        "realFramesPerSecondAfter": 12,
+        "timedFramesPerSecond": 49.774,
+        "stallsOver100Ms": [
+          0.156,
+          0.135
+        ],
+        "wallMs": {
+          "n": 480,
+          "p50": 5.645,
+          "p95": 10.865,
+          "p99": 19.995,
+          "mean": 7.022,
+          "min": 4.265,
+          "max": 155.925
+        },
+        "cpuMs": {
+          "n": 480,
+          "p50": 0.46,
+          "p95": 0.71,
+          "p99": 9.475,
+          "mean": 1.145,
+          "min": 0.27,
+          "max": 142.83
+        },
+        "gpuMs": {
+          "n": 240,
+          "p50": 5.352,
+          "p95": 9.896,
+          "p99": 13.511,
+          "mean": 6.033,
+          "min": 3.185,
+          "max": 28.908
+        }
+      },
+      {
+        "order": 3,
+        "file": "results/forced-frames-2026-12-07T21-43-19-435Z.json",
+        "arm": "jeep",
+        "protocol": "paced",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1&seed=1",
+        "sourceHash": "c255aa7b61b2de10c2a10f1dc723b9e98db3e4f2f7188dc3d7de26afa45f9518",
+        "unitsDrawn": 500,
+        "modelTriangles": 1675300,
+        "drawCalls": 98,
+        "realFramesPerSecondBefore": 18,
+        "realFramesPerSecondAfter": 13,
+        "timedFramesPerSecond": 52.231,
+        "stallsOver100Ms": [],
+        "wallMs": {
+          "n": 480,
+          "p50": 5.655,
+          "p95": 9.89,
+          "p99": 16.8,
+          "mean": 6.629,
+          "min": 4.475,
+          "max": 40.985
+        },
+        "cpuMs": {
+          "n": 480,
+          "p50": 0.47,
+          "p95": 0.72,
+          "p99": 11.235,
+          "mean": 0.671,
+          "min": 0.27,
+          "max": 26.32
+        },
+        "gpuMs": {
+          "n": 240,
+          "p50": 5.401,
+          "p95": 9.998,
+          "p99": 10.782,
+          "mean": 6.176,
+          "min": 3.204,
+          "max": 20.969
+        }
+      },
+      {
+        "order": 4,
+        "file": "results/forced-frames-2026-12-07T21-43-53-941Z.json",
+        "arm": "humvee",
+        "protocol": "paced",
+        "page": "/render.html?bench=1&units=500&seconds=600&models=1",
+        "sourceHash": "5aceb49f4c51e08d726c7ef73684632e013a79773018ced3be63011351941b76",
+        "unitsDrawn": 500,
+        "modelTriangles": 2606200,
+        "drawCalls": 93,
+        "realFramesPerSecondBefore": 13,
+        "realFramesPerSecondAfter": 3,
+        "timedFramesPerSecond": 45.586,
+        "stallsOver100Ms": [
+          0.456
+        ],
+        "wallMs": {
+          "n": 480,
+          "p50": 5.945,
+          "p95": 12.395,
+          "p99": 17.15,
+          "mean": 7.893,
+          "min": 5.09,
+          "max": 455.535
+        },
+        "cpuMs": {
+          "n": 480,
+          "p50": 0.435,
+          "p95": 0.7,
+          "p99": 8.905,
+          "mean": 1.491,
+          "min": 0.24,
+          "max": 440.92
+        },
+        "gpuMs": {
+          "n": 240,
+          "p50": 5.565,
+          "p95": 12.796,
+          "p99": 14.81,
+          "mean": 6.53,
+          "min": 4.078,
+          "max": 15.632
+        }
+      }
+    ]
+  },
+  "summary": {
+    "backToBack": {
+      "wallMs": {
+        "mean": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.302635,
+            "sd": 0.09977,
+            "min": 5.15565,
+            "max": 5.370992
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.34791,
+            "sd": 0.123436,
+            "min": 4.180508,
+            "max": 4.468758
+          },
+          "difference": -0.954725,
+          "ratio": 0.819953,
+          "crossDifferences": {
+            "min": -1.190483,
+            "max": -0.686892
+          }
+        },
+        "p50": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.295,
+            "sd": 0.120069,
+            "min": 5.115,
+            "max": 5.36
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.3425,
+            "sd": 0.138954,
+            "min": 4.16,
+            "max": 4.465
+          },
+          "difference": -0.9525,
+          "ratio": 0.820113,
+          "crossDifferences": {
+            "min": -1.2,
+            "max": -0.65
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.73125,
+            "sd": 0.063689,
+            "min": 5.64,
+            "max": 5.775
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.73375,
+            "sd": 0.163879,
+            "min": 4.49,
+            "max": 4.845
+          },
+          "difference": -0.9975,
+          "ratio": 0.825954,
+          "crossDifferences": {
+            "min": -1.285,
+            "max": -0.795
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 4,
+            "mean": 4.67,
+            "sd": 0.026771,
+            "min": 4.64,
+            "max": 4.695
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 3.785,
+            "sd": 0.05902,
+            "min": 3.735,
+            "max": 3.87
+          },
+          "difference": -0.885,
+          "ratio": 0.810493,
+          "crossDifferences": {
+            "min": -0.96,
+            "max": -0.77
+          }
+        }
+      },
+      "gpuMs": {
+        "mean": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.212658,
+            "sd": 0.061268,
+            "min": 5.135727,
+            "max": 5.276203
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.212875,
+            "sd": 0.027387,
+            "min": 4.1735,
+            "max": 4.23564
+          },
+          "difference": -0.999783,
+          "ratio": 0.808201,
+          "crossDifferences": {
+            "min": -1.102703,
+            "max": -0.900087
+          }
+        },
+        "p50": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.31425,
+            "sd": 0.032479,
+            "min": 5.273,
+            "max": 5.352
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.37275,
+            "sd": 0.012945,
+            "min": 4.356,
+            "max": 4.386
+          },
+          "difference": -0.9415,
+          "ratio": 0.822835,
+          "crossDifferences": {
+            "min": -0.996,
+            "max": -0.887
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 4,
+            "mean": 5.576,
+            "sd": 0.026204,
+            "min": 5.537,
+            "max": 5.593
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 4.60575,
+            "sd": 0.010079,
+            "min": 4.597,
+            "max": 4.618
+          },
+          "difference": -0.97025,
+          "ratio": 0.825995,
+          "crossDifferences": {
+            "min": -0.996,
+            "max": -0.919
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 4,
+            "mean": 4.0605,
+            "sd": 0.004509,
+            "min": 4.054,
+            "max": 4.064
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 3.1595,
+            "sd": 0.01382,
+            "min": 3.141,
+            "max": 3.174
+          },
+          "difference": -0.901,
+          "ratio": 0.778106,
+          "crossDifferences": {
+            "min": -0.923,
+            "max": -0.88
+          }
+        }
+      },
+      "cpuMs": {
+        "mean": {
+          "humvee": {
+            "runs": 4,
+            "mean": 0.411448,
+            "sd": 0.048934,
+            "min": 0.338467,
+            "max": 0.442125
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 0.401475,
+            "sd": 0.06801,
+            "min": 0.3105,
+            "max": 0.468717
+          },
+          "difference": -0.009973,
+          "ratio": 0.975761,
+          "crossDifferences": {
+            "min": -0.131625,
+            "max": 0.13025
+          }
+        },
+        "p50": {
+          "humvee": {
+            "runs": 4,
+            "mean": 0.395,
+            "sd": 0.057009,
+            "min": 0.31,
+            "max": 0.43
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 0.3825,
+            "sd": 0.079635,
+            "min": 0.28,
+            "max": 0.465
+          },
+          "difference": -0.0125,
+          "ratio": 0.968354,
+          "crossDifferences": {
+            "min": -0.15,
+            "max": 0.155
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 4,
+            "mean": 0.66375,
+            "sd": 0.070282,
+            "min": 0.56,
+            "max": 0.715
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 0.62875,
+            "sd": 0.094901,
+            "min": 0.49,
+            "max": 0.705
+          },
+          "difference": -0.035,
+          "ratio": 0.947269,
+          "crossDifferences": {
+            "min": -0.225,
+            "max": 0.145
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 4,
+            "mean": 0.17625,
+            "sd": 0.009465,
+            "min": 0.17,
+            "max": 0.19
+          },
+          "jeep": {
+            "runs": 4,
+            "mean": 0.185,
+            "sd": 0.016833,
+            "min": 0.175,
+            "max": 0.21
+          },
+          "difference": 0.00875,
+          "ratio": 1.049645,
+          "crossDifferences": {
+            "min": -0.015,
+            "max": 0.04
+          }
+        }
+      },
+      "permutationTestOnMeanWallMs": {
+        "sides": 2,
+        "splits": 70,
+        "asLargeAsSeen": 2,
+        "p": 0.029,
+        "smallestPossibleP": 0.029
+      }
+    },
+    "paced": {
+      "wallMs": {
+        "p50": {
+          "humvee": {
+            "runs": 2,
+            "mean": 6.0425,
+            "sd": 0.137886,
+            "min": 5.945,
+            "max": 6.14
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 5.65,
+            "sd": 0.007071,
+            "min": 5.645,
+            "max": 5.655
+          },
+          "difference": -0.3925,
+          "ratio": 0.935043,
+          "crossDifferences": {
+            "min": -0.495,
+            "max": -0.29
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 2,
+            "mean": 12.99,
+            "sd": 0.841457,
+            "min": 12.395,
+            "max": 13.585
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 10.3775,
+            "sd": 0.689429,
+            "min": 9.89,
+            "max": 10.865
+          },
+          "difference": -2.6125,
+          "ratio": 0.798884,
+          "crossDifferences": {
+            "min": -3.695,
+            "max": -1.53
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 2,
+            "mean": 5.105,
+            "sd": 0.021213,
+            "min": 5.09,
+            "max": 5.12
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 4.37,
+            "sd": 0.148492,
+            "min": 4.265,
+            "max": 4.475
+          },
+          "difference": -0.735,
+          "ratio": 0.856024,
+          "crossDifferences": {
+            "min": -0.855,
+            "max": -0.615
+          }
+        }
+      },
+      "gpuMs": {
+        "p50": {
+          "humvee": {
+            "runs": 2,
+            "mean": 5.633,
+            "sd": 0.096167,
+            "min": 5.565,
+            "max": 5.701
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 5.3765,
+            "sd": 0.034648,
+            "min": 5.352,
+            "max": 5.401
+          },
+          "difference": -0.2565,
+          "ratio": 0.954465,
+          "crossDifferences": {
+            "min": -0.349,
+            "max": -0.164
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 2,
+            "mean": 13.005,
+            "sd": 0.295571,
+            "min": 12.796,
+            "max": 13.214
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 9.947,
+            "sd": 0.072125,
+            "min": 9.896,
+            "max": 9.998
+          },
+          "difference": -3.058,
+          "ratio": 0.76486,
+          "crossDifferences": {
+            "min": -3.318,
+            "max": -2.798
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 2,
+            "mean": 4.068,
+            "sd": 0.014142,
+            "min": 4.058,
+            "max": 4.078
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 3.1945,
+            "sd": 0.013435,
+            "min": 3.185,
+            "max": 3.204
+          },
+          "difference": -0.8735,
+          "ratio": 0.785275,
+          "crossDifferences": {
+            "min": -0.893,
+            "max": -0.854
+          }
+        }
+      },
+      "cpuMs": {
+        "p50": {
+          "humvee": {
+            "runs": 2,
+            "mean": 0.4525,
+            "sd": 0.024749,
+            "min": 0.435,
+            "max": 0.47
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 0.465,
+            "sd": 0.007071,
+            "min": 0.46,
+            "max": 0.47
+          },
+          "difference": 0.0125,
+          "ratio": 1.027624,
+          "crossDifferences": {
+            "min": -0.01,
+            "max": 0.035
+          }
+        },
+        "p95": {
+          "humvee": {
+            "runs": 2,
+            "mean": 0.7275,
+            "sd": 0.038891,
+            "min": 0.7,
+            "max": 0.755
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 0.715,
+            "sd": 0.007071,
+            "min": 0.71,
+            "max": 0.72
+          },
+          "difference": -0.0125,
+          "ratio": 0.982818,
+          "crossDifferences": {
+            "min": -0.045,
+            "max": 0.02
+          }
+        },
+        "min": {
+          "humvee": {
+            "runs": 2,
+            "mean": 0.2425,
+            "sd": 0.003536,
+            "min": 0.24,
+            "max": 0.245
+          },
+          "jeep": {
+            "runs": 2,
+            "mean": 0.27,
+            "sd": 0,
+            "min": 0.27,
+            "max": 0.27
+          },
+          "difference": 0.0275,
+          "ratio": 1.113402,
+          "crossDifferences": {
+            "min": 0.025,
+            "max": 0.03
+          }
+        }
+      }
+    }
+  },
+  "reading": {
+    "measured": [
+      "Frames back to back (4 runs of 600 frames per arm): a frame costs 5.30 ms with the Humvee (runs 5.16 to 5.37) and 4.35 ms with the jeep (runs 4.18 to 4.47): 0.95 ms less, 18% less. Every jeep run is below every Humvee run; the exact two-sided permutation test on the run means gives p = 0.029, the smallest value that 4 runs against 4 can give. The order was fixed, so this p describes the 8 runs.",
+      "The p95 of a frame, back to back: 5.73 ms with the Humvee, 4.73 ms with the jeep.",
+      "GPU time back to back: mean 5.21 against 4.21 ms; smallest GPU time of a run 4.06 against 3.16 ms (mean of the 4 run minimums).",
+      "Paced (2 runs of 480 frames per arm): frame p50 6.04 against 5.65 ms, p95 12.99 against 10.38 ms; GPU time p50 5.63 against 5.38 ms, p95 13.01 against 9.95 ms.",
+      "Model triangles in one colour pass: 2,606,200 with the Humvee, 1,675,300 with the jeep (36% less). Draw calls in the last timed frame: 93 against 98. The jeep is drawn as two meshes and the Humvee as one; 5 more draw calls fit one more mesh in the colour pass and in each of the 4 shadow passes (a reading, not counted per pass).",
+      "The Humvee arm repeats the earlier session: 5.30 ms here, 5.27 ms there (build 6021d8c01b66, about 40 minutes earlier)."
+    ],
+    "inferred": [
+      "With the jeep, a forced frame of the 500-unit scene costs about 4.35 ms on this laptop; the built-in shapes cost 2.99 ms in the earlier session. This compares two sessions: the shapes were not measured again.",
+      "The frame time fell by 18% while the model triangles fell by 36%. The two arms also differ in draw calls, materials and one texture, so this gives no cost per triangle."
+    ],
+    "notMeasured": [
+      "The frame time on screen (the gate measure of the spike).",
+      "The pickup against the truck: the benchmark scene has no harvester.",
+      "Any other machine or browser; the GPU clock; the effect of a covered app window."
+    ]
+  }
+}

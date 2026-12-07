@@ -1,0 +1,30 @@
+// One simulation tick, in the order of match contract section 4.9.
+import { runCommands } from './commands.ts';
+import { resolveCombat } from './combat.ts';
+import { removeDead } from './deaths.ts';
+import { applyDefeat } from './defeat.ts';
+import { applyGroundChange } from './ground.ts';
+import { advanceHarvesters } from './harvesters.ts';
+import { moveUnits } from './movement.ts';
+import { advanceStructures } from './production.ts';
+import { rebuildGrid } from './spatial.ts';
+import { acquireTargets } from './targeting.ts';
+import type { World } from './types.ts';
+import { toState } from './world.ts';
+
+export function step(world: World): void {
+  const state = toState(world);
+  const { alive, typeIndex, owner, x, y } = state;
+  runCommands(state);
+  advanceStructures(state);
+  applyGroundChange(state);
+  advanceHarvesters(state);
+  rebuildGrid(state.grid, alive, typeIndex, owner, x, y, state.highWater);
+  rebuildGrid(state.acquisitionGrid, alive, typeIndex, owner, x, y, state.highWater);
+  acquireTargets(state);
+  resolveCombat(state);
+  moveUnits(state);
+  removeDead(state);
+  applyDefeat(state);
+  state.tick += 1;
+}

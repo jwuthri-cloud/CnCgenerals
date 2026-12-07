@@ -1,0 +1,93 @@
+// Units of measure (contract section 3).
+export const TICKS_PER_SECOND = 30;
+export const FP_SHIFT = 10;
+export const FP_ONE = 1024;
+
+// Public unit states.
+export const STATE_IDLE = 0;
+export const STATE_MOVING = 1;
+export const STATE_ATTACKING = 2;
+
+// Private order kinds, stored per entity.
+export const ORDER_NONE = 0;
+export const ORDER_MOVE = 1;
+export const ORDER_ATTACK_MOVE = 2;
+
+export const NO_ENTITY = -1;
+export const NO_FIELD = -1;
+
+export const DEFAULT_MAX_ENTITIES = 8192;
+export const MAX_ENTITIES_LIMIT = 65535;
+export const MAX_MAP_SIDE = 4096;
+export const MAX_PLAYERS = 255;
+
+// A unit searches for a target on ticks where (index + tick) % ACQUIRE_INTERVAL == 0.
+export const ACQUIRE_INTERVAL = 8;
+
+// Speed plus the separation cap stays below one tile, so one movement step crosses at most
+// one tile border per axis; the slide test relies on it.
+export const MAX_SPEED = FP_ONE >> 1;
+
+// Body radius cap: keeps the arrival-radius products far below 2^52.
+export const MAX_RADIUS = FP_ONE * 16;
+
+// Separation: each unit of an overlapping pair moves away by a quarter of the overlap,
+// and the summed push of one unit is capped per axis and per tick.
+export const SEPARATION_SHIFT = 2;
+export const SEPARATION_MAX_PUSH = 96;
+
+// Separation grid cell: 2 tiles, which covers the reach of two bodies of typical radius.
+export const SEPARATION_CELL_TILES_SHIFT = 1;
+// Target acquisition grid cell: 8 tiles, close to the sight of the spike's unit types.
+export const ACQUISITION_CELL_TILES_SHIFT = 3;
+
+export const FLOW_CACHE_SIZE = 64;
+
+// Per-tick engagement of a unit with its target, decided in combat and used by movement.
+export const ENGAGE_NONE = 0;
+export const ENGAGE_HOLD = 1; // target in weapon range: stand and fire
+export const ENGAGE_CHASE = 2; // target in sight, out of range: move toward it
+
+// A chasing unit gives up its target after this many ticks without getting closer to it,
+// for example when terrain blocks the way. It then ignores that target until the target
+// leaves its sight, dies or comes into weapon range, or the unit gets a new command.
+export const CHASE_PATIENCE_TICKS = 2 * TICKS_PER_SECOND;
+// chaseBest value while a unit is not chasing.
+export const NO_CHASE = 2147483647;
+
+// Match rules (docs/spike/match-spec.md, section 4).
+export const INT32_MAX = 2147483647;
+export const QUEUE_LIMIT = 5;
+export const BUILD_RANGE = 14 * FP_ONE;
+// Tiles around a footprint searched for an exit tile: Chebyshev distance 1, then 2, then 3.
+export const EXIT_RING_LIMIT = 3;
+// A harvester that waits (no node, no drop-off, no free dock tile) tries again on ticks where
+// (index + tick) % HARVEST_RETRY_INTERVAL == 0.
+export const HARVEST_RETRY_INTERVAL = 30;
+// Arrival radius of the moves a harvester orders itself.
+export const HARVEST_ARRIVE_RADIUS = FP_ONE;
+// Reach that counts as "at the node" and as "at the drop-off" (added to the structure radius).
+export const HARVEST_REACH = FP_ONE + (FP_ONE >> 1);
+
+// Harvester states. A harvester without a harvester block keeps HARVEST_NONE.
+export const HARVEST_NONE = 0;
+export const HARVEST_SEEK = 1; // look for a node now
+export const HARVEST_SEEK_WAIT = 2; // no node with credits: look again on the retry tick
+export const HARVEST_TO_NODE = 3;
+export const HARVEST_GATHER = 4;
+export const HARVEST_RETURN_WAIT = 5; // no drop-off or dock tile: look again on the retry tick
+export const HARVEST_TO_DOCK = 6;
+export const HARVEST_COMMANDED = 7; // follows a player's command; seeks again when it ends
+
+export const NO_NODE = -1;
+export const NO_TILE = -1;
+
+// Validation bounds of the match data (section 4.11).
+export const MAX_FOOTPRINT = 8;
+export const MAX_BUILD_COST = 1000000;
+export const MAX_BUILD_TICKS = 100000;
+export const MAX_RESOURCE_NODES = 4096;
+export const MAX_RESOURCE_AMOUNT = 1000000000;
+export const MAX_START_CREDITS = 1000000000;
+export const MAX_HARVEST_CAPACITY = 1000000000;
+export const MAX_GATHER_TICKS = 100000;

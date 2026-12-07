@@ -1,0 +1,9 @@
+node_modules/
+dist/
+results/
+*.log
+.DS_Store
+# Raw downloads, kept only until they are checked; the shipped copies live in public/assets/models/ with a ledger entry.
+assets/incoming/
+# Per-machine npm settings.
+.npmrc

@@ -1,0 +1,111 @@
+// The world after a tick, as the page sees it (play-spec section 7): one row per live entity,
+// in ascending entity index, in new typed arrays that can be transferred to the page.
+
+import {
+  QUEUE_LIMIT,
+  entityTarget,
+  productionQueueEntry,
+  productionQueueLength,
+  productionTicksLeft,
+} from '../sim/index.ts';
+import type { Snapshot } from './protocol.ts';
+import type { Session } from './session.ts';
+
+const NO_ROW = -1;
+
+export function takeSnapshot(session: Session): Snapshot {
+  const { world } = session;
+  const rowOf = new Int32Array(world.highWater).fill(NO_ROW);
+  let count = 0;
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] === 1) rowOf[i] = count++;
+  }
+  const snapshot: Snapshot = {
+    tick: world.tick,
+    over: session.over,
+    count,
+    id: new Uint16Array(count),
+    serial: new Uint32Array(count),
+    typeIndex: new Uint8Array(count),
+    owner: new Uint8Array(count),
+    state: new Uint8Array(count),
+    x: new Int32Array(count),
+    y: new Int32Array(count),
+    facing: new Uint16Array(count),
+    hp: new Int32Array(count),
+    targetRow: new Int32Array(count),
+    constructionLeft: new Int32Array(count),
+    cargo: new Int32Array(count),
+    queueLength: new Uint8Array(count),
+    queueTypes: new Uint8Array(count * QUEUE_LIMIT),
+    queueTicksLeft: new Int32Array(count),
+    credits: Int32Array.from(world.credits),
+    rejected: Int32Array.from(world.rejected),
+    defeated: Uint8Array.from(world.defeated),
+    resourceAmount: Int32Array.from(world.resourceAmount),
+  };
+  for (let i = 0; i < world.highWater; i++) {
+    const row = rowOf[i];
+    if (row !== NO_ROW) writeRow(snapshot, session, i, row, rowOf);
+  }
+  return snapshot;
+}
+
+function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, rowOf: Int32Array): void {
+  const { world } = session;
+  snapshot.id[row] = i;
+  snapshot.serial[row] = session.serial[i];
+  snapshot.typeIndex[row] = world.typeIndex[i];
+  snapshot.owner[row] = world.owner[i];
+  snapshot.state[row] = world.state[i];
+  snapshot.x[row] = world.x[i];
+  snapshot.y[row] = world.y[i];
+  snapshot.facing[row] = world.facing[i];
+  snapshot.hp[row] = world.hp[i];
+  snapshot.targetRow[row] = targetRowOf(world.tick, i, entityTarget(world, i), rowOf);
+  snapshot.constructionLeft[row] = world.constructionLeft[i];
+  snapshot.cargo[row] = world.cargo[i];
+  const length = productionQueueLength(world, i);
+  snapshot.queueLength[row] = length;
+  for (let slot = 0; slot < length; slot++) {
+    snapshot.queueTypes[row * QUEUE_LIMIT + slot] = productionQueueEntry(world, i, slot);
+  }
+  snapshot.queueTicksLeft[row] = productionTicksLeft(world, i);
+}
+
+/** The simulation clears every target that points at a freed index, so a target is always a live row. */
+function targetRowOf(tick: number, entity: number, target: number, rowOf: Int32Array): number {
+  if (target === NO_ROW) return NO_ROW;
+  const row = target < rowOf.length ? rowOf[target] : NO_ROW;
+  if (row === NO_ROW) throw new Error(`snapshot at tick ${tick}: entity ${entity} targets entity ${target}, which is not alive`);
+  return row;
+}
+
+/** The buffers of a snapshot, for the transfer list of postMessage. */
+export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
+  const arrays = [
+    snapshot.id,
+    snapshot.serial,
+    snapshot.typeIndex,
+    snapshot.owner,
+    snapshot.state,
+    snapshot.x,
+    snapshot.y,
+    snapshot.facing,
+    snapshot.hp,
+    snapshot.targetRow,
+    snapshot.constructionLeft,
+    snapshot.cargo,
+    snapshot.queueLength,
+    snapshot.queueTypes,
+    snapshot.queueTicksLeft,
+    snapshot.credits,
+    snapshot.rejected,
+    snapshot.defeated,
+    snapshot.resourceAmount,
+  ];
+  return arrays.map((array) => {
+    if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');
+    return array.buffer;
+  });
+}
