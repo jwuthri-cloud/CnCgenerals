@@ -169,7 +169,7 @@ namespace Rts.Run
         private bool TakeNextAttacker(EntityRef into)
         {
             if (attackerCount == 0) return false;
-            nextAttacker = nextAttacker % attackerCount;
+            nextAttacker = (nextAttacker + 1) % attackerCount;
             EntityRef attacker = attackers[nextAttacker];
             into.id = attacker.id;
             into.serial = attacker.serial;

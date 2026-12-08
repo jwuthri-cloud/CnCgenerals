@@ -447,7 +447,7 @@ namespace Rts.Run
             if (phase == 1)
             {
                 bool paused = app.State().paused;
-                if (output.tick != 0)
+                if (output.tick != 0 || paused)
                 {
                     Fail("tick 0 and no pause after frame 1", "tick " + output.tick + ", paused " + paused);
                     return;

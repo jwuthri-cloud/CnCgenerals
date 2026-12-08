@@ -85,7 +85,7 @@ namespace Rts.Run
                 int innerK1 = first + 2 * k1;
                 int outerK1 = innerK1 + 1;
                 batch.AddTriangle(innerK, innerK1, outerK1);
-                batch.AddTriangle(innerK1, outerK1, outerK);
+                batch.AddTriangle(innerK, outerK1, outerK);
             }
         }
 
