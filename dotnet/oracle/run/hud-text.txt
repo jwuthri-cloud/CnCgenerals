@@ -1,0 +1,94 @@
+## players
+player 0 => Blue|#2f6fe4|#1d438a
+player 1 => Red|#d8433a|#83291f
+player 2 => throws
+player -1 => throws
+## notices
+notice rejected => Order rejected
+notice cannot-place => Cannot build here
+## percent
+percent 0 => 0%
+percent 0.005 => 0%
+percent 0.5 => 50%
+percent 0.999 => 99%
+percent 1 => 100%
+percent 1.2 => 100%
+percent -0.1 => 0%
+percent 0.123456 => 12%
+percent 0.29 => 28%
+percent 0.57 => 56%
+percent 1e-7 => 0%
+percent NaN => NaN%
+percent Infinity => 100%
+percent -Infinity => 0%
+## reasons
+reason 1/barracks/Barracks/500/15/X/true/null/- => null
+reason 0/headquarters/Headquarters/3000/60/Z/false/credits/- => Not enough credits
+reason 2/factory/Factory/1200/25/C/false/requires/Barracks => Needs Barracks
+reason 2/factory/Factory/1200/25/C/false/requires/Barracks+Rocket soldier => Needs Barracks, Rocket soldier
+reason 2/factory/Factory/1200/25/C/false/requires/- => throws
+reason 4/infantry_rifle/Rifleman/100/5/Z/false/queue-full/- => Queue is full
+reason 5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/- => Unit limit reached
+reason 4/infantry_rifle/Rifleman/100/5/Z/false/null/- => throws
+reason 4/infantry_rifle/Rifleman/100/5/Z/true/credits/- => null
+## entries
+entries none|idle|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries none|attackMove|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries none|place:1|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|true;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries none|place:2|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|true
+entries units|idle|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|false;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries units|attackMove|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|true;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries units|place:1|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|false;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|true;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries units|place:2|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|false;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|true
+entries structure|idle|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|attackMove|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|place:1|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|true;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|place:2|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => build:headquarters|build|headquarters|Headquarters|3000 · 60 s|Z|false|Not enough credits|Build Headquarters [Z] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|X|true|null|Build Barracks [X] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|C|false|Needs Barracks|Build Factory [C] · 1200 credits, 25 s · Needs Barracks|true
+entries structure|idle|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => train:infantry_rifle|train|infantry_rifle|Rifleman|100 · 5 s|Z|true|null|Train Rifleman [Z] · 100 credits, 5 s|false;train:infantry_rocket|train|infantry_rocket|Rocket soldier|300 · 8 s|X|false|Unit limit reached|Train Rocket soldier [X] · 300 credits, 8 s · Unit limit reached|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|C|false|Not enough credits|Build Headquarters [C] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|V|true|null|Build Barracks [V] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|B|false|Needs Barracks|Build Factory [B] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|attackMove|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => train:infantry_rifle|train|infantry_rifle|Rifleman|100 · 5 s|Z|true|null|Train Rifleman [Z] · 100 credits, 5 s|false;train:infantry_rocket|train|infantry_rocket|Rocket soldier|300 · 8 s|X|false|Unit limit reached|Train Rocket soldier [X] · 300 credits, 8 s · Unit limit reached|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|C|false|Not enough credits|Build Headquarters [C] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|V|true|null|Build Barracks [V] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|B|false|Needs Barracks|Build Factory [B] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|place:1|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => train:infantry_rifle|train|infantry_rifle|Rifleman|100 · 5 s|Z|true|null|Train Rifleman [Z] · 100 credits, 5 s|false;train:infantry_rocket|train|infantry_rocket|Rocket soldier|300 · 8 s|X|false|Unit limit reached|Train Rocket soldier [X] · 300 credits, 8 s · Unit limit reached|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|C|false|Not enough credits|Build Headquarters [C] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|V|true|null|Build Barracks [V] · 500 credits, 15 s|true;build:factory|build|factory|Factory|1200 · 25 s|B|false|Needs Barracks|Build Factory [B] · 1200 credits, 25 s · Needs Barracks|false
+entries structure|place:2|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => train:infantry_rifle|train|infantry_rifle|Rifleman|100 · 5 s|Z|true|null|Train Rifleman [Z] · 100 credits, 5 s|false;train:infantry_rocket|train|infantry_rocket|Rocket soldier|300 · 8 s|X|false|Unit limit reached|Train Rocket soldier [X] · 300 credits, 8 s · Unit limit reached|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|C|false|Not enough credits|Build Headquarters [C] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|V|true|null|Build Barracks [V] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|B|false|Needs Barracks|Build Factory [B] · 1200 credits, 25 s · Needs Barracks|true
+entries units|idle|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => throws
+entries none|idle|4/infantry_rifle/Rifleman/100/5/Z/true/null/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => throws
+entries units|attackMove|-|1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|true;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false;build:barracks|build|barracks|Barracks|500 · 15 s|Z|true|null|Build Barracks [Z] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|X|false|Needs Barracks|Build Factory [X] · 1200 credits, 25 s · Needs Barracks|false
+entries none|idle|-|- => -
+entries units|idle|-|- => attack-move|attack-move|null|Attack move|null|A|true|null|Attack move [A]: Move and fight every enemy on the way|false;stop|stop|null|Stop|null|S|true|null|Stop [S]: Stop and hold the current position|false
+entries structure|place:3|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/300/8/X/false/unit-cap/-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks;3/harvester/Harvester/1000/20/V/true/null/-;6/vehicle_scout/Scout car/600/10/B/false/requires/Factory => train:infantry_rifle|train|infantry_rifle|Rifleman|100 · 5 s|Z|true|null|Train Rifleman [Z] · 100 credits, 5 s|false;train:infantry_rocket|train|infantry_rocket|Rocket soldier|300 · 8 s|X|false|Unit limit reached|Train Rocket soldier [X] · 300 credits, 8 s · Unit limit reached|false;build:headquarters|build|headquarters|Headquarters|3000 · 60 s|C|false|Not enough credits|Build Headquarters [C] · 3000 credits, 60 s · Not enough credits|false;build:barracks|build|barracks|Barracks|500 · 15 s|V|true|null|Build Barracks [V] · 500 credits, 15 s|false;build:factory|build|factory|Factory|1200 · 25 s|B|false|Needs Barracks|Build Factory [B] · 1200 credits, 25 s · Needs Barracks|false;build:harvester|build|harvester|Harvester|1000 · 20 s|N|true|null|Build Harvester [N] · 1000 credits, 20 s|true;build:vehicle_scout|build|vehicle_scout|Scout car|600 · 10 s|null|false|Needs Factory|Build Scout car · 600 credits, 10 s · Needs Factory|false
+entries none|idle|-|0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks;7/vehicle_tank/Tank/900/20/V/false/null/- => throws
+## panel
+panel 3 units|4:Rifleman:2:150:200;7:Tank:1:420:400|null|null => title=3 units lines=group:4|2 × Rifleman|150 / 200|750000|health;group:7|1 × Tank|420 / 400|1000000|health
+panel 2 Riflemen|4:Rifleman:2:-5:200|null|null => title=2 Riflemen lines=group:4|2 × Rifleman|-5 / 200|0|health
+panel Nothing|-|null|null => title=Nothing lines=-
+panel Tank|7:Tank:1:420:400|300:400:null:null|null => title=Tank lines=hp|Health|300 / 400|750000|health
+panel Harvester|-|500:500:120+300:null|null => title=Harvester lines=hp|Health|500 / 500|1000000|health;cargo|Cargo|120 / 300|400000|progress
+panel Harvester|-|500:500:0+0:null|null => throws
+panel Barracks|-|400:1000:null:0.666667|null => title=Barracks lines=hp|Health|400 / 1000|400000|health;construction|Construction|66%|666667|progress
+panel Barracks|-|1000:1000:null:null|-/0/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue-empty|Queue|empty|null|null
+panel Barracks|-|1000:1000:null:null|4:Rifleman;5:Rocket soldier;4:Rifleman/0.3/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue:0|1. Rifleman|30%|300000|progress;queue:1|2. Rocket soldier|queued|null|null;queue:2|3. Rifleman|queued|null|null
+panel Factory|-|900:1200:null:null|7:Tank/1/true => title=Factory lines=hp|Health|900 / 1200|750000|health;queue:0|1. Tank|waiting for space|1000000|progress
+panel 2 units|4:Rifleman:2:0:0|null|null => throws
+panel Tank|-|10:0:null:null|null => throws
+## end
+end 0 elimination 0 => victory|Victory
+end 1 elimination 0 => defeat|Defeat
+end null draw 0 => draw|Draw
+end null time-limit null => time-limit|Time is up: no winner
+end 1 elimination null => winner-1|Red wins
+end 0 time-limit null => winner-0|Blue wins
+end null elimination 0 => throws
+end 2 elimination null => throws
+title victory => Victory
+title defeat => Defeat
+title draw => Draw
+title time-limit => Time is up: no winner
+title winner-0 => Blue wins
+title winner-1 => Red wins
+title winner-2 => throws
+## fog pixels
+fog width=1 height=1 tiles=0 out=4 => 0,0,0,255
+fog width=2 height=2 tiles=0,1,2,0 out=16 => 0,0,0,0,0,0,0,255,0,0,0,255,0,0,0,128
+fog width=3 height=2 tiles=2,2,1,0,1,2 out=24 => 0,0,0,255,0,0,0,128,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,128
+fog width=2 height=3 tiles=0,0,1,1,2,2 out=24 => 0,0,0,0,0,0,0,0,0,0,0,128,0,0,0,128,0,0,0,255,0,0,0,255
+fog width=2 height=2 tiles=0,1,2 out=16 => throws
+fog width=2 height=2 tiles=0,1,2,0 out=12 => throws
+fog width=2 height=2 tiles=0,1,3,0 out=16 => throws

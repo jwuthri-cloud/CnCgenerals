@@ -50,7 +50,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor, Tests/Editor) against the hand-written Unity
+  # Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor, Tests/Editor, Tests/Play) against the hand-written Unity
   # declarations of dotnet/UnityStubs: docs/unity/unity-layer.md, section 1. It finds C# faults only; it does not
   # prove that Unity has the API. No secrets, no packages.
   unity-compile-check:

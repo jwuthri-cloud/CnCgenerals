@@ -10,6 +10,9 @@ namespace UnityEngine
     {
         public Material sharedMaterial { get => throw null; set => throw null; }
         public Material[] sharedMaterials { get => throw null; set => throw null; }
+        // .../unityengine/renderer/shadowcastingmode, .../renderer/receiveshadows
+        public UnityEngine.Rendering.ShadowCastingMode shadowCastingMode { get => throw null; set => throw null; }
+        public bool receiveShadows { get => throw null; set => throw null; }
 
         public void GetPropertyBlock(MaterialPropertyBlock properties, int materialIndex) => throw null;
         public void SetPropertyBlock(MaterialPropertyBlock properties, int materialIndex) => throw null;
@@ -42,14 +45,32 @@ namespace UnityEngine
     {
         public Mesh() => throw null;
 
+        // .../unityengine/mesh/indexformat, vertices, normals, uv, colors32, triangles
+        public UnityEngine.Rendering.IndexFormat indexFormat { get => throw null; set => throw null; }
         public Vector3[] vertices { get => throw null; set => throw null; }
+        public Vector3[] normals { get => throw null; set => throw null; }
+        public Vector2[] uv { get => throw null; set => throw null; }
+        public Color32[] colors32 { get => throw null; set => throw null; }
+        public int[] triangles { get => throw null; set => throw null; }
         public BoneWeight[] boneWeights { get => throw null; set => throw null; }
         public int subMeshCount { get => throw null; set => throw null; }
+        // .../unityengine/mesh/bounds
         public Bounds bounds { get => throw null; set => throw null; }
 
         public MeshTopology GetTopology(int submesh) => throw null;
         // .../unityengine/mesh/getindexcount
         public uint GetIndexCount(int submesh) => throw null;
+        // .../unityengine/mesh/markdynamic
+        public void MarkDynamic() => throw null;
+        // .../unityengine/mesh/clear (no default value on the page)
+        public void Clear(bool keepVertexLayout) => throw null;
+        // .../unityengine/mesh/setvertices, setuvs, setcolors: the array overloads with a range. The pages show no
+        // default value for flags.
+        public void SetVertices(Vector3[] inVertices, int start, int length, UnityEngine.Rendering.MeshUpdateFlags flags) => throw null;
+        public void SetUVs(int channel, Vector2[] uvs, int start, int length, UnityEngine.Rendering.MeshUpdateFlags flags) => throw null;
+        public void SetColors(Color32[] inColors, int start, int length, UnityEngine.Rendering.MeshUpdateFlags flags) => throw null;
+        // .../unityengine/mesh/setindices: the int[] overload with a range and no meshLod
+        public void SetIndices(int[] indices, int indicesStart, int indicesLength, MeshTopology topology, int submesh, bool calculateBounds = true, int baseVertex = 0) => throw null;
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/meshtopology
@@ -82,6 +103,10 @@ namespace UnityEngine
         public Material(Material source) => throw null;
 
         public Shader shader { get => throw null; set => throw null; }
+        // .../unityengine/material/renderqueue
+        public int renderQueue { get => throw null; set => throw null; }
+        // .../unityengine/material/maintexture
+        public Texture mainTexture { get => throw null; set => throw null; }
 
         public bool HasProperty(string name) => throw null;
         // .../unityengine/material/setcolor
@@ -126,8 +151,14 @@ namespace UnityEngine
         public bool allowDynamicResolution { get => throw null; set => throw null; }
         public RenderTexture targetTexture { get => throw null; set => throw null; }
         public float aspect { get => throw null; set => throw null; }
+        // .../unityengine/camera/pixelwidth, .../camera/pixelheight
+        public int pixelWidth => throw null;
+        public int pixelHeight => throw null;
 
         public void ResetAspect() => throw null;
+        // .../unityengine/camera/worldtoscreenpoint, .../camera/screenpointtoray (the overloads without eye)
+        public Vector3 WorldToScreenPoint(Vector3 position) => throw null;
+        public Ray ScreenPointToRay(Vector3 pos) => throw null;
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/cameraclearflags
@@ -137,8 +168,8 @@ namespace UnityEngine
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/light
-    // Members: .../light/type, .../light/color, .../light/intensity; shadows and shadowStrength from
-    // https://github.com/Unity-Technologies/UnityCsReference/blob/6000.3/Runtime/Export/Graphics/Light.bindings.cs
+    // Members: .../light/type, .../light/color, .../light/intensity, .../light/shadows
+    // ("public LightShadows shadows { get; set; }"), .../light/shadowstrength ("public float shadowStrength { get; set; }").
     public sealed class Light : Behaviour
     {
         public LightType type { get => throw null; set => throw null; }
@@ -194,6 +225,26 @@ namespace UnityEngine
     {
         // .../unityengine/texture/graphicsformat
         public virtual GraphicsFormat graphicsFormat => throw null;
+        // .../unityengine/texture/width ("public virtual int width { get; set; }"), .../texture/height
+        public virtual int width { get => throw null; set => throw null; }
+        public virtual int height { get => throw null; set => throw null; }
+        // .../unityengine/texture/filtermode, wrapmode, anisolevel
+        public FilterMode filterMode { get => throw null; set => throw null; }
+        public TextureWrapMode wrapMode { get => throw null; set => throw null; }
+        public int anisoLevel { get => throw null; set => throw null; }
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/filtermode
+    public enum FilterMode
+    {
+        Bilinear,
+        Trilinear,
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/texturewrapmode
+    public enum TextureWrapMode
+    {
+        Clamp,
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/texture2d
@@ -201,6 +252,9 @@ namespace UnityEngine
     {
         // .../unityengine/texture2d/ctor ("linear: if false, it is in sRGB space")
         public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain, bool linear) => throw null;
+
+        // .../unityengine/texture2d/setpixeldata (the array overload; the page gives no constraint on T)
+        public void SetPixelData<T>(T[] data, int mipLevel, int sourceDataStartIndex = 0) => throw null;
 
         // .../unityengine/texture2d/readpixels
         public void ReadPixels(Rect source, int destX, int destY, bool recalculateMipMaps) => throw null;
@@ -223,6 +277,9 @@ namespace UnityEngine
         public static RenderTexture active { get => throw null; set => throw null; }
         // .../unityengine/rendertexture/graphicsformat; "new" in the source (Texture.bindings.cs)
         public new GraphicsFormat graphicsFormat { get => throw null; set => throw null; }
+        // .../unityengine/rendertexture/width, .../rendertexture/height ("public override int width { get; set; }")
+        public override int width { get => throw null; set => throw null; }
+        public override int height { get => throw null; set => throw null; }
 
         // .../unityengine/rendertexture/create
         public bool Create() => throw null;

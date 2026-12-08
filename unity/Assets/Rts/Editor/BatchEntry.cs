@@ -1,5 +1,6 @@
 // The static methods that the test round starts with -executeMethod (docs/unity/unity-layer.md,
-// sections 5 and 6). Example: -batchmode -projectPath unity -executeMethod Rts.Editor.BatchEntry.Setup
+// sections 5, 6 and 7.5): Setup, Models, ModelRowShot and Match.
+// Example: -batchmode -projectPath unity -executeMethod Rts.Editor.BatchEntry.Setup
 //
 // Each method catches every exception, writes Report/steps/<step>.json under the project folder, and
 // ends the editor with EditorApplication.Exit: 0 when the step is ok, 1 when not. The manual
@@ -63,6 +64,7 @@ namespace Rts.Editor
                     entry.AddText("modelId", result.modelId);
                     entry.AddText("prefabPath", result.prefabPath);
                     entry.AddBool("ok", result.ok);
+                    entry.AddBool("placeholder", result.placeholder);
                     entry.AddText("error", result.error);
                     entry.AddNumber("triangles", result.triangles);
                     entry.AddNumber("sizeX", result.sizeX);
@@ -113,6 +115,35 @@ namespace Rts.Editor
                 details.AddNumber("height", ShotHeight);
                 details.AddNumber("bytes", new FileInfo(pngPath).Length);
                 return null;
+            });
+        }
+
+        /// Step "match": MatchAssets.Build(): the materials, the match scene, the build list and any missing
+        /// prefab (docs/unity/unity-layer.md, section 7.5). Report/steps/match.json.
+        public static void Match()
+        {
+            Run("match", details =>
+            {
+                MatchAssetsResult result = MatchAssets.Build();
+                System.Collections.Generic.List<JsonObject> materials = new System.Collections.Generic.List<JsonObject>();
+                // Build makes the materials in the order of the table of Rts.Run.MatchMaterials, so entry i is material i.
+                for (int i = 0; i < result.materialNames.Count; i++)
+                {
+                    JsonObject material = new JsonObject();
+                    material.AddText("name", result.materialNames[i]);
+                    material.AddText("shader", Rts.Run.MatchMaterials.SHADERS[i]);
+                    material.AddText("path", result.materialPaths[i]);
+                    material.AddNumber("renderQueue", result.renderQueues[i]);
+                    materials.Add(material);
+                }
+                details.AddArray("materials", materials);
+                details.AddText("scene", result.scenePath);
+                details.AddText("firstBuildScene", result.buildScenes.Length > 0 ? result.buildScenes[0] : "");
+                details.AddNumber("matchTypes", result.matchTypes);
+                details.AddNumber("prefabs", result.prefabs);
+                details.AddBool("modelsRebuilt", result.modelsRebuilt);
+                if (result.problems.Count == 0) return null;
+                return string.Join("; ", result.problems.ToArray());
             });
         }
 

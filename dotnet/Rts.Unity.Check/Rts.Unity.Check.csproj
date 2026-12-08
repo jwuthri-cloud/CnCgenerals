@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor and Tests/Editor) against the hand-written Unity
-       declarations of dotnet/UnityStubs and against dotnet/Rts.Core and dotnet/Rts.Run, so that CI finds C# faults
+  <!-- Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor, Tests/Editor and Tests/Play) against the hand-written
+       Unity declarations of dotnet/UnityStubs (UnityEngine, UnityEditor, the Universal Render Pipeline, the Input
+       System, uGUI, the test framework and NUnit) and against dotnet/Rts.Core and dotnet/Rts.Run, so that CI finds C# faults
        on a machine without Unity (docs/unity/unity-layer.md, section 1). It proves nothing about Unity itself: a
        wrong declaration hides a wrong call. The settings mirror Unity 6.3: .NET Standard 2.1, C# 9, no overflow
        checks (Unity's default), and the symbols that Unity defines for editor code and for test assemblies.
@@ -23,6 +24,7 @@
     <Compile Include="../../unity/Assets/Rts/Game/**/*.cs" />
     <Compile Include="../../unity/Assets/Rts/Editor/**/*.cs" />
     <Compile Include="../../unity/Assets/Rts/Tests/Editor/**/*.cs" />
+    <Compile Include="../../unity/Assets/Rts/Tests/Play/**/*.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Rts.Core/Rts.Core.csproj" />

@@ -5,6 +5,7 @@ The game has two builds. The browser build is the reference. The Unity build liv
 ## Where it stands
 
 - The C# logic is checked in CI against the TypeScript code on every push ([port-conventions.md](port-conventions.md), section 9).
+- The game without an engine (`unity/Assets/Rts/Run/`) also runs in CI: whole matches without a screen ([unity-layer.md](unity-layer.md), section 7.7).
 - The Unity code (`Game/`, `Editor/`, `Tests/`) was written on a machine without Unity. CI compiles it against hand-written declarations of the Unity API, but no line of it has run in Unity yet.
 - So the first real check is the test round below, on a machine with Unity. The contract of the Unity side is [unity-layer.md](unity-layer.md).
 
@@ -30,49 +31,107 @@ node tools/unity/run.mjs
 node tools/unity/run.mjs --push
 ```
 
-- `node tools/unity/run.mjs` runs five steps. Each is its own start of the editor in batch mode, with a time limit:
+- `node tools/unity/run.mjs` runs seven steps. Each is its own start of the editor in batch mode, with a time limit:
 
 | Step | What | Passes when |
 |---|---|---|
 | `open` | Opens the project. Unity fetches the packages and compiles the scripts. The first time takes long | No compiler error |
 | `setup` | Sets the project up (colour space, render pipeline, input system) | The step ends with `ok` |
 | `tests` | The edit-mode tests | No failed test |
-| `models` | Makes one prefab per unit type from the model files | Every type has a real model, not a placeholder |
+| `models` | Makes one prefab per unit type: the types of the match data and those of `units.json` | Every type of `units.json` has a real model. A type that `units.json` does not name is a plain box, and passes |
 | `shot` | Makes the model row scene and one picture of 1920 x 1080 pixels | The picture exists and has more than 1,000 colours |
+| `match` | Makes the materials and the match scene, and puts the scene first in the build list | The step ends with `ok`, and the match scene is first in the build list |
+| `playtests` | The play-mode tests: a watched match to its end, a scripted match of a person, the projection check, with pictures | No failed test, and every picture is 1920 x 1080 with more than 1,000 colours |
 
 - A failed step does not stop the later ones, except `open`: with a compiler error nothing else can run.
-- Options: `--steps setup,tests` runs only some steps. `--timeout 90` sets the time limit of each step in minutes. `--unity <path>` names the editor program. `--help` prints all of them.
+- `match` needs the render pipeline of `setup`. It makes a missing prefab itself. `playtests` needs what `models` and `match` made.
+- The time limits in minutes: `open` 60, `setup` 20, `tests` 30, `models` 30, `shot` 20, `match` 20, `playtests` 60.
+- Options: `--steps match,playtests` runs only some steps, always in the order of the table. `--timeout 90` sets the time limit of each step in minutes. `--unity <path>` names the editor program. `--help` prints all of them.
 - `node tools/unity/run.mjs --push` sends the result back through git:
   1. It refuses to run when the work tree has changes that it may not commit. It then lists them.
-  2. It commits the report to the branch `unity-report` and pushes it. Your checkout stays on its branch.
-  3. It commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/` and `unity/Packages/packages-lock.json`. Before that it checks these files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
+  2. It commits the report and its pictures to the branch `unity-report` and pushes it. Your checkout stays on its branch.
+  3. It commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/` and `unity/Packages/packages-lock.json`. It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
   4. It prints what it did. It never forces a push.
 - `node tools/unity/run.mjs --self-test` checks the parts of the tool that need no Unity.
 
 ## What the report says
 
-The round writes `unity/Report/report.md` (for a person) and `unity/Report/report.json` (for a program), and the picture next to them:
+The round writes `unity/Report/report.md` (for a person) and `unity/Report/report.json` (for a program). The pictures lie next to them: the model row in `unity/Report/`, the pictures of the match in `unity/Report/play/`. The report gives:
 
 - the editor version, the system family, the commit, and the result;
 - the result, the time and the exit code of each step;
 - every compiler error with its file and line;
-- every failed test with its message;
-- the table of the models: type, model, triangles, fitted size in tiles;
-- the picture, with its size and its number of colours;
+- the edit-mode tests and the play-mode tests: the counts, and every failed test with its message;
+- the table of the models: type, model, triangles, fitted size in tiles; a type without a model shows "box (no model)";
+- the match:
+  - the assets of the step `match`: the scene, the first scene of the build list, and each material with its shader and render queue;
+  - the watched match: winner, reason, ticks and final hash in Unity and in the oracle, then the frames and seconds;
+  - the scripted match: frames, last tick, whether the match is over, the fault, and a table of its pictures by frame and tick;
+  - the projection check: the points, the points checked, and the largest and mean error in pixels;
+- every picture, with its size and its number of colours;
 - for each failed step, the error lines of its log.
+
+The play-mode tests write one states file per test into `unity/Report/play/` (`watch`, `scripted`, `projection`). The round reads them and puts them into `report.json`, so the states files are not pushed.
 
 The report holds no path outside the repository, no user name and no host name: the tool writes `<repo>`, `<home>`, `<user>` and `<host>` in their place. It stops with an error if such a text is still there.
 
 The full logs stay on the machine, in `unity/Report/logs/`. They are never pushed. Look there when the error lines of the report are not enough.
 
+## How to play a match by hand
+
+1. Run the test round once (`node tools/unity/run.mjs`). It sets the project up and makes the prefabs, the materials and the match scene.
+2. Open the project in the editor (section "How to open the project by hand").
+3. Use the menu **Rts > Play Match**. It makes what is missing, asks to save the scenes you changed, opens the match scene and starts play mode. Leave play mode with the Play button of the editor.
+4. Click into the Game view first, so that it gets the mouse and the keys.
+
+The settings of the match are on the component `MatchBoot` of the object `Match` in the scene `Assets/Rts/Generated/Scenes/Match.unity`. Select the object and change them in the Inspector:
+
+| Setting | Default | Values |
+|---|---|---|
+| `seed` | 1 | 0 or more. A watched match with the same seed plays the same way each time |
+| `watch` | off | Off: you play the first army against the computer player, with fog of war. On: two computer players fight and you watch, without fog of war |
+| `speed` | 1 | 1, 2 or 4. When you watch, also 8, or -1 for the highest speed |
+
+- Save the scene, then use the menu or the Play button.
+- A value that is not allowed stops the start. The Console then shows the error.
+- The step `match` of the next test round makes the scene again, with the default settings.
+- "Play again" on the end screen starts a new match with the next seed and the same settings.
+
+The controls are those of the browser build:
+
+| Input | What it does |
+|---|---|
+| Left click on your unit or structure | Selects it. With Shift: adds the unit to the selection, or takes it out |
+| Left drag | Selects your units in the box. With Shift: adds them |
+| Double click on your unit | Selects all your units of that type on the screen |
+| Right click | The selected units move there. On an enemy: they attack-move to it |
+| A, then left click | Attack move to that point |
+| S | The selected units stop |
+| Z, X, C, V, B, N | The train and build buttons, in the order the command bar shows them |
+| Left click after a build button | Places the structure. With Shift: you can place another one |
+| Escape, or right click | Cancels the attack move or the placing. With neither, Escape clears the selection |
+| Ctrl (or Cmd) and 1 to 9 | Stores the selection as a group |
+| 1 to 9 | Selects the group |
+| H or Space | Centres the camera on your base |
+| Arrow keys | Pan the camera. In full screen, the pointer at a screen edge also pans |
+| Mouse wheel | Zooms |
+| P | Pause on or off |
+| F | Full screen on or off |
+| Minimap | Left click or drag moves the camera. Right click sends the selected units there |
+| Top bar | The speed buttons and the pause button |
+
+When you watch, only the camera, the minimap, P, F, the speed and the pause work.
+
 ## How to replace a model
 
 See [unity/Assets/Rts/Models/README.md](../../unity/Assets/Rts/Models/README.md) and section 4 of [unity-layer.md](unity-layer.md). In short: put the new file in a new folder under `unity/Assets/Rts/Models/`, add an entry to `models.json`, point the unit type to it in `units.json`, and rebuild with the menu **Rts > Models > Rebuild** in Unity, or with `node tools/unity/run.mjs --steps models,shot`. A model needs a licence that allows its use, written into the ledger.
+
+The maps work the same way: `node tools/unity/sync-assets.mjs` copies the map files from `maps/` to `unity/Assets/StreamingAssets/Maps/`, where the game reads them.
 
 ## How to open the project by hand
 
 1. Run the test round once first: its `open` step fetches the packages and makes `unity/ProjectSettings/`, with the editor version of the project.
 2. In the Unity Hub, in the window **Projects**: the menu **Add** (top right) > **Add project from disk**, and choose the folder `unity/` of the repository, not the root of the repository.
 3. Open it with the 6.3 editor.
-4. The scenes and prefabs are made by editor scripts under `Assets/Rts/Generated/`. Do not edit them by hand: run the set-up and the model build again instead.
+4. The scenes, prefabs and materials are made by editor scripts under `Assets/Rts/Generated/`. Do not edit them by hand: run the set-up, the model build or the step `match` again instead. Only the settings of `MatchBoot` (section "How to play a match by hand") are meant to be changed there.
 5. Close the editor before the next test round.

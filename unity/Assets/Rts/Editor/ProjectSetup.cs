@@ -44,7 +44,7 @@ namespace Rts.Editor
         [MenuItem("Rts/Set Up Project")]
         public static void Apply()
         {
-            EnsureFolder(SettingsFolder);
+            AssetFolders.Ensure(SettingsFolder);
 
             if (PlayerSettings.colorSpace != UnityEngine.ColorSpace.Linear)
             {
@@ -151,17 +151,6 @@ namespace Rts.Editor
                 pipeline.upscalingFilter = UpscalingFilterSelection.Linear;
             }
             return pipeline;
-        }
-
-        private static void EnsureFolder(string path)
-        {
-            if (AssetDatabase.IsValidFolder(path)) return;
-            int slash = path.LastIndexOf('/');
-            if (slash <= 0) throw new InvalidOperationException("ProjectSetup: not a folder under Assets: " + path);
-            string parent = path.Substring(0, slash);
-            EnsureFolder(parent);
-            string guid = AssetDatabase.CreateFolder(parent, path.Substring(slash + 1));
-            if (string.IsNullOrEmpty(guid)) throw new InvalidOperationException("ProjectSetup: could not create the folder " + path);
         }
 
         private static PlayerSettings LoadPlayerSettings()

@@ -1,0 +1,455 @@
+// The one component of the match scene (docs/unity/unity-layer.md, 7.3 and 7.5).
+// Start makes the camera, the sun, the ambient light and the MatchApp. Update runs one MatchApp.Frame
+// and copies the output into the camera and the views. Every value comes from Rts.Run: this file only
+// copies, and its only conditions are "a field is null", "a hook is set" and "a view is off".
+using System;
+using System.Collections.Generic;
+using Rts.Run;
+using UnityEngine;
+
+namespace Rts.Game
+{
+    /// The input of the next frame, for tests: gets the app and the output of the last frame
+    /// (null before the first frame). It must not return null.
+    public delegate InputFrame MatchInputSource(MatchApp app, FrameOutput last);
+
+    /// Settings that a test sets right after AddComponent. MatchBoot reads them in Start.
+    /// A null field takes its default.
+    public sealed class MatchBootOptions
+    {
+        /// null: the config of the Inspector settings of MatchBoot.
+        public MatchConfig config;
+        /// null: the camera draws to the screen. The caller owns the target and releases it.
+        public RenderTexture target;
+        /// null: Time.realtimeSinceStartupAsDouble in milliseconds. The same clock goes to MatchApp.
+        public Func<double> clockMs;
+        /// null: the mouse and the keyboard through InputReader.
+        public MatchInputSource input;
+    }
+
+    public sealed class MatchBoot : MonoBehaviour
+    {
+        /// The keys of the view guards. A view that throws is switched off for this match, and what it drew goes.
+        public const string VIEW_CAMERA = "view.camera";
+        public const string VIEW_TERRAIN = "view.terrain";
+        public const string VIEW_FOG = "view.fog";
+        public const string VIEW_ENTITIES = "view.entities";
+        public const string VIEW_RESOURCES = "view.resources";
+        public const string VIEW_OVERLAY = "view.overlay";
+        public const string VIEW_HUD = "view.hud";
+        public const string VIEW_INPUT = "view.input";
+
+        private const string ROOT_NAME = "Match";
+        private const string CAMERA_NAME = "Match Camera";
+        private const string SUN_NAME = "Sun";
+        private const double MILLISECONDS_PER_SECOND = 1000;
+
+        /// The Inspector settings of the match. MatchConfig.Create checks them in Start;
+        /// a bad value is a start error. They are not read when options.config is set.
+        public int seed = (int)MatchConfig.DEFAULT_SEED;
+        public bool watch = false;
+        public int speed = MatchConfig.DEFAULT_SPEED;
+
+        /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
+        [NonSerialized] public MatchBootOptions options;
+
+        /// The running match; null before Start, after a start error and after MatchApp.Frame threw.
+        public MatchApp app { get; private set; }
+        /// The output of the last frame; null before the first frame of a match.
+        public FrameOutput lastOutput { get; private set; }
+        /// The MatchApp.Frame calls that returned, over every match of this component.
+        public int frames { get; private set; }
+        public Camera matchCamera { get; private set; }
+        /// The text of the error that stopped the start of a match; null while no start failed.
+        public string startError { get; private set; }
+        /// The Debug.LogError calls made by this component.
+        public int loggedErrors { get; private set; }
+
+        private readonly HashSet<string> viewsOff = new HashSet<string>();
+        private Func<double> clock;
+        private MatchInputSource inputSource;
+        private InputReader reader;
+        private InputFrame inputFrame;
+        private RenderTexture target;
+        private GameObject root;
+        private GameObject cameraObject;
+        private GameObject sunObject;
+
+        private TerrainView terrainView;
+        private FogView fogView;
+        private EntityViews entityViews;
+        private ResourceViews resourceViews;
+        private OverlayView overlayView;
+        private HudView hudView;
+
+        private void Start()
+        {
+            try
+            {
+                MatchConfig config = options != null && options.config != null
+                    ? options.config
+                    : MatchConfig.Create(seed, MatchConfig.DEFAULT_MAP, watch, speed, null);
+                clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
+                target = options != null ? options.target : null;
+                inputSource = options != null ? options.input : null;
+
+                root = MakeChild(ROOT_NAME);
+
+                cameraObject = MakeChild(CAMERA_NAME);
+                matchCamera = cameraObject.AddComponent<Camera>();
+                matchCamera.clearFlags = CameraClearFlags.SolidColor;
+                matchCamera.backgroundColor = ColorOf(MatchLook.SURROUND_COLOR);
+                if (target != null) matchCamera.targetTexture = target;
+
+                sunObject = MakeChild(SUN_NAME);
+                Light sun = sunObject.AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.color = ColorOf(MatchLook.SUN_COLOR);
+                sun.intensity = (float)MatchLook.SUN_INTENSITY;
+                sun.shadows = LightShadows.Soft;
+                sun.shadowStrength = (float)MatchLook.SHADOW_STRENGTH;
+                Vector3 sunDirection = new Vector3((float)MatchLook.SUN_DIRECTION_X, (float)MatchLook.SUN_DIRECTION_Y, (float)MatchLook.SUN_DIRECTION_Z);
+                sunObject.transform.rotation = Quaternion.LookRotation(sunDirection, Vector3.up);
+
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+                RenderSettings.ambientSkyColor = ColorOf(MatchLook.AMBIENT_SKY);
+                RenderSettings.ambientEquatorColor = ColorOf(MatchLook.AMBIENT_EQUATOR);
+                RenderSettings.ambientGroundColor = ColorOf(MatchLook.AMBIENT_GROUND);
+
+                // The frame for the reader, and the empty frame while the input view is off.
+                inputFrame = new InputFrame();
+                if (inputSource == null) reader = new InputReader();
+
+                NewApp(config);
+            }
+            catch (Exception error)
+            {
+                FailStart(error);
+            }
+        }
+
+        private void Update()
+        {
+            if (app == null) return;
+            double nowMs;
+            try
+            {
+                nowMs = clock();
+            }
+            catch (Exception error)
+            {
+                StopMatch("the clock threw", error);
+                return;
+            }
+            InputFrame input = ReadInput();
+            FrameOutput output;
+            try
+            {
+                output = app.Frame(input, nowMs);
+            }
+            catch (Exception error)
+            {
+                StopMatch("MatchApp.Frame threw", error);
+                return;
+            }
+            lastOutput = output;
+            frames++;
+            for (int i = 0; i < output.newErrors.Count; i++) LogError(output.newErrors[i].Text());
+
+            if (Usable(VIEW_CAMERA))
+            {
+                try { ApplyPose(output.cameraPose); } catch (Exception error) { FailView(VIEW_CAMERA, error); }
+            }
+            if (Usable(VIEW_TERRAIN))
+            {
+                try { ApplyTerrain(output); } catch (Exception error) { FailView(VIEW_TERRAIN, error); }
+            }
+            if (Usable(VIEW_FOG))
+            {
+                try { ApplyFog(output); } catch (Exception error) { FailView(VIEW_FOG, error); }
+            }
+            if (Usable(VIEW_ENTITIES))
+            {
+                try { ApplyEntities(output); } catch (Exception error) { FailView(VIEW_ENTITIES, error); }
+            }
+            if (Usable(VIEW_RESOURCES))
+            {
+                try { ApplyResources(output); } catch (Exception error) { FailView(VIEW_RESOURCES, error); }
+            }
+            if (Usable(VIEW_OVERLAY))
+            {
+                try { ApplyOverlay(output); } catch (Exception error) { FailView(VIEW_OVERLAY, error); }
+            }
+            if (Usable(VIEW_HUD))
+            {
+                try { ApplyHud(output); } catch (Exception error) { FailView(VIEW_HUD, error); }
+            }
+            if (Usable(VIEW_INPUT))
+            {
+                try { ApplyFullScreen(output); } catch (Exception error) { FailView(VIEW_INPUT, error); }
+            }
+
+            if (output.nextMatch != null) StartNextMatch(output.nextMatch);
+        }
+
+        private void OnDestroy()
+        {
+            DisposeViews();
+            if (root != null) Destroy(root);
+            if (sunObject != null) Destroy(sunObject);
+            if (cameraObject != null) Destroy(cameraObject);
+            root = null;
+            sunObject = null;
+            cameraObject = null;
+            matchCamera = null;
+            app = null;
+        }
+
+        private static double RealClockMs()
+        {
+            return Time.realtimeSinceStartupAsDouble * MILLISECONDS_PER_SECOND;
+        }
+
+        /// A colour 0xRRGGBBAA (sRGB bytes) as a Unity colour.
+        private static Color ColorOf(uint rgba)
+        {
+            return new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), (byte)rgba);
+        }
+
+        private GameObject MakeChild(string name)
+        {
+            GameObject child = new GameObject(name);
+            child.transform.SetParent(transform, false);
+            return child;
+        }
+
+        /// The pixel size that the camera draws: the target's size when there is a target, else the camera's.
+        private int PixelWidth()
+        {
+            return target != null ? target.width : matchCamera.pixelWidth;
+        }
+
+        private int PixelHeight()
+        {
+            return target != null ? target.height : matchCamera.pixelHeight;
+        }
+
+        /// Makes the MatchApp of `config` with the client width of the size that the camera draws.
+        private void NewApp(MatchConfig config)
+        {
+            double clientWidth = InputFrame.ClientWidthOf(PixelWidth(), PixelHeight());
+            app = new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
+        }
+
+        /// "Play again": the views and the root of the old match go, a new root and a new MatchApp come.
+        /// The camera, the sun and the ambient light stay.
+        private void StartNextMatch(MatchConfig config)
+        {
+            DisposeViews();
+            if (root != null) Destroy(root);
+            root = null;
+            viewsOff.Clear();
+            // The last output belongs to the old app; the input source of the new app must not see it.
+            lastOutput = null;
+            app = null;
+            try
+            {
+                root = MakeChild(ROOT_NAME);
+                NewApp(config);
+            }
+            catch (Exception error)
+            {
+                FailStart(error);
+            }
+        }
+
+        private void FailStart(Exception error)
+        {
+            app = null;
+            startError = error.ToString();
+            LogError("MatchBoot: the match could not start. " + startError);
+        }
+
+        /// A fault outside every guard: the match stops, and Update does nothing more until a new MatchBoot starts.
+        private void StopMatch(string what, Exception error)
+        {
+            LogError("MatchBoot: " + what + ", so the match stops. " + error);
+            app = null;
+        }
+
+        /// The input of this frame: from the source of the options, else from the reader. When the input view is
+        /// off, an empty frame of the camera's pixel size.
+        private InputFrame ReadInput()
+        {
+            if (Usable(VIEW_INPUT))
+            {
+                try
+                {
+                    if (inputSource == null)
+                    {
+                        reader.Read(inputFrame, matchCamera);
+                        return inputFrame;
+                    }
+                    InputFrame given = inputSource(app, lastOutput);
+                    if (given == null)
+                    {
+                        throw new InvalidOperationException("MatchBoot: the input source of MatchBootOptions returned null. It must return an InputFrame.");
+                    }
+                    return given;
+                }
+                catch (Exception error)
+                {
+                    FailView(VIEW_INPUT, error);
+                }
+            }
+            inputFrame.Clear();
+            inputFrame.SetScreen(PixelWidth(), PixelHeight());
+            return inputFrame;
+        }
+
+        private void ApplyPose(CameraPose pose)
+        {
+            Vector3 eye = new Vector3((float)pose.eyeX, (float)pose.eyeY, (float)pose.eyeZ);
+            Vector3 forward = new Vector3((float)pose.forwardX, (float)pose.forwardY, (float)pose.forwardZ);
+            Vector3 up = new Vector3((float)pose.upX, (float)pose.upY, (float)pose.upZ);
+            matchCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(forward, up));
+            matchCamera.fieldOfView = (float)pose.fieldOfViewDegrees;
+            matchCamera.aspect = (float)pose.aspect;
+            matchCamera.nearClipPlane = (float)pose.near;
+            matchCamera.farClipPlane = (float)pose.far;
+        }
+
+        /// The terrain is built once; its view is made in the first frame that has it and never changes.
+        private void ApplyTerrain(FrameOutput output)
+        {
+            if (terrainView == null && output.terrain != null) terrainView = new TerrainView(root.transform, output.terrain);
+        }
+
+        private void ApplyFog(FrameOutput output)
+        {
+            if (fogView == null && output.fog != null)
+            {
+                if (output.terrain == null)
+                {
+                    throw new InvalidOperationException("MatchBoot: the fog view needs the terrain data, and the terrain part is off. See the first error of the part \""
+                        + PartKeys.TERRAIN + "\".");
+                }
+                fogView = new FogView(root.transform, output.terrain, output.fog);
+            }
+            if (fogView != null) fogView.Apply(output.fog);
+        }
+
+        private void ApplyEntities(FrameOutput output)
+        {
+            if (entityViews == null && output.units != null)
+            {
+                MatchFeed feed = app.feed;
+                if (feed == null)
+                {
+                    throw new InvalidOperationException("MatchBoot: the frame has units but MatchApp.feed is null, so the entity view has no type ids.");
+                }
+                entityViews = new EntityViews(root.transform, feed.typeIds);
+            }
+            if (entityViews != null) entityViews.Apply(output.units, output.structures, output.animationSeconds);
+        }
+
+        private void ApplyResources(FrameOutput output)
+        {
+            if (resourceViews == null && output.resources != null) resourceViews = new ResourceViews(root.transform);
+            if (resourceViews != null) resourceViews.Apply(output.resources);
+        }
+
+        private void ApplyOverlay(FrameOutput output)
+        {
+            if (overlayView == null && output.overlay != null) overlayView = new OverlayView(root.transform, output.overlay);
+            if (overlayView != null) overlayView.Apply(output.overlay);
+        }
+
+        private void ApplyHud(FrameOutput output)
+        {
+            if (hudView == null && output.hud != null) hudView = new HudView(root.transform, matchCamera);
+            if (hudView != null) hudView.Apply(output.hud);
+        }
+
+        private void ApplyFullScreen(FrameOutput output)
+        {
+            if (output.toggleFullScreen) Screen.fullScreen = !Screen.fullScreen;
+        }
+
+        private bool Usable(string view)
+        {
+            return !viewsOff.Contains(view);
+        }
+
+        /// Switches the view off for this match, logs the error, removes what the view drew,
+        /// and gives the error to the app for the status line.
+        private void FailView(string view, Exception error)
+        {
+            viewsOff.Add(view);
+            LogError("[" + view + "] " + error);
+            DisposeViewOf(view);
+            app.ReportDisplayError(view, error.ToString());
+        }
+
+        /// Disposes every view that exists. A Dispose that throws is logged, and the others still run.
+        private void DisposeViews()
+        {
+            DisposeViewOf(VIEW_TERRAIN);
+            DisposeViewOf(VIEW_FOG);
+            DisposeViewOf(VIEW_ENTITIES);
+            DisposeViewOf(VIEW_RESOURCES);
+            DisposeViewOf(VIEW_OVERLAY);
+            DisposeViewOf(VIEW_HUD);
+        }
+
+        /// Disposes the view of one key when it exists. The keys view.camera and view.input have no view object.
+        private void DisposeViewOf(string view)
+        {
+            switch (view)
+            {
+                case VIEW_TERRAIN:
+                    if (terrainView != null) DisposeView(view, terrainView.Dispose);
+                    terrainView = null;
+                    break;
+                case VIEW_FOG:
+                    if (fogView != null) DisposeView(view, fogView.Dispose);
+                    fogView = null;
+                    break;
+                case VIEW_ENTITIES:
+                    if (entityViews != null) DisposeView(view, entityViews.Dispose);
+                    entityViews = null;
+                    break;
+                case VIEW_RESOURCES:
+                    if (resourceViews != null) DisposeView(view, resourceViews.Dispose);
+                    resourceViews = null;
+                    break;
+                case VIEW_OVERLAY:
+                    if (overlayView != null) DisposeView(view, overlayView.Dispose);
+                    overlayView = null;
+                    break;
+                case VIEW_HUD:
+                    if (hudView != null) DisposeView(view, hudView.Dispose);
+                    hudView = null;
+                    break;
+            }
+        }
+
+        private void DisposeView(string view, Action dispose)
+        {
+            try
+            {
+                dispose();
+            }
+            catch (Exception error)
+            {
+                LogError("[" + view + "] Dispose threw. " + error);
+            }
+        }
+
+        private void LogError(string text)
+        {
+            Debug.LogError(text);
+            loggedErrors++;
+        }
+    }
+}

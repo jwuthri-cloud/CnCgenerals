@@ -22,7 +22,12 @@ namespace Rts.Game
         public AnimationClip idle;
         public AnimationClip walk;
         public AnimationClip fire;
-        /// True when the model failed to load and this prefab is a plain box of the type's size.
+        /// The Animation component that plays idle, walk and fire: the one on the object that the paths of the
+        /// clips are relative to. It does not play on its own (playAutomatically is false). Null when the model
+        /// has no clips.
+        public Animation clipPlayer;
+        /// True when this prefab is a plain box of the type's size: the model failed to load, or units.json
+        /// gives the type no model.
         public bool placeholder;
 
         private MaterialPropertyBlock block;

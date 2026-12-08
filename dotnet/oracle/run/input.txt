@@ -1,0 +1,1435 @@
+## isClick
+isClick 100 100 100 100 => true
+isClick 100 100 104 100 => true
+isClick 100 100 100 96 => true
+isClick 100 100 103 102 => true
+isClick 100 100 105 100 => false
+isClick 100 100 103 103 => false
+isClick 0 0 2.83 2.83 => false
+isClick 0 0 -4 0 => true
+isClick 0 0 0 4.0000001 => false
+isClick 648.75 277.75 654.5 278.5 => false
+isClick 209 707 204 710.25 => false
+isClick 1308 338 1307.5 337.25 => true
+isClick 1018.75 339 1022.5 336.5 => false
+isClick 1233.25 924.75 1229.75 920.25 => false
+isClick 279.5 518.25 274.75 518.5 => false
+isClick 1279 565.25 1276 564.75 => true
+isClick 1276.75 685 1272.5 679 => false
+isClick 1570.25 530.25 1565 524.5 => false
+isClick 158.5 543.5 156.25 548 => false
+isClick 247.75 80.75 242.75 78.25 => false
+isClick 871.5 848.5 870.25 846.75 => true
+isClick 1030.75 999 1028.25 994.75 => false
+isClick 544.75 232.75 541.5 231.25 => true
+isClick 701.25 767.5 705.75 761.5 => false
+isClick 752 103.5 749.75 105 => true
+isClick 447 254 452.5 252 => false
+isClick 1418.25 1030.25 1423.25 1034 => false
+isClick 709 515.5 710 521.25 => false
+isClick 360.25 832.75 366 834 => false
+isClick 1262.75 796.5 1268.5 802 => false
+isClick 1770.75 816.5 1771.75 815.5 => true
+isClick 499.25 977.5 493.75 972.75 => false
+isClick 375.25 566 375.75 571.75 => false
+isClick 690.5 99.25 684.75 94 => false
+isClick 1156.75 863.25 1156.75 861.25 => true
+isClick 227.25 114 232 113.5 => false
+isClick 430 427.5 429 424.75 => true
+isClick 1824.75 656.75 1819.25 658 => false
+isClick 704.5 1047.75 708.5 1052 => false
+isClick 1877 1042 1877.75 1046.5 => false
+isClick 1383 774.75 1378.5 769.25 => false
+isClick 1650.5 212 1656.25 211.75 => false
+isClick 1450 891.25 1446.25 886.5 => false
+isClick 1438 761.5 1438 757 => false
+isClick 550 636.25 550.75 633.75 => true
+isClick 1482.5 218 1483.25 221.25 => true
+isClick 811.25 681.5 815 675.5 => false
+isClick 287.75 229.25 283 223.25 => false
+isClick 1178 548 1177.25 547 => true
+## isDoubleClick
+isDoubleClick ~ 1000,50,50 => false
+isDoubleClick 1000,50,50 1300,50,50 => true
+isDoubleClick 1000,50,50 1301,50,50 => false
+isDoubleClick 1000,50,50 1100,56,50 => true
+isDoubleClick 1000,50,50 1100,55,55 => false
+isDoubleClick 1000,50,50 900,50,50 => false
+isDoubleClick 1000,50,50 1000,50,50 => true
+isDoubleClick 1000,50,50 999.5,50,50 => false
+isDoubleClick 1000,50,50 1100,53.6,54.8 => true
+isDoubleClick 0,0,0 300,3.6,4.8 => true
+isDoubleClick 0,0,0 300,-6,0 => true
+isDoubleClick 0,0,0 300.25,0,0 => false
+## boxBetween
+boxBetween 30 40 10 90 => 10000000,40000000,30000000,90000000
+boxBetween 10 90 30 40 => 10000000,40000000,30000000,90000000
+boxBetween 30 40 10.25 90 => 10250000,40000000,30000000,90000000
+boxBetween 7 7 7 7 => 7000000,7000000,7000000,7000000
+boxBetween -20 5 -3.5 -40 => -20000000,-40000000,-3500000,5000000
+boxBetween 1900.5 -2 -12 1100 => -12000000,-2000000,1900500000,1100000000
+## keyOfCode
+keyOfCode KeyA => "a"
+keyOfCode KeyB => "b"
+keyOfCode KeyC => "c"
+keyOfCode KeyD => "d"
+keyOfCode KeyE => "e"
+keyOfCode KeyF => "f"
+keyOfCode KeyG => "g"
+keyOfCode KeyH => "h"
+keyOfCode KeyI => "i"
+keyOfCode KeyJ => "j"
+keyOfCode KeyK => "k"
+keyOfCode KeyL => "l"
+keyOfCode KeyM => "m"
+keyOfCode KeyN => "n"
+keyOfCode KeyO => "o"
+keyOfCode KeyP => "p"
+keyOfCode KeyQ => "q"
+keyOfCode KeyR => "r"
+keyOfCode KeyS => "s"
+keyOfCode KeyT => "t"
+keyOfCode KeyU => "u"
+keyOfCode KeyV => "v"
+keyOfCode KeyW => "w"
+keyOfCode KeyX => "x"
+keyOfCode KeyY => "y"
+keyOfCode KeyZ => "z"
+keyOfCode Digit0 => "0"
+keyOfCode Digit1 => "1"
+keyOfCode Digit2 => "2"
+keyOfCode Digit3 => "3"
+keyOfCode Digit4 => "4"
+keyOfCode Digit5 => "5"
+keyOfCode Digit6 => "6"
+keyOfCode Digit7 => "7"
+keyOfCode Digit8 => "8"
+keyOfCode Digit9 => "9"
+keyOfCode Space => " "
+keyOfCode Enter => "Enter"
+keyOfCode Tab => "Tab"
+keyOfCode Escape => "Escape"
+keyOfCode Backspace => "Backspace"
+keyOfCode Backquote => "Backquote"
+keyOfCode Quote => "Quote"
+keyOfCode Semicolon => "Semicolon"
+keyOfCode Comma => "Comma"
+keyOfCode Period => "Period"
+keyOfCode Slash => "Slash"
+keyOfCode Backslash => "Backslash"
+keyOfCode BracketLeft => "BracketLeft"
+keyOfCode BracketRight => "BracketRight"
+keyOfCode Minus => "Minus"
+keyOfCode Equal => "Equal"
+keyOfCode ArrowLeft => "ArrowLeft"
+keyOfCode ArrowRight => "ArrowRight"
+keyOfCode ArrowUp => "ArrowUp"
+keyOfCode ArrowDown => "ArrowDown"
+keyOfCode ShiftLeft => "ShiftLeft"
+keyOfCode ShiftRight => "ShiftRight"
+keyOfCode ControlLeft => "ControlLeft"
+keyOfCode ControlRight => "ControlRight"
+keyOfCode AltLeft => "AltLeft"
+keyOfCode AltRight => "AltRight"
+keyOfCode MetaLeft => "MetaLeft"
+keyOfCode MetaRight => "MetaRight"
+keyOfCode ContextMenu => "ContextMenu"
+keyOfCode PageUp => "PageUp"
+keyOfCode PageDown => "PageDown"
+keyOfCode Home => "Home"
+keyOfCode End => "End"
+keyOfCode Insert => "Insert"
+keyOfCode Delete => "Delete"
+keyOfCode CapsLock => "CapsLock"
+keyOfCode NumLock => "NumLock"
+keyOfCode ScrollLock => "ScrollLock"
+keyOfCode PrintScreen => "PrintScreen"
+keyOfCode Pause => "Pause"
+keyOfCode Numpad0 => "Numpad0"
+keyOfCode Numpad1 => "Numpad1"
+keyOfCode Numpad2 => "Numpad2"
+keyOfCode Numpad3 => "Numpad3"
+keyOfCode Numpad4 => "Numpad4"
+keyOfCode Numpad5 => "Numpad5"
+keyOfCode Numpad6 => "Numpad6"
+keyOfCode Numpad7 => "Numpad7"
+keyOfCode Numpad8 => "Numpad8"
+keyOfCode Numpad9 => "Numpad9"
+keyOfCode NumpadEnter => "NumpadEnter"
+keyOfCode NumpadDivide => "NumpadDivide"
+keyOfCode NumpadMultiply => "NumpadMultiply"
+keyOfCode NumpadEqual => "NumpadEqual"
+keyOfCode NumpadAdd => "NumpadAdd"
+keyOfCode NumpadSubtract => "NumpadSubtract"
+keyOfCode NumpadDecimal => "NumpadDecimal"
+keyOfCode F1 => "F1"
+keyOfCode F2 => "F2"
+keyOfCode F3 => "F3"
+keyOfCode F4 => "F4"
+keyOfCode F5 => "F5"
+keyOfCode F6 => "F6"
+keyOfCode F7 => "F7"
+keyOfCode F8 => "F8"
+keyOfCode F9 => "F9"
+keyOfCode F10 => "F10"
+keyOfCode F11 => "F11"
+keyOfCode F12 => "F12"
+keyOfCode Key => "Key"
+keyOfCode KeyAB => "KeyAB"
+keyOfCode Keya => "Keya"
+keyOfCode Digit => "Digit"
+keyOfCode Digit10 => "Digit10"
+keyOfCode Numpad5 => "Numpad5"
+## keyCommand
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=false repeat=false commands=true => hotkey:A
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=false repeat=false commands=true => hotkey:S
+keyCommand key="z" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:Z
+keyCommand key="x" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:X
+keyCommand key="c" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:C
+keyCommand key="v" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:V
+keyCommand key="b" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:B
+keyCommand key="n" code=- ctrl=false meta=false alt=false repeat=false commands=true => hotkey:N
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=false repeat=false commands=true => cancel
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=false repeat=false commands=true => centre-base
+keyCommand key=" " code=Space ctrl=false meta=false alt=false repeat=false commands=true => centre-base
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=false commands=true => pause
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=false commands=true => full-screen
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="A" code=KeyA ctrl=false meta=false alt=false repeat=false commands=true => hotkey:A
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:3
+keyCommand key="9" code=Digit9 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:9
+keyCommand key="1" code=Digit1 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:1
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="z" code=- ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=false commands=false => pause
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=false commands=false => full-screen
+keyCommand key="a" code=- ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="z" code=- ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Escape" code=- ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="h" code=- ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=false repeat=false commands=true => hotkey:A
+keyCommand key="a" code=KeyA ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="A" code=KeyA ctrl=false meta=false alt=false repeat=false commands=true => hotkey:A
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=false repeat=false commands=true => hotkey:B
+keyCommand key="b" code=KeyB ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="b" code=KeyB ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="B" code=KeyB ctrl=false meta=false alt=false repeat=false commands=true => hotkey:B
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=false repeat=false commands=true => hotkey:C
+keyCommand key="c" code=KeyC ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="c" code=KeyC ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="C" code=KeyC ctrl=false meta=false alt=false repeat=false commands=true => hotkey:C
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="d" code=KeyD ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="d" code=KeyD ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="D" code=KeyD ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="e" code=KeyE ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="e" code=KeyE ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="E" code=KeyE ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=false commands=true => full-screen
+keyCommand key="f" code=KeyF ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="f" code=KeyF ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F" code=KeyF ctrl=false meta=false alt=false repeat=false commands=true => full-screen
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="g" code=KeyG ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="g" code=KeyG ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="G" code=KeyG ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=false repeat=false commands=true => centre-base
+keyCommand key="h" code=KeyH ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="h" code=KeyH ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="H" code=KeyH ctrl=false meta=false alt=false repeat=false commands=true => centre-base
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="i" code=KeyI ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="i" code=KeyI ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="I" code=KeyI ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="j" code=KeyJ ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="j" code=KeyJ ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="J" code=KeyJ ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="k" code=KeyK ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="k" code=KeyK ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="K" code=KeyK ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="l" code=KeyL ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="l" code=KeyL ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="L" code=KeyL ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="m" code=KeyM ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="m" code=KeyM ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="M" code=KeyM ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=false repeat=false commands=true => hotkey:N
+keyCommand key="n" code=KeyN ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="n" code=KeyN ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="N" code=KeyN ctrl=false meta=false alt=false repeat=false commands=true => hotkey:N
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="o" code=KeyO ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="o" code=KeyO ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="O" code=KeyO ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=false commands=true => pause
+keyCommand key="p" code=KeyP ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="P" code=KeyP ctrl=false meta=false alt=false repeat=false commands=true => pause
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="q" code=KeyQ ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="q" code=KeyQ ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Q" code=KeyQ ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="r" code=KeyR ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="r" code=KeyR ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="R" code=KeyR ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=false repeat=false commands=true => hotkey:S
+keyCommand key="s" code=KeyS ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="s" code=KeyS ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="S" code=KeyS ctrl=false meta=false alt=false repeat=false commands=true => hotkey:S
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="t" code=KeyT ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="t" code=KeyT ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="T" code=KeyT ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="u" code=KeyU ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="u" code=KeyU ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="U" code=KeyU ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=false repeat=false commands=true => hotkey:V
+keyCommand key="v" code=KeyV ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="v" code=KeyV ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="V" code=KeyV ctrl=false meta=false alt=false repeat=false commands=true => hotkey:V
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="w" code=KeyW ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="w" code=KeyW ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="W" code=KeyW ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=false repeat=false commands=true => hotkey:X
+keyCommand key="x" code=KeyX ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="x" code=KeyX ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="X" code=KeyX ctrl=false meta=false alt=false repeat=false commands=true => hotkey:X
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="y" code=KeyY ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="y" code=KeyY ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Y" code=KeyY ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=false repeat=false commands=true => hotkey:Z
+keyCommand key="z" code=KeyZ ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="z" code=KeyZ ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Z" code=KeyZ ctrl=false meta=false alt=false repeat=false commands=true => hotkey:Z
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="0" code=Digit0 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="0" code=Digit0 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:1
+keyCommand key="1" code=Digit1 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:1
+keyCommand key="1" code=Digit1 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:1
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:2
+keyCommand key="2" code=Digit2 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:2
+keyCommand key="2" code=Digit2 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:2
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:3
+keyCommand key="3" code=Digit3 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:3
+keyCommand key="3" code=Digit3 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:3
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:4
+keyCommand key="4" code=Digit4 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:4
+keyCommand key="4" code=Digit4 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:4
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:5
+keyCommand key="5" code=Digit5 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:5
+keyCommand key="5" code=Digit5 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:5
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:6
+keyCommand key="6" code=Digit6 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:6
+keyCommand key="6" code=Digit6 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:6
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:7
+keyCommand key="7" code=Digit7 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:7
+keyCommand key="7" code=Digit7 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:7
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:8
+keyCommand key="8" code=Digit8 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:8
+keyCommand key="8" code=Digit8 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:8
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=false repeat=false commands=true => recall-group:9
+keyCommand key="9" code=Digit9 ctrl=true meta=false alt=false repeat=false commands=true => assign-group:9
+keyCommand key="9" code=Digit9 ctrl=false meta=true alt=false repeat=false commands=true => assign-group:9
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=false repeat=false commands=true => centre-base
+keyCommand key=" " code=Space ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key=" " code=Space ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Enter" code=Enter ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Enter" code=Enter ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Tab" code=Tab ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Tab" code=Tab ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=false repeat=false commands=true => cancel
+keyCommand key="Escape" code=Escape ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backspace" code=Backspace ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backquote" code=Backquote ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Quote" code=Quote ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Quote" code=Quote ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Semicolon" code=Semicolon ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Comma" code=Comma ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Comma" code=Comma ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Period" code=Period ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Period" code=Period ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Slash" code=Slash ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Slash" code=Slash ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backslash" code=Backslash ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="BracketRight" code=BracketRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Minus" code=Minus ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Minus" code=Minus ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Equal" code=Equal ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Equal" code=Equal ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ControlRight" code=ControlRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="AltLeft" code=AltLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="AltRight" code=AltRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="MetaRight" code=MetaRight ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="PageUp" code=PageUp ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="PageDown" code=PageDown ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Home" code=Home ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Home" code=Home ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="End" code=End ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="End" code=End ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="End" code=End ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="End" code=End ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="End" code=End ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Insert" code=Insert ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Insert" code=Insert ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Delete" code=Delete ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Delete" code=Delete ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="CapsLock" code=CapsLock ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumLock" code=NumLock ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Pause" code=Pause ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Pause" code=Pause ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F1" code=F1 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F1" code=F1 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F2" code=F2 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F2" code=F2 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F3" code=F3 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F3" code=F3 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F4" code=F4 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F4" code=F4 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F5" code=F5 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F5" code=F5 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F6" code=F6 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F6" code=F6 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F7" code=F7 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F7" code=F7 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F8" code=F8 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F8" code=F8 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F9" code=F9 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F9" code=F9 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F10" code=F10 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F10" code=F10 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F11" code=F11 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F11" code=F11 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=false repeat=false commands=true => null
+keyCommand key="F12" code=F12 ctrl=true meta=false alt=false repeat=false commands=true => null
+keyCommand key="F12" code=F12 ctrl=false meta=true alt=false repeat=false commands=true => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=true repeat=false commands=true => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=false repeat=true commands=true => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="a" code=KeyA ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="a" code=KeyA ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="a" code=KeyA ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="A" code=KeyA ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="b" code=KeyB ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="b" code=KeyB ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="b" code=KeyB ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="B" code=KeyB ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="c" code=KeyC ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="c" code=KeyC ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="c" code=KeyC ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="C" code=KeyC ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="d" code=KeyD ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="d" code=KeyD ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="d" code=KeyD ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="D" code=KeyD ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="e" code=KeyE ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="e" code=KeyE ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="e" code=KeyE ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="E" code=KeyE ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=false commands=false => full-screen
+keyCommand key="f" code=KeyF ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="f" code=KeyF ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="f" code=KeyF ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F" code=KeyF ctrl=false meta=false alt=false repeat=false commands=false => full-screen
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="g" code=KeyG ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="g" code=KeyG ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="g" code=KeyG ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="G" code=KeyG ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="h" code=KeyH ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="h" code=KeyH ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="h" code=KeyH ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="H" code=KeyH ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="i" code=KeyI ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="i" code=KeyI ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="i" code=KeyI ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="I" code=KeyI ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="j" code=KeyJ ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="j" code=KeyJ ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="j" code=KeyJ ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="J" code=KeyJ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="k" code=KeyK ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="k" code=KeyK ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="k" code=KeyK ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="K" code=KeyK ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="l" code=KeyL ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="l" code=KeyL ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="l" code=KeyL ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="L" code=KeyL ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="m" code=KeyM ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="m" code=KeyM ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="m" code=KeyM ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="M" code=KeyM ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="n" code=KeyN ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="n" code=KeyN ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="n" code=KeyN ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="N" code=KeyN ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="o" code=KeyO ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="o" code=KeyO ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="o" code=KeyO ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="O" code=KeyO ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=false commands=false => pause
+keyCommand key="p" code=KeyP ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="p" code=KeyP ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="p" code=KeyP ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="P" code=KeyP ctrl=false meta=false alt=false repeat=false commands=false => pause
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="q" code=KeyQ ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="q" code=KeyQ ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="q" code=KeyQ ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Q" code=KeyQ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="r" code=KeyR ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="r" code=KeyR ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="r" code=KeyR ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="R" code=KeyR ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="s" code=KeyS ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="s" code=KeyS ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="s" code=KeyS ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="S" code=KeyS ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="t" code=KeyT ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="t" code=KeyT ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="t" code=KeyT ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="T" code=KeyT ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="u" code=KeyU ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="u" code=KeyU ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="u" code=KeyU ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="U" code=KeyU ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="v" code=KeyV ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="v" code=KeyV ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="v" code=KeyV ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="V" code=KeyV ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="w" code=KeyW ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="w" code=KeyW ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="w" code=KeyW ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="W" code=KeyW ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="x" code=KeyX ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="x" code=KeyX ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="x" code=KeyX ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="X" code=KeyX ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="y" code=KeyY ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="y" code=KeyY ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="y" code=KeyY ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Y" code=KeyY ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="z" code=KeyZ ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="z" code=KeyZ ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="z" code=KeyZ ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Z" code=KeyZ ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="0" code=Digit0 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="0" code=Digit0 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="0" code=Digit0 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="1" code=Digit1 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="2" code=Digit2 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="2" code=Digit2 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="2" code=Digit2 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="3" code=Digit3 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="3" code=Digit3 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="3" code=Digit3 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="4" code=Digit4 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="4" code=Digit4 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="4" code=Digit4 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="5" code=Digit5 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="5" code=Digit5 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="5" code=Digit5 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="6" code=Digit6 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="6" code=Digit6 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="6" code=Digit6 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="7" code=Digit7 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="7" code=Digit7 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="7" code=Digit7 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="8" code=Digit8 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="8" code=Digit8 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="8" code=Digit8 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="9" code=Digit9 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="9" code=Digit9 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="9" code=Digit9 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key=" " code=Space ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key=" " code=Space ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key=" " code=Space ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Enter" code=Enter ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Enter" code=Enter ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Enter" code=Enter ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Tab" code=Tab ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Tab" code=Tab ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Tab" code=Tab ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Escape" code=Escape ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Escape" code=Escape ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Escape" code=Escape ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backspace" code=Backspace ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Backspace" code=Backspace ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backquote" code=Backquote ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Backquote" code=Backquote ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Quote" code=Quote ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Quote" code=Quote ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Quote" code=Quote ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Semicolon" code=Semicolon ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Semicolon" code=Semicolon ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Comma" code=Comma ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Comma" code=Comma ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Comma" code=Comma ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Period" code=Period ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Period" code=Period ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Period" code=Period ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Slash" code=Slash ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Slash" code=Slash ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Slash" code=Slash ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backslash" code=Backslash ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Backslash" code=Backslash ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="BracketLeft" code=BracketLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="BracketRight" code=BracketRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="BracketRight" code=BracketRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Minus" code=Minus ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Minus" code=Minus ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Minus" code=Minus ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Equal" code=Equal ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Equal" code=Equal ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Equal" code=Equal ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ArrowLeft" code=ArrowLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ArrowRight" code=ArrowRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ArrowUp" code=ArrowUp ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ArrowDown" code=ArrowDown ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ShiftLeft" code=ShiftLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ShiftRight" code=ShiftRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ControlLeft" code=ControlLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ControlRight" code=ControlRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ControlRight" code=ControlRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="AltLeft" code=AltLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="AltLeft" code=AltLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="AltRight" code=AltRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="AltRight" code=AltRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="MetaLeft" code=MetaLeft ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="MetaRight" code=MetaRight ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="MetaRight" code=MetaRight ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ContextMenu" code=ContextMenu ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="PageUp" code=PageUp ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="PageUp" code=PageUp ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="PageDown" code=PageDown ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="PageDown" code=PageDown ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Home" code=Home ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Home" code=Home ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Home" code=Home ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="End" code=End ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="End" code=End ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="End" code=End ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="End" code=End ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="End" code=End ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Insert" code=Insert ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Insert" code=Insert ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Insert" code=Insert ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Delete" code=Delete ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Delete" code=Delete ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Delete" code=Delete ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="CapsLock" code=CapsLock ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="CapsLock" code=CapsLock ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumLock" code=NumLock ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumLock" code=NumLock ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="ScrollLock" code=ScrollLock ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="PrintScreen" code=PrintScreen ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Pause" code=Pause ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Pause" code=Pause ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Pause" code=Pause ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad0" code=Numpad0 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad1" code=Numpad1 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad2" code=Numpad2 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad3" code=Numpad3 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad4" code=Numpad4 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad5" code=Numpad5 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad6" code=Numpad6 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad7" code=Numpad7 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad8" code=Numpad8 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="Numpad9" code=Numpad9 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadEnter" code=NumpadEnter ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadDivide" code=NumpadDivide ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadMultiply" code=NumpadMultiply ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadEqual" code=NumpadEqual ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadAdd" code=NumpadAdd ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadSubtract" code=NumpadSubtract ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="NumpadDecimal" code=NumpadDecimal ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F1" code=F1 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F1" code=F1 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F1" code=F1 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F2" code=F2 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F2" code=F2 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F2" code=F2 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F3" code=F3 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F3" code=F3 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F3" code=F3 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F4" code=F4 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F4" code=F4 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F4" code=F4 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F5" code=F5 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F5" code=F5 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F5" code=F5 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F6" code=F6 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F6" code=F6 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F6" code=F6 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F7" code=F7 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F7" code=F7 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F7" code=F7 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F8" code=F8 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F8" code=F8 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F8" code=F8 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F9" code=F9 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F9" code=F9 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F9" code=F9 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F10" code=F10 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F10" code=F10 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F10" code=F10 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F11" code=F11 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F11" code=F11 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F11" code=F11 ctrl=false meta=false alt=false repeat=true commands=false => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=false repeat=false commands=false => null
+keyCommand key="F12" code=F12 ctrl=true meta=false alt=false repeat=false commands=false => null
+keyCommand key="F12" code=F12 ctrl=false meta=true alt=false repeat=false commands=false => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=true repeat=false commands=false => null
+keyCommand key="F12" code=F12 ctrl=false meta=false alt=false repeat=true commands=false => null
+## panDirection
+panDirection ArrowLeft => left
+panDirection ArrowRight => right
+panDirection ArrowUp => up
+panDirection ArrowDown => down
+panDirection KeyW => null
+panDirection Arrowleft => null
+panDirection Left => null
+panDirection - => null
+## edgePan
+edgePan 500 400 1000 800 => 0,0
+edgePan 11 400 1000 800 => -1000000,0
+edgePan 12 400 1000 800 => 0,0
+edgePan 988 400 1000 800 => 1000000,0
+edgePan 987 400 1000 800 => 0,0
+edgePan 500 0 1000 800 => 0,1000000
+edgePan 500 799 1000 800 => 0,-1000000
+edgePan 0 0 1000 800 => -1000000,1000000
+edgePan 11.5 1068 1920 1080 => -1000000,-1000000
+edgePan 11.999 540 1920 1080 => -1000000,0
+edgePan 12 540 1920 1080 => 0,0
+edgePan 1907.999 540 1920 1080 => 0,0
+edgePan 1908 540 1920 1080 => 1000000,0
+edgePan 960 11.999 1920 1080 => 0,1000000
+edgePan 960 12 1920 1080 => 0,0
+edgePan 960 1067.999 1920 1080 => 0,0
+edgePan 960 1068 1920 1080 => 0,-1000000
+edgePan -30 2000 1920 1080 => -1000000,-1000000
+edgePan 1919.5 1079.5 1920 1080 => 1000000,-1000000
+## combinePan
+combinePan held=- edge=0,0 => 0,0
+combinePan held=right+up edge=0,0 => 1000000,1000000
+combinePan held=left+right edge=0,0 => 0,0
+combinePan held=right edge=1,-1 => 1000000,-1000000
+combinePan held=left+down edge=1,1 => 0,0
+combinePan held=- edge=0,0 => 0,0
+combinePan held=left edge=0,0 => -1000000,0
+combinePan held=right edge=0,0 => 1000000,0
+combinePan held=left+right edge=0,0 => 0,0
+combinePan held=up edge=0,0 => 0,1000000
+combinePan held=left+up edge=0,0 => -1000000,1000000
+combinePan held=right+up edge=0,0 => 1000000,1000000
+combinePan held=left+right+up edge=0,0 => 0,1000000
+combinePan held=down edge=0,0 => 0,-1000000
+combinePan held=left+down edge=0,0 => -1000000,-1000000
+combinePan held=right+down edge=0,0 => 1000000,-1000000
+combinePan held=left+right+down edge=0,0 => 0,-1000000
+combinePan held=up+down edge=0,0 => 0,0
+combinePan held=left+up+down edge=0,0 => -1000000,0
+combinePan held=right+up+down edge=0,0 => 1000000,0
+combinePan held=left+right+up+down edge=0,0 => 0,0
+combinePan held=- edge=1,-1 => 1000000,-1000000
+combinePan held=left edge=1,-1 => 0,-1000000
+combinePan held=right edge=1,-1 => 1000000,-1000000
+combinePan held=left+right edge=1,-1 => 1000000,-1000000
+combinePan held=up edge=1,-1 => 1000000,0
+combinePan held=left+up edge=1,-1 => 0,0
+combinePan held=right+up edge=1,-1 => 1000000,0
+combinePan held=left+right+up edge=1,-1 => 1000000,0
+combinePan held=down edge=1,-1 => 1000000,-1000000
+combinePan held=left+down edge=1,-1 => 0,-1000000
+combinePan held=right+down edge=1,-1 => 1000000,-1000000
+combinePan held=left+right+down edge=1,-1 => 1000000,-1000000
+combinePan held=up+down edge=1,-1 => 1000000,-1000000
+combinePan held=left+up+down edge=1,-1 => 0,-1000000
+combinePan held=right+up+down edge=1,-1 => 1000000,-1000000
+combinePan held=left+right+up+down edge=1,-1 => 1000000,-1000000
+combinePan held=- edge=-1,1 => -1000000,1000000
+combinePan held=left edge=-1,1 => -1000000,1000000
+combinePan held=right edge=-1,1 => 0,1000000
+combinePan held=left+right edge=-1,1 => -1000000,1000000
+combinePan held=up edge=-1,1 => -1000000,1000000
+combinePan held=left+up edge=-1,1 => -1000000,1000000
+combinePan held=right+up edge=-1,1 => 0,1000000
+combinePan held=left+right+up edge=-1,1 => -1000000,1000000
+combinePan held=down edge=-1,1 => -1000000,0
+combinePan held=left+down edge=-1,1 => -1000000,0
+combinePan held=right+down edge=-1,1 => 0,0
+combinePan held=left+right+down edge=-1,1 => -1000000,0
+combinePan held=up+down edge=-1,1 => -1000000,1000000
+combinePan held=left+up+down edge=-1,1 => -1000000,1000000
+combinePan held=right+up+down edge=-1,1 => 0,1000000
+combinePan held=left+right+up+down edge=-1,1 => -1000000,1000000
+## wheelPixels
+wheelPixels 53 0 => 53000000
+wheelPixels -3 1 => -48000000
+wheelPixels 1 2 => 800000000
+wheelPixels 1 7 => throws
+wheelPixels 0.5 0 => 500000
+wheelPixels -120 0 => -120000000
+wheelPixels 2 2 => 1600000000
+wheelPixels -0.25 1 => -4000000
+wheelPixels 1 -1 => throws
+wheelPixels 1 3 => throws
+## firstStructureCentre
+snapshot base tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,4,0,1024,1024,0,0,100,-1,0,0,0,-;5,1,1,1,40960,40960,0,0,100,-1,0,0,0,-;7,1,1,0,10752,20480,0,0,100,-1,0,0,0,-;9,1,0,0,30720,30720,0,0,100,-1,0,0,0,-
+firstStructureCentre base player=0 => 10500000,20000000
+firstStructureCentre base player=1 => 40000000,40000000
+firstStructureCentre base player=2 => null
+snapshot nobase tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,4,0,1024,1024,0,0,100,-1,0,0,0,-
+firstStructureCentre nobase player=0 => null
+firstStructureCentre nobase player=1 => null
+snapshot badtype tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,8,0,1024,1024,0,0,100,-1,0,0,0,-
+firstStructureCentre badtype player=0 => throws
+firstStructureCentre badtype player=1 => null
+snapshot badother tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=1,1,200,1,1024,1024,0,0,100,-1,0,0,0,-;3,1,0,0,12291,8168,0,0,100,-1,0,0,0,-
+firstStructureCentre badother player=0 => 12002930,7976563
+firstStructureCentre badother player=1 => throws
+snapshot empty tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=-
+firstStructureCentre empty player=0 => null

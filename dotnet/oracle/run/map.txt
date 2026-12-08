@@ -1,0 +1,103 @@
+## crc32
+crc32 hex: => 0
+crc32 hex:313233343536373839 => 3421780262
+crc32 hex:49454e44 => 2923585666
+crc32 hex:4948445200000080000000800800000000 => 3864346135
+crc32 fill:255x1000 => 3763548720
+## adler32
+adler32 hex: => 1
+adler32 hex:57696b697065646961 => 300286872
+adler32 fill:255x70000 => 707292801
+adler32 file:maps/spike-crossing/entities.json => 928034102
+## sha256
+sha256 hex: => e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+sha256 hex:616263 => ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+sha256 file:maps/spike-crossing/height.png => 396c67daa16c730196ac87247d94f1361e9157699c6900a169406f0495b81a87
+sha256 file:maps/spike-crossing/blend.png => fd6ffba11e091f1bf7d7c0a61517efd157b43b933114ceb88e8ca1b85cbfb262
+sha256 file:maps/spike-crossing/entities.json => e20c7c5e759bb8fe591c5b98e48fefcd404b896a0831a6f276da572becd94b9c
+sha256 file:maps/spike-crossing/map.json => 00307fcab92053326ed64d8408b1202bbba06bb38ea65eb2b98debc0dde7c845
+## png
+png height.png file:maps/spike-crossing/height.png => width=128 height=128 rgba=sha256:0165ee7f902ef6f54b6ddee9cbcf2547cc64bd5e0b55073757d068045d5baadb
+png blend.png file:maps/spike-crossing/blend.png => width=128 height=128 rgba=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974
+png grey-none b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => width=3 height=2 rgba=250,250,250,255,47,47,47,255,100,100,100,255,153,153,153,255,206,206,206,255,3,3,3,255
+png grey-filters b64:iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAAAAABK2GJAAAAAF0lEQVR42mP4pc+YYsqUlcV8MYAlyxQAI0wEYWRKWtkAAAAASUVORK5CYII= => width=2 height=5 rgba=250,250,250,255,47,47,47,255,100,100,100,255,153,153,153,255,206,206,206,255,3,3,3,255,56,56,56,255,109,109,109,255,162,162,162,255,215,215,215,255
+png rgb-filters b64:iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAIAAADg0arLAAAAKUlEQVR42mP4pZ8y8xwzo0Xuovnz5zPZgQFz5ZR179/ns9jZ2d2dbwcA9gIOFo5nBSoAAAAASUVORK5CYII= => width=2 height=5 rgba=250,47,100,255,153,206,3,255,56,109,162,255,215,12,65,255,118,171,224,255,21,74,127,255,180,233,30,255,83,136,189,255,242,39,92,255,145,198,251,255
+png grey-alpha-filters b64:iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAQAAADFuvUXAAAAIElEQVR42mP4pZ8yk/Ecc1YW05UrV64wqzrMn88CYgEAi4UMGUigtMYAAAAASUVORK5CYII= => width=2 height=5 rgba=250,250,250,47,100,100,100,153,206,206,206,3,56,56,56,109,162,162,162,215,12,12,12,65,118,118,118,171,224,224,224,21,74,74,74,127,180,180,180,233
+png rgba-filters b64:iVBORw0KGgoAAAANSUhEUgAAAAIAAAAFCAYAAABvsz2cAAAAL0lEQVR42mP4pZ8y8xyzRS7jous8jleuXLnCtAIKmM++YJK127dvHwuId2XFlSsA++0YDb7boj0AAAAASUVORK5CYII= => width=2 height=5 rgba=250,47,100,153,206,3,56,109,162,215,12,65,118,171,224,21,74,127,180,233,30,83,136,189,242,39,92,145,198,251,48,101,154,207,4,57,110,163,216,13
+png rgba-paeth-only b64:iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAK0lEQVR42mP5pZ8y8woSYAkICAi4oqKiciUAQoAFVFSuXIEREAGYtIrKFQB0tBzfdPNy0gAAAABJRU5ErkJggg== => width=4 height=4 rgba=250,47,100,153,206,3,56,109,162,215,12,65,118,171,224,21,74,127,180,233,30,83,136,189,242,39,92,145,198,251,48,101,154,207,4,57,110,163,216,13,66,119,172,225,22,75,128,181,234,31,84,137,190,243,40,93,146,199,252,49,102,155,208,5
+png stored b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAH0lEQVR4AQEUAOv/APovZJnOAzhtogDXDEF2q+AVSn9V7QhCyBDYdQAAAABJRU5ErkJggg== => width=3 height=2 rgba=250,47,100,255,153,206,3,255,56,109,162,255,215,12,65,255,118,171,224,255,21,74,127,255
+png idat-split b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAYAAABWKLW/AAAAGUlEQVR42gEnANj/APovZJnOAzhtotcMQQB2q+AVeiwi1QAAAABJREFUNa8GHgAAABlJREFUSn+06R5TiL0A8idckcb7MGWazwQ5VjIRlxu44ZAAAAAASUVORK5CYII= => width=3 height=3 rgba=250,47,100,153,206,3,56,109,162,215,12,65,118,171,224,21,74,127,180,233,30,83,136,189,242,39,92,145,198,251,48,101,154,207,4,57
+png ancillary b64:iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAAC3RFWHRDb21tZW50AG1hcOhmsGcAAAAEZ0FNQQAAsY8L/GEFAAAADklEQVR42mP4pc+QMhMABwUCJxh8sisAAAAASUVORK5CYII= => width=2 height=2 rgba=250,250,250,255,47,47,47,255,100,100,100,255,153,153,153,255
+png one-pixel b64:iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR42mNgBwAACQAIjau5AQAAAABJRU5ErkJggg== => width=1 height=1 rgba=7,7,7,255
+png bad-signature b64:iFBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png short b64:iVBORw0KGgoAAAANSUhEUgAAAAM= => throws
+png chunk-truncated b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRQ== => throws
+png bad-crc b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEQAAAABJRU5ErkJggg== => throws
+png after-iend b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJgggA= => throws
+png no-ihdr-first b64:iVBORw0KGgoAAAADdEVYdGEAYtxJojsAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png ihdr-12 b64:iVBORw0KGgoAAAAMSUhEUgAAAAMAAAACCAAAAK32uREAAAAQSURBVHjaY/iln8Iw8xwzAA1WAvgBypUQAAAAAElFTkSuQmCC => throws
+png width-0 b64:iVBORw0KGgoAAAANSUhEUgAAAAAAAAACCAAAAABTKILFAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png height-16385 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAEABCAAAAAB6gD4RAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png depth-16 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACEAAAAADoj+WFAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png palette b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAMAAACqqpYoAAAABlBMVEUAAAD///+l2Z/dAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png type-1 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAEAAAAAo16jAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png compression-1 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAABAAC53VPxAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png filter-method-1 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAQChBAiHAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png interlace-1 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAHPGAlQAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png two-ihdr b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAADUlIRFIAAAADAAAAAggAAAAAuB85xgAAABBJREFUeNpj+KWfwjDzHDMADVYC+AHKlRAAAAAASUVORK5CYII= => throws
+png plte-in-rgb b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAABlBMVEUAAAD///+l2Z/dAAAAHUlEQVR42mP4pZ8y8xyzRe4ihus8jmWrH4h61QMAVe0IQlZnS08AAAAASUVORK5CYII= => throws
+png critical-unknown b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAA0FCQ0QBAgOcWL4oAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png no-idat b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAAElFTkSuQmCC => throws
+png zlib-method-7 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR3w2P4pZ/CMPMcMwANVgL4vTB6CgAAAABJRU5ErkJggg== => throws
+png zlib-fcheck b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR422P4pZ/CMPMcMwANVgL4uDFO+AAAAABJRU5ErkJggg== => throws
+png zlib-dictionary b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR4+WP4pZ/CMPMcMwANVgL4mHLB9wAAAABJRU5ErkJggg== => throws
+png adler b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR42mP4pZ/CMPMcMwANVgL5ds2lhgAAAABJRU5ErkJggg== => throws
+png deflate-truncated b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAADUlEQVR42mP4pZ8cMwANVgL4vy5w/gAAAABJRU5ErkJggg== => throws
+png rows-short b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAAAAABzQ+pjAAAAEElEQVR42mP4pZ/CMPMcMwANVgL4AcqVEAAAAABJRU5ErkJggg== => throws
+png rows-long b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAFElEQVR42mP4pZ/CMPMcM4NF7iIAG1oEPzF8lLQAAAAASUVORK5CYII= => throws
+png filter-5 b64:iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAAAAAC4HznGAAAAEElEQVR4nGP4pZ/COvMcMwANagL9If5YegAAAABJRU5ErkJggg== => throws
+## render
+render spike-crossing edit=none => width=128 height=128 water=48000000 heights=sha256:6b7510ed5060a046788207fe099519173bfe39247fb007de3e0b9346c2b8fbe9 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+render spike-crossing edit=hash:height.png=0000000000000000000000000000000000000000000000000000000000000000 => throws
+render spike-crossing edit=hash-missing:entities.json => throws
+render spike-crossing edit=entities:[] => throws
+render spike-crossing edit=entities:{"name":"other","waterLevel":48,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"waterLevel":48,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":48,"maxSlope":7} => width=128 height=128 water=48000000 heights=sha256:6b7510ed5060a046788207fe099519173bfe39247fb007de3e0b9346c2b8fbe9 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":256,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":-1,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":48.5,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":"48","maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":48} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":48,"maxSlope":256} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":49,"maxSlope":7} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":48,"maxSlope":8} => throws
+render spike-crossing edit=entities:{"name":"spike-crossing","waterLevel":0,"maxSlope":255} => throws
+render spike-crossing edit=height-size:127x128 => throws
+render spike-crossing edit=blend-size:128x127 => throws
+render spike-crossing edit=blend-data-short => throws
+render spike-crossing edit=blend-alpha:5=254 => throws
+render spike-crossing edit=blend-rgb-zero:7 => throws
+render spike-crossing edit=height:0=0 => throws
+render spike-crossing edit=height:0=153 => width=128 height=128 water=48000000 heights=sha256:ddf50e93019778d499be463e3ccc10a41c4ea875f07646814cf48bc2e5b90da4 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+mapjson small {"format":1,"name":"small","width":3,"height":2,"passable":"AQEAAQAA","players":[{"tileX":0,"tileY":0},{"tileX":2,"tileY":1}],"resources":[],"sources":{"height.png":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","blend.png":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","entities.json":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}}
+entities small {"name":"small","waterLevel":15,"maxSlope":5}
+hashes small height.png=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,blend.png=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,entities.json=cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+image small height 3 2 20,20,20,255,22,22,22,255,24,24,24,255,18,18,18,255,21,21,21,255,9,9,9,255
+image small blend 3 2 200,30,25,255,0,0,1,255,10,200,45,255,90,90,75,255,0,255,0,255,1,0,0,255
+render small edit=none => width=3 height=2 water=15000000 heights=20,22,24,18,21,9 blend=200,30,25,255,0,0,1,255,10,200,45,255,90,90,75,255,0,255,0,255,1,0,0,255 passable=1,1,0,1,0,0
+render small edit=map.json:{"format":1,"name":"small","width":3,"height":2,"passable":"AQEAAQEA","players":[{"tileX":0,"tileY":0},{"tileX":2,"tileY":1}],"resources":[],"sources":{"height.png":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","blend.png":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","entities.json":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}} => throws
+render small edit=blend-alpha:2=0 => throws
+render small edit=blend-rgb-zero:5 => throws
+render small edit=height:1=23 => width=3 height=2 water=15000000 heights=20,23,24,18,21,9 blend=200,30,25,255,0,0,1,255,10,200,45,255,90,90,75,255,0,255,0,255,1,0,0,255 passable=1,1,0,1,0,0
+render small edit=height:3=9 => throws
+## load
+load spike-crossing edit=none => name=spike-crossing width=128 height=128 players=16:16,108:108 resources=27:16:12000,16:27:12000,43:14:12000,100:111:12000,111:100:12000,84:113:12000,58:69:20000,69:58:20000 sources=height.png:396c67daa16c730196ac87247d94f1361e9157699c6900a169406f0495b81a87,blend.png:fd6ffba11e091f1bf7d7c0a61517efd157b43b933114ceb88e8ca1b85cbfb262,entities.json:e20c7c5e759bb8fe591c5b98e48fefcd404b896a0831a6f276da572becd94b9c water=48000000 heights=sha256:6b7510ed5060a046788207fe099519173bfe39247fb007de3e0b9346c2b8fbe9 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+load spike-crossing edit=map.json-bom => name=spike-crossing width=128 height=128 players=16:16,108:108 resources=27:16:12000,16:27:12000,43:14:12000,100:111:12000,111:100:12000,84:113:12000,58:69:20000,69:58:20000 sources=height.png:396c67daa16c730196ac87247d94f1361e9157699c6900a169406f0495b81a87,blend.png:fd6ffba11e091f1bf7d7c0a61517efd157b43b933114ceb88e8ca1b85cbfb262,entities.json:e20c7c5e759bb8fe591c5b98e48fefcd404b896a0831a6f276da572becd94b9c water=48000000 heights=sha256:6b7510ed5060a046788207fe099519173bfe39247fb007de3e0b9346c2b8fbe9 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+load spike-crossing edit=map.json-cut:10 => throws
+load spike-crossing edit=map.json-append-space => name=spike-crossing width=128 height=128 players=16:16,108:108 resources=27:16:12000,16:27:12000,43:14:12000,100:111:12000,111:100:12000,84:113:12000,58:69:20000,69:58:20000 sources=height.png:396c67daa16c730196ac87247d94f1361e9157699c6900a169406f0495b81a87,blend.png:fd6ffba11e091f1bf7d7c0a61517efd157b43b933114ceb88e8ca1b85cbfb262,entities.json:e20c7c5e759bb8fe591c5b98e48fefcd404b896a0831a6f276da572becd94b9c water=48000000 heights=sha256:6b7510ed5060a046788207fe099519173bfe39247fb007de3e0b9346c2b8fbe9 blend=sha256:340e276f8752c74fd5169a56ce334fd7206044bd936e7de1717596867aaec974 passable=sha256:902b121c0160745bc032a623c55d753da3ce71196eda0281588f61c755cb3707
+load spike-crossing edit=entities.json-bom => throws
+load spike-crossing edit=entities.json-append-space => throws
+load spike-crossing edit=height.png-last-byte-xor-1 => throws
+load spike-crossing edit=blend.png-is-height.png => throws
+load spike-crossing edit=height.png-cut:1 => throws

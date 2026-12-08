@@ -149,8 +149,35 @@ namespace UnityEditor
         // .../editorapplication/delaycall (a field)
         public static CallbackFunction delayCall;
 
+        // .../editorapplication/isplaying
+        public static bool isPlaying { get => throw null; set => throw null; }
+
         // .../editorapplication/exit
         public static void Exit(int returnValue) => throw null;
+        // .../editorapplication/enterplaymode
+        public static void EnterPlaymode() => throw null;
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityeditor/editorbuildsettings
+    // ("public class EditorBuildSettings : Object")
+    public class EditorBuildSettings : Object
+    {
+        // .../editorbuildsettings/scenes
+        public static EditorBuildSettingsScene[] scenes { get => throw null; set => throw null; }
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityeditor/editorbuildsettingsscene
+    // ("public class EditorBuildSettingsScene : IComparable")
+    public class EditorBuildSettingsScene : IComparable
+    {
+        // UNVERIFIED: the class page lists no constructor. The example on the page of EditorBuildSettings.scenes
+        // calls "new EditorBuildSettingsScene(scenePath, true)".
+        public EditorBuildSettingsScene(string path, bool enabled) => throw null;
+
+        // .../editorbuildsettingsscene/path
+        public string path { get => throw null; set => throw null; }
+
+        public int CompareTo(object obj) => throw null;
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityeditor/playersettings

@@ -14,6 +14,11 @@ namespace UnityEngine
     {
         public string name { get => throw null; set => throw null; }
 
+        // .../unityengine/object/destroy shows "public static void Destroy(Object obj, float t)" and calls it with
+        // one argument in its examples. UNVERIFIED default: the page gives no value of t. The stub declares 0 so
+        // that the one-argument call of the examples compiles.
+        public static void Destroy(Object obj, float t = 0f) => throw null;
+
         // .../unityengine/object/destroyimmediate
         public static void DestroyImmediate(Object obj, bool allowDestroyingAssets) => throw null;
         // Not on the page; declared in the source with [ExcludeFromDocs]. The page's own example calls it.
@@ -61,12 +66,16 @@ namespace UnityEngine
     // Source: https://github.com/Unity-Technologies/UnityCsReference/blob/6000.3/Runtime/Export/Scripting/GameObject.bindings.cs
     public sealed class GameObject : Object
     {
+        // .../unityengine/gameobject/ctor
         public GameObject(string name) => throw null;
+        public GameObject(string name, params Type[] components) => throw null;
 
         public Transform transform => throw null;
         public string tag { get => throw null; set => throw null; }
 
         public static GameObject CreatePrimitive(PrimitiveType type) => throw null;
+        // .../unityengine/gameobject/setactive
+        public void SetActive(bool value) => throw null;
         public T AddComponent<T>() where T : Component => throw null;
         public T GetComponent<T>() => throw null;
         public T GetComponentInChildren<T>(bool includeInactive) => throw null;
@@ -91,13 +100,36 @@ namespace UnityEngine
         public Vector3 localScale { get => throw null; set => throw null; }
         public Matrix4x4 localToWorldMatrix => throw null;
         public int childCount => throw null;
+        // .../unityengine/transform/parent, .../transform/forward, .../transform/up
+        public Transform parent { get => throw null; set => throw null; }
+        public Vector3 forward { get => throw null; set => throw null; }
+        public Vector3 up { get => throw null; set => throw null; }
 
         public void SetParent(Transform parent, bool worldPositionStays) => throw null;
+        // .../unityengine/transform/setpositionandrotation
+        public void SetPositionAndRotation(Vector3 position, Quaternion rotation) => throw null;
         public Vector3 TransformPoint(Vector3 position) => throw null;
+        // .../unityengine/transform/inversetransformdirection (the Vector3 overload)
+        public Vector3 InverseTransformDirection(Vector3 direction) => throw null;
         public Transform Find(string n) => throw null;
         public Transform GetChild(int index) => throw null;
+        // .../unityengine/transform/setsiblingindex
+        public void SetSiblingIndex(int index) => throw null;
 
         public System.Collections.IEnumerator GetEnumerator() => throw null;
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/recttransform
+    // ("public sealed class RectTransform : Transform, IEnumerable"; IEnumerable comes with Transform).
+    // Members: .../recttransform/anchoredposition ("public Vector2 anchoredPosition { get; set; }"),
+    // anchormin, anchormax, pivot, sizedelta (Vector2 { get; set; }).
+    public sealed class RectTransform : Transform
+    {
+        public Vector2 anchorMin { get => throw null; set => throw null; }
+        public Vector2 anchorMax { get => throw null; set => throw null; }
+        public Vector2 pivot { get => throw null; set => throw null; }
+        public Vector2 anchoredPosition { get => throw null; set => throw null; }
+        public Vector2 sizeDelta { get => throw null; set => throw null; }
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/application
@@ -105,6 +137,31 @@ namespace UnityEngine
     {
         // .../unityengine/application/datapath
         public static string dataPath => throw null;
+        // .../unityengine/application/streamingassetspath
+        public static string streamingAssetsPath => throw null;
+        // .../unityengine/application/isfocused
+        public static bool isFocused => throw null;
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/time ("public class Time")
+    public class Time
+    {
+        // .../unityengine/time/realtimesincestartupasdouble
+        public static double realtimeSinceStartupAsDouble => throw null;
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/screen ("public sealed class Screen")
+    public sealed class Screen
+    {
+        // .../unityengine/screen/fullscreen
+        public static bool fullScreen { get => throw null; set => throw null; }
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/resources ("public sealed class Resources")
+    public sealed class Resources
+    {
+        // .../unityengine/resources/load
+        public static T Load<T>(string path) where T : Object => throw null;
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/debug

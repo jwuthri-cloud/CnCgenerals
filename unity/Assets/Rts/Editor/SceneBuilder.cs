@@ -99,8 +99,8 @@ namespace Rts.Editor
             List<string> typeIds = ReadTypeIds();
             List<GameObject> prefabs = LoadPrefabs(typeIds);
 
-            EnsureFolder(SCENE_FOLDER);
-            EnsureFolder(TEAM_MATERIAL_FOLDER);
+            AssetFolders.Ensure(SCENE_FOLDER);
+            AssetFolders.Ensure(TEAM_MATERIAL_FOLDER);
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             float rowLength = SPACING * (typeIds.Count - 1);
@@ -339,29 +339,6 @@ namespace Rts.Editor
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = BACKGROUND;
             camera.allowDynamicResolution = false;
-        }
-
-        /// Makes every missing folder of a path that starts with "Assets".
-        private static void EnsureFolder(string path)
-        {
-            string[] parts = path.Split('/');
-            if (parts.Length == 0 || parts[0] != "Assets")
-            {
-                throw new ArgumentException("SceneBuilder: the folder " + path + " is not under Assets.");
-            }
-            string current = parts[0];
-            for (int i = 1; i < parts.Length; i++)
-            {
-                string next = current + "/" + parts[i];
-                if (!AssetDatabase.IsValidFolder(next))
-                {
-                    if (string.IsNullOrEmpty(AssetDatabase.CreateFolder(current, parts[i])))
-                    {
-                        throw new InvalidOperationException("SceneBuilder: the folder " + next + " could not be made.");
-                    }
-                }
-                current = next;
-            }
         }
     }
 }

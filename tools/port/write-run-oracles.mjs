@@ -2,6 +2,7 @@
 //
 //   node tools/port/write-run-oracles.mjs           writes dotnet/oracle/run/<name>.txt for every part file
 //   node tools/port/write-run-oracles.mjs --check   fails when a file on disk differs from what the code gives now
+//   node tools/port/write-run-oracles.mjs --only <name> [--check]   the same for one part file only
 //
 // A part file is tools/port/run-oracles/<name>.mjs. It exports:
 //   name      the key of the part ("camera"), the same as the file name; the oracle file is dotnet/oracle/run/<name>.txt
@@ -20,6 +21,9 @@ const check = process.argv.includes('--check');
 const partFolder = join(root, 'tools', 'port', 'run-oracles');
 const oracleFolder = join(root, 'dotnet', 'oracle', 'run');
 const KEY = /^[a-z][a-z0-9-]*$/;
+const onlyIndex = process.argv.indexOf('--only');
+const only = onlyIndex >= 0 ? process.argv[onlyIndex + 1] : null;
+if (onlyIndex >= 0 && (only === undefined || !KEY.test(only))) throw new Error('--only needs the key of a part, such as "camera"');
 
 function sha12(text) {
   return createHash('sha256').update(text).digest('hex').slice(0, 12);
@@ -37,8 +41,10 @@ const partFiles = existsSync(partFolder)
   ? readdirSync(partFolder, { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.endsWith('.mjs'))
       .map((entry) => entry.name)
+      .filter((name) => only === null || name === `${only}.mjs`)
       .sort()
   : [];
+if (only !== null && partFiles.length === 0) throw new Error(`no part file tools/port/run-oracles/${only}.mjs`);
 
 if (partFiles.length === 0) {
   console.log('no part file in tools/port/run-oracles/: nothing to write or check');
@@ -71,7 +77,8 @@ for (const file of partFiles) {
 // An oracle file without a part file is left from a removed or renamed part. The tool never deletes it.
 const oracleFiles = existsSync(oracleFolder) ? readdirSync(oracleFolder).filter((file) => file.endsWith('.txt')).sort() : [];
 for (const file of oracleFiles) {
-  if (names.has(basename(file, '.txt'))) continue;
+  // With --only the other oracle files are not looked at.
+  if (only !== null || names.has(basename(file, '.txt'))) continue;
   console.log(`STALE   dotnet/oracle/run/${file}: no part file tools/port/run-oracles/${basename(file, '.txt')}.mjs writes it`);
   if (check) failed = true;
 }

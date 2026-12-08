@@ -7,6 +7,9 @@
 // turret (the front of the model is +x), and the side of each hand of the rocket soldier (no mirror).
 //
 // A model is found by its file, through models.json, so that the tests do not depend on the ids.
+//
+// Two tests of the prefabs of the match (docs/unity/unity-layer.md, sections 4 and 7.5): the order of
+// ModelPipeline.TypesToBuild, and a prefab under Resources for every unit type of the match data.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,6 +34,17 @@ namespace Rts.Tests
         private const string RIGHT_HAND = "mixamorig:RightHand";
         private const string LEFT_HAND = "mixamorig:LeftHand";
 
+        // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
+        // read at run time with this list, so that a change of the data order shows.
+        private static readonly string[] MATCH_TYPE_IDS =
+        {
+            "headquarters", "barracks", "factory", "harvester", "infantry_rifle", "infantry_rocket", "vehicle_scout", "vehicle_tank",
+        };
+
+        // Where the prefabs live (contract, section 5): the asset folder and the Resources path of the game.
+        private const string PREFAB_FOLDER = "Assets/Rts/Generated/Resources/Rts/Prefabs/";
+        private const string PREFAB_RESOURCES = "Rts/Prefabs/";
+
         /// The fields of one ModelBuildResult, copied so that the tests do not name its type.
         private sealed class BuiltModel
         {
@@ -38,6 +52,7 @@ namespace Rts.Tests
             public string modelId;
             public string prefabPath;
             public bool ok;
+            public bool placeholder;
             public string error;
             public long triangles;
             public double sizeX;
@@ -67,6 +82,7 @@ namespace Rts.Tests
                         modelId = result.modelId,
                         prefabPath = result.prefabPath,
                         ok = result.ok,
+                        placeholder = result.placeholder,
                         error = result.error,
                         triangles = result.triangles,
                         sizeX = result.sizeX,
@@ -178,6 +194,67 @@ namespace Rts.Tests
             {
                 PrefabUtility.UnloadPrefabContents(root);
             }
+        }
+
+        [Test]
+        public void TypesToBuildListsMatchTypesThenOthers()
+        {
+            Rts.Game.ModelManifest lists = Rts.Game.ModelManifest.Parse(
+                "{\"models\": [{\"id\": \"m\", \"file\": \"m/m.glb\"}]}",
+                "{\"units\": {\"zz_extra\": \"m\", \"vehicle_tank\": \"m\"}}");
+            List<string> matchIds = new List<string>();
+            foreach (Rts.Sim.UnitTypeDef type in Rts.Data.MatchDataModule.MATCH_UNIT_TYPES) matchIds.Add(type.id);
+            List<string> expected = new List<string>(matchIds);
+            expected.Add("zz_extra");
+
+            List<string> faults = new List<string>();
+            CompareLists(faults, "MatchDataModule.MATCH_UNIT_TYPES", new List<string>(MATCH_TYPE_IDS), matchIds);
+            CompareLists(faults, "TypesToBuild(lists with zz_extra and vehicle_tank)", expected, Rts.Editor.ModelPipeline.TypesToBuild(lists));
+            CompareLists(faults, "TypesToBuild(null)", matchIds, Rts.Editor.ModelPipeline.TypesToBuild(null));
+            if (faults.Count > 0) Assert.Fail(string.Join("\n", faults.ToArray()));
+        }
+
+        [Test]
+        public void EveryMatchTypeHasAPrefabUnderResources()
+        {
+            if (buildFault != null) Assert.Fail("expected ModelPipeline.BuildAll() and the model lists to work; found " + buildFault);
+            List<string> faults = new List<string>();
+            foreach (Rts.Sim.UnitTypeDef type in Rts.Data.MatchDataModule.MATCH_UNIT_TYPES)
+            {
+                string typeId = type.id;
+                BuiltModel result = null;
+                foreach (BuiltModel candidate in built)
+                {
+                    if (candidate.typeId == typeId) result = candidate;
+                }
+                if (result == null)
+                {
+                    faults.Add(typeId + ": expected a build result, found none among " + built.Count + " results");
+                    continue;
+                }
+                string expectedPath = PREFAB_FOLDER + typeId + ".prefab";
+                if (result.prefabPath != expectedPath) faults.Add(typeId + ": expected the prefab path " + expectedPath + ", found " + result.prefabPath);
+                // Every match type is named in the real units.json, so none of them may be a box.
+                if (result.placeholder) faults.Add(typeId + ": expected a prefab of its model, found a placeholder box (ok " + result.ok + ", error: " + result.error + ")");
+
+                GameObject prefab = Resources.Load<GameObject>(PREFAB_RESOURCES + typeId);
+                if (prefab == null)
+                {
+                    faults.Add(typeId + ": expected Resources.Load<GameObject>(\"" + PREFAB_RESOURCES + typeId + "\") to find the prefab, found null");
+                    continue;
+                }
+                Rts.Game.UnitVisual visual = prefab.GetComponent<Rts.Game.UnitVisual>();
+                if (visual == null) faults.Add(typeId + ": expected a UnitVisual on the root of the prefab, found none");
+                else if (visual.typeId != typeId) faults.Add(typeId + ": expected UnitVisual.typeId " + typeId + ", found " + visual.typeId);
+            }
+            if (faults.Count > 0) Assert.Fail(string.Join("\n", faults.ToArray()));
+        }
+
+        private static void CompareLists(List<string> faults, string name, List<string> expected, List<string> found)
+        {
+            bool same = expected.Count == found.Count;
+            for (int i = 0; same && i < expected.Count; i++) same = expected[i] == found[i];
+            if (!same) faults.Add(name + ": expected [" + string.Join(", ", expected.ToArray()) + "], found [" + string.Join(", ", found.ToArray()) + "]");
         }
 
         /// The first non-empty transform path among the float curves of the clip, or null.

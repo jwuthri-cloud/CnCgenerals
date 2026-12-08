@@ -1,8 +1,11 @@
-// Makes one prefab per unit type from the model lists (docs/unity/unity-layer.md, sections 4 and 5).
-// For each type of units.json: load the model asset, make an instance, measure it, fit it by the rules of
+// Makes one prefab per unit type from the model lists (docs/unity/unity-layer.md, sections 4, 5 and 7.5).
+// The types are every type of the match data, then every other type of units.json (TypesToBuild).
+// For a type with a model: load the model asset, make an instance, measure it, fit it by the rules of
 // the browser build (docs/spike/engine-trial-spec.md, appendix A.3, with the importer's axis change of A.6),
-// put it under a root with a UnitVisual, and save Assets/Rts/Generated/Prefabs/<typeId>.prefab.
+// put it under a root with a UnitVisual, and save Assets/Rts/Generated/Resources/Rts/Prefabs/<typeId>.prefab,
+// where the game loads it with Resources.Load.
 // A model that fails gives a result with ok false and the error, and a placeholder prefab: a box of the type's size.
+// A match type that units.json does not name gets the same box with ok true and a warning.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,10 +22,13 @@ namespace Rts.Editor
     public sealed class ModelBuildResult
     {
         public string typeId;
-        public string modelId; // null when the lists could not be read
+        public string modelId; // null when the lists could not be read or units.json gives the type no model
         public string prefabPath;
         public bool ok;
         public string error = "";
+        /// True when the prefab is a plain box: with ok false the model failed, with ok true units.json
+        /// gives the type no model.
+        public bool placeholder;
         public int triangles;
         public float sizeX;
         public float sizeY;
@@ -32,8 +38,8 @@ namespace Rts.Editor
     public static class ModelPipeline
     {
         public const string MODELS_FOLDER = "Assets/Rts/Models";
-        public const string GENERATED_FOLDER = "Assets/Rts/Generated";
-        public const string PREFABS_FOLDER = "Assets/Rts/Generated/Prefabs";
+        /// Under a folder named Resources, so that the game finds Rts/Prefabs/<typeId> with Resources.Load.
+        public const string PREFABS_FOLDER = MatchResources.PREFABS_FOLDER;
         /// The child of the prefab root that carries the fit (turn, scale, offset); the model instance is below it.
         public const string FIT_NODE = "Fit";
         /// The baked mesh of a skinned model must have a size near that of its original mesh (see MeasureSkinned).
@@ -47,13 +53,16 @@ namespace Rts.Editor
         {
             List<ModelBuildResult> results = BuildAll();
             int failed = 0;
+            int boxes = 0;
             for (int i = 0; i < results.Count; i++)
             {
                 if (!results[i].ok) failed += 1;
+                else if (results[i].placeholder) boxes += 1;
             }
             string text = "Rts models: " + results.Count.ToString(CultureInfo.InvariantCulture) + " prefab(s) built, "
-                + failed.ToString(CultureInfo.InvariantCulture) + " placeholder(s)";
-            if (failed > 0) Debug.LogWarning(text);
+                + failed.ToString(CultureInfo.InvariantCulture) + " failed model(s) drawn as a box, "
+                + boxes.ToString(CultureInfo.InvariantCulture) + " type(s) without a model drawn as a box";
+            if (failed > 0 || boxes > 0) Debug.LogWarning(text);
             else Debug.Log(text);
         }
 
@@ -89,12 +98,31 @@ namespace Rts.Editor
             AssetDatabase.ImportAsset(MODELS_FOLDER + "/" + ModelManifest.UNITS_FILE, ImportAssetOptions.ForceUpdate);
         }
 
-        /// Makes the prefab of every type of units.json. When the lists cannot be read, every unit type of the
-        /// match gets a placeholder that carries the error, so that the game still has a prefab for each type.
+        /// The types that get a prefab: every unit type of the match data in its order, then every type of
+        /// units.json that is not a match type, in the order of the file. With no lists (null), the match types only.
+        public static List<string> TypesToBuild(ModelManifest manifest)
+        {
+            List<string> typeIds = new List<string>();
+            Rts.Sim.UnitTypeDef[] types = Rts.Data.MatchDataModule.MATCH_UNIT_TYPES;
+            for (int i = 0; i < types.Length; i++) typeIds.Add(types[i].id);
+            if (manifest != null)
+            {
+                for (int i = 0; i < manifest.typeIds.Count; i++)
+                {
+                    if (!typeIds.Contains(manifest.typeIds[i])) typeIds.Add(manifest.typeIds[i]);
+                }
+            }
+            return typeIds;
+        }
+
+        /// Makes the prefab of every type of TypesToBuild. A type with a model in units.json gets that model
+        /// (or a placeholder when it fails); a match type without one gets a plain box and a warning. When the
+        /// lists cannot be read, every unit type of the match gets a placeholder that carries the error, so that
+        /// the game still has a prefab for each type.
         public static List<ModelBuildResult> BuildAll()
         {
             AssetDatabase.Refresh(ImportAssetOptions.Default);
-            EnsureFolders();
+            AssetFolders.Ensure(PREFABS_FOLDER);
             List<ModelBuildResult> results = new List<ModelBuildResult>();
             ModelManifest manifest = null;
             string listError = null;
@@ -107,18 +135,19 @@ namespace Rts.Editor
                 listError = "the model lists cannot be read: " + error.Message;
             }
 
-            if (manifest == null)
+            List<string> typeIds = TypesToBuild(manifest);
+            for (int i = 0; i < typeIds.Count; i++)
             {
-                Rts.Sim.UnitTypeDef[] types = Rts.Data.MatchDataModule.MATCH_UNIT_TYPES;
-                for (int i = 0; i < types.Length; i++) results.Add(BuildPlaceholderOnly(types[i].id, null, listError));
-            }
-            else
-            {
-                for (int i = 0; i < manifest.typeIds.Count; i++)
+                string typeId = typeIds[i];
+                if (manifest == null)
                 {
-                    string typeId = manifest.typeIds[i];
-                    results.Add(BuildType(typeId, manifest.Find(manifest.ModelOf(typeId))));
+                    results.Add(BuildPlaceholderOnly(typeId, null, listError));
+                    continue;
                 }
+                string modelId = manifest.ModelOf(typeId);
+                // BuildType(typeId, null) stays a fault; only here does a type without a model get a plain box.
+                if (modelId == null) results.Add(BuildPlainBox(typeId));
+                else results.Add(BuildType(typeId, manifest.Find(modelId)));
             }
             LastResults = results;
             return results;
@@ -227,6 +256,7 @@ namespace Rts.Editor
                 visual.idle = idle;
                 visual.walk = walk;
                 visual.fire = fire;
+                if (animated) visual.clipPlayer = ClipPlayer(model, ClipRoot(model, new AnimationClip[] { idle, walk, fire }));
 
                 result.triangles = triangles;
                 result.sizeX = size.x * scale;
@@ -332,6 +362,43 @@ namespace Rts.Editor
                 if (nodes[i].Find(path) != null) return nodes[i].gameObject;
             }
             throw new InvalidOperationException("the clip \"" + clip.name + "\" animates the node \"" + path + "\", which is not in the model");
+        }
+
+        /// The one object that the paths of every clip of the model are relative to. One Animation component plays
+        /// all the clips, so clips that animate from different objects are a fault of the model.
+        private static GameObject ClipRoot(GameObject model, AnimationClip[] clips)
+        {
+            GameObject root = null;
+            AnimationClip rootClip = null;
+            for (int i = 0; i < clips.Length; i++)
+            {
+                if (clips[i] == null) continue;
+                GameObject animated = AnimatedRoot(model, clips[i]);
+                if (root == null)
+                {
+                    root = animated;
+                    rootClip = clips[i];
+                }
+                else if (animated != root)
+                {
+                    throw new InvalidOperationException("the clip \"" + clips[i].name + "\" animates from the node \"" + animated.name
+                        + "\" and the clip \"" + rootClip.name + "\" from the node \"" + root.name + "\"; one Animation component plays all clips, so they must animate from one node");
+                }
+            }
+            if (root == null) throw new InvalidOperationException("the model has no clip to play");
+            return root;
+        }
+
+        /// The Animation component that plays the clips (UnitVisual.clipPlayer): the one on the object that the
+        /// paths of the clips are relative to, added there when the import made none. The game sets the time of
+        /// the clips itself, so no Animation of the model plays on its own.
+        private static Animation ClipPlayer(GameObject model, GameObject animatedRoot)
+        {
+            Animation player = animatedRoot.GetComponent<Animation>();
+            if (player == null) player = animatedRoot.AddComponent<Animation>();
+            Animation[] all = model.GetComponentsInChildren<Animation>(true);
+            for (int i = 0; i < all.Length; i++) all[i].playAutomatically = false;
+            return player;
         }
 
         /// The clip of the file with this exact name, or null when the entry names none.
@@ -495,8 +562,7 @@ namespace Rts.Editor
         /// Saves a box of the type's size with the error, and returns the result. Never throws.
         private static ModelBuildResult BuildPlaceholderOnly(string typeId, string modelId, string error)
         {
-            ModelBuildResult result = new ModelBuildResult { typeId = typeId, modelId = modelId, prefabPath = PrefabPath(typeId), ok = false, error = error };
-            GameObject root = null;
+            ModelBuildResult result = new ModelBuildResult { typeId = typeId, modelId = modelId, prefabPath = PrefabPath(typeId), ok = false, error = error, placeholder = true };
             try
             {
                 Rts.Sim.UnitTypeDef type = null;
@@ -508,24 +574,55 @@ namespace Rts.Editor
                 {
                     result.error += "; " + typeError.Message + "; the box is 1 tile";
                 }
-                float side = type == null ? 1f : TypeSide(type);
-                root = BuildPlaceholder(typeId, modelId, side);
-                SavePrefab(root, result.prefabPath);
-                result.triangles = 12;
-                result.sizeX = side;
-                result.sizeY = side;
-                result.sizeZ = side;
+                SaveBox(result, type == null ? 1f : TypeSide(type));
             }
             catch (Exception placeholderError)
             {
                 result.error += "; the placeholder failed too: " + placeholderError.Message;
             }
-            finally
-            {
-                if (root != null) Object.DestroyImmediate(root, false);
-            }
             Debug.LogError("Rts models: " + typeId + ": " + result.error);
             return result;
+        }
+
+        /// Saves a box of the size of a match type that units.json does not name, and returns the result with
+        /// ok true. A missing model of a type is a gap, not a fault, so it logs a warning and no error (a logged
+        /// error fails every play-mode test). Never throws: a box that cannot be saved gives ok false.
+        private static ModelBuildResult BuildPlainBox(string typeId)
+        {
+            ModelBuildResult result = new ModelBuildResult { typeId = typeId, modelId = null, prefabPath = PrefabPath(typeId), placeholder = true };
+            try
+            {
+                SaveBox(result, TypeSide(RequireType(typeId)));
+            }
+            catch (Exception boxError)
+            {
+                result.ok = false;
+                result.error = "the box failed: " + boxError.Message;
+                Debug.LogError("Rts models: " + typeId + ": " + result.error);
+                return result;
+            }
+            result.ok = true;
+            result.error = "";
+            Debug.LogWarning("Rts models: " + typeId + " has no model in units.json; it is drawn as a box");
+            return result;
+        }
+
+        /// Makes, saves and measures the box of a result. Throws when the prefab cannot be saved.
+        private static void SaveBox(ModelBuildResult result, float side)
+        {
+            GameObject root = BuildPlaceholder(result.typeId, result.modelId, side);
+            try
+            {
+                SavePrefab(root, result.prefabPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root, false);
+            }
+            result.triangles = 12;
+            result.sizeX = side;
+            result.sizeY = side;
+            result.sizeZ = side;
         }
 
         private static GameObject BuildPlaceholder(string typeId, string modelId, float side)
@@ -574,16 +671,10 @@ namespace Rts.Editor
 
         private static void SavePrefab(GameObject root, string prefabPath)
         {
-            EnsureFolders();
+            AssetFolders.Ensure(PREFABS_FOLDER);
             bool success;
             PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out success);
             if (!success) throw new InvalidOperationException("Unity could not save " + prefabPath + " (see the console)");
-        }
-
-        private static void EnsureFolders()
-        {
-            if (!AssetDatabase.IsValidFolder(GENERATED_FOLDER)) AssetDatabase.CreateFolder("Assets/Rts", "Generated");
-            if (!AssetDatabase.IsValidFolder(PREFABS_FOLDER)) AssetDatabase.CreateFolder(GENERATED_FOLDER, "Prefabs");
         }
 
         private static string Tiles(float value)

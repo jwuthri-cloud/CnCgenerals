@@ -1,0 +1,23 @@
+{
+  "name": "Rts.Tests.Play",
+  "rootNamespace": "Rts.Tests.Play",
+  "references": [
+    "UnityEngine.TestRunner",
+    "Rts.Core",
+    "Rts.Run",
+    "Rts.Game"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,57 @@
+{
+  "name": "spike-crossing",
+  "waterLevel": 48,
+  "maxSlope": 7,
+  "players": [
+    {
+      "tileX": 16,
+      "tileY": 16
+    },
+    {
+      "tileX": 108,
+      "tileY": 108
+    }
+  ],
+  "resources": [
+    {
+      "tileX": 27,
+      "tileY": 16,
+      "amount": 12000
+    },
+    {
+      "tileX": 16,
+      "tileY": 27,
+      "amount": 12000
+    },
+    {
+      "tileX": 43,
+      "tileY": 14,
+      "amount": 12000
+    },
+    {
+      "tileX": 100,
+      "tileY": 111,
+      "amount": 12000
+    },
+    {
+      "tileX": 111,
+      "tileY": 100,
+      "amount": 12000
+    },
+    {
+      "tileX": 84,
+      "tileY": 113,
+      "amount": 12000
+    },
+    {
+      "tileX": 58,
+      "tileY": 69,
+      "amount": 20000
+    },
+    {
+      "tileX": 69,
+      "tileY": 58,
+      "amount": 20000
+    }
+  ]
+}

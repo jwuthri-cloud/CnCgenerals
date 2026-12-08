@@ -35,7 +35,8 @@ namespace UnityEngine.Rendering
         // .../rendering/renderpipeline/submitrenderrequest
         public static void SubmitRenderRequest<RequestData>(Camera camera, RequestData data) => throw null;
 
-        // A class with public fields in the source; only the field that the code uses is declared.
+        // .../rendering/renderpipeline/standardrequest ("public class RenderPipeline.StandardRequest"): fields
+        // destination, face, mipLevel and slice, no constructor listed. Only the field that the code uses is declared.
         public class StandardRequest
         {
             public RenderTexture destination = null;
@@ -58,6 +59,25 @@ namespace UnityEngine.Rendering
     public enum GraphicsDeviceType
     {
         Null,
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/rendering/indexformat
+    public enum IndexFormat
+    {
+        UInt32,
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/rendering/meshupdateflags
+    [System.Flags]
+    public enum MeshUpdateFlags
+    {
+        DontRecalculateBounds,
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/rendering/shadowcastingmode
+    public enum ShadowCastingMode
+    {
+        Off,
     }
 }
 

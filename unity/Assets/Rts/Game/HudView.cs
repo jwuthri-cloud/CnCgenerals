@@ -1,0 +1,340 @@
+// Copies the HudFrame of Rts.Run into UI objects on one canvas (docs/unity/unity-layer.md, section 7.4).
+// It decides nothing: every position, size, colour and text comes from the frame, and the font names and the
+// canvas distance come from Rts.Run.HudStyle. Rts.Run does the hit test, so the canvas has no raycaster.
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using Rts.Run;
+
+namespace Rts.Game
+{
+    public sealed class HudView
+    {
+        private const string CANVAS_NAME = "Hud";
+        private const string SLOT_PREFIX = "hud-";
+        /// The one image name of a HudItem; its picture is HudFrame.minimap.
+        private const string MINIMAP_IMAGE = "minimap";
+        /// The reference width of the canvas scaler. With matchWidthOrHeight = 1 only the height sets the scale,
+        /// so this width has no effect; 1920 x 1080 is the reference of the contract.
+        private const float REFERENCE_WIDTH = 1920f;
+        /// CanvasScaler.matchWidthOrHeight: 1 matches the height only, so one canvas unit is one client unit.
+        private const float MATCH_HEIGHT = 1f;
+
+        /// Anchors and pivot at the top-left corner of the canvas: client x stays x, client y becomes -y.
+        private static readonly Vector2 TOP_LEFT = new Vector2(0f, 1f);
+        /// The minimap bytes are top row first, and row 0 of a Unity texture is the bottom row: the rectangle flips v.
+        private static readonly Rect FLIPPED_UV = new Rect(0f, 1f, 1f, -1f);
+
+        private readonly GameObject root;
+        private readonly Transform canvasTransform;
+        private readonly Font font;
+        private readonly List<Slot> slots = new List<Slot>();
+        private Texture2D minimapTexture;
+        private int minimapSize;
+        private bool minimapUploaded;
+        private int minimapVersion;
+        private bool orderDirty;
+        private bool disposed;
+
+        /// Makes the canvas under `parent`, drawn by `camera` in the mode "screen space, camera".
+        /// Throws when no font of HudStyle.FONT_NAMES is installed or the font cannot be made.
+        public HudView(Transform parent, Camera camera)
+        {
+            if (parent == null) throw new System.InvalidOperationException("HudView: the parent transform is null; pass the match root");
+            if (camera == null) throw new System.InvalidOperationException("HudView: the camera is null; pass the match camera");
+
+            string[] names = HudStyle.PickFonts(Font.GetOSInstalledFontNames());
+            font = Font.CreateDynamicFontFromOSFont(names, HudStyle.FONT_SIZE);
+            if (font == null)
+            {
+                throw new System.InvalidOperationException("HudView: Font.CreateDynamicFontFromOSFont gave no font for " + string.Join(", ", names));
+            }
+
+            root = new GameObject(CANVAS_NAME, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            canvasTransform = root.GetComponent<RectTransform>();
+            canvasTransform.SetParent(parent, false);
+
+            Canvas canvas = root.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = camera;
+            canvas.planeDistance = (float)HudStyle.CANVAS_PLANE_DISTANCE;
+            // The colours of the frame are sRGB; the UI shader converts them in a linear colour space.
+            canvas.vertexColorAlwaysGammaSpace = true;
+            // A manual Camera.Render into a render target sizes the canvas to that target.
+            canvas.updateRectTransformForStandalone = StandaloneRenderResize.Enabled;
+
+            CanvasScaler scaler = root.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(REFERENCE_WIDTH, (float)InputFrame.CLIENT_HEIGHT);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = MATCH_HEIGHT;
+        }
+
+        /// Shows the items of `frame` in draw order. Null hides everything that the view drew.
+        /// Call it every frame, after the camera pose is applied.
+        public void Apply(HudFrame frame)
+        {
+            if (disposed) throw new System.InvalidOperationException("HudView.Apply: the view was disposed; MatchBoot makes a new one");
+
+            if (frame == null)
+            {
+                for (int i = 0; i < slots.Count; i++) Hide(slots[i]);
+                return;
+            }
+
+            int capacity = frame.items == null ? 0 : frame.items.Length;
+            if (frame.count < 0 || frame.count > capacity)
+            {
+                throw new System.InvalidOperationException("HudView.Apply: the frame has count " + frame.count + " but " + capacity + " items");
+            }
+
+            for (int i = 0; i < frame.count; i++)
+            {
+                HudItem item = frame.items[i];
+                if (item == null) throw new System.InvalidOperationException("HudView.Apply: item " + i + " of the frame is null");
+                Slot slot = SlotFor(i, item.kind);
+                Show(slot);
+                Write(slot, item, frame.minimap);
+            }
+            for (int i = frame.count; i < slots.Count; i++) Hide(slots[i]);
+
+            if (orderDirty)
+            {
+                // Ascending indices put slot i at sibling i, ahead of any replaced object that waits for its destruction.
+                for (int i = 0; i < slots.Count; i++) slots[i].rect.SetSiblingIndex(i);
+                orderDirty = false;
+            }
+        }
+
+        /// Destroys the canvas with every slot, the minimap texture and the font. A second call does nothing.
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            slots.Clear();
+            Object.Destroy(root);
+            if (minimapTexture != null) Object.Destroy(minimapTexture);
+            minimapTexture = null;
+            Object.Destroy(font);
+        }
+
+        /// The slot of item `index`, made on first use. A slot whose kind differs is replaced by a new object.
+        private Slot SlotFor(int index, HudItemKind kind)
+        {
+            if (index < slots.Count)
+            {
+                Slot slot = slots[index];
+                if (slot.kind == kind) return slot;
+                slot.obj.SetActive(false);
+                Object.Destroy(slot.obj);
+                Slot replacement = MakeSlot(index, kind);
+                slots[index] = replacement;
+                return replacement;
+            }
+            Slot added = MakeSlot(index, kind);
+            slots.Add(added);
+            return added;
+        }
+
+        /// GraphicTypeOf throws for an unknown kind, so the switch below covers every kind that reaches it.
+        private Slot MakeSlot(int index, HudItemKind kind)
+        {
+            GameObject obj = new GameObject(SLOT_PREFIX + index, typeof(RectTransform), GraphicTypeOf(kind));
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.SetParent(canvasTransform, false);
+            rect.anchorMin = TOP_LEFT;
+            rect.anchorMax = TOP_LEFT;
+            rect.pivot = TOP_LEFT;
+
+            Slot slot = new Slot { obj = obj, rect = rect, kind = kind, active = true, fresh = true };
+            switch (kind)
+            {
+                case HudItemKind.Rect:
+                    // A plain rectangle of its colour: the Image keeps a null sprite.
+                    slot.graphic = obj.GetComponent<Image>();
+                    break;
+                case HudItemKind.Text:
+                    Text text = obj.GetComponent<Text>();
+                    text.font = font;
+                    text.supportRichText = false;
+                    text.verticalOverflow = VerticalWrapMode.Overflow;
+                    slot.text = text;
+                    slot.graphic = text;
+                    break;
+                case HudItemKind.Image:
+                    RawImage raw = obj.GetComponent<RawImage>();
+                    raw.uvRect = FLIPPED_UV;
+                    slot.raw = raw;
+                    slot.graphic = raw;
+                    break;
+            }
+            slot.graphic.raycastTarget = false;
+            orderDirty = true;
+            return slot;
+        }
+
+        private static System.Type GraphicTypeOf(HudItemKind kind)
+        {
+            switch (kind)
+            {
+                case HudItemKind.Rect: return typeof(Image);
+                case HudItemKind.Text: return typeof(Text);
+                case HudItemKind.Image: return typeof(RawImage);
+                default: throw new System.InvalidOperationException("HudView: unknown item kind " + kind);
+            }
+        }
+
+        /// Writes only the values that changed since the slot last showed an item, so that an unchanged item
+        /// does not rebuild the canvas.
+        private void Write(Slot slot, HudItem item, MinimapRaster minimap)
+        {
+            if (slot.fresh || item.x != slot.x || item.y != slot.y)
+            {
+                slot.rect.anchoredPosition = new Vector2((float)item.x, (float)-item.y);
+                slot.x = item.x;
+                slot.y = item.y;
+            }
+            if (slot.fresh || item.width != slot.width || item.height != slot.height)
+            {
+                slot.rect.sizeDelta = new Vector2((float)item.width, (float)item.height);
+                slot.width = item.width;
+                slot.height = item.height;
+            }
+            if (slot.fresh || item.color != slot.color)
+            {
+                slot.graphic.color = ColorOf(item.color);
+                slot.color = item.color;
+            }
+
+            if (item.kind == HudItemKind.Text)
+            {
+                if (slot.fresh || item.text != slot.shownText)
+                {
+                    slot.text.text = item.text;
+                    slot.shownText = item.text;
+                }
+                if (slot.fresh || item.fontSize != slot.fontSize)
+                {
+                    slot.text.fontSize = item.fontSize;
+                    slot.fontSize = item.fontSize;
+                }
+                if (slot.fresh || item.bold != slot.bold)
+                {
+                    slot.text.fontStyle = item.bold ? FontStyle.Bold : FontStyle.Normal;
+                    slot.bold = item.bold;
+                }
+                if (slot.fresh || item.align != slot.align)
+                {
+                    slot.text.alignment = AnchorOf(item.align);
+                    slot.align = item.align;
+                }
+                if (slot.fresh || item.wrap != slot.wrap)
+                {
+                    slot.text.horizontalOverflow = item.wrap ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow;
+                    slot.wrap = item.wrap;
+                }
+            }
+            else if (item.kind == HudItemKind.Image)
+            {
+                if (item.image != MINIMAP_IMAGE)
+                {
+                    throw new System.InvalidOperationException("HudView: unknown image \"" + item.image + "\"; the HUD frame knows only \"" + MINIMAP_IMAGE + "\"");
+                }
+                Texture2D texture = MinimapTexture(minimap);
+                if (!ReferenceEquals(slot.texture, texture))
+                {
+                    slot.raw.texture = texture;
+                    slot.texture = texture;
+                }
+            }
+            slot.fresh = false;
+        }
+
+        /// The minimap texture, made again when the raster size changes and uploaded when its version changes.
+        private Texture2D MinimapTexture(MinimapRaster raster)
+        {
+            if (raster == null) throw new System.InvalidOperationException("HudView: the frame shows the minimap image but HudFrame.minimap is null");
+            if (raster.size <= 0) throw new System.InvalidOperationException("HudView: the minimap raster has no picture yet (size " + raster.size + ")");
+
+            if (minimapTexture == null || minimapSize != raster.size)
+            {
+                if (minimapTexture != null) Object.Destroy(minimapTexture);
+                // RGBA32, no mip chain, sRGB (linear = false).
+                minimapTexture = new Texture2D(raster.size, raster.size, TextureFormat.RGBA32, false, false);
+                minimapTexture.filterMode = FilterMode.Bilinear;
+                minimapTexture.wrapMode = TextureWrapMode.Clamp;
+                minimapSize = raster.size;
+                minimapUploaded = false;
+            }
+            if (!minimapUploaded || minimapVersion != raster.version)
+            {
+                minimapTexture.SetPixelData(raster.pixels, 0, 0);
+                minimapTexture.Apply(false, false);
+                minimapVersion = raster.version;
+                minimapUploaded = true;
+            }
+            return minimapTexture;
+        }
+
+        /// 0xRRGGBBAA (sRGB) to a Unity colour.
+        private static Color32 ColorOf(uint color)
+        {
+            return new Color32((byte)(color >> 24), (byte)(color >> 16), (byte)(color >> 8), (byte)color);
+        }
+
+        private static TextAnchor AnchorOf(HudAlign align)
+        {
+            switch (align)
+            {
+                case HudAlign.UpperLeft: return TextAnchor.UpperLeft;
+                case HudAlign.UpperCenter: return TextAnchor.UpperCenter;
+                case HudAlign.UpperRight: return TextAnchor.UpperRight;
+                case HudAlign.MiddleLeft: return TextAnchor.MiddleLeft;
+                case HudAlign.MiddleCenter: return TextAnchor.MiddleCenter;
+                case HudAlign.MiddleRight: return TextAnchor.MiddleRight;
+                case HudAlign.LowerLeft: return TextAnchor.LowerLeft;
+                case HudAlign.LowerCenter: return TextAnchor.LowerCenter;
+                case HudAlign.LowerRight: return TextAnchor.LowerRight;
+                default: throw new System.InvalidOperationException("HudView: unknown text alignment " + align);
+            }
+        }
+
+        private static void Show(Slot slot)
+        {
+            if (slot.active) return;
+            slot.obj.SetActive(true);
+            slot.active = true;
+        }
+
+        private static void Hide(Slot slot)
+        {
+            if (!slot.active) return;
+            slot.obj.SetActive(false);
+            slot.active = false;
+        }
+
+        /// One UI object of the canvas and the values it last showed.
+        private sealed class Slot
+        {
+            public GameObject obj;
+            public RectTransform rect;
+            public HudItemKind kind;
+            public Graphic graphic;
+            public Text text;
+            public RawImage raw;
+            public bool active;
+            public bool fresh;
+            public double x;
+            public double y;
+            public double width;
+            public double height;
+            public uint color;
+            public string shownText;
+            public int fontSize;
+            public bool bold;
+            public HudAlign align;
+            public bool wrap;
+            public Texture2D texture;
+        }
+    }
+}

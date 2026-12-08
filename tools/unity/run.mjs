@@ -1,7 +1,7 @@
-// The test round of the Unity build (docs/unity/unity-layer.md, section 6).
+// The test round of the Unity build (docs/unity/unity-layer.md, sections 6 and 7.7).
 //
 // Usage:
-//   node tools/unity/run.mjs [--unity <path>] [--steps open,setup,tests,models,shot] [--timeout <minutes>]
+//   node tools/unity/run.mjs [--unity <path>] [--steps open,setup,tests,models,shot,match,playtests] [--timeout <minutes>]
 //   node tools/unity/run.mjs --push
 //   node tools/unity/run.mjs --self-test
 //   node tools/unity/run.mjs --help
@@ -14,9 +14,11 @@
 // - Command-line options (-batchmode, -quit, -projectPath, -logFile, -executeMethod), exit code 1 on an exception,
 //   the editor path on each system (the round never passes -nographics):
 //   https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor
-// - Test options (-runTests, -testPlatform EditMode, -testResults; -quit is not supported while tests run; the
-//   result file is NUnit XML; there is no common definition for exit codes):
+// - Test options (-runTests, -testPlatform EditMode or PlayMode, -testResults; -quit is not supported while tests
+//   run; the result file is NUnit XML; there is no common definition for exit codes):
 //   https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/test-framework-introduction/reference-command-line
+// - Tests on the command line run with -batchmode:
+//   https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/test-framework-introduction/running-tests/run-tests-from-command-line
 // - The default folders of the Unity Hub: https://docs.unity.com/en-us/hub/settings
 // - In batch mode the editor quits when the project has compiler errors:
 //   https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/script-compilation/safe-mode
@@ -42,16 +44,29 @@ const LOG_DIR = path.join(REPORT_DIR, 'logs');
 const STEP_DIR = path.join(REPORT_DIR, 'steps');
 const UNITS_JSON = path.join(PROJECT, 'Assets', 'Rts', 'Models', 'units.json');
 const TEST_RESULTS = path.join(LOG_DIR, 'tests-results.xml');
+const PLAY_TEST_RESULTS = path.join(LOG_DIR, 'playtests-results.xml');
+/** The play-mode tests write their states files and pictures here (Report/play/ of the Unity project). */
+const PLAY_DIR = path.join(REPORT_DIR, 'play');
 
 const REPORT_BRANCH = 'unity-report';
-const STEP_NAMES = ['open', 'setup', 'tests', 'models', 'shot'];
-const DEFAULT_TIMEOUT_MINUTES = { open: 60, setup: 20, tests: 30, models: 30, shot: 20 };
+const STEP_NAMES = ['open', 'setup', 'tests', 'models', 'shot', 'match', 'playtests'];
+const DEFAULT_TIMEOUT_MINUTES = { open: 60, setup: 20, tests: 30, models: 30, shot: 20, match: 20, playtests: 60 };
 /** The editor methods of section 5 of the contract, and the names their step files may have. */
 const METHODS = {
   setup: { method: 'Rts.Editor.BatchEntry.Setup', files: ['setup'] },
   models: { method: 'Rts.Editor.BatchEntry.Models', files: ['models'] },
   shot: { method: 'Rts.Editor.BatchEntry.ModelRowShot', files: ['modelrowshot', 'shot'] },
+  match: { method: 'Rts.Editor.BatchEntry.Match', files: ['match'] },
 };
+/** The steps that run a test platform of the Test Framework, and the result file of each. */
+const TEST_STEPS = {
+  tests: { platform: 'EditMode', results: TEST_RESULTS },
+  playtests: { platform: 'PlayMode', results: PLAY_TEST_RESULTS },
+};
+/** The play-mode tests, in the order of the report. Each writes Report/play/<test>.json. */
+const PLAY_TESTS = ['watch', 'scripted', 'projection'];
+/** The match scene, which the step match must put first in the build list (MatchResources.MATCH_SCENE). */
+const MATCH_SCENE = 'Assets/Rts/Generated/Scenes/Match.unity';
 const SHOT_WIDTH = 1920;
 const SHOT_HEIGHT = 1080;
 const MIN_COLOURS = 1000;
@@ -65,12 +80,13 @@ const MAX_ERROR_LINES = 20;
 const MAX_LINE_LENGTH = 300;
 const TOKENS = ['repo', 'home', 'user', 'host'];
 
-const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, section 6).
+const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, sections 6 and 7.7).
 
   node tools/unity/run.mjs                  runs every step and writes unity/Report/report.md and report.json
   node tools/unity/run.mjs --push           commits the report to the branch ${REPORT_BRANCH} and pushes it, then
-                                            commits the .meta files, unity/ProjectSettings/ and
-                                            unity/Packages/packages-lock.json to the current branch and pushes it
+                                            commits the .meta files, unity/ProjectSettings/ (not the build list
+                                            EditorBuildSettings.asset) and unity/Packages/packages-lock.json to the
+                                            current branch and pushes it
   node tools/unity/run.mjs --self-test      checks the parts that need no Unity
 
 Options of a round:
@@ -394,7 +410,10 @@ export function extractModelRows(details) {
   return null;
 }
 
-/** Checks the rows of the models step against the types of units.json. */
+/**
+ * Checks the rows of the models step against the types of units.json. A type that units.json names must have a real
+ * model. A type of the match data that units.json does not name is drawn as a plain box: its row passes.
+ */
 export function checkModels(rows, unitTypes) {
   const problems = [];
   const table = [];
@@ -402,17 +421,22 @@ export function checkModels(rows, unitTypes) {
     problems.push('the step file has no model rows');
   } else {
     for (const row of rows) {
+      const typeId = String(row.typeId);
+      const box = row.placeholder === true;
+      // Without units.json every type counts as named, so a box fails.
+      const named = unitTypes === null || unitTypes.includes(typeId);
       const entry = {
-        typeId: String(row.typeId),
+        typeId,
         modelId: row.modelId === undefined || row.modelId === null ? '' : String(row.modelId),
-        ok: row.ok === true && row.placeholder !== true,
+        ok: row.ok === true && !(box && named),
+        box,
         triangles: Number.isFinite(row.triangles) ? row.triangles : null,
         sizeX: Number.isFinite(row.sizeX) ? row.sizeX : null,
         sizeY: Number.isFinite(row.sizeY) ? row.sizeY : null,
         sizeZ: Number.isFinite(row.sizeZ) ? row.sizeZ : null,
         error: typeof row.error === 'string' ? row.error : '',
       };
-      if (row.placeholder === true && entry.error === '') entry.error = 'placeholder';
+      if (box && entry.error === '') entry.error = named ? 'placeholder' : 'box (no model)';
       if (!entry.ok) problems.push(`${entry.typeId}: ${entry.error || 'not ok'}`);
       table.push(entry);
     }
@@ -426,10 +450,110 @@ export function checkModels(rows, unitTypes) {
   return { table, problems };
 }
 
+/** Fails a picture that is not 1920 x 1080 or has no more than 1,000 colours. Returns the problems. */
+function checkPicture(picture) {
+  if (picture.error) return [`${picture.file}: ${picture.error}`];
+  const problems = [];
+  if (picture.width !== SHOT_WIDTH || picture.height !== SHOT_HEIGHT) {
+    problems.push(`${picture.file} has ${picture.width} x ${picture.height} pixels, not ${SHOT_WIDTH} x ${SHOT_HEIGHT}`);
+  }
+  if (picture.colours <= MIN_COLOURS) problems.push(`${picture.file} has ${picture.colours} colours, not more than ${MIN_COLOURS}`);
+  return problems;
+}
+
+/** What the step file of the step match says about the assets (the details of BatchEntry.Match). */
+function matchAssetsOf(details) {
+  const text = (value) => (typeof value === 'string' ? value : '');
+  const count = (value) => (Number.isInteger(value) ? value : null);
+  const materials = Array.isArray(details.materials) ? details.materials : [];
+  return {
+    scene: text(details.scene),
+    firstBuildScene: text(details.firstBuildScene),
+    materials: materials.filter((item) => item !== null && typeof item === 'object').map((item) => ({
+      name: text(item.name),
+      shader: text(item.shader),
+      path: text(item.path),
+      renderQueue: count(item.renderQueue),
+    })),
+    matchTypes: count(details.matchTypes),
+    prefabs: count(details.prefabs),
+    modelsRebuilt: details.modelsRebuilt === true,
+  };
+}
+
+/**
+ * Checks the states files and pictures of the play-mode tests. `states` holds { file, json } or { file, error } per
+ * file of Report/play/ written by the step; `pictures` holds the measured pictures of Report/play/ written by the step,
+ * each { file, width, height, colours } or { file, error }, with `file` relative to Report/.
+ */
+function checkPlayStates(states, pictures, fail, notes) {
+  const match = Object.fromEntries(PLAY_TESTS.map((test) => [test, null]));
+  if (states.length === 0) fail('no states file in Report/play/');
+  for (const state of states) {
+    if (state.error !== undefined) {
+      fail(`${state.file}: not valid JSON (${state.error})`);
+      continue;
+    }
+    const json = state.json;
+    if (json === null || typeof json !== 'object' || Array.isArray(json) || typeof json.test !== 'string') {
+      fail(`${state.file}: no test name`);
+      continue;
+    }
+    if (!Object.hasOwn(match, json.test)) {
+      fail(`${state.file}: the test "${json.test}" is not one of ${PLAY_TESTS.join(', ')}`);
+      continue;
+    }
+    if (match[json.test] !== null) {
+      fail(`${state.file}: a second states file of the test ${json.test}`);
+      continue;
+    }
+    match[json.test] = json;
+    // A failed test already fails the step through the result file; the note gives its fault.
+    if (json.ok !== true) notes.push(`${json.test}: ${typeof json.fault === 'string' && json.fault !== '' ? json.fault : 'not ok'}`);
+  }
+
+  const measured = new Map(pictures.map((picture) => [picture.file, picture]));
+  const listed = [];
+  const seen = new Set();
+  for (const test of PLAY_TESTS) {
+    const state = match[test];
+    if (state === null) {
+      if (states.length > 0) notes.push(`no states file of the test ${test}`);
+      continue;
+    }
+    if (state.pictures === undefined) continue;
+    if (!Array.isArray(state.pictures)) {
+      fail(`${test}: "pictures" is not a list`);
+      continue;
+    }
+    for (const item of state.pictures) {
+      if (typeof item !== 'string' || !item.toLowerCase().endsWith('.png')) {
+        fail(`${test}: the picture ${JSON.stringify(item)} is not the name of a PNG file`);
+        continue;
+      }
+      const file = path.posix.normalize(item.replaceAll('\\', '/'));
+      if (file === '..' || file.startsWith('../') || path.posix.isAbsolute(file) || /^[A-Za-z]:/.test(file)) {
+        fail(`${test}: the picture ${item} is outside unity/Report/`);
+        continue;
+      }
+      if (seen.has(file)) continue;
+      seen.add(file);
+      const picture = measured.get(file) ?? { file, error: 'not among the pictures that this step wrote to Report/play/' };
+      listed.push(picture);
+      for (const problem of checkPicture(picture)) fail(problem);
+    }
+  }
+  if (listed.length > 0 && listed.every((picture) => checkPicture(picture).length === 0)) {
+    notes.push(`${listed.length} picture(s) of ${SHOT_WIDTH} x ${SHOT_HEIGHT}`);
+  }
+  return { match, pictures: listed };
+}
+
 /**
  * Decides the result of one step from what the round collected. `input` holds: exitCode, signal, timedOut,
- * spawnError, logText, and per step stepJson / stepJsonError (setup, models, shot), testXml (tests),
- * unitTypes (models), picture (shot: { file, width, height, colours } or { file, error } or null).
+ * spawnError, logText, and per step stepJson / stepJsonError (setup, models, shot, match), testXml (tests,
+ * playtests), unitTypes (models), picture (shot: { file, width, height, colours } or { file, error } or null),
+ * states and pictures (playtests: see checkPlayStates).
  */
 export function evaluateStep(name, input) {
   const notes = [];
@@ -449,7 +573,7 @@ export function evaluateStep(name, input) {
 
   if (name === 'open') {
     if (exitCounts && input.exitCode !== 0) fail(`exit code ${input.exitCode ?? input.signal}`);
-  } else if (name === 'tests') {
+  } else if (TEST_STEPS[name] !== undefined) {
     // The exit code is kept in the report but not used: the documentation gives it no common meaning.
     if (typeof input.testXml !== 'string') {
       fail('no result file');
@@ -463,6 +587,11 @@ export function evaluateStep(name, input) {
       } catch (error) {
         fail(error.message);
       }
+    }
+    if (name === 'playtests') {
+      const play = checkPlayStates(input.states ?? [], input.pictures ?? [], fail, notes);
+      out.match = play.match;
+      out.pictures = play.pictures;
     }
   } else {
     if (input.stepJsonError) fail(`the step file is not valid: ${input.stepJsonError}`);
@@ -480,15 +609,19 @@ export function evaluateStep(name, input) {
       if (picture === null) fail('no picture');
       else {
         out.picture = picture;
-        if (picture.error) fail(`${picture.file}: ${picture.error}`);
-        else {
-          if (picture.width !== SHOT_WIDTH || picture.height !== SHOT_HEIGHT) {
-            fail(`${picture.file} has ${picture.width} x ${picture.height} pixels, not ${SHOT_WIDTH} x ${SHOT_HEIGHT}`);
-          }
-          if (picture.colours <= MIN_COLOURS) fail(`${picture.file} has ${picture.colours} colours, not more than ${MIN_COLOURS}`);
-          else notes.push(`${picture.file}: ${picture.colours} colours`);
-        }
+        const problems = checkPicture(picture);
+        for (const problem of problems) fail(problem);
+        if (problems.length === 0) notes.push(`${picture.file}: ${picture.colours} colours`);
       }
+    }
+    if (name === 'match' && input.stepJson) {
+      const assets = matchAssetsOf(input.stepJson.details ?? {});
+      out.matchAssets = assets;
+      if (assets.firstBuildScene !== MATCH_SCENE) {
+        fail(`the first build scene is ${assets.firstBuildScene === '' ? 'not named' : assets.firstBuildScene}, not ${MATCH_SCENE}`);
+      }
+      notes.push(`${assets.materials.length} material(s), prefabs for ${assets.prefabs ?? '?'} of ${assets.matchTypes ?? '?'} match type(s)`);
+      if (assets.modelsRebuilt) notes.push('the models were rebuilt');
     }
   }
   out.status = ok ? 'pass' : 'fail';
@@ -508,6 +641,85 @@ function mdCode(text) {
 
 function formatSize(value) {
   return value === null ? '?' : value.toFixed(3);
+}
+
+/** A value of a states file in a table cell: '?' when it is missing. */
+function mdValue(value) {
+  return value === null || value === undefined ? '?' : mdText(String(value));
+}
+
+function renderTests(lines, heading, tests) {
+  lines.push(`## ${heading}`, '');
+  if (tests === null) lines.push('No result.');
+  else {
+    lines.push(`Total ${tests.total}, passed ${tests.passed}, failed ${tests.failed}, skipped ${tests.skipped}, inconclusive ${tests.inconclusive}.`);
+    for (const failure of tests.failures) lines.push(`- ${mdCode(failure.name)}: ${mdCode(failure.message)}`);
+  }
+  lines.push('');
+}
+
+/** The first line of a play-mode test: its result and its fault. */
+function stateLine(state) {
+  const fault = typeof state.fault === 'string' && state.fault !== '' ? state.fault : 'none';
+  return `Result: ${state.ok === true ? 'pass' : 'fail'}. Fault: ${mdText(fault)}.`;
+}
+
+function resultRow(label, result) {
+  if (result === null || typeof result !== 'object') return `| ${label} | ? | ? | ? | ? |`;
+  const winner = result.winner === null ? 'none' : mdValue(result.winner);
+  return `| ${label} | ${winner} | ${mdValue(result.reason)} | ${mdValue(result.ticks)} | ${mdValue(result.finalHash)} |`;
+}
+
+function renderMatch(lines, assets, match) {
+  lines.push('## Match', '', '### Assets (step match)', '');
+  if (assets === null) lines.push('No result.');
+  else {
+    lines.push(`Scene ${mdCode(assets.scene || '?')}, first in the build list: ${mdCode(assets.firstBuildScene || '?')}.`);
+    lines.push(`Prefabs for ${mdValue(assets.prefabs)} of ${mdValue(assets.matchTypes)} match type(s). Models rebuilt: ${assets.modelsRebuilt ? 'yes' : 'no'}.`, '');
+    if (assets.materials.length === 0) lines.push('No material.');
+    else {
+      lines.push('| Material | Shader | Render queue |', '|---|---|---|');
+      for (const material of assets.materials) {
+        lines.push(`| ${mdText(material.name)} | ${mdText(material.shader)} | ${mdValue(material.renderQueue)} |`);
+      }
+    }
+  }
+  lines.push('');
+
+  const watch = match === null ? null : match.watch;
+  lines.push('### Watched match', '');
+  if (watch === null) lines.push(match === null ? 'No result.' : 'None.');
+  else {
+    lines.push(stateLine(watch), '', '| | Winner | Reason | Ticks | Final hash |', '|---|---|---|---|---|');
+    lines.push(resultRow('Unity', watch.result ?? null), resultRow('Oracle', watch.expected ?? null), '');
+    lines.push(`Frames ${mdValue(watch.frames)}, seconds ${mdValue(watch.seconds)}.`);
+  }
+  lines.push('');
+
+  const scripted = match === null ? null : match.scripted;
+  lines.push('### Scripted match', '');
+  if (scripted === null) lines.push(match === null ? 'No result.' : 'None.');
+  else {
+    lines.push(stateLine(scripted), '');
+    lines.push(`Frames ${mdValue(scripted.frames)}, last tick ${mdValue(scripted.tick)}, over ${mdValue(scripted.over)}, seconds ${mdValue(scripted.seconds)}.`, '');
+    const shots = Array.isArray(scripted.shots) ? scripted.shots.filter((shot) => shot !== null && typeof shot === 'object') : [];
+    if (shots.length === 0) lines.push('No picture.');
+    else {
+      lines.push('| Frame | Tick | Picture |', '|---|---|---|');
+      for (const shot of shots) lines.push(`| ${mdValue(shot.frame)} | ${mdValue(shot.tick)} | ${mdCode(shot.picture ?? '?')} |`);
+    }
+  }
+  lines.push('');
+
+  const projection = match === null ? null : match.projection;
+  lines.push('### Projection', '');
+  if (projection === null) lines.push(match === null ? 'No result.' : 'None.');
+  else {
+    lines.push(stateLine(projection), '');
+    lines.push(`Points ${mdValue(projection.points)}, checked ${mdValue(projection.checked)}.`);
+    lines.push(`Largest error in pixels: x ${mdValue(projection.maxErrorX)}, y ${mdValue(projection.maxErrorY)}. Mean error: x ${mdValue(projection.meanErrorX)}, y ${mdValue(projection.meanErrorY)}.`);
+  }
+  lines.push('');
 }
 
 function renderMarkdown(report) {
@@ -535,14 +747,8 @@ function renderMarkdown(report) {
   }
   lines.push('');
 
-  lines.push('## Tests', '');
-  if (report.tests === null) lines.push('No result.');
-  else {
-    const t = report.tests;
-    lines.push(`Total ${t.total}, passed ${t.passed}, failed ${t.failed}, skipped ${t.skipped}, inconclusive ${t.inconclusive}.`);
-    for (const failure of t.failures) lines.push(`- ${mdCode(failure.name)}: ${mdCode(failure.message)}`);
-  }
-  lines.push('');
+  renderTests(lines, 'Edit-mode tests', report.tests);
+  renderTests(lines, 'Play-mode tests', report.playTests);
 
   lines.push('## Models', '');
   if (report.models === null) lines.push('No result.');
@@ -555,6 +761,8 @@ function renderMarkdown(report) {
     }
   }
   lines.push('');
+
+  renderMatch(lines, report.matchAssets, report.match);
 
   lines.push('## Pictures', '');
   if (report.pictures.length === 0) lines.push('None.');
@@ -600,8 +808,11 @@ export function buildReport(round, scrubber) {
   }
   const ran = steps.filter((step) => step.status !== 'not run');
   const passed = ran.length > 0 && ran.every((step) => step.status === 'pass');
-  const testsStep = round.steps.find((step) => step.tests !== undefined);
-  const modelsStep = round.steps.find((step) => step.models !== undefined);
+  /** A value that the step `name` collected, or null when that step did not collect it. */
+  const collected = (name, key) => {
+    const step = round.steps.find((item) => item.name === name);
+    return step === undefined || step[key] === undefined ? null : step[key];
+  };
   const json = scrubber.scrubValue({
     schema: 1,
     date: round.date,
@@ -611,8 +822,11 @@ export function buildReport(round, scrubber) {
     result: passed ? 'pass' : 'fail',
     steps,
     compilerErrors,
-    tests: testsStep === undefined ? null : testsStep.tests,
-    models: modelsStep === undefined ? null : modelsStep.models,
+    tests: collected('tests', 'tests'),
+    playTests: collected('playtests', 'tests'),
+    models: collected('models', 'models'),
+    matchAssets: collected('match', 'matchAssets'),
+    match: collected('playtests', 'match'),
     pictures: round.pictures ?? [],
   });
   return { json, jsonText: `${JSON.stringify(json, null, 2)}\n`, markdown: renderMarkdown(json) };
@@ -624,6 +838,9 @@ export function classifyPath(relPath) {
   if (p.startsWith('unity/Report/')) return 'report';
   if (p === 'unity/Assets/Rts/Generated.meta' || p.startsWith('unity/Assets/Rts/Generated/')) return 'generated';
   if (p.startsWith('unity/Assets/') && p.endsWith('.meta')) return 'commit';
+  // The build list holds the path and the id of the generated match scene, which differ on each machine.
+  // The step match writes it again on each machine.
+  if (p === 'unity/ProjectSettings/EditorBuildSettings.asset') return 'generated';
   if (p.startsWith('unity/ProjectSettings/')) return 'commit';
   if (p === 'unity/Packages/packages-lock.json') return 'commit';
   return 'other';
@@ -804,14 +1021,16 @@ function runEditor(program, args, timeoutMs, isDone) {
 }
 
 /**
- * The command line of the editor for one step. No step gets -nographics: the shot step draws, and the edit-mode
- * tests run the model pipeline (import, materials, mesh bake), which must run as it does in the models step.
+ * The command line of the editor for one step. No step gets -nographics: the shot step and the play-mode tests draw
+ * pictures, and the edit-mode tests run the model pipeline (import, materials, mesh bake), which must run as it does
+ * in the models step.
  */
 export function editorArguments(step, logPath) {
   const common = ['-batchmode', '-projectPath', PROJECT, '-logFile', logPath];
   if (step === 'open') return [...common, '-quit'];
   // -quit is not supported while tests run; the round reads the result file and stops the editor if needed.
-  if (step === 'tests') return [...common, '-runTests', '-testPlatform', 'EditMode', '-testResults', TEST_RESULTS];
+  const test = TEST_STEPS[step];
+  if (test !== undefined) return [...common, '-runTests', '-testPlatform', test.platform, '-testResults', test.results];
   // The editor methods end the editor themselves; -quit covers a method that returns without doing so.
   return [...common, '-quit', '-executeMethod', METHODS[step].method];
 }
@@ -887,6 +1106,11 @@ function measureShot(stepJson, sinceMs) {
     target = path.join(REPORT_DIR, path.basename(source));
     fs.copyFileSync(source, target);
   }
+  return measurePicture(target);
+}
+
+/** Decodes a picture inside Report/ and counts its colours. `file` in the answer is relative to Report/. */
+function measurePicture(target) {
   const file = path.relative(REPORT_DIR, target).split(path.sep).join('/');
   try {
     const image = decodePng(new Uint8Array(fs.readFileSync(target)));
@@ -896,19 +1120,46 @@ function measureShot(stepJson, sinceMs) {
   }
 }
 
+/** The files of Report/play/ with the extension `extension` that were written after `sinceMs`, by name. */
+function playFilesSince(extension, sinceMs) {
+  if (!fs.existsSync(PLAY_DIR)) return [];
+  return fs.readdirSync(PLAY_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(extension))
+    .map((entry) => path.join(PLAY_DIR, entry.name))
+    .filter((file) => fs.statSync(file).mtimeMs >= sinceMs)
+    .sort();
+}
+
+/** The states files of the play-mode tests written by this step: { file, json } or { file, error }. */
+function readPlayStates(sinceMs) {
+  return playFilesSince('.json', sinceMs).map((full) => {
+    const file = path.relative(REPORT_DIR, full).split(path.sep).join('/');
+    try {
+      return { file, json: JSON.parse(fs.readFileSync(full, 'utf8')) };
+    } catch (error) {
+      return { file, error: error.message };
+    }
+  });
+}
+
 async function runStep(step, program, timeoutMs) {
   const logPath = path.join(LOG_DIR, `${step}.log`);
   // Files of this step are those written after its start; the margin covers file systems with coarse times.
   const started = Date.now() - MTIME_MARGIN_MS;
+  const test = TEST_STEPS[step];
   const isDone = step === 'open'
     ? () => false
-    : step === 'tests'
-      ? () => (readFileIfNewer(TEST_RESULTS, started) ?? '').includes('</test-run>')
+    : test !== undefined
+      ? () => (readFileIfNewer(test.results, started) ?? '').includes('</test-run>')
       : () => findStepFile(step, started) !== null;
   const run = await runEditor(program, editorArguments(step, logPath), timeoutMs, isDone);
   const seconds = Math.round((Date.now() - started - MTIME_MARGIN_MS) / 1000);
   const input = { ...run, logText: readFileIfNewer(logPath, started) ?? '' };
-  if (step === 'tests') input.testXml = readFileIfNewer(TEST_RESULTS, started);
+  if (test !== undefined) input.testXml = readFileIfNewer(test.results, started);
+  if (step === 'playtests') {
+    input.states = readPlayStates(started);
+    input.pictures = playFilesSince('.png', started).map(measurePicture);
+  }
   if (METHODS[step] !== undefined) {
     const file = findStepFile(step, started);
     input.stepJson = null;
@@ -980,14 +1231,19 @@ async function runRound(values) {
     if (step === 'open' && result.status !== 'pass') openFailed = true;
   }
 
-  const shot = results.find((result) => result.picture !== undefined);
+  // The picture of the shot step first, then those of the play-mode tests (watch, scripted, projection).
+  const pictures = [];
+  for (const result of results) {
+    if (result.picture !== undefined) pictures.push(result.picture);
+    if (result.pictures !== undefined) pictures.push(...result.pictures);
+  }
   const report = writeReport({
     date,
     commit: gitText(['rev-parse', '--short', 'HEAD']),
     editorVersion,
     system: systemFamily(),
     steps: results,
-    pictures: shot === undefined ? [] : [shot.picture],
+    pictures,
   });
   console.log(`Result: ${report.result}. Report: ${relativeToRepo(path.join(REPORT_DIR, 'report.md'))}`);
   console.log('Next: node tools/unity/run.mjs --push');
@@ -1255,20 +1511,34 @@ function selfTest() {
       const args = editorArguments(step, log);
       expect(args[0] === '-batchmode' && args.includes('-projectPath') && args.includes('-logFile'), `${step}: common`);
       expect(!args.includes('-nographics'), `${step}: -nographics`);
-      expect(args.includes('-quit') === (step !== 'tests'), `${step}: -quit`);
+      expect(args.includes('-quit') === (step !== 'tests' && step !== 'playtests'), `${step}: -quit`);
     }
     const tests = editorArguments('tests', log);
     expect(tests.includes('-runTests') && tests[tests.indexOf('-testPlatform') + 1] === 'EditMode'
       && tests[tests.indexOf('-testResults') + 1] === TEST_RESULTS, 'tests');
+    const playtests = editorArguments('playtests', log);
+    expect(playtests.includes('-runTests') && playtests[playtests.indexOf('-testPlatform') + 1] === 'PlayMode'
+      && playtests[playtests.indexOf('-testResults') + 1] === PLAY_TEST_RESULTS, 'playtests');
     expect(editorArguments('shot', log).at(-1) === 'Rts.Editor.BatchEntry.ModelRowShot', 'shot method');
     expect(editorArguments('setup', log).at(-1) === 'Rts.Editor.BatchEntry.Setup', 'setup method');
     expect(editorArguments('models', log).at(-1) === 'Rts.Editor.BatchEntry.Models', 'models method');
+    expect(editorArguments('match', log).at(-1) === 'Rts.Editor.BatchEntry.Match', 'match method');
   });
 
   check('step files: names of the editor methods', () => {
     expect(isStepFileOf('shot', 'ModelRowShot.json') && isStepFileOf('shot', 'shot.json'), 'shot');
     expect(isStepFileOf('setup', 'Setup.json') && !isStepFileOf('setup', 'models.json'), 'setup');
     expect(isStepFileOf('models', 'models.json') && !isStepFileOf('models', 'models.txt'), 'models');
+    expect(isStepFileOf('match', 'Match.json') && isStepFileOf('match', 'match.json'), 'match');
+    expect(!isStepFileOf('match', 'models.json') && !isStepFileOf('models', 'match.json'), 'match and models apart');
+  });
+
+  check('step list: the order of the contract and a time limit for each step', () => {
+    const steps = parseStepList('playtests,match');
+    expect(steps.length === 2 && steps[0] === 'match' && steps[1] === 'playtests', JSON.stringify(steps));
+    for (const step of STEP_NAMES) {
+      expect(Number.isFinite(DEFAULT_TIMEOUT_MINUTES[step]) && DEFAULT_TIMEOUT_MINUTES[step] > 0, `${step}: no time limit`);
+    }
   });
 
   check('models step: a missing type and a placeholder fail', () => {
@@ -1287,6 +1557,72 @@ function selfTest() {
     expect(result.models.length === 2 && result.models[0].ok, 'rows');
     const good = { ...stepJson, details: { results: [stepJson.details.results[0]] } };
     expect(evaluateStep('models', { exitCode: 0, logText: '', stepJson: good, unitTypes: ['vehicle_tank'] }).status === 'pass', 'good models');
+  });
+
+  check('models step: a box of a type not in units.json passes', () => {
+    const stepJson = {
+      step: 'models', ok: true, seconds: 3, error: '',
+      details: {
+        results: [
+          { typeId: 'vehicle_tank', modelId: 'tank-zsky', ok: true, placeholder: false, error: '', triangles: 2796, sizeX: 2.3, sizeY: 0.811, sizeZ: 0.941 },
+          { typeId: 'new_type', modelId: null, ok: true, placeholder: true, error: '', triangles: 12, sizeX: 1, sizeY: 1, sizeZ: 1 },
+        ],
+      },
+    };
+    const result = evaluateStep('models', { exitCode: 0, logText: '', stepJson, unitTypes: ['vehicle_tank'] });
+    expect(result.status === 'pass', result.summary);
+    const box = result.models.find((row) => row.typeId === 'new_type');
+    expect(box.ok && box.box && box.error === 'box (no model)', JSON.stringify(box));
+    const report = buildReport({ date: 'd', system: 's', steps: [result], pictures: [] }, scrubber);
+    expect(report.markdown.includes('| new_type |  | ok | 12 | 1.000, 1.000, 1.000 | box (no model) |'), 'box row');
+  });
+
+  const passingXml = `<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Passed" total="3" passed="3" failed="0" inconclusive="0" skipped="0">
+  <test-case id="1" fullname="Rts.Tests.Play.PlayMatchTests.WatchedMatchEndsAsTheOracleSays" result="Passed" />
+  <test-case id="2" fullname="Rts.Tests.Play.PlayMatchTests.ScriptedMatchOfAPersonPlays" result="Passed" />
+  <test-case id="3" fullname="Rts.Tests.Play.PlayMatchTests.ProjectionMatchesUnity" result="Passed" />
+</test-run>`;
+  const oracle = { winner: 1, reason: 'elimination', ticks: 6314, finalHash: 2581276989 };
+  const watchState = {
+    test: 'watch', ok: true, fault: '', seconds: 41.5, frames: 1830, result: { ...oracle }, expected: { ...oracle },
+    pictures: ['play/watch-start.png', 'play/watch-end.png'],
+  };
+  const goodPictures = [
+    { file: 'play/watch-start.png', width: 1920, height: 1080, colours: 40000 },
+    { file: 'play/watch-end.png', width: 1920, height: 1080, colours: 40000 },
+  ];
+  check('playtests: results, states and pictures', () => {
+    const failed = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: sampleXml, states: [{ file: 'play/watch.json', json: watchState }], pictures: goodPictures });
+    expect(failed.status === 'fail' && failed.summary.includes('1 of 3 test(s) failed'), failed.summary);
+    const good = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', json: watchState }], pictures: goodPictures });
+    expect(good.status === 'pass', good.summary);
+    expect(good.match.watch.result.winner === 1 && good.match.scripted === null && good.pictures.length === 2, JSON.stringify(good.match));
+    expect(good.tests.total === 3, 'counts');
+    const small = [goodPictures[0], { file: 'play/watch-end.png', width: 800, height: 600, colours: 40000 }];
+    const wrongSize = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', json: watchState }], pictures: small });
+    expect(wrongSize.status === 'fail' && wrongSize.summary.includes('play/watch-end.png has 800 x 600 pixels'), wrongSize.summary);
+    const missing = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', json: watchState }], pictures: [goodPictures[0]] });
+    expect(missing.status === 'fail' && missing.summary.includes('play/watch-end.png: not among'), missing.summary);
+    const none = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [], pictures: [] });
+    expect(none.status === 'fail' && none.summary.includes('no states file'), none.summary);
+    const broken = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', error: 'Unexpected end of JSON input' }], pictures: [] });
+    expect(broken.status === 'fail' && broken.summary.includes('play/watch.json: not valid JSON'), broken.summary);
+    const outside = { ...watchState, pictures: ['../../x.png'] };
+    const escape = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', json: outside }], pictures: [] });
+    expect(escape.status === 'fail' && escape.pictures.length === 0, escape.summary);
+  });
+
+  check('match step: the match scene first in the build list', () => {
+    const details = {
+      materials: [{ name: 'Fog', shader: 'Sprites/Default', path: 'Assets/Rts/Generated/Resources/Rts/Materials/Fog.mat', renderQueue: 2900 }],
+      scene: MATCH_SCENE, firstBuildScene: MATCH_SCENE, matchTypes: 8, prefabs: 8, modelsRebuilt: false,
+    };
+    const good = evaluateStep('match', { exitCode: 0, logText: '', stepJson: { step: 'match', ok: true, error: '', details } });
+    expect(good.status === 'pass' && good.matchAssets.materials[0].renderQueue === 2900, good.summary);
+    const other = { ...details, firstBuildScene: 'Assets/Scenes/Other.unity' };
+    const bad = evaluateStep('match', { exitCode: 0, logText: '', stepJson: { step: 'match', ok: true, error: '', details: other } });
+    expect(bad.status === 'fail' && bad.summary.includes('Assets/Scenes/Other.unity'), bad.summary);
   });
 
   check('shot step: size and colours', () => {
@@ -1344,6 +1680,36 @@ function selfTest() {
     expect(report.markdown.includes('&lt;home&gt;/tmp'), 'token escaped in markdown');
     expect(report.markdown.includes('### setup') && report.markdown.includes('<repo>/unity/Assets/x.cs by <user>'), 'error lines');
     expect(report.markdown.includes('Rts.Tests.ManifestTests.FindsTurret'), 'failed test');
+    expect(report.markdown.includes('## Edit-mode tests') && json.playTests === null && json.match === null, 'edit-mode only');
+  });
+
+  check('report: match and play-mode sections', () => {
+    const scripted = {
+      test: 'scripted', ok: false, fault: 'frame 451: no unit at /Users/sam/work/game/unity/Report/play', seconds: 95.2, frames: 3600, tick: 7200, over: false,
+      shots: [{ frame: 451, tick: 300, picture: 'play/scripted-tick-000300.png' }],
+      pictures: ['play/scripted-tick-000300.png'],
+    };
+    const states = [
+      { file: 'play/scripted.json', json: scripted },
+      { file: 'play/watch.json', json: watchState },
+    ];
+    const pictures = [...goodPictures, { file: 'play/scripted-tick-000300.png', width: 1920, height: 1080, colours: 2000 }];
+    const playtests = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states, pictures });
+    const details = { materials: [], scene: MATCH_SCENE, firstBuildScene: MATCH_SCENE, matchTypes: 8, prefabs: 8, modelsRebuilt: true };
+    const match = evaluateStep('match', { exitCode: 0, logText: '', stepJson: { ok: true, error: '', details } });
+    const report = buildReport({
+      date: 'd', system: 's', steps: [match, playtests], pictures: playtests.pictures,
+    }, scrubber);
+    const md = report.markdown;
+    expect(md.includes('## Play-mode tests') && md.includes('## Match') && md.includes('## Edit-mode tests'), 'sections');
+    expect(md.includes('| Oracle | 1 | elimination | 6314 | 2581276989 |') && md.includes('| Unity | 1 | elimination | 6314 | 2581276989 |'), 'watch rows');
+    expect(md.includes('| 451 | 300 | `play/scripted-tick-000300.png` |'), 'shot row');
+    expect(md.includes('`play/watch-end.png`: 1920 x 1080 pixels') && md.includes('### Projection\n\nNone.'), 'pictures and a missing test');
+    expect(playtests.summary.includes('scripted: frame 451') && playtests.pictures[0].file === 'play/watch-start.png', playtests.summary);
+    expect(scrubber.findLeaks(report.jsonText).length === 0 && scrubber.findLeaks(md).length === 0, 'leaks');
+    const json = JSON.parse(report.jsonText);
+    expect(json.playTests.total === 3 && json.match.scripted.fault.includes('<repo>/unity/Report/play'), 'json');
+    expect(json.matchAssets.modelsRebuilt === true && json.tests === null, 'match assets');
   });
 
   check('push: classification of changed paths', () => {
@@ -1355,6 +1721,9 @@ function selfTest() {
     expect(classifyPath('unity/Packages/manifest.json') === 'other', 'manifest');
     expect(classifyPath('unity/Report/report.md') === 'report', 'report');
     expect(classifyPath('unity/Assets/Rts/Game/UnitVisual.cs') === 'other', 'source');
+    expect(classifyPath('unity/ProjectSettings/EditorBuildSettings.asset') === 'generated', 'build list');
+    expect(classifyPath('unity/Assets/StreamingAssets/Maps/spike-crossing/map.json.meta') === 'commit', 'map meta');
+    expect(classifyPath('unity/Assets/StreamingAssets/Maps/spike-crossing/map.json') === 'other', 'map file');
     const status = parseStatus(' M unity/ProjectSettings/a.asset\0R  new.meta\0old.meta\0?? unity/Report/x\0');
     expect(status.length === 4 && status[1].path === 'new.meta' && status[2].path === 'old.meta', JSON.stringify(status));
   });

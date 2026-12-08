@@ -1,0 +1,26 @@
+## start watch seed=4 speed=max
+viewer => null
+sightViewer => null
+tick => 0
+over => false
+players => 2500/2/1/false/0;2500/2/1/false/0
+cameraTarget => 64000000,64000000
+## start person seed=4 speed=1 fog=on
+viewer => 0
+sightViewer => 0
+tick => 0
+over => false
+players => 2500/2/1/false/0;2500/2/1/false/0
+cameraTarget => 18000000,18000000
+## start person seed=4 speed=1 fog=off
+viewer => 0
+sightViewer => null
+tick => 0
+over => false
+players => 2500/2/1/false/0;2500/2/1/false/0
+cameraTarget => 18000000,18000000
+## end watch seed=4 speed=max
+result => seed=4 ticks=6314 winner=1 reason=elimination finalHash=2581276989 players=250/0/0/true;350/18/1/false
+tick => 6314
+over => true
+players => 250/0/0/true/0;350/18/1/false/0

@@ -100,27 +100,19 @@ namespace Rts.Editor
             Repaint();
         }
 
-        /// Every unit type of the match, then any other type that units.json names.
+        /// The types that get a prefab (ModelPipeline.TypesToBuild): every unit type of the match, then any other
+        /// type that units.json names.
         private List<string> ListedTypes()
         {
-            List<string> typeIds = new List<string>();
             try
             {
-                Rts.Sim.UnitTypeDef[] types = Rts.Data.MatchDataModule.MATCH_UNIT_TYPES;
-                for (int i = 0; i < types.Length; i++) typeIds.Add(types[i].id);
+                return ModelPipeline.TypesToBuild(manifest);
             }
             catch (Exception error)
             {
                 EditorGUILayout.HelpBox("The game data cannot be read: " + error.Message, MessageType.Error);
+                return new List<string>();
             }
-            if (manifest != null)
-            {
-                for (int i = 0; i < manifest.typeIds.Count; i++)
-                {
-                    if (!typeIds.Contains(manifest.typeIds[i])) typeIds.Add(manifest.typeIds[i]);
-                }
-            }
-            return typeIds;
         }
 
         private void DrawRow(string typeId)
@@ -163,7 +155,8 @@ namespace Rts.Editor
                 + result.sizeY.ToString("0.000", CultureInfo.InvariantCulture) + " x "
                 + result.sizeZ.ToString("0.000", CultureInfo.InvariantCulture);
             string triangles = result.triangles.ToString(CultureInfo.InvariantCulture) + " triangles";
-            return (result.ok ? "ok, " : "FAILED, placeholder box, ") + size + ", " + triangles;
+            string state = !result.ok ? "FAILED, placeholder box, " : (result.placeholder ? "box (no model), " : "ok, ");
+            return state + size + ", " + triangles;
         }
 
         /// Writes the model into models.json (a new entry unless the file has one) and points the type to it in

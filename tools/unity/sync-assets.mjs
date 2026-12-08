@@ -5,7 +5,10 @@
 // of each id. For each of these models the tool copies every file of the model's folder from public/assets/models/
 // to unity/Assets/Rts/Models/<folder>/. It writes nothing else under unity/Assets/Rts/Models/: a model that only the
 // Unity project has, and the two lists models.json and units.json, are left as they are. It never deletes a file.
-// Map: maps/spike-crossing/map.json, height.png and blend.png go to unity/Assets/Rts/Maps/spike-crossing/.
+// Maps: the four files of each map of MAP_NAMES (map.json, entities.json, height.png, blend.png) go from
+// maps/<name>/ to unity/Assets/StreamingAssets/Maps/<name>/, where the game reads them as bytes
+// (docs/unity/unity-layer.md, section 7.5). The tool never writes or checks the .meta files that Unity makes there.
+// The old map folder unity/Assets/Rts/Maps/ must be gone: while it exists, the tool reports it and exits with 1.
 //
 // Usage: node tools/unity/sync-assets.mjs [--check]
 //   --check  copies nothing; exits with code 1 when a copy is missing or differs from its source.
@@ -21,10 +24,13 @@ const BROWSER_MANIFEST = join(REPO, 'public', 'assets', 'models.json');
 const BROWSER_ASSETS = join(REPO, 'public', 'assets');
 const MODELS_PREFIX = 'models/';
 const UNITY_MODELS = join(REPO, 'unity', 'Assets', 'Rts', 'Models');
-const MAP_NAME = 'spike-crossing';
-const MAP_FILES = ['map.json', 'height.png', 'blend.png'];
-const BROWSER_MAP = join(REPO, 'maps', MAP_NAME);
-const UNITY_MAP = join(REPO, 'unity', 'Assets', 'Rts', 'Maps', MAP_NAME);
+const MAP_NAMES = ['spike-crossing'];
+/** The files of a map folder; the browser build fetches the same four (src/render/match/map-loader.ts). */
+const MAP_FILES = ['map.json', 'entities.json', 'height.png', 'blend.png'];
+const BROWSER_MAPS = join(REPO, 'maps');
+const UNITY_MAPS = join(REPO, 'unity', 'Assets', 'StreamingAssets', 'Maps');
+/** The map folder of an earlier layout; nothing reads it any more. */
+const OLD_UNITY_MAPS = join(REPO, 'unity', 'Assets', 'Rts', 'Maps');
 /** One name of a path: plain characters, not "." or "..", so that a path cannot leave its folder. */
 const SEGMENT_PATTERN = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 const EXPECTED_MODEL_COUNT = 8;
@@ -113,7 +119,9 @@ function plannedCopies() {
       pairs.push([join(sourceFolder, inner), join(UNITY_MODELS, folder, inner)]);
     }
   }
-  for (const name of MAP_FILES) pairs.push([join(BROWSER_MAP, name), join(UNITY_MAP, name)]);
+  for (const map of MAP_NAMES) {
+    for (const file of MAP_FILES) pairs.push([join(BROWSER_MAPS, map, file), join(UNITY_MAPS, map, file)]);
+  }
   return pairs;
 }
 
@@ -126,6 +134,11 @@ function main() {
   const pairs = plannedCopies();
   const log = [];
   const problems = [];
+  if (existsSync(OLD_UNITY_MAPS)) {
+    problems.push(
+      `the old map folder ${shown(OLD_UNITY_MAPS)}/ is still there: delete it and ${shown(OLD_UNITY_MAPS)}.meta; the maps now live in ${shown(UNITY_MAPS)}/`,
+    );
+  }
   let copied = 0;
   for (const [source, target] of pairs) {
     if (!existsSync(source)) {
@@ -145,7 +158,9 @@ function main() {
   for (const line of log) console.log(line);
   for (const line of problems) console.error(line);
   if (problems.length > 0) {
-    console.error(check ? `${problems.length} file(s) out of date: run node tools/unity/sync-assets.mjs` : `${problems.length} problem(s)`);
+    console.error(
+      check ? `${problems.length} problem(s); run node tools/unity/sync-assets.mjs to copy a missing or changed file` : `${problems.length} problem(s)`,
+    );
     process.exit(1);
   }
   console.log(check ? `${pairs.length} file(s) up to date` : `${copied} of ${pairs.length} file(s) copied, the rest were up to date`);

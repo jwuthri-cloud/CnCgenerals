@@ -1,0 +1,649 @@
+// The play-mode tests of the match (docs/unity/unity-layer.md, section 7.7).
+//
+// Each test puts one MatchBoot into the scene with test options: a config, a 1920 x 1080 render target, a
+// clock and an input source. MatchBoot reads the options in Start, so the test sets them right after
+// AddComponent. Each test writes a states file and its pictures to unity/Report/play/, also when it fails,
+// and the test round (tools/unity/run.mjs) reads them into its report.
+//
+// 1. A watched match of seed 4 at the highest speed, with the real clock, to its end. The result must be
+//    the line of seed 4 in dotnet/oracle/engine-match-hashes.jsonl. The max-speed budget of the runner reads
+//    the clock while it runs, so this test cannot use a clock that stands still within a frame.
+// 2. The scripted match of a person (Rts.Run.ScriptedPerson, the same script as in CI) with the clock
+//    frame * ScriptedPerson.FRAME_MS, so that it sees the same frames as the CI run. Pictures at the ticks
+//    of ScriptedPerson.PICTURE_TICKS. When the script is done first, the match runs on with empty input.
+// 3. The projection of Rts.Run.MatchCamera against Unity's camera: for a grid of client points, the ground
+//    point under it, and points 1 and 3 units above it, must land within half a pixel. The test also checks
+//    the ray of each point, the axes of the camera and its aspect.
+//
+// A logged error fails a test (the test framework's log check). MatchBoot logs every error of a part, so a
+// part that throws fails the test. The tests cannot make missing assets: the steps "models" and "match" of
+// the test round make them first.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using NUnit.Framework;
+using Rts.Game;
+using Rts.Matches;
+using Rts.Play;
+using Rts.Run;
+using Rts.Sim;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.TestTools;
+
+namespace Rts.Tests.Play
+{
+    [TestFixture]
+    public sealed class PlayMatchTests
+    {
+        public const int WIDTH = 1920;              // the picture size of the test round (run.mjs)
+        public const int HEIGHT = 1080;
+        public const int WATCH_SEED = 4;            // the seed of the watched match and of the projection check
+        public const string MAP = "spike-crossing";
+        public const int WATCH_TIMEOUT_MS = 900000;      // 15 minutes
+        public const int SCRIPTED_TIMEOUT_MS = 1800000;  // 30 minutes
+        public const int PROJECTION_TIMEOUT_MS = 300000; // 5 minutes
+        public const int WATCH_MAX_FRAMES = 100000;      // a guard; the match needs far fewer frames
+        public const int START_MAX_FRAMES = 600;         // frames to wait for the first FrameOutput
+        public const double PROJECTION_TOLERANCE_PX = 0.5;
+
+        /// The render target: the descriptor of Rts.Editor.Shots.Capture.
+        private const GraphicsFormat COLOR_FORMAT = GraphicsFormat.R8G8B8A8_SRGB;
+        private const int DEPTH_BITS = 24;
+
+        /// The projection check: a fixed clock step, the frames before the check, and a grid of
+        /// GRID_COLUMNS x GRID_ROWS client points at the centres of equal cells (96 + 192 i, 108 + 216 j at 1920 x 1080).
+        private const double PROJECTION_FRAME_MS = 1000.0 / 60.0;
+        private const int PROJECTION_FRAMES = 3;
+        private const int GRID_COLUMNS = 10;
+        private const int GRID_ROWS = 5;
+        /// World units above the ground point of each grid point.
+        private static readonly double[] ABOVE_GROUND = { 0, 1, 3 };
+        private const double RAY_TOLERANCE_RADIANS = 1e-4;
+        private const double AXIS_TOLERANCE = 1e-5;
+        private const double ASPECT_TOLERANCE = 1e-5;
+        /// Faults named in the text of a failed projection check; the count names the rest.
+        private const int LISTED_FAULTS = 10;
+
+        private const string ORACLE_FILE = "engine-match-hashes.jsonl";
+
+        private GameObject root;
+        private MatchBoot boot;
+        private RenderTexture target;
+#if UNITY_EDITOR
+        private bool previousAsync;
+#endif
+
+        /// Compiles every shader before it draws, so that no picture shows the placeholder shader.
+        [SetUp]
+        public void SwitchOffAsyncShaders()
+        {
+#if UNITY_EDITOR
+            previousAsync = UnityEditor.ShaderUtil.allowAsyncCompilation;
+            UnityEditor.ShaderUtil.allowAsyncCompilation = false;
+#endif
+        }
+
+        /// Destroys the match, then the render target once the camera that draws into it is gone.
+        [UnityTearDown]
+        public IEnumerator DestroyMatch()
+        {
+            // The camera lets go of the target first, so that no camera holds the target when it is released.
+            if (boot != null && boot.matchCamera != null) boot.matchCamera.targetTexture = null;
+            if (root != null) UnityEngine.Object.Destroy(root);
+            root = null;
+            boot = null;
+            // Destroy acts at the end of the frame; MatchBoot.OnDestroy then destroys its camera.
+            yield return null;
+            if (target != null)
+            {
+                target.Release();
+                UnityEngine.Object.Destroy(target);
+                target = null;
+            }
+#if UNITY_EDITOR
+            UnityEditor.ShaderUtil.allowAsyncCompilation = previousAsync;
+#endif
+            yield return null;
+        }
+
+        [UnityTest, Timeout(WATCH_TIMEOUT_MS)]
+        public IEnumerator WatchedMatchEndsAsTheOracleSays()
+        {
+            return Drive(new PlayRun("watch"), WatchSteps);
+        }
+
+        [UnityTest, Timeout(SCRIPTED_TIMEOUT_MS)]
+        public IEnumerator ScriptedMatchOfAPersonPlays()
+        {
+            return Drive(new PlayRun("scripted"), ScriptedSteps);
+        }
+
+        [UnityTest, Timeout(PROJECTION_TIMEOUT_MS)]
+        public IEnumerator ProjectionMatchesUnity()
+        {
+            return Drive(new PlayRun("projection"), ProjectionSteps);
+        }
+
+        // ---- test 1
+
+        private IEnumerator WatchSteps(PlayRun run)
+        {
+            MatchConfig config = MatchConfig.Create(WATCH_SEED, MAP, true, ProtocolModule.SPEED_MAX, null);
+            Begin(config, null, EmptyInput());
+            for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
+            Picture(run, "watch-start.png");
+
+            bool endPicture = false;
+            while (true)
+            {
+                FrameOutput output = boot.lastOutput;
+                if (output.over && !endPicture)
+                {
+                    Picture(run, "watch-end.png");
+                    endPicture = true;
+                }
+                if (output.result != null) break;
+                if (boot.frames >= WATCH_MAX_FRAMES)
+                {
+                    run.Fail("the match did not end within " + WATCH_MAX_FRAMES + " frames; last tick " + output.tick);
+                    break;
+                }
+                yield return null;
+                if (boot.app == null)
+                {
+                    run.Fail("MatchApp.Frame threw after frame " + output.frame + "; see the log");
+                    break;
+                }
+            }
+
+            FrameOutput end = boot.lastOutput;
+            run.details.AddNumber("frames", boot.frames);
+            run.details.AddNumber("tick", end.tick);
+            run.details.AddBool("over", end.over);
+            EndFacts expected = ReadOracleEnd(WATCH_SEED);
+            if (end.result == null)
+            {
+                run.details.AddNull("result");
+            }
+            else
+            {
+                EndFacts actual = EndFacts.Of(end.result);
+                run.details.AddObject("result", actual.Json());
+                if (actual.Text() != expected.Text())
+                {
+                    run.Fail("the match ended with " + actual.Text() + "; the oracle says " + expected.Text());
+                }
+                if (!end.over) run.Fail("the runner reported the end, but the last snapshot is not over (tick " + end.tick + ")");
+            }
+            run.details.AddObject("expected", expected.Json());
+            AddHealth(run);
+        }
+
+        // ---- test 2
+
+        private IEnumerator ScriptedSteps(PlayRun run)
+        {
+            ScriptedPerson script = new ScriptedPerson(InputFrame.ClientWidthOf(WIDTH, HEIGHT));
+            // After the script is done, the match runs on with empty input until the last picture tick.
+            MatchInputSource idle = EmptyInput();
+            // MatchBoot counts its frames after each Update, so inside Update number k the clock reads k * FRAME_MS.
+            Begin(ScriptedPerson.Config(), () => boot.frames * ScriptedPerson.FRAME_MS,
+                (app, last) => script.done ? idle(app, last) : script.Next(app, last));
+            for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
+
+            int[] pictureTicks = ScriptedPerson.PICTURE_TICKS;
+            List<ReportJson> shots = new List<ReportJson>();
+            int nextPicture = 0;
+            int seenFrames = boot.frames;
+            if (seenFrames != 1)
+            {
+                run.Fail("MatchBoot ran " + seenFrames + " frames before the first step of the test; the script must see every frame");
+            }
+            else
+            {
+                script.Observe(boot.app, boot.lastOutput);
+            }
+            while (run.fault == null)
+            {
+                FrameOutput output = boot.lastOutput;
+                while (nextPicture < pictureTicks.Length && output.tick >= pictureTicks[nextPicture])
+                {
+                    string name = "scripted-tick-" + pictureTicks[nextPicture].ToString("D6", CultureInfo.InvariantCulture) + ".png";
+                    Picture(run, name);
+                    ReportJson shot = new ReportJson();
+                    shot.AddNumber("frame", output.frame);
+                    shot.AddNumber("tick", output.tick);
+                    shot.AddText("picture", "play/" + name);
+                    shots.Add(shot);
+                    nextPicture++;
+                }
+                if (script.failure != null)
+                {
+                    run.Fail("step " + script.step + ": " + script.failure + " (frame " + output.frame + ", tick " + output.tick + ")");
+                    break;
+                }
+                // The script may finish before the last picture tick: the match then runs on with empty input.
+                if (script.done && nextPicture == pictureTicks.Length) break;
+                if (boot.frames >= ScriptedPerson.MAX_FRAMES)
+                {
+                    if (script.done)
+                    {
+                        run.Fail("the match reached tick " + output.tick + " in " + ScriptedPerson.MAX_FRAMES + " frames; no picture at tick " + pictureTicks[nextPicture]);
+                    }
+                    else
+                    {
+                        run.Fail("the script did not finish within " + ScriptedPerson.MAX_FRAMES + " frames; step " + script.step + ", tick " + output.tick);
+                    }
+                    break;
+                }
+                yield return null;
+                if (boot.app == null)
+                {
+                    run.Fail("MatchApp.Frame threw after frame " + output.frame + "; see the log");
+                    break;
+                }
+                if (boot.frames != seenFrames + 1)
+                {
+                    run.Fail("MatchBoot ran " + (boot.frames - seenFrames) + " frames between two steps of the test; the script must see every frame");
+                    break;
+                }
+                seenFrames = boot.frames;
+                if (!script.done) script.Observe(boot.app, boot.lastOutput);
+            }
+            Picture(run, "scripted-end.png");
+
+            FrameOutput end = boot.lastOutput;
+            run.details.AddNumber("frames", boot.frames);
+            run.details.AddNumber("tick", end.tick);
+            run.details.AddBool("over", end.over);
+            run.details.AddBool("done", script.done);
+            run.details.AddText("step", script.step);
+            run.details.AddTexts("log", script.log);
+            run.details.AddObjects("shots", shots);
+            AddHealth(run);
+        }
+
+        // ---- test 3
+
+        private IEnumerator ProjectionSteps(PlayRun run)
+        {
+            MatchConfig config = MatchConfig.Create(WATCH_SEED, MAP, false, MatchConfig.DEFAULT_SPEED, null);
+            Begin(config, () => boot.frames * PROJECTION_FRAME_MS, EmptyInput());
+            for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
+            while (boot.frames < PROJECTION_FRAMES)
+            {
+                yield return null;
+                if (boot.app == null)
+                {
+                    run.Fail("MatchApp.Frame threw before frame " + PROJECTION_FRAMES + "; see the log");
+                    break;
+                }
+            }
+            if (boot.app != null) CheckProjection(run);
+            Picture(run, "projection.png");
+            AddHealth(run);
+        }
+
+        /// Compares MatchCamera with the Unity camera after MatchBoot copied the pose of this frame.
+        private void CheckProjection(PlayRun run)
+        {
+            MatchCamera mapper = boot.app.camera;
+            Camera camera = boot.matchCamera;
+            CameraPose pose = boot.lastOutput.cameraPose;
+            double pixelHeight = camera.pixelHeight;
+            double scale = pixelHeight / InputFrame.CLIENT_HEIGHT;
+            double clientWidth = mapper.clientWidth;
+            List<string> faults = new List<string>();
+            double[] origin = new double[3];
+            double[] direction = new double[3];
+
+            int points = 0;
+            int met = 0;
+            int comparisons = 0;
+            double maxErrorX = 0;
+            double maxErrorY = 0;
+            double sumErrorX = 0;
+            double sumErrorY = 0;
+            double maxRayAngle = 0;
+            for (int row = 0; row < GRID_ROWS; row++)
+            {
+                for (int column = 0; column < GRID_COLUMNS; column++)
+                {
+                    double cx = clientWidth * (column + 0.5) / GRID_COLUMNS;
+                    double cy = InputFrame.CLIENT_HEIGHT * (row + 0.5) / GRID_ROWS;
+                    points++;
+                    GroundPoint ground = mapper.GroundAt(cx, cy);
+                    if (ground == null) continue;
+                    met++;
+                    double groundHeight = mapper.HeightAt(ground.x, ground.z);
+                    foreach (double above in ABOVE_GROUND)
+                    {
+                        double y = groundHeight + above;
+                        string point = "(" + Text(ground.x) + ", " + Text(y) + ", " + Text(ground.z) + ")";
+                        ScreenPoint projected = mapper.Project(ground.x, y, ground.z);
+                        if (projected == null)
+                        {
+                            faults.Add(point + ": MatchCamera.Project puts it behind the eye");
+                            continue;
+                        }
+                        Vector3 unity = camera.WorldToScreenPoint(new Vector3((float)ground.x, (float)y, (float)ground.z));
+                        double expectedX = projected.x * scale;
+                        double expectedY = pixelHeight - projected.y * scale;
+                        double errorX = expectedX - unity.x;
+                        double errorY = expectedY - unity.y;
+                        comparisons++;
+                        sumErrorX += errorX;
+                        sumErrorY += errorY;
+                        maxErrorX = Math.Max(maxErrorX, Math.Abs(errorX));
+                        maxErrorY = Math.Max(maxErrorY, Math.Abs(errorY));
+                        if (Math.Abs(errorX) > PROJECTION_TOLERANCE_PX || Math.Abs(errorY) > PROJECTION_TOLERANCE_PX)
+                        {
+                            faults.Add(point + ": MatchCamera gives the pixel (" + Text(expectedX) + ", " + Text(expectedY) + "), Unity ("
+                                + Text(unity.x) + ", " + Text(unity.y) + "), difference (" + Text(errorX) + ", " + Text(errorY) + ")");
+                        }
+                    }
+
+                    // The ray of the client point: compare directions only (Unity's ray starts on the near plane).
+                    mapper.Cast(cx, cy, origin, direction);
+                    Ray ray = camera.ScreenPointToRay(new Vector3((float)(cx * scale), (float)(pixelHeight - cy * scale), 0f));
+                    double angle = AngleBetween(direction, ray.direction);
+                    maxRayAngle = Math.Max(maxRayAngle, angle);
+                    if (!(angle <= RAY_TOLERANCE_RADIANS))
+                    {
+                        faults.Add("client point (" + Text(cx) + ", " + Text(cy) + "): the rays of MatchCamera.Cast and Camera.ScreenPointToRay differ by " + Text(angle) + " rad");
+                    }
+                }
+            }
+            if (met * 2 < points) faults.Add("only " + met + " of " + points + " client points meet the ground; at least half must");
+
+            Transform axes = camera.transform;
+            double forwardError = AxisError(axes.forward, pose.forwardX, pose.forwardY, pose.forwardZ);
+            double upError = AxisError(axes.up, pose.upX, pose.upY, pose.upZ);
+            if (!(forwardError <= AXIS_TOLERANCE)) faults.Add("Transform.forward differs from the pose's forward by " + Text(forwardError));
+            if (!(upError <= AXIS_TOLERANCE)) faults.Add("Transform.up differs from the pose's up by " + Text(upError));
+            double aspectError = Math.Abs(camera.aspect - camera.pixelWidth / pixelHeight);
+            if (!(aspectError <= ASPECT_TOLERANCE))
+            {
+                faults.Add("Camera.aspect " + Text(camera.aspect) + " is not pixelWidth / pixelHeight = " + camera.pixelWidth + " / " + camera.pixelHeight);
+            }
+
+            run.details.AddNumber("points", points);
+            run.details.AddNumber("checked", met);
+            run.details.AddNumber("comparisons", comparisons);
+            run.details.AddNumber("maxErrorX", maxErrorX);
+            run.details.AddNumber("maxErrorY", maxErrorY);
+            run.details.AddNumber("meanErrorX", comparisons > 0 ? sumErrorX / comparisons : double.NaN);
+            run.details.AddNumber("meanErrorY", comparisons > 0 ? sumErrorY / comparisons : double.NaN);
+            run.details.AddNumber("maxRayAngle", maxRayAngle);
+            run.details.AddNumber("forwardError", forwardError);
+            run.details.AddNumber("upError", upError);
+            run.details.AddNumber("aspectError", aspectError);
+            if (faults.Count > 0)
+            {
+                int listed = Math.Min(faults.Count, LISTED_FAULTS);
+                run.Fail(faults.Count + " projection fault(s): " + string.Join("; ", faults.GetRange(0, listed).ToArray()));
+            }
+        }
+
+        /// The angle between two directions in radians: atan2(|a x b|, a . b), exact for small angles.
+        private static double AngleBetween(double[] a, Vector3 b)
+        {
+            double crossX = a[1] * b.z - a[2] * b.y;
+            double crossY = a[2] * b.x - a[0] * b.z;
+            double crossZ = a[0] * b.y - a[1] * b.x;
+            double dot = a[0] * b.x + a[1] * b.y + a[2] * b.z;
+            return Math.Atan2(Math.Sqrt(crossX * crossX + crossY * crossY + crossZ * crossZ), dot);
+        }
+
+        /// The largest difference of one component between a Unity axis and a pose axis.
+        private static double AxisError(Vector3 axis, double x, double y, double z)
+        {
+            return Math.Max(Math.Abs(axis.x - x), Math.Max(Math.Abs(axis.y - y), Math.Abs(axis.z - z)));
+        }
+
+        // ---- the parts every test shares
+
+        /// One test run: the prefix of its files, its fault (the first one wins), its pictures and the members
+        /// of its states file after "test", "ok", "fault" and "seconds".
+        private sealed class PlayRun
+        {
+            public readonly string test;
+            public readonly ReportJson details = new ReportJson();
+            public readonly List<string> pictures = new List<string>();
+            public string fault;
+
+            public PlayRun(string test)
+            {
+                this.test = test;
+            }
+
+            public void Fail(string text)
+            {
+                if (fault == null) fault = text;
+            }
+        }
+
+        /// The end of a match in the form of the oracle line: winner, reason, ticks, final hash.
+        private sealed class EndFacts
+        {
+            public int? winner;
+            public string reason;
+            public long ticks;
+            public long finalHash;
+
+            public static EndFacts Of(MatchResult result)
+            {
+                EndFacts facts = new EndFacts();
+                facts.winner = result.winner;
+                facts.reason = result.reason;
+                facts.ticks = result.ticks;
+                facts.finalHash = result.finalHash;
+                return facts;
+            }
+
+            public ReportJson Json()
+            {
+                ReportJson json = new ReportJson();
+                if (winner.HasValue) json.AddNumber("winner", winner.Value);
+                else json.AddNull("winner");
+                json.AddText("reason", reason);
+                json.AddNumber("ticks", ticks);
+                json.AddNumber("finalHash", finalHash);
+                return json;
+            }
+
+            public string Text()
+            {
+                string winnerText = winner.HasValue ? winner.Value.ToString(CultureInfo.InvariantCulture) : "none";
+                return "winner " + winnerText + ", reason " + reason + ", ticks " + ticks.ToString(CultureInfo.InvariantCulture)
+                    + ", final hash " + finalHash.ToString(CultureInfo.InvariantCulture);
+            }
+        }
+
+        /// Runs the steps of one test frame by frame. Writes the states file in every case: at the end, after a
+        /// fault, after an exception, and when the test framework stops the test at its time limit. Then fails the
+        /// test with the fault, and checks that nothing unexpected was logged.
+        private IEnumerator Drive(PlayRun run, Func<PlayRun, IEnumerator> body)
+        {
+            string folder = PlayFolder();
+            DeleteOldFiles(folder, run.test);
+            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            IEnumerator steps = body(run);
+            bool finished = false;
+            try
+            {
+                while (true)
+                {
+                    bool more;
+                    try
+                    {
+                        more = steps.MoveNext();
+                    }
+                    catch (Exception error)
+                    {
+                        run.Fail("the test threw " + error);
+                        more = false;
+                    }
+                    if (!more) break;
+                    yield return steps.Current;
+                }
+                finished = true;
+            }
+            finally
+            {
+                if (!finished) run.Fail("the test stopped before its end, for example at its time limit");
+                ReportJson states = new ReportJson();
+                states.AddText("test", run.test);
+                states.AddBool("ok", run.fault == null);
+                states.AddText("fault", run.fault);
+                states.AddNumber("seconds", watch.Elapsed.TotalSeconds);
+                states.AddAll(run.details);
+                states.AddTexts("pictures", run.pictures);
+                states.WriteTo(Path.Combine(folder, run.test + ".json"));
+            }
+            if (run.fault != null) Assert.Fail(run.test + ": " + run.fault);
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        /// Makes the render target and the MatchBoot with the test options.
+        private void Begin(MatchConfig config, Func<double> clockMs, MatchInputSource input)
+        {
+            RenderTextureDescriptor descriptor = new RenderTextureDescriptor(WIDTH, HEIGHT, RenderTextureFormat.ARGB32, DEPTH_BITS, 1, RenderTextureReadWrite.Default);
+            descriptor.graphicsFormat = COLOR_FORMAT;
+            descriptor.msaaSamples = 1;
+            descriptor.useMipMap = false;
+            target = new RenderTexture(descriptor);
+            if (!target.Create())
+            {
+                throw new InvalidOperationException("PlayMatchTests: the render target of " + WIDTH + " x " + HEIGHT + " could not be made.");
+            }
+            root = new GameObject("PlayMatchTests");
+            boot = root.AddComponent<MatchBoot>();
+            boot.options = new MatchBootOptions { config = config, target = target, clockMs = clockMs, input = input };
+        }
+
+        /// True while MatchBoot has no output yet. Throws on a start error, on a logged error before the first
+        /// output, and after START_MAX_FRAMES frames. At the first output, checks the size of the camera.
+        private bool WaitingForStart(int waited)
+        {
+            if (boot.startError != null)
+            {
+                throw new InvalidOperationException("PlayMatchTests: MatchBoot could not start the match: " + boot.startError);
+            }
+            if (boot.loggedErrors > 0)
+            {
+                throw new InvalidOperationException("PlayMatchTests: MatchBoot logged " + boot.loggedErrors + " error(s) while the match started; see the log.");
+            }
+            if (boot.lastOutput != null)
+            {
+                CheckCameraSize();
+                return false;
+            }
+            if (waited >= START_MAX_FRAMES)
+            {
+                throw new InvalidOperationException("PlayMatchTests: MatchBoot gave no frame output within " + START_MAX_FRAMES + " frames.");
+            }
+            return true;
+        }
+
+        /// The layout of Rts.Run assumes the client width of the target (1920 at 1080): the camera must draw its size.
+        private void CheckCameraSize()
+        {
+            Camera camera = boot.matchCamera;
+            if (camera == null) throw new InvalidOperationException("PlayMatchTests: MatchBoot has a frame output but no match camera.");
+            if (camera.pixelWidth != WIDTH || camera.pixelHeight != HEIGHT)
+            {
+                throw new InvalidOperationException("PlayMatchTests: the match camera draws " + camera.pixelWidth + " x " + camera.pixelHeight
+                    + " pixels into the " + WIDTH + " x " + HEIGHT + " target.");
+            }
+        }
+
+        /// An input source that gives one reused frame with no pointer, no button and no key.
+        private static MatchInputSource EmptyInput()
+        {
+            InputFrame frame = new InputFrame();
+            return (app, last) =>
+            {
+                frame.Clear();
+                frame.SetScreen(WIDTH, HEIGHT);
+                return frame;
+            };
+        }
+
+        /// Draws the match camera into unity/Report/play/<name> and lists the picture for the states file.
+        private void Picture(PlayRun run, string name)
+        {
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), name));
+            run.pictures.Add("play/" + name);
+        }
+
+        /// The errors that MatchBoot logged, and the parts of the match that are switched off. A logged error is a fault.
+        private void AddHealth(PlayRun run)
+        {
+            run.details.AddNumber("loggedErrors", boot.loggedErrors);
+            if (boot.app == null) run.details.AddNull("partsOff");
+            else run.details.AddTexts("partsOff", boot.app.State().partsOff);
+            if (boot.loggedErrors > 0) run.Fail("MatchBoot logged " + boot.loggedErrors + " error(s); see the log");
+        }
+
+        /// The line of `seed` in dotnet/oracle/engine-match-hashes.jsonl. Application.dataPath is <repository>/unity/Assets.
+        private static EndFacts ReadOracleEnd(int seed)
+        {
+            string repository = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
+            string path = Path.Combine(repository, "dotnet", "oracle", ORACLE_FILE);
+            if (!File.Exists(path)) throw new InvalidOperationException("PlayMatchTests: the oracle file dotnet/oracle/" + ORACLE_FILE + " is missing.");
+            foreach (string text in File.ReadAllLines(path))
+            {
+                string line = text.Trim();
+                if (line.Length == 0) continue;
+                JsonValue json = JsonValue.Parse(line);
+                JsonValue lineSeed = json.Get("seed");
+                if (lineSeed == null || !lineSeed.isInteger || lineSeed.intValue != seed) continue;
+                EndFacts facts = new EndFacts();
+                JsonValue winner = Member(json, "winner");
+                facts.winner = winner.kind == JsonKind.Null ? (int?)null : (int)IntegerOf(winner, "winner");
+                JsonValue reason = Member(json, "reason");
+                if (reason.kind != JsonKind.String) throw new InvalidOperationException("PlayMatchTests: the oracle line of seed " + seed + " has a reason that is not a text.");
+                facts.reason = reason.stringValue;
+                facts.ticks = IntegerOf(Member(json, "ticks"), "ticks");
+                facts.finalHash = IntegerOf(Member(json, "finalHash"), "finalHash");
+                return facts;
+            }
+            throw new InvalidOperationException("PlayMatchTests: the oracle file dotnet/oracle/" + ORACLE_FILE + " has no line for seed " + seed + ".");
+        }
+
+        private static JsonValue Member(JsonValue json, string key)
+        {
+            JsonValue value = json.Get(key);
+            if (value == null) throw new InvalidOperationException("PlayMatchTests: the oracle line has no member " + key + ".");
+            return value;
+        }
+
+        private static long IntegerOf(JsonValue value, string key)
+        {
+            if (value.kind != JsonKind.Number || !value.isInteger) throw new InvalidOperationException("PlayMatchTests: the oracle member " + key + " is not an integer.");
+            return value.intValue;
+        }
+
+        /// <project>/Report/play, where <project> is the folder above Application.dataPath (unity/).
+        private static string PlayFolder()
+        {
+            return Path.Combine(Path.GetDirectoryName(Application.dataPath), "Report", "play");
+        }
+
+        /// Deletes the files of an earlier run of the same test (its prefix: watch, scripted, projection).
+        private static void DeleteOldFiles(string folder, string prefix)
+        {
+            if (!Directory.Exists(folder)) return;
+            foreach (string file in Directory.GetFiles(folder, prefix + "*")) File.Delete(file);
+        }
+
+        private static string Text(double value)
+        {
+            return value.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+    }
+}

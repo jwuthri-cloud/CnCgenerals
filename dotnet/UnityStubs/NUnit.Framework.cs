@@ -1,4 +1,4 @@
-// The NUnit types that the edit-mode tests use. Unity's test framework ships its own build of NUnit
+// The NUnit types that the edit-mode and play-mode tests use. Unity's test framework ships its own build of NUnit
 // (com.unity.ext.nunit, "based on NUnit version 3.5":
 // https://docs.unity3d.com/Packages/com.unity.ext.nunit@2.0/manual/index.html), and that package has no API
 // reference. The shapes below follow the NUnit API reference on Microsoft Learn
@@ -46,6 +46,13 @@ namespace NUnit.Framework
         public TestCaseAttribute(object arg) => throw null;
         public TestCaseAttribute(object arg1, object arg2) => throw null;
         public TestCaseAttribute(object arg1, object arg2, object arg3) => throw null;
+    }
+
+    // https://learn.microsoft.com/en-us/dotnet/api/nunit.framework.setupattribute
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+    public class SetUpAttribute : NUnitAttribute
+    {
+        public SetUpAttribute() => throw null;
     }
 
     // NUnit 3's one-time set-up attribute. The NUnitLite build on Microsoft Learn predates it, so no page of an

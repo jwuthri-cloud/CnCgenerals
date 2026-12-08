@@ -6,7 +6,7 @@ This folder holds the model files of the game and two lists that decide which mo
 - `units.json`: which model draws which unit type. The keys are the type names of the game data.
 - One folder per model, with the model file and its textures.
 
-The 8 models of a match are copies of `public/assets/models/`. `node tools/unity/sync-assets.mjs` copies them again (and the map files into `../Maps/`); `node tools/unity/sync-assets.mjs --check` fails when a copy differs. The tool takes the 8 models from the browser build (`src/render/match/unit-models.ts` and `public/assets/models.json`), not from the lists of this folder. It only writes into the folders of those 8 models, it does not touch `models.json` or `units.json`, and it never deletes a file. A new model that you add in its own folder is never overwritten.
+The 8 models of a match are copies of `public/assets/models/`. `node tools/unity/sync-assets.mjs` copies them again (and the map files into `../../StreamingAssets/Maps/`); `node tools/unity/sync-assets.mjs --check` fails when a copy differs. The tool takes the 8 models from the browser build (`src/render/match/unit-models.ts` and `public/assets/models.json`), not from the lists of this folder. It only writes into the folders of those 8 models, it does not touch `models.json` or `units.json`, and it never deletes a file. A new model that you add in its own folder is never overwritten.
 
 ## Replace a model
 
@@ -35,12 +35,13 @@ Or open the window **Rts > Models > Open Window** and drag the model file from t
 
 ## What the rebuild does
 
-`ModelPipeline` makes one prefab per type of `units.json` under `Assets/Rts/Generated/Prefabs/<type>.prefab`:
+`ModelPipeline` makes one prefab per type under `Assets/Rts/Generated/Resources/Rts/Prefabs/<type>.prefab`, where the game loads it. The types are every unit type of the match data, then every other type of `units.json`:
 
 - It measures the model (a model with clips in the first frame of its `idle` clip), scales it with one factor to the size of its entry, puts the centre of its horizontal box on the origin and its lowest point on the ground, and turns it by `yawDegrees`. These are the rules of the browser build, so the same file has the same size in both builds.
-- It finds the turret node, the material slots of `teamMaterials` and the clips, and stores them on the `UnitVisual` component of the prefab.
+- It finds the turret node, the material slots of `teamMaterials` and the clips, and stores them on the `UnitVisual` component of the prefab, with the `Animation` component that plays the clips (`clipPlayer`). That component does not play on its own: the game sets the time of the clips.
 - For a model with clips it sets the importer to make clips of the legacy animation system. This changes the `.meta` file of the model, which Unity writes.
 - A model that fails (a missing file, a name that is not in the file, a model without size) gives a clear error with its `id`, and the type gets a plain box of its size. One bad model never stops the game.
+- A type of the match data that `units.json` does not name gets a plain box of its size and a warning, not an error. The window shows it as "box (no model)".
 
 ## Licences
 

@@ -1,0 +1,1882 @@
+## timing-stats
+summarize 7.5 => p50=7500000 p95=7500000 p99=7500000 max=7500000 mean=7500000
+summarize 3,1,2 => p50=2000000 p95=3000000 p99=3000000 max=3000000 mean=2000000
+summarize 4,4,1,9,9,9,2,4,0,1 => p50=4000000 p95=9000000 p99=9000000 max=9000000 mean=4300000
+summarize 3,NaN,1,2 => p50=2000000 p95=NaN p99=NaN max=NaN mean=NaN
+summarize 31.55,14.7,33.75,32.8,49.05,11.35,49.4,43.45,20.75,40.1,27.95,35.25,14.3,14.3,13.45,9.25,11.55,39.8,16.55,17.25,24.95,38.5,2.95,35.5,19.4,29.65,3.8,36.8,49.3,41.75,1.45,1.1,39.95,6.55,45.5,7.8,1.5,21.3,49,10.25,47.55,18.3,30.85,13.7,45.2,1.8,13.65,37.3,19.6,16.4,47,36.6,12.85,20.65,8.35,30.1,1.15,9.7,36.25,1.65,46.55,47.4,44.7,10.3,40.15,37.9,32.6,37.15,8.75,4.25,26.55,27.5,1.5,15.2,1.4,32.85,1.15,29.05,43.2,31.3,1.5,17.15,5.6,9.8,43.65,47.05,17.15,13.3,6.65,10.2,16.6,38.3,37.3,32.05,38.4,46.3,21.6,46.05,13.55,0.2 => p50=21300000 p95=47400000 p99=49300000 max=49400000 mean=24240500
+summarize - => throws
+## frame-times
+times 4 => ok
+stats => null
+frameRate 10 => 0
+times 4 => ok
+add 100 50 true => ok
+add 10 1 false => ok
+add 20 2 false => ok
+add 30 3 false => ok
+add 40 4 false => ok
+stats => p50=20000000 p95=40000000 max=40000000 cpuP95=4000000 samples=4 hidden=false
+frameRate 2 => 28571429
+times 3 => ok
+add 16 2 false => ok
+add 500 2 true => ok
+stats => p50=16000000 p95=500000000 max=500000000 cpuP95=2000000 samples=2 hidden=true
+add 16 2 false => ok
+add 16 2 false => ok
+add 16 2 false => ok
+stats => p50=16000000 p95=16000000 max=16000000 cpuP95=2000000 samples=3 hidden=false
+times 8 => ok
+add 100 1 false => ok
+add 10 1 false => ok
+add 10 1 false => ok
+frameRate 2 => 100000000
+frameRate 50 => 25000000
+times 2 => ok
+add NaN 1 false => throws
+add 1 -1 false => throws
+add Infinity 1 false => throws
+times 0 => throws
+frameRate 0 => throws
+times 64 => ok
+add 75.1 10.32 false => ok
+add 91 13.78 false => ok
+add 37.5 1.08 false => ok
+add 35.8 14.38 false => ok
+add 36.5 2.56 false => ok
+add 27.9 1.9 false => ok
+add 36.5 0.88 false => ok
+add 19.2 16.22 false => ok
+add 74.8 8.28 false => ok
+add 45.8 8.86 false => ok
+frameRate 60 => 20828994
+frameRate 1 => 21834061
+add 62.3 1.8 false => ok
+add 81.6 3.8 false => ok
+add 22.4 5.2 false => ok
+add 48.3 9.38 false => ok
+add 94.3 2.16 false => ok
+add 16 16.44 false => ok
+add 35.2 11.86 false => ok
+add 35.5 1.94 false => ok
+add 55.1 6.3 false => ok
+add 62.4 15.08 false => ok
+frameRate 60 => 20136931
+frameRate 1 => 16025641
+add 31.3 18 false => ok
+add 87.9 0.06 false => ok
+add 95.6 8.66 false => ok
+add 0.3 7.86 false => ok
+add 20.9 4.38 false => ok
+add 17.1 3.9 false => ok
+add 37.7 6.74 false => ok
+add 6.6 8.12 false => ok
+add 13.2 3.88 false => ok
+add 39.9 17.8 false => ok
+frameRate 60 => 22326412
+frameRate 1 => 25062657
+add 40 3.76 false => ok
+add 1.1 11.24 false => ok
+add 94.5 19.26 false => ok
+add 7.1 15.9 false => ok
+add 7.4 3.64 false => ok
+add 39.1 19.98 false => ok
+add 24.6 0.14 false => ok
+add 40.9 5.12 false => ok
+add 11.5 4.3 false => ok
+add 54.9 15.68 false => ok
+frameRate 60 => 24026910
+frameRate 1 => 18214936
+add 31.3 16.5 false => ok
+add 3.5 2.94 false => ok
+add 5.9 5.68 false => ok
+add 54.1 13.7 false => ok
+add 6.8 3.88 false => ok
+add 78.6 0.68 false => ok
+add 28.8 14.78 false => ok
+add 19.7 5.66 false => ok
+add 45.4 14.22 false => ok
+add 83.1 16.08 false => ok
+frameRate 60 => 24727992
+frameRate 1 => 12033694
+add 17.7 8.12 false => ok
+add 70.8 17.6 false => ok
+add 10.3 11.02 false => ok
+add 42.9 15.7 false => ok
+add 73.2 4.04 false => ok
+add 2.7 2.12 false => ok
+add 33.8 10.4 false => ok
+add 10.6 18.42 false => ok
+add 87.5 18.4 false => ok
+add 56.4 7.18 false => ok
+frameRate 60 => 24712715
+frameRate 1 => 17730496
+add 89.6 12.52 false => ok
+add 26.9 6.5 false => ok
+add 90.4 7.68 false => ok
+add 8.5 6.42 false => ok
+add 88.6 14.78 false => ok
+add 51.6 9 false => ok
+add 56.9 13.8 false => ok
+add 63 17.32 false => ok
+add 18.4 17.56 false => ok
+add 96.2 18.68 false => ok
+frameRate 60 => 23641593
+frameRate 1 => 10395010
+add 88 17.96 false => ok
+add 51.7 19.14 false => ok
+add 58.9 0.66 false => ok
+add 82.9 1.8 false => ok
+add 77.1 6.38 false => ok
+add 79.3 19.26 false => ok
+add 17.5 9.3 false => ok
+add 80.8 10.8 false => ok
+add 89.7 2.44 false => ok
+add 59 19.42 false => ok
+frameRate 60 => 22142673
+frameRate 1 => 16949153
+add 65.4 8.1 true => ok
+add 96.1 15.66 false => ok
+add 71.7 19.42 false => ok
+add 89.3 6 false => ok
+add 53.2 0.56 false => ok
+add 86.2 5.52 false => ok
+add 4.7 11.1 false => ok
+add 61.7 1.48 true => ok
+add 93.9 12.72 false => ok
+add 26 0.1 false => ok
+frameRate 60 => 19950788
+frameRate 1 => 38461538
+add 44.4 7.84 false => ok
+add 54.3 17.16 false => ok
+add 38.1 6.3 false => ok
+add 75.4 16.34 false => ok
+add 98.9 10.02 false => ok
+add 62 6.8 false => ok
+add 87.4 17.3 false => ok
+add 40.4 17.66 false => ok
+add 56.8 15.24 false => ok
+add 44.3 1.84 false => ok
+frameRate 60 => 18246510
+frameRate 1 => 22573363
+add 34 14.16 false => ok
+add 56.5 16.5 false => ok
+add 77.9 11.2 false => ok
+add 50.9 4.12 false => ok
+add 68.2 4.32 false => ok
+add 42.9 17.08 true => ok
+add 81.6 18.22 false => ok
+add 82.3 0.3 false => ok
+add 68.2 8.96 false => ok
+add 2 13.78 false => ok
+frameRate 60 => 17164435
+frameRate 1 => 500000000
+add 71.5 14.28 false => ok
+add 84.2 11.56 false => ok
+add 52 18.4 false => ok
+add 85.8 2.98 false => ok
+add 2.2 3.02 false => ok
+add 88 16.92 false => ok
+add 6.2 7.4 false => ok
+add 30.2 11 false => ok
+add 35.2 19.3 false => ok
+add 28.5 8.54 false => ok
+frameRate 60 => 16790262
+frameRate 1 => 35087719
+add 64.1 1.26 false => ok
+add 31.9 11.52 true => ok
+add 32.6 1.3 false => ok
+add 49.5 17.6 false => ok
+add 86.4 17.36 true => ok
+add 10 10.7 false => ok
+add 65.5 5.82 false => ok
+add 42.5 14.56 false => ok
+add 64.7 1.86 false => ok
+add 20.6 8.12 false => ok
+frameRate 60 => 17385257
+frameRate 1 => 48543689
+add 82.9 12.08 false => ok
+add 94.7 3.18 false => ok
+add 12.5 8.84 false => ok
+add 87.3 8.94 false => ok
+add 92 5.12 false => ok
+add 87.5 6.48 false => ok
+add 60.7 10.52 false => ok
+add 14.8 3.08 false => ok
+add 19.2 19.82 false => ok
+add 49.6 9.82 false => ok
+frameRate 60 => 17817372
+frameRate 1 => 20161290
+add 25 15.9 false => ok
+add 63.8 18.86 false => ok
+add 82.8 15 false => ok
+add 91.1 15.08 false => ok
+add 55.2 17.86 false => ok
+add 71 19.32 false => ok
+add 94.6 5 false => ok
+add 86.2 19.02 false => ok
+add 84.8 9.52 false => ok
+add 8.6 0.34 false => ok
+frameRate 60 => 17738884
+frameRate 1 => 116279070
+add 39.3 2.34 false => ok
+add 77.1 11.3 false => ok
+add 22.8 9.58 false => ok
+add 34.1 6.64 false => ok
+add 15.7 6.66 false => ok
+add 41.2 0.9 false => ok
+add 68 12.8 false => ok
+add 95 11.1 false => ok
+add 12.2 13.86 false => ok
+add 72.3 10.52 false => ok
+frameRate 60 => 18415641
+frameRate 1 => 13831259
+add 27.8 6.28 false => ok
+add 14.8 1.88 false => ok
+add 36.6 19.64 false => ok
+add 55.7 6.48 false => ok
+add 25.3 6.22 false => ok
+add 72.9 14.66 false => ok
+add 82.3 18.62 false => ok
+add 26.6 7.7 false => ok
+add 70.3 1.74 false => ok
+add 18.4 17.26 false => ok
+frameRate 60 => 19204302
+frameRate 1 => 54347826
+add 86.6 16.22 false => ok
+add 77.8 4.74 false => ok
+add 91.6 3.24 false => ok
+add 34.2 18.14 false => ok
+add 74 14.22 false => ok
+add 9.3 7.86 false => ok
+add 28.4 1.8 false => ok
+add 31.6 15.9 false => ok
+add 28.7 0.04 false => ok
+add 4.4 19.5 false => ok
+frameRate 60 => 19310611
+frameRate 1 => 227272727
+add 8.1 13.68 false => ok
+add 85.3 0.34 false => ok
+add 12.6 4.86 false => ok
+add 22 6.28 false => ok
+add 80.3 2.86 false => ok
+add 89.1 12.78 false => ok
+add 10.9 10.28 false => ok
+add 15.1 16.06 false => ok
+add 9 3.98 false => ok
+add 91.2 1.96 false => ok
+frameRate 60 => 19589278
+frameRate 1 => 10964912
+add 29 10.76 false => ok
+add 74.2 6.26 false => ok
+add 9.1 13.34 false => ok
+add 32.7 9.48 false => ok
+add 31.9 3.4 false => ok
+add 60.2 10.66 false => ok
+add 28.2 9.72 false => ok
+add 26.3 11.4 false => ok
+add 86.6 9.34 false => ok
+add 55.5 9.06 false => ok
+frameRate 60 => 20722525
+frameRate 1 => 18018018
+stats => p50=36600000 p95=91200000 max=95000000 cpuP95=19320000 samples=64 hidden=false
+## match-config
+config seed=1 map=spike-crossing watch=false speed=1 fog=default => seed=1 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=spike-crossing watch=false speed=2 fog=default => seed=1 map=spike-crossing watch=false speed=2 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=spike-crossing watch=false speed=4 fog=default => seed=1 map=spike-crossing watch=false speed=4 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=spike-crossing watch=false speed=8 fog=default => throws
+config seed=1 map=spike-crossing watch=false speed=max fog=default => throws
+config seed=1 map=spike-crossing watch=false speed=3 fog=default => throws
+config seed=1 map=spike-crossing watch=false speed=0 fog=default => throws
+config seed=1 map=spike-crossing watch=true speed=1 fog=default => seed=1 map=spike-crossing watch=true speed=1 fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=1 map=spike-crossing watch=true speed=2 fog=default => seed=1 map=spike-crossing watch=true speed=2 fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=1 map=spike-crossing watch=true speed=4 fog=default => seed=1 map=spike-crossing watch=true speed=4 fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=1 map=spike-crossing watch=true speed=8 fog=default => seed=1 map=spike-crossing watch=true speed=8 fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=1 map=spike-crossing watch=true speed=max fog=default => seed=1 map=spike-crossing watch=true speed=max fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=1 map=spike-crossing watch=true speed=3 fog=default => throws
+config seed=1 map=spike-crossing watch=true speed=0 fog=default => throws
+config seed=4 map=spike-crossing watch=false speed=1 fog=true => seed=4 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=4 map=spike-crossing watch=false speed=1 fog=false => seed=4 map=spike-crossing watch=false speed=1 fog=false viewer=0 sightViewer=null speeds=1,2,4
+config seed=4 map=spike-crossing watch=false speed=1 fog=default => seed=4 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=4 map=spike-crossing watch=true speed=1 fog=true => throws
+config seed=4 map=spike-crossing watch=true speed=1 fog=false => throws
+config seed=4 map=spike-crossing watch=true speed=1 fog=default => seed=4 map=spike-crossing watch=true speed=1 fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=4 map=spike-crossing watch=true speed=max fog=default => seed=4 map=spike-crossing watch=true speed=max fog=false viewer=null sightViewer=null speeds=1,2,4,8,max
+config seed=7 map=spike-crossing watch=false speed=2 fog=false => seed=7 map=spike-crossing watch=false speed=2 fog=false viewer=0 sightViewer=null speeds=1,2,4
+config seed=0 map=spike-crossing watch=false speed=1 fog=default => seed=0 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=4294967295 map=spike-crossing watch=false speed=1 fog=default => seed=4294967295 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=4294967296 map=spike-crossing watch=false speed=1 fog=default => throws
+config seed=-1 map=spike-crossing watch=false speed=1 fog=default => throws
+config seed=1 map=spike-crossing watch=false speed=1 fog=default => seed=1 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=other-map-2 watch=false speed=1 fog=default => seed=1 map=other-map-2 watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=a watch=false speed=1 fog=default => seed=1 map=a watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=a- watch=false speed=1 fog=default => seed=1 map=a- watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=0a watch=false speed=1 fog=default => seed=1 map=0a watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
+config seed=1 map=Spike watch=false speed=1 fog=default => throws
+config seed=1 map=-a watch=false speed=1 fog=default => throws
+config seed=1 map=a_b watch=false speed=1 fog=default => throws
+config seed=1 map= watch=false speed=1 fog=default => throws
+config seed=-1 map=Spike watch=false speed=8 fog=default => throws
+config seed=-1 map=Spike watch=true speed=1 fog=true => throws
+## frame rates
+rate frameMs=6.944444444444445 speed=1 frames=600 => ticks=125 perFrame=0:475,1:125
+rate frameMs=6.944444444444445 speed=2 frames=600 => ticks=250 perFrame=0:350,1:250
+rate frameMs=6.944444444444445 speed=4 frames=600 => ticks=500 perFrame=0:100,1:500
+rate frameMs=6.944444444444445 speed=8 frames=600 => ticks=1000 perFrame=1:200,2:400
+rate frameMs=16.666666666666668 speed=1 frames=600 => ticks=300 perFrame=0:300,1:300
+rate frameMs=16.666666666666668 speed=2 frames=600 => ticks=600 perFrame=0:5,1:590,2:5
+rate frameMs=16.666666666666668 speed=4 frames=600 => ticks=1200 perFrame=1:5,2:590,3:5
+rate frameMs=16.666666666666668 speed=8 frames=600 => ticks=2400 perFrame=3:5,4:590,5:5
+rate frameMs=33.333333333333336 speed=1 frames=600 => ticks=600 perFrame=0:3,1:594,2:3
+rate frameMs=33.333333333333336 speed=2 frames=600 => ticks=1200 perFrame=1:3,2:594,3:3
+rate frameMs=33.333333333333336 speed=4 frames=600 => ticks=2400 perFrame=3:3,4:594,5:3
+rate frameMs=33.333333333333336 speed=8 frames=600 => ticks=4800 perFrame=7:3,8:594,9:3
+rate frameMs=50 speed=1 frames=600 => ticks=900 perFrame=1:300,2:300
+rate frameMs=50 speed=2 frames=600 => ticks=1800 perFrame=3:600
+rate frameMs=50 speed=4 frames=600 => ticks=3600 perFrame=6:600
+rate frameMs=50 speed=8 frames=600 => ticks=7200 perFrame=12:600
+rate frameMs=100 speed=1 frames=600 => ticks=1800 perFrame=3:600
+rate frameMs=100 speed=2 frames=600 => ticks=3600 perFrame=6:600
+rate frameMs=100 speed=4 frames=600 => ticks=7200 perFrame=12:600
+rate frameMs=100 speed=8 frames=600 => ticks=14400 perFrame=24:600
+rate frameMs=140 speed=1 frames=600 => ticks=2400 perFrame=4:600
+rate frameMs=140 speed=2 frames=600 => ticks=4800 perFrame=8:600
+rate frameMs=140 speed=4 frames=600 => ticks=9600 perFrame=16:600
+rate frameMs=140 speed=8 frames=600 => ticks=19200 perFrame=32:600
+rate frameMs=250 speed=1 frames=600 => ticks=2400 perFrame=4:600
+rate frameMs=250 speed=2 frames=600 => ticks=4800 perFrame=8:600
+rate frameMs=250 speed=4 frames=600 => ticks=9600 perFrame=16:600
+rate frameMs=250 speed=8 frames=600 => ticks=19200 perFrame=32:600
+## trace watch max
+start seed=4 human=null speed=max at=1000 step=0.25 => -
+frame at=1000 => snapshot tick=0 over=false count=6 credits=2500,2500
+release at=1033 => -
+frame at=1033 => snapshot tick=47 over=false count=8 credits=1000,500
+frame at=1066 => snapshot tick=94 over=false count=8 credits=1000,500
+frame at=1099 => snapshot tick=141 over=false count=8 credits=1000,500
+frame at=1132 => snapshot tick=188 over=false count=8 credits=1000,500
+frame at=1165 => snapshot tick=235 over=false count=8 credits=1000,500
+frame at=1198 => snapshot tick=282 over=false count=8 credits=1250,750
+frame at=1231 => snapshot tick=329 over=false count=10 credits=1500,1000
+frame at=1264 => snapshot tick=376 over=false count=10 credits=1500,1000
+frame at=1297 => snapshot tick=423 over=false count=10 credits=1500,1000
+frame at=1330 => snapshot tick=470 over=false count=11 credits=0,1000
+frame at=1363 => snapshot tick=517 over=false count=11 credits=250,1250
+frame at=1396 => snapshot tick=564 over=false count=12 credits=500,100
+frame at=1429 => snapshot tick=611 over=false count=14 credits=750,150
+frame at=1462 => snapshot tick=658 over=false count=15 credits=550,150
+frame at=1495 => snapshot tick=705 over=false count=15 credits=550,150
+frame at=1528 => snapshot tick=752 over=false count=15 credits=550,150
+frame at=1561 => snapshot tick=799 over=false count=16 credits=1050,550
+frame at=1594 => snapshot tick=846 over=false count=17 credits=950,550
+frame at=1627 => snapshot tick=893 over=false count=17 credits=1450,1050
+frame at=1660 => snapshot tick=940 over=false count=18 credits=1450,1050
+frame at=1693 => snapshot tick=987 over=false count=19 credits=1450,950
+frame at=1726 => snapshot tick=1034 over=false count=19 credits=1700,1200
+frame at=1759 => snapshot tick=1081 over=false count=20 credits=1850,1450
+frame at=1792 => snapshot tick=1128 over=false count=21 credits=1850,1350
+frame at=1825 => snapshot tick=1175 over=false count=21 credits=2350,1850
+frame at=1858 => snapshot tick=1222 over=false count=22 credits=950,2100
+frame at=1891 => snapshot tick=1269 over=false count=22 credits=950,2100
+frame at=1924 => snapshot tick=1316 over=false count=23 credits=1450,1350
+frame at=1957 => snapshot tick=1363 over=false count=24 credits=1250,1600
+frame at=1990 => snapshot tick=1410 over=false count=24 credits=1750,1850
+frame at=2023 => snapshot tick=1457 over=false count=25 credits=1750,1900
+frame at=2056 => snapshot tick=1504 over=false count=26 credits=1350,2150
+frame at=2089 => snapshot tick=1551 over=false count=27 credits=1500,2150
+frame at=2122 => snapshot tick=1598 over=false count=28 credits=1750,1850
+frame at=2155 => snapshot tick=1645 over=false count=29 credits=1750,1750
+frame at=2188 => snapshot tick=1692 over=false count=29 credits=2250,2000
+frame at=2221 => snapshot tick=1739 over=false count=29 credits=2250,2250
+frame at=2254 => snapshot tick=1786 over=false count=30 credits=2150,2500
+frame at=2287 => snapshot tick=1833 over=false count=30 credits=2650,2500
+frame at=2320 => snapshot tick=1880 over=false count=32 credits=2650,2500
+frame at=2353 => snapshot tick=1927 over=false count=33 credits=3050,2500
+frame at=2386 => snapshot tick=1974 over=false count=34 credits=2650,2750
+frame at=2419 => snapshot tick=2021 over=false count=35 credits=2650,3050
+frame at=2452 => snapshot tick=2068 over=false count=36 credits=2800,3050
+frame at=2485 => snapshot tick=2115 over=false count=36 credits=3050,3050
+frame at=2518 => snapshot tick=2162 over=false count=37 credits=3050,3350
+frame at=2551 => snapshot tick=2209 over=false count=38 credits=3350,3600
+frame at=2584 => snapshot tick=2256 over=false count=39 credits=2950,3600
+frame at=2617 => snapshot tick=2303 over=false count=39 credits=2950,4100
+frame at=2650 => snapshot tick=2350 over=false count=40 credits=3200,3300
+frame at=2683 => snapshot tick=2397 over=false count=42 credits=3350,3200
+frame at=2716 => snapshot tick=2444 over=false count=42 credits=3850,3450
+frame at=2749 => snapshot tick=2491 over=false count=42 credits=3850,3950
+frame at=2782 => snapshot tick=2538 over=false count=41 credits=3850,4200
+frame at=2815 => snapshot tick=2585 over=false count=44 credits=3500,4000
+frame at=2848 => snapshot tick=2632 over=false count=45 credits=3750,3450
+frame at=2881 => snapshot tick=2679 over=false count=44 credits=4000,3450
+frame at=2914 => snapshot tick=2726 over=false count=46 credits=4150,3500
+frame at=2947 => snapshot tick=2773 over=false count=46 credits=4150,4000
+frame at=2980 => snapshot tick=2820 over=false count=46 credits=4400,4250
+frame at=3013 => snapshot tick=2867 over=false count=47 credits=3600,4250
+frame at=3046 => snapshot tick=2914 over=false count=47 credits=3850,4500
+frame at=3079 => snapshot tick=2961 over=false count=48 credits=4250,4650
+frame at=3112 => snapshot tick=3008 over=false count=48 credits=4250,4900
+frame at=3145 => snapshot tick=3055 over=false count=48 credits=4250,5150
+frame at=3178 => snapshot tick=3102 over=false count=49 credits=4400,4600
+frame at=3211 => snapshot tick=3149 over=false count=50 credits=4650,4500
+frame at=3244 => snapshot tick=3196 over=false count=51 credits=4100,4500
+frame at=3277 => snapshot tick=3243 over=false count=51 credits=4250,4500
+frame at=3310 => snapshot tick=3290 over=false count=52 credits=4250,4400
+frame at=3343 => snapshot tick=3337 over=false count=52 credits=4500,4400
+frame at=3376 => snapshot tick=3384 over=false count=53 credits=4300,4650
+frame at=3409 => snapshot tick=3431 over=false count=53 credits=4800,4900
+frame at=3442 => snapshot tick=3478 over=false count=54 credits=4800,5200
+frame at=3475 => snapshot tick=3525 over=false count=55 credits=4800,5450
+frame at=3508 => snapshot tick=3572 over=false count=56 credits=4600,4650
+frame at=3541 => snapshot tick=3619 over=false count=58 credits=3800,4450
+frame at=3574 => snapshot tick=3666 over=false count=58 credits=3800,4700
+frame at=3607 => snapshot tick=3713 over=false count=58 credits=3800,4700
+frame at=3640 => snapshot tick=3760 over=false count=59 credits=3600,5700
+frame at=3673 => snapshot tick=3807 over=false count=60 credits=4100,5500
+frame at=3706 => snapshot tick=3854 over=false count=60 credits=4600,5500
+frame at=3739 => snapshot tick=3901 over=false count=60 credits=4600,5500
+frame at=3772 => snapshot tick=3948 over=false count=60 credits=4400,5750
+frame at=3805 => snapshot tick=3995 over=false count=61 credits=4400,5600
+frame at=3838 => snapshot tick=4042 over=false count=61 credits=4650,6250
+frame at=3871 => snapshot tick=4089 over=false count=61 credits=3850,6250
+frame at=3904 => snapshot tick=4136 over=false count=60 credits=4350,6250
+frame at=3937 => snapshot tick=4183 over=false count=61 credits=4500,6500
+frame at=3970 => snapshot tick=4230 over=false count=62 credits=4500,6300
+frame at=4003 => snapshot tick=4277 over=false count=61 credits=4500,6550
+frame at=4036 => snapshot tick=4324 over=false count=61 credits=4500,7050
+frame at=4069 => snapshot tick=4371 over=false count=63 credits=4550,7200
+frame at=4102 => snapshot tick=4418 over=false count=62 credits=5050,6700
+frame at=4135 => snapshot tick=4465 over=false count=62 credits=5300,6300
+frame at=4168 => snapshot tick=4512 over=false count=63 credits=4900,5800
+frame at=4201 => snapshot tick=4559 over=false count=63 credits=4700,6050
+frame at=4234 => snapshot tick=4606 over=false count=63 credits=4700,5600
+frame at=4267 => snapshot tick=4653 over=false count=61 credits=5200,4850
+frame at=4300 => snapshot tick=4700 over=false count=61 credits=5450,4850
+frame at=4333 => snapshot tick=4747 over=false count=64 credits=5600,3850
+frame at=4366 => snapshot tick=4794 over=false count=63 credits=5600,3850
+frame at=4399 => snapshot tick=4841 over=false count=62 credits=5600,3850
+frame at=4432 => snapshot tick=4888 over=false count=61 credits=5600,3850
+frame at=4465 => snapshot tick=4935 over=false count=62 credits=6350,3850
+frame at=4498 => snapshot tick=4982 over=false count=60 credits=5350,3150
+frame at=4531 => snapshot tick=5029 over=false count=60 credits=5100,1850
+frame at=4564 => snapshot tick=5076 over=false count=56 credits=4600,1850
+frame at=4597 => snapshot tick=5123 over=false count=56 credits=3900,1350
+frame at=4630 => snapshot tick=5170 over=false count=55 credits=4150,1350
+frame at=4663 => snapshot tick=5217 over=false count=54 credits=3650,1350
+frame at=4696 => snapshot tick=5264 over=false count=55 credits=2850,850
+frame at=4729 => snapshot tick=5311 over=false count=57 credits=2750,350
+frame at=4762 => snapshot tick=5358 over=false count=56 credits=2750,350
+frame at=4795 => snapshot tick=5405 over=false count=55 credits=2750,350
+frame at=4828 => snapshot tick=5452 over=false count=54 credits=2250,350
+frame at=4861 => snapshot tick=5499 over=false count=55 credits=1750,350
+frame at=4894 => snapshot tick=5546 over=false count=54 credits=1750,350
+frame at=4927 => snapshot tick=5593 over=false count=54 credits=750,350
+frame at=4960 => snapshot tick=5640 over=false count=55 credits=250,350
+frame at=4993 => snapshot tick=5687 over=false count=54 credits=250,350
+frame at=5026 => snapshot tick=5734 over=false count=53 credits=250,350
+frame at=5059 => snapshot tick=5781 over=false count=52 credits=250,350
+frame at=5092 => snapshot tick=5828 over=false count=52 credits=250,350
+frame at=5125 => snapshot tick=5875 over=false count=49 credits=250,350
+frame at=5158 => snapshot tick=5922 over=false count=49 credits=250,350
+frame at=5191 => snapshot tick=5969 over=false count=50 credits=250,350
+frame at=5224 => snapshot tick=6016 over=false count=46 credits=250,350
+frame at=5257 => snapshot tick=6063 over=false count=44 credits=250,350
+frame at=5290 => snapshot tick=6110 over=false count=43 credits=250,350
+frame at=5323 => snapshot tick=6157 over=false count=44 credits=250,350
+frame at=5356 => snapshot tick=6204 over=false count=42 credits=250,350
+frame at=5389 => snapshot tick=6251 over=false count=42 credits=250,350
+frame at=5422 => snapshot tick=6298 over=false count=42 credits=250,350
+frame at=5455 => snapshot tick=6314 over=true count=19 credits=250,350 | ended winner=1 reason=elimination ticks=6314 finalHash=2581276989 | replay endTick=6314 finalHash=2581276989 commands=0 hashes=21
+frame at=5488 => -
+frame at=5521 => -
+## trace watch 8 at 30 fps
+start seed=4 human=null speed=8 at=1000 step=0 => -
+frame at=1000 => snapshot tick=0 over=false count=6 credits=2500,2500
+release at=1033 => -
+frame at=1033 => -
+frame at=1066 => snapshot tick=7 over=false count=8 credits=1000,500
+frame at=1099 => snapshot tick=15 over=false count=8 credits=1000,500
+frame at=1132 => snapshot tick=23 over=false count=8 credits=1000,500
+frame at=1165 => snapshot tick=31 over=false count=8 credits=1000,500
+frame at=1198 => snapshot tick=39 over=false count=8 credits=1000,500
+frame at=1231 => snapshot tick=47 over=false count=8 credits=1000,500
+frame at=1264 => snapshot tick=55 over=false count=8 credits=1000,500
+frame at=1297 => snapshot tick=63 over=false count=8 credits=1000,500
+frame at=1330 => snapshot tick=71 over=false count=8 credits=1000,500
+frame at=1363 => snapshot tick=79 over=false count=8 credits=1000,500
+frame at=1396 => snapshot tick=87 over=false count=8 credits=1000,500
+frame at=1429 => snapshot tick=95 over=false count=8 credits=1000,500
+frame at=1462 => snapshot tick=102 over=false count=8 credits=1000,500
+frame at=1495 => snapshot tick=110 over=false count=8 credits=1000,500
+frame at=1528 => snapshot tick=118 over=false count=8 credits=1000,500
+frame at=1561 => snapshot tick=126 over=false count=8 credits=1000,500
+frame at=1594 => snapshot tick=134 over=false count=8 credits=1000,500
+frame at=1627 => snapshot tick=142 over=false count=8 credits=1000,500
+frame at=1660 => snapshot tick=150 over=false count=8 credits=1000,500
+frame at=1693 => snapshot tick=158 over=false count=8 credits=1000,500
+frame at=1726 => snapshot tick=166 over=false count=8 credits=1000,500
+frame at=1759 => snapshot tick=174 over=false count=8 credits=1000,500
+frame at=1792 => snapshot tick=182 over=false count=8 credits=1000,500
+frame at=1825 => snapshot tick=190 over=false count=8 credits=1000,500
+frame at=1858 => snapshot tick=198 over=false count=8 credits=1000,500
+frame at=1891 => snapshot tick=205 over=false count=8 credits=1000,500
+frame at=1924 => snapshot tick=213 over=false count=8 credits=1000,500
+frame at=1957 => snapshot tick=221 over=false count=8 credits=1000,500
+frame at=1990 => snapshot tick=229 over=false count=8 credits=1000,500
+frame at=2023 => snapshot tick=237 over=false count=8 credits=1000,500
+frame at=2056 => snapshot tick=245 over=false count=8 credits=1000,500
+frame at=2089 => snapshot tick=253 over=false count=8 credits=1000,500
+frame at=2122 => snapshot tick=261 over=false count=8 credits=1000,500
+frame at=2155 => snapshot tick=269 over=false count=8 credits=1000,500
+frame at=2188 => snapshot tick=277 over=false count=8 credits=1000,500
+frame at=2221 => snapshot tick=285 over=false count=8 credits=1250,750
+frame at=2254 => snapshot tick=293 over=false count=8 credits=1250,750
+frame at=2287 => snapshot tick=300 over=false count=9 credits=1500,1000
+frame at=2320 => snapshot tick=308 over=false count=10 credits=1500,1000
+frame at=2353 => snapshot tick=316 over=false count=10 credits=1500,1000
+frame at=2386 => snapshot tick=324 over=false count=10 credits=1500,1000
+frame at=2419 => snapshot tick=332 over=false count=10 credits=1500,1000
+frame at=2452 => snapshot tick=340 over=false count=10 credits=1500,1000
+frame at=2485 => snapshot tick=348 over=false count=10 credits=1500,1000
+frame at=2518 => snapshot tick=356 over=false count=10 credits=1500,1000
+frame at=2551 => snapshot tick=364 over=false count=10 credits=1500,1000
+frame at=2584 => snapshot tick=372 over=false count=10 credits=1500,1000
+frame at=2617 => snapshot tick=380 over=false count=10 credits=1500,1000
+frame at=2650 => snapshot tick=388 over=false count=10 credits=1500,1000
+frame at=2683 => snapshot tick=396 over=false count=10 credits=1500,1000
+frame at=2716 => snapshot tick=403 over=false count=10 credits=1500,1000
+frame at=2749 => snapshot tick=411 over=false count=10 credits=1500,1000
+frame at=2782 => snapshot tick=419 over=false count=10 credits=1500,1000
+frame at=2815 => snapshot tick=427 over=false count=10 credits=1500,1000
+frame at=2848 => snapshot tick=435 over=false count=10 credits=1500,1000
+frame at=2881 => snapshot tick=443 over=false count=10 credits=1500,1000
+frame at=2914 => snapshot tick=451 over=false count=11 credits=300,1000
+frame at=2947 => snapshot tick=459 over=false count=11 credits=300,1000
+frame at=2980 => snapshot tick=467 over=false count=11 credits=0,1000
+frame at=3013 => snapshot tick=475 over=false count=11 credits=0,1000
+frame at=3046 => snapshot tick=483 over=false count=11 credits=0,1000
+frame at=3079 => snapshot tick=491 over=false count=11 credits=0,1000
+frame at=3112 => snapshot tick=498 over=false count=11 credits=0,1000
+frame at=3145 => snapshot tick=506 over=false count=11 credits=0,1000
+frame at=3178 => snapshot tick=514 over=false count=11 credits=250,1250
+frame at=3211 => snapshot tick=522 over=false count=11 credits=250,1250
+frame at=3244 => snapshot tick=530 over=false count=12 credits=250,50
+frame at=3277 => snapshot tick=538 over=false count=12 credits=250,50
+frame at=3310 => snapshot tick=546 over=false count=12 credits=250,50
+frame at=3343 => snapshot tick=554 over=false count=12 credits=500,300
+frame at=3376 => snapshot tick=562 over=false count=12 credits=500,100
+frame at=3409 => snapshot tick=570 over=false count=12 credits=500,100
+frame at=3442 => snapshot tick=578 over=false count=12 credits=500,100
+frame at=3475 => snapshot tick=586 over=false count=12 credits=500,100
+frame at=3508 => snapshot tick=594 over=false count=12 credits=750,100
+frame at=3541 => snapshot tick=601 over=false count=14 credits=750,350
+frame at=3574 => snapshot tick=609 over=false count=14 credits=750,150
+frame at=3607 => snapshot tick=617 over=false count=15 credits=550,150
+frame at=3640 => snapshot tick=625 over=false count=15 credits=550,150
+frame at=3673 => snapshot tick=633 over=false count=15 credits=550,150
+frame at=3706 => snapshot tick=641 over=false count=15 credits=550,150
+frame at=3739 => snapshot tick=649 over=false count=15 credits=550,150
+frame at=3772 => snapshot tick=657 over=false count=15 credits=550,150
+frame at=3805 => snapshot tick=665 over=false count=15 credits=550,150
+frame at=3838 => snapshot tick=673 over=false count=15 credits=550,150
+frame at=3871 => snapshot tick=681 over=false count=15 credits=550,150
+frame at=3904 => snapshot tick=689 over=false count=15 credits=550,150
+frame at=3937 => snapshot tick=696 over=false count=15 credits=550,150
+frame at=3970 => snapshot tick=704 over=false count=15 credits=550,150
+frame at=4003 => snapshot tick=712 over=false count=15 credits=550,150
+frame at=4036 => snapshot tick=720 over=false count=15 credits=550,150
+frame at=4069 => snapshot tick=728 over=false count=15 credits=550,150
+frame at=4102 => snapshot tick=736 over=false count=15 credits=550,150
+frame at=4135 => snapshot tick=744 over=false count=15 credits=550,150
+frame at=4168 => snapshot tick=752 over=false count=15 credits=550,150
+frame at=4201 => snapshot tick=760 over=false count=15 credits=800,400
+frame at=4234 => snapshot tick=768 over=false count=16 credits=800,300
+frame at=4267 => snapshot tick=776 over=false count=16 credits=800,300
+frame at=4300 => snapshot tick=784 over=false count=16 credits=800,300
+frame at=4333 => snapshot tick=792 over=false count=16 credits=800,300
+frame at=4366 => snapshot tick=799 over=false count=16 credits=1050,550
+frame at=4399 => snapshot tick=807 over=false count=16 credits=1050,550
+frame at=4432 => snapshot tick=815 over=false count=16 credits=1050,550
+frame at=4465 => snapshot tick=823 over=false count=16 credits=1050,550
+frame at=4498 => snapshot tick=831 over=false count=17 credits=950,550
+frame at=4531 => snapshot tick=839 over=false count=17 credits=950,550
+frame at=4564 => snapshot tick=847 over=false count=17 credits=950,550
+frame at=4597 => snapshot tick=855 over=false count=17 credits=950,550
+frame at=4630 => snapshot tick=863 over=false count=17 credits=950,550
+frame at=4663 => snapshot tick=871 over=false count=17 credits=1200,800
+frame at=4696 => snapshot tick=879 over=false count=17 credits=1200,800
+frame at=4729 => snapshot tick=887 over=false count=17 credits=1450,1050
+frame at=4762 => snapshot tick=894 over=false count=17 credits=1450,1050
+frame at=4795 => snapshot tick=902 over=false count=18 credits=1450,1050
+frame at=4828 => snapshot tick=910 over=false count=18 credits=1450,1050
+frame at=4861 => snapshot tick=918 over=false count=18 credits=1450,1050
+frame at=4894 => snapshot tick=926 over=false count=18 credits=1450,1050
+frame at=4927 => snapshot tick=934 over=false count=18 credits=1450,1050
+frame at=4960 => snapshot tick=942 over=false count=18 credits=1450,1050
+frame at=4993 => snapshot tick=950 over=false count=18 credits=1450,1050
+frame at=5026 => snapshot tick=958 over=false count=18 credits=1450,1050
+frame at=5059 => snapshot tick=966 over=false count=18 credits=1450,1050
+frame at=5092 => snapshot tick=974 over=false count=18 credits=1450,1050
+frame at=5125 => snapshot tick=982 over=false count=19 credits=1450,950
+frame at=5158 => snapshot tick=990 over=false count=19 credits=1450,950
+frame at=5191 => snapshot tick=997 over=false count=19 credits=1450,950
+frame at=5224 => snapshot tick=1005 over=false count=19 credits=1450,950
+frame at=5257 => snapshot tick=1013 over=false count=19 credits=1450,950
+frame at=5290 => snapshot tick=1021 over=false count=19 credits=1450,950
+frame at=5323 => snapshot tick=1029 over=false count=19 credits=1700,1200
+frame at=5356 => snapshot tick=1037 over=false count=20 credits=1600,1200
+frame at=5389 => snapshot tick=1045 over=false count=20 credits=1850,1450
+frame at=5422 => snapshot tick=1053 over=false count=20 credits=1850,1450
+frame at=5455 => snapshot tick=1061 over=false count=20 credits=1850,1450
+frame at=5488 => snapshot tick=1069 over=false count=20 credits=1850,1450
+frame at=5521 => snapshot tick=1077 over=false count=20 credits=1850,1450
+frame at=5554 => snapshot tick=1085 over=false count=20 credits=1850,1450
+frame at=5587 => snapshot tick=1092 over=false count=20 credits=1850,1450
+frame at=5620 => snapshot tick=1100 over=false count=20 credits=1850,1450
+frame at=5653 => snapshot tick=1108 over=false count=20 credits=1850,1450
+frame at=5686 => snapshot tick=1116 over=false count=20 credits=1850,1450
+frame at=5719 => snapshot tick=1124 over=false count=20 credits=1850,1450
+frame at=5752 => snapshot tick=1132 over=false count=21 credits=2100,1350
+frame at=5785 => snapshot tick=1140 over=false count=21 credits=2350,1350
+frame at=5818 => snapshot tick=1148 over=false count=21 credits=2350,1350
+frame at=5851 => snapshot tick=1156 over=false count=21 credits=2350,1600
+frame at=5884 => snapshot tick=1164 over=false count=21 credits=2350,1600
+frame at=5917 => snapshot tick=1172 over=false count=21 credits=2350,1600
+frame at=5950 => snapshot tick=1180 over=false count=21 credits=2350,1850
+frame at=5983 => snapshot tick=1188 over=false count=22 credits=2150,2100
+frame at=6016 => snapshot tick=1195 over=false count=22 credits=2150,2100
+frame at=6049 => snapshot tick=1203 over=false count=22 credits=950,2100
+frame at=6082 => snapshot tick=1211 over=false count=22 credits=950,2100
+frame at=6115 => snapshot tick=1219 over=false count=22 credits=950,2100
+frame at=6148 => snapshot tick=1227 over=false count=22 credits=950,2100
+frame at=6181 => snapshot tick=1235 over=false count=22 credits=950,2100
+frame at=6214 => snapshot tick=1243 over=false count=22 credits=950,2100
+frame at=6247 => snapshot tick=1251 over=false count=22 credits=950,2100
+frame at=6280 => snapshot tick=1259 over=false count=22 credits=950,2100
+frame at=6313 => snapshot tick=1267 over=false count=22 credits=950,2100
+frame at=6346 => snapshot tick=1275 over=false count=22 credits=950,2100
+frame at=6379 => snapshot tick=1283 over=false count=23 credits=950,1350
+frame at=6412 => snapshot tick=1290 over=false count=23 credits=1200,1350
+frame at=6445 => snapshot tick=1298 over=false count=23 credits=1200,1350
+frame at=6478 => snapshot tick=1306 over=false count=23 credits=1450,1350
+frame at=6511 => snapshot tick=1314 over=false count=23 credits=1450,1350
+frame at=6544 => snapshot tick=1322 over=false count=23 credits=1450,1350
+frame at=6577 => snapshot tick=1330 over=false count=23 credits=1450,1350
+frame at=6610 => snapshot tick=1338 over=false count=24 credits=1250,1350
+frame at=6643 => snapshot tick=1346 over=false count=24 credits=1250,1350
+frame at=6676 => snapshot tick=1354 over=false count=24 credits=1250,1350
+frame at=6709 => snapshot tick=1362 over=false count=24 credits=1250,1600
+frame at=6742 => snapshot tick=1370 over=false count=24 credits=1250,1600
+frame at=6775 => snapshot tick=1378 over=false count=24 credits=1250,1600
+frame at=6808 => snapshot tick=1386 over=false count=24 credits=1250,1600
+frame at=6841 => snapshot tick=1393 over=false count=24 credits=1500,1850
+frame at=6874 => snapshot tick=1401 over=false count=24 credits=1750,1850
+frame at=6907 => snapshot tick=1409 over=false count=24 credits=1750,1850
+frame at=6940 => snapshot tick=1417 over=false count=24 credits=1750,1850
+frame at=6973 => snapshot tick=1425 over=false count=24 credits=1750,1850
+frame at=7006 => snapshot tick=1433 over=false count=25 credits=1750,1650
+frame at=7039 => snapshot tick=1441 over=false count=25 credits=1750,1650
+frame at=7072 => snapshot tick=1449 over=false count=25 credits=1750,1650
+frame at=7105 => snapshot tick=1457 over=false count=25 credits=1750,1900
+frame at=7138 => snapshot tick=1465 over=false count=25 credits=1750,1900
+frame at=7171 => snapshot tick=1473 over=false count=25 credits=1750,1900
+frame at=7204 => snapshot tick=1481 over=false count=25 credits=1750,1900
+frame at=7237 => snapshot tick=1488 over=false count=25 credits=1750,2150
+frame at=7270 => snapshot tick=1496 over=false count=25 credits=1750,2150
+frame at=7303 => snapshot tick=1504 over=false count=26 credits=1350,2150
+frame at=7336 => snapshot tick=1512 over=false count=26 credits=1350,2150
+frame at=7369 => snapshot tick=1520 over=false count=26 credits=1350,2150
+frame at=7402 => snapshot tick=1528 over=false count=26 credits=1350,2150
+frame at=7435 => snapshot tick=1536 over=false count=26 credits=1350,2150
+frame at=7468 => snapshot tick=1544 over=false count=26 credits=1600,2150
+frame at=7501 => snapshot tick=1552 over=false count=27 credits=1500,2150
+frame at=7534 => snapshot tick=1560 over=false count=27 credits=1750,2150
+frame at=7567 => snapshot tick=1568 over=false count=27 credits=1750,2150
+frame at=7600 => snapshot tick=1576 over=false count=28 credits=1750,2400
+frame at=7633 => snapshot tick=1584 over=false count=28 credits=1750,1600
+frame at=7666 => snapshot tick=1591 over=false count=28 credits=1750,1600
+frame at=7699 => snapshot tick=1599 over=false count=28 credits=1750,1850
+frame at=7732 => snapshot tick=1607 over=false count=28 credits=1750,1850
+frame at=7765 => snapshot tick=1615 over=false count=28 credits=1750,1850
+frame at=7798 => snapshot tick=1623 over=false count=28 credits=1750,1850
+frame at=7831 => snapshot tick=1631 over=false count=28 credits=1750,1850
+frame at=7864 => snapshot tick=1639 over=false count=29 credits=1750,1750
+frame at=7897 => snapshot tick=1647 over=false count=29 credits=2000,1750
+frame at=7930 => snapshot tick=1655 over=false count=29 credits=2250,1750
+frame at=7963 => snapshot tick=1663 over=false count=29 credits=2250,1750
+frame at=7996 => snapshot tick=1671 over=false count=29 credits=2250,1750
+frame at=8029 => snapshot tick=1679 over=false count=29 credits=2250,1750
+frame at=8062 => snapshot tick=1686 over=false count=29 credits=2250,2000
+frame at=8095 => snapshot tick=1694 over=false count=29 credits=2250,2000
+frame at=8128 => snapshot tick=1702 over=false count=29 credits=2250,2000
+frame at=8161 => snapshot tick=1710 over=false count=29 credits=2250,2000
+frame at=8194 => snapshot tick=1718 over=false count=29 credits=2250,2250
+frame at=8227 => snapshot tick=1726 over=false count=29 credits=2250,2250
+frame at=8260 => snapshot tick=1734 over=false count=29 credits=2250,2250
+frame at=8293 => snapshot tick=1742 over=false count=29 credits=2250,2250
+frame at=8326 => snapshot tick=1750 over=false count=29 credits=2250,2500
+frame at=8359 => snapshot tick=1758 over=false count=30 credits=2150,2500
+frame at=8392 => snapshot tick=1766 over=false count=30 credits=2150,2500
+frame at=8425 => snapshot tick=1774 over=false count=30 credits=2150,2500
+frame at=8458 => snapshot tick=1782 over=false count=30 credits=2150,2500
+frame at=8491 => snapshot tick=1789 over=false count=30 credits=2150,2500
+frame at=8524 => snapshot tick=1797 over=false count=30 credits=2150,2500
+frame at=8557 => snapshot tick=1805 over=false count=30 credits=2650,2500
+frame at=8590 => snapshot tick=1813 over=false count=30 credits=2650,2500
+frame at=8623 => snapshot tick=1821 over=false count=30 credits=2650,2500
+frame at=8656 => snapshot tick=1829 over=false count=30 credits=2650,2500
+frame at=8689 => snapshot tick=1837 over=false count=30 credits=2650,2500
+frame at=8722 => snapshot tick=1845 over=false count=30 credits=2650,2500
+frame at=8755 => snapshot tick=1853 over=false count=31 credits=2650,2400
+frame at=8788 => snapshot tick=1861 over=false count=31 credits=2650,2650
+frame at=8821 => snapshot tick=1869 over=false count=31 credits=2650,2650
+frame at=8854 => snapshot tick=1877 over=false count=32 credits=2650,2500
+frame at=8887 => snapshot tick=1884 over=false count=32 credits=2650,2500
+frame at=8920 => snapshot tick=1892 over=false count=32 credits=2650,2500
+frame at=8953 => snapshot tick=1900 over=false count=32 credits=2900,2500
+frame at=8986 => snapshot tick=1908 over=false count=33 credits=2800,2500
+frame at=9019 => snapshot tick=1916 over=false count=33 credits=3050,2500
+frame at=9052 => snapshot tick=1924 over=false count=33 credits=3050,2500
+frame at=9085 => snapshot tick=1932 over=false count=33 credits=3050,2500
+frame at=9118 => snapshot tick=1940 over=false count=33 credits=3050,2500
+frame at=9151 => snapshot tick=1948 over=false count=33 credits=3050,2750
+frame at=9184 => snapshot tick=1956 over=false count=34 credits=2650,2750
+frame at=9217 => snapshot tick=1964 over=false count=34 credits=2650,2750
+frame at=9250 => snapshot tick=1972 over=false count=34 credits=2650,2750
+frame at=9283 => snapshot tick=1980 over=false count=34 credits=2650,2750
+frame at=9316 => snapshot tick=1987 over=false count=34 credits=2650,3000
+frame at=9349 => snapshot tick=1995 over=false count=34 credits=2650,3000
+frame at=9382 => snapshot tick=2003 over=false count=35 credits=2650,2800
+frame at=9415 => snapshot tick=2011 over=false count=35 credits=2650,2800
+frame at=9448 => snapshot tick=2019 over=false count=35 credits=2650,3050
+frame at=9481 => snapshot tick=2027 over=false count=35 credits=2650,3050
+frame at=9514 => snapshot tick=2035 over=false count=35 credits=2650,3050
+frame at=9547 => snapshot tick=2043 over=false count=35 credits=2650,3050
+frame at=9580 => snapshot tick=2051 over=false count=35 credits=2650,3050
+frame at=9613 => snapshot tick=2059 over=false count=36 credits=2800,3050
+frame at=9646 => snapshot tick=2067 over=false count=36 credits=2800,3050
+frame at=9679 => snapshot tick=2075 over=false count=36 credits=2800,3050
+frame at=9712 => snapshot tick=2082 over=false count=36 credits=2800,3050
+frame at=9745 => snapshot tick=2090 over=false count=36 credits=3050,3050
+frame at=9778 => snapshot tick=2098 over=false count=36 credits=3050,3050
+frame at=9811 => snapshot tick=2106 over=false count=36 credits=3050,3050
+frame at=9844 => snapshot tick=2114 over=false count=36 credits=3050,3050
+frame at=9877 => snapshot tick=2122 over=false count=36 credits=3050,3050
+frame at=9910 => snapshot tick=2130 over=false count=36 credits=3050,3050
+frame at=9943 => snapshot tick=2138 over=false count=36 credits=3050,3050
+frame at=9976 => snapshot tick=2146 over=false count=37 credits=3050,3300
+frame at=10009 => snapshot tick=2154 over=false count=37 credits=3050,3350
+frame at=10042 => snapshot tick=2162 over=false count=37 credits=3050,3350
+frame at=10075 => snapshot tick=2170 over=false count=37 credits=3050,3350
+frame at=10108 => snapshot tick=2178 over=false count=37 credits=3550,3350
+frame at=10141 => snapshot tick=2185 over=false count=37 credits=3550,3350
+frame at=10174 => snapshot tick=2193 over=false count=37 credits=3550,3350
+frame at=10207 => snapshot tick=2201 over=false count=37 credits=3550,3350
+frame at=10240 => snapshot tick=2209 over=false count=38 credits=3350,3600
+frame at=10273 => snapshot tick=2217 over=false count=38 credits=3350,3600
+frame at=10306 => snapshot tick=2225 over=false count=38 credits=3350,3600
+frame at=10339 => snapshot tick=2233 over=false count=38 credits=3350,3600
+frame at=10372 => snapshot tick=2241 over=false count=38 credits=3350,3600
+frame at=10405 => snapshot tick=2249 over=false count=38 credits=3350,3600
+frame at=10438 => snapshot tick=2257 over=false count=39 credits=2950,3600
+frame at=10471 => snapshot tick=2265 over=false count=39 credits=2950,3600
+frame at=10504 => snapshot tick=2273 over=false count=39 credits=2950,3850
+frame at=10537 => snapshot tick=2280 over=false count=39 credits=2950,3850
+frame at=10570 => snapshot tick=2288 over=false count=39 credits=2950,3850
+frame at=10603 => snapshot tick=2296 over=false count=39 credits=2950,3850
+frame at=10636 => snapshot tick=2304 over=false count=39 credits=2950,4100
+frame at=10669 => snapshot tick=2312 over=false count=39 credits=3200,4100
+frame at=10702 => snapshot tick=2320 over=false count=39 credits=3200,4100
+frame at=10735 => snapshot tick=2328 over=false count=40 credits=3200,3300
+frame at=10768 => snapshot tick=2336 over=false count=40 credits=3200,3300
+frame at=10801 => snapshot tick=2344 over=false count=40 credits=3200,3300
+frame at=10834 => snapshot tick=2352 over=false count=40 credits=3200,3300
+frame at=10867 => snapshot tick=2360 over=false count=42 credits=3350,3200
+frame at=10900 => snapshot tick=2368 over=false count=42 credits=3350,3200
+frame at=10933 => snapshot tick=2376 over=false count=42 credits=3350,3200
+frame at=10966 => snapshot tick=2383 over=false count=42 credits=3350,3200
+frame at=10999 => snapshot tick=2391 over=false count=42 credits=3350,3200
+frame at=11032 => snapshot tick=2399 over=false count=42 credits=3350,3200
+frame at=11065 => snapshot tick=2407 over=false count=42 credits=3350,3200
+frame at=11098 => snapshot tick=2415 over=false count=42 credits=3350,3200
+frame at=11131 => snapshot tick=2423 over=false count=42 credits=3600,3450
+frame at=11164 => snapshot tick=2431 over=false count=42 credits=3600,3450
+frame at=11197 => snapshot tick=2439 over=false count=42 credits=3850,3450
+frame at=11230 => snapshot tick=2447 over=false count=42 credits=3850,3450
+frame at=11263 => snapshot tick=2455 over=false count=42 credits=3850,3450
+frame at=11296 => snapshot tick=2463 over=false count=42 credits=3850,3450
+frame at=11329 => snapshot tick=2471 over=false count=42 credits=3850,3700
+frame at=11362 => snapshot tick=2478 over=false count=42 credits=3850,3950
+frame at=11395 => snapshot tick=2486 over=false count=42 credits=3850,3950
+frame at=11428 => snapshot tick=2494 over=false count=42 credits=3850,3950
+frame at=11461 => snapshot tick=2502 over=false count=42 credits=3850,3950
+frame at=11494 => snapshot tick=2510 over=false count=42 credits=3850,3950
+frame at=11527 => snapshot tick=2518 over=false count=42 credits=3850,3950
+frame at=11560 => snapshot tick=2526 over=false count=42 credits=3850,3950
+frame at=11593 => snapshot tick=2534 over=false count=41 credits=3850,4200
+frame at=11626 => snapshot tick=2542 over=false count=41 credits=3850,4200
+frame at=11659 => snapshot tick=2550 over=false count=42 credits=3850,4200
+frame at=11692 => snapshot tick=2558 over=false count=42 credits=3700,4200
+frame at=11725 => snapshot tick=2566 over=false count=44 credits=3500,4200
+frame at=11758 => snapshot tick=2574 over=false count=44 credits=3500,4000
+frame at=11791 => snapshot tick=2581 over=false count=44 credits=3500,4000
+frame at=11824 => snapshot tick=2589 over=false count=44 credits=3500,4250
+frame at=11857 => snapshot tick=2597 over=false count=44 credits=3500,4250
+frame at=11890 => snapshot tick=2605 over=false count=44 credits=3500,4250
+frame at=11923 => snapshot tick=2613 over=false count=44 credits=3500,4250
+frame at=11956 => snapshot tick=2621 over=false count=44 credits=3500,4250
+frame at=11989 => snapshot tick=2629 over=false count=45 credits=3750,3450
+frame at=12022 => snapshot tick=2637 over=false count=45 credits=3750,3450
+frame at=12055 => snapshot tick=2645 over=false count=45 credits=3750,3450
+frame at=12088 => snapshot tick=2653 over=false count=44 credits=3750,3450
+frame at=12121 => snapshot tick=2661 over=false count=44 credits=3750,3450
+frame at=12154 => snapshot tick=2669 over=false count=44 credits=3750,3450
+frame at=12187 => snapshot tick=2676 over=false count=44 credits=4000,3450
+frame at=12220 => snapshot tick=2684 over=false count=44 credits=4000,3450
+frame at=12253 => snapshot tick=2692 over=false count=44 credits=4000,3700
+frame at=12286 => snapshot tick=2700 over=false count=44 credits=4250,3700
+frame at=12319 => snapshot tick=2708 over=false count=44 credits=4250,3700
+frame at=12352 => snapshot tick=2716 over=false count=46 credits=4150,3700
+frame at=12385 => snapshot tick=2724 over=false count=46 credits=4150,3500
+frame at=12418 => snapshot tick=2732 over=false count=46 credits=4150,3500
+frame at=12451 => snapshot tick=2740 over=false count=46 credits=4150,3750
+frame at=12484 => snapshot tick=2748 over=false count=46 credits=4150,4000
+frame at=12517 => snapshot tick=2756 over=false count=46 credits=4150,4000
+frame at=12550 => snapshot tick=2764 over=false count=46 credits=4150,4000
+frame at=12583 => snapshot tick=2772 over=false count=46 credits=4150,4000
+frame at=12616 => snapshot tick=2779 over=false count=46 credits=4150,4000
+frame at=12649 => snapshot tick=2787 over=false count=46 credits=4150,4000
+frame at=12682 => snapshot tick=2795 over=false count=46 credits=4150,4250
+frame at=12715 => snapshot tick=2803 over=false count=46 credits=4150,4250
+frame at=12748 => snapshot tick=2811 over=false count=46 credits=4150,4250
+frame at=12781 => snapshot tick=2819 over=false count=46 credits=4400,4250
+frame at=12814 => snapshot tick=2827 over=false count=46 credits=4400,4250
+frame at=12847 => snapshot tick=2835 over=false count=46 credits=4400,4250
+frame at=12880 => snapshot tick=2843 over=false count=46 credits=4400,4250
+frame at=12913 => snapshot tick=2851 over=false count=47 credits=3600,4250
+frame at=12946 => snapshot tick=2859 over=false count=47 credits=3600,4250
+frame at=12979 => snapshot tick=2867 over=false count=47 credits=3600,4250
+frame at=13012 => snapshot tick=2874 over=false count=47 credits=3600,4250
+frame at=13045 => snapshot tick=2882 over=false count=47 credits=3850,4500
+frame at=13078 => snapshot tick=2890 over=false count=47 credits=3850,4500
+frame at=13111 => snapshot tick=2898 over=false count=47 credits=3850,4500
+frame at=13144 => snapshot tick=2906 over=false count=47 credits=3850,4500
+frame at=13177 => snapshot tick=2914 over=false count=47 credits=3850,4500
+frame at=13210 => snapshot tick=2922 over=false count=47 credits=4100,4750
+frame at=13243 => snapshot tick=2930 over=false count=48 credits=4000,4650
+frame at=13276 => snapshot tick=2938 over=false count=48 credits=4000,4650
+frame at=13309 => snapshot tick=2946 over=false count=48 credits=4000,4650
+frame at=13342 => snapshot tick=2954 over=false count=48 credits=4000,4650
+frame at=13375 => snapshot tick=2962 over=false count=48 credits=4250,4650
+frame at=13408 => snapshot tick=2970 over=false count=48 credits=4250,4650
+frame at=13441 => snapshot tick=2977 over=false count=48 credits=4250,4650
+frame at=13474 => snapshot tick=2985 over=false count=48 credits=4250,4650
+frame at=13507 => snapshot tick=2993 over=false count=48 credits=4250,4650
+frame at=13540 => snapshot tick=3001 over=false count=48 credits=4250,4650
+frame at=13573 => snapshot tick=3009 over=false count=48 credits=4250,4900
+frame at=13606 => snapshot tick=3017 over=false count=48 credits=4250,5150
+frame at=13639 => snapshot tick=3025 over=false count=48 credits=4250,5150
+frame at=13672 => snapshot tick=3033 over=false count=48 credits=4250,5150
+frame at=13705 => snapshot tick=3041 over=false count=48 credits=4250,5150
+frame at=13738 => snapshot tick=3049 over=false count=48 credits=4250,5150
+frame at=13771 => snapshot tick=3057 over=false count=48 credits=4250,5150
+frame at=13804 => snapshot tick=3065 over=false count=48 credits=4250,5400
+frame at=13837 => snapshot tick=3072 over=false count=48 credits=4250,5400
+frame at=13870 => snapshot tick=3080 over=false count=49 credits=4400,4600
+frame at=13903 => snapshot tick=3088 over=false count=49 credits=4400,4600
+frame at=13936 => snapshot tick=3096 over=false count=49 credits=4400,4600
+frame at=13969 => snapshot tick=3104 over=false count=49 credits=4400,4600
+frame at=14002 => snapshot tick=3112 over=false count=49 credits=4400,4600
+frame at=14035 => snapshot tick=3120 over=false count=49 credits=4400,4600
+frame at=14068 => snapshot tick=3128 over=false count=49 credits=4400,4600
+frame at=14101 => snapshot tick=3136 over=false count=50 credits=4650,4600
+frame at=14134 => snapshot tick=3144 over=false count=50 credits=4650,4500
+frame at=14167 => snapshot tick=3152 over=false count=51 credits=3850,4500
+frame at=14200 => snapshot tick=3160 over=false count=51 credits=3850,4500
+frame at=14233 => snapshot tick=3168 over=false count=51 credits=4100,4500
+frame at=14266 => snapshot tick=3175 over=false count=51 credits=4100,4500
+frame at=14299 => snapshot tick=3183 over=false count=51 credits=4100,4500
+frame at=14332 => snapshot tick=3191 over=false count=51 credits=4100,4500
+frame at=14365 => snapshot tick=3199 over=false count=51 credits=4100,4500
+frame at=14398 => snapshot tick=3207 over=false count=51 credits=4100,4500
+frame at=14431 => snapshot tick=3215 over=false count=50 credits=4100,4500
+frame at=14464 => snapshot tick=3223 over=false count=50 credits=4350,4500
+frame at=14497 => snapshot tick=3231 over=false count=51 credits=4250,4500
+frame at=14530 => snapshot tick=3239 over=false count=51 credits=4250,4500
+frame at=14563 => snapshot tick=3247 over=false count=51 credits=4250,4500
+frame at=14596 => snapshot tick=3255 over=false count=51 credits=4250,4500
+frame at=14629 => snapshot tick=3263 over=false count=51 credits=4250,4500
+frame at=14662 => snapshot tick=3270 over=false count=51 credits=4250,4500
+frame at=14695 => snapshot tick=3278 over=false count=51 credits=4250,4500
+frame at=14728 => snapshot tick=3286 over=false count=52 credits=4250,4500
+frame at=14761 => snapshot tick=3294 over=false count=52 credits=4250,4400
+frame at=14794 => snapshot tick=3302 over=false count=52 credits=4250,4400
+frame at=14827 => snapshot tick=3310 over=false count=52 credits=4250,4400
+frame at=14860 => snapshot tick=3318 over=false count=52 credits=4250,4400
+frame at=14893 => snapshot tick=3326 over=false count=52 credits=4250,4400
+frame at=14926 => snapshot tick=3334 over=false count=52 credits=4500,4400
+frame at=14959 => snapshot tick=3342 over=false count=52 credits=4500,4400
+frame at=14992 => snapshot tick=3350 over=false count=52 credits=4500,4650
+frame at=15025 => snapshot tick=3358 over=false count=52 credits=4500,4650
+frame at=15058 => snapshot tick=3366 over=false count=52 credits=4500,4650
+frame at=15091 => snapshot tick=3373 over=false count=52 credits=4500,4650
+frame at=15124 => snapshot tick=3381 over=false count=53 credits=4300,4650
+frame at=15157 => snapshot tick=3389 over=false count=53 credits=4300,4650
+frame at=15190 => snapshot tick=3397 over=false count=53 credits=4550,4900
+frame at=15223 => snapshot tick=3405 over=false count=53 credits=4550,4900
+frame at=15256 => snapshot tick=3413 over=false count=53 credits=4800,4900
+frame at=15289 => snapshot tick=3421 over=false count=53 credits=4800,4900
+frame at=15322 => snapshot tick=3429 over=false count=53 credits=4800,4900
+frame at=15355 => snapshot tick=3437 over=false count=54 credits=4800,4700
+frame at=15388 => snapshot tick=3445 over=false count=54 credits=4800,4700
+frame at=15421 => snapshot tick=3453 over=false count=54 credits=4800,5200
+frame at=15454 => snapshot tick=3461 over=false count=54 credits=4800,5200
+frame at=15487 => snapshot tick=3468 over=false count=54 credits=4800,5200
+frame at=15520 => snapshot tick=3476 over=false count=54 credits=4800,5200
+frame at=15553 => snapshot tick=3484 over=false count=54 credits=4800,5450
+frame at=15586 => snapshot tick=3492 over=false count=54 credits=4800,5450
+frame at=15619 => snapshot tick=3500 over=false count=54 credits=4800,5450
+frame at=15652 => snapshot tick=3508 over=false count=54 credits=4800,5450
+frame at=15685 => snapshot tick=3516 over=false count=54 credits=4800,5450
+frame at=15718 => snapshot tick=3524 over=false count=54 credits=4800,5450
+frame at=15751 => snapshot tick=3532 over=false count=56 credits=4600,4650
+frame at=15784 => snapshot tick=3540 over=false count=56 credits=4600,4650
+frame at=15817 => snapshot tick=3548 over=false count=56 credits=4600,4650
+frame at=15850 => snapshot tick=3556 over=false count=56 credits=4600,4650
+frame at=15883 => snapshot tick=3564 over=false count=56 credits=4600,4650
+frame at=15916 => snapshot tick=3571 over=false count=56 credits=4600,4650
+frame at=15949 => snapshot tick=3579 over=false count=56 credits=4600,4650
+frame at=15982 => snapshot tick=3587 over=false count=57 credits=4600,4450
+frame at=16015 => snapshot tick=3595 over=false count=57 credits=4600,4450
+frame at=16048 => snapshot tick=3603 over=false count=58 credits=3800,4450
+frame at=16081 => snapshot tick=3611 over=false count=58 credits=3800,4450
+frame at=16114 => snapshot tick=3619 over=false count=58 credits=3800,4450
+frame at=16147 => snapshot tick=3627 over=false count=58 credits=3800,4700
+frame at=16180 => snapshot tick=3635 over=false count=58 credits=3800,4700
+frame at=16213 => snapshot tick=3643 over=false count=58 credits=3800,4700
+frame at=16246 => snapshot tick=3651 over=false count=58 credits=3800,4700
+frame at=16279 => snapshot tick=3659 over=false count=58 credits=3800,4700
+frame at=16312 => snapshot tick=3666 over=false count=58 credits=3800,4700
+frame at=16345 => snapshot tick=3674 over=false count=58 credits=3800,4700
+frame at=16378 => snapshot tick=3682 over=false count=58 credits=3800,4700
+frame at=16411 => snapshot tick=3690 over=false count=58 credits=3800,4700
+frame at=16444 => snapshot tick=3698 over=false count=58 credits=3800,4700
+frame at=16477 => snapshot tick=3706 over=false count=58 credits=3800,4700
+frame at=16510 => snapshot tick=3714 over=false count=58 credits=3800,4950
+frame at=16543 => snapshot tick=3722 over=false count=58 credits=3800,4950
+frame at=16576 => snapshot tick=3730 over=false count=58 credits=3800,4950
+frame at=16609 => snapshot tick=3738 over=false count=59 credits=3600,5200
+frame at=16642 => snapshot tick=3746 over=false count=59 credits=3600,5200
+frame at=16675 => snapshot tick=3754 over=false count=59 credits=3600,5450
+frame at=16708 => snapshot tick=3762 over=false count=59 credits=3600,5700
+frame at=16741 => snapshot tick=3769 over=false count=59 credits=3850,5700
+frame at=16774 => snapshot tick=3777 over=false count=59 credits=3850,5700
+frame at=16807 => snapshot tick=3785 over=false count=59 credits=4100,5700
+frame at=16840 => snapshot tick=3793 over=false count=59 credits=4100,5700
+frame at=16873 => snapshot tick=3801 over=false count=60 credits=4100,5500
+frame at=16906 => snapshot tick=3809 over=false count=60 credits=4100,5500
+frame at=16939 => snapshot tick=3817 over=false count=60 credits=4100,5500
+frame at=16972 => snapshot tick=3825 over=false count=60 credits=4350,5500
+frame at=17005 => snapshot tick=3833 over=false count=60 credits=4350,5500
+frame at=17038 => snapshot tick=3841 over=false count=60 credits=4350,5500
+frame at=17071 => snapshot tick=3849 over=false count=60 credits=4350,5500
+frame at=17104 => snapshot tick=3857 over=false count=60 credits=4600,5500
+frame at=17137 => snapshot tick=3864 over=false count=60 credits=4600,5500
+frame at=17170 => snapshot tick=3872 over=false count=60 credits=4600,5500
+frame at=17203 => snapshot tick=3880 over=false count=60 credits=4600,5500
+frame at=17236 => snapshot tick=3888 over=false count=60 credits=4600,5500
+frame at=17269 => snapshot tick=3896 over=false count=60 credits=4600,5500
+frame at=17302 => snapshot tick=3904 over=false count=60 credits=4600,5500
+frame at=17335 => snapshot tick=3912 over=false count=60 credits=4600,5500
+frame at=17368 => snapshot tick=3920 over=false count=60 credits=4600,5750
+frame at=17401 => snapshot tick=3928 over=false count=60 credits=4600,5750
+frame at=17434 => snapshot tick=3936 over=false count=59 credits=4600,5750
+frame at=17467 => snapshot tick=3944 over=false count=59 credits=4600,5750
+frame at=17500 => snapshot tick=3952 over=false count=60 credits=4400,5750
+frame at=17533 => snapshot tick=3960 over=false count=60 credits=4400,5750
+frame at=17566 => snapshot tick=3967 over=false count=60 credits=4400,5750
+frame at=17599 => snapshot tick=3975 over=false count=60 credits=4400,5750
+frame at=17632 => snapshot tick=3983 over=false count=61 credits=4400,5350
+frame at=17665 => snapshot tick=3991 over=false count=61 credits=4400,5600
+frame at=17698 => snapshot tick=3999 over=false count=61 credits=4400,5600
+frame at=17731 => snapshot tick=4007 over=false count=62 credits=4400,5500
+frame at=17764 => snapshot tick=4015 over=false count=62 credits=4650,5750
+frame at=17797 => snapshot tick=4023 over=false count=61 credits=4650,5750
+frame at=17830 => snapshot tick=4031 over=false count=61 credits=4650,6000
+frame at=17863 => snapshot tick=4039 over=false count=61 credits=4650,6250
+frame at=17896 => snapshot tick=4047 over=false count=61 credits=4650,6250
+frame at=17929 => snapshot tick=4055 over=false count=62 credits=3850,6250
+frame at=17962 => snapshot tick=4062 over=false count=62 credits=3850,6250
+frame at=17995 => snapshot tick=4070 over=false count=61 credits=3850,6250
+frame at=18028 => snapshot tick=4078 over=false count=61 credits=3850,6250
+frame at=18061 => snapshot tick=4086 over=false count=61 credits=3850,6250
+frame at=18094 => snapshot tick=4094 over=false count=61 credits=3850,6250
+frame at=18127 => snapshot tick=4102 over=false count=61 credits=3850,6250
+frame at=18160 => snapshot tick=4110 over=false count=60 credits=3850,6250
+frame at=18193 => snapshot tick=4118 over=false count=60 credits=3850,6250
+frame at=18226 => snapshot tick=4126 over=false count=60 credits=4100,6250
+frame at=18259 => snapshot tick=4134 over=false count=60 credits=4350,6250
+frame at=18292 => snapshot tick=4142 over=false count=60 credits=4350,6250
+frame at=18325 => snapshot tick=4150 over=false count=60 credits=4600,6250
+frame at=18358 => snapshot tick=4158 over=false count=61 credits=4500,6250
+frame at=18391 => snapshot tick=4165 over=false count=61 credits=4500,6250
+frame at=18424 => snapshot tick=4173 over=false count=61 credits=4500,6500
+frame at=18457 => snapshot tick=4181 over=false count=61 credits=4500,6500
+frame at=18490 => snapshot tick=4189 over=false count=61 credits=4500,6500
+frame at=18523 => snapshot tick=4197 over=false count=61 credits=4500,6500
+frame at=18556 => snapshot tick=4205 over=false count=61 credits=4500,6500
+frame at=18589 => snapshot tick=4213 over=false count=61 credits=4500,6500
+frame at=18622 => snapshot tick=4221 over=false count=62 credits=4500,6300
+frame at=18655 => snapshot tick=4229 over=false count=62 credits=4500,6300
+frame at=18688 => snapshot tick=4237 over=false count=62 credits=4500,6300
+frame at=18721 => snapshot tick=4245 over=false count=62 credits=4500,6300
+frame at=18754 => snapshot tick=4253 over=false count=62 credits=4500,6300
+frame at=18787 => snapshot tick=4260 over=false count=62 credits=4500,6300
+frame at=18820 => snapshot tick=4268 over=false count=62 credits=4500,6300
+frame at=18853 => snapshot tick=4276 over=false count=61 credits=4500,6550
+frame at=18886 => snapshot tick=4284 over=false count=61 credits=4500,6800
+frame at=18919 => snapshot tick=4292 over=false count=61 credits=4500,6800
+frame at=18952 => snapshot tick=4300 over=false count=61 credits=4500,7050
+frame at=18985 => snapshot tick=4308 over=false count=61 credits=4500,7050
+frame at=19018 => snapshot tick=4316 over=false count=61 credits=4500,7050
+frame at=19051 => snapshot tick=4324 over=false count=61 credits=4500,7050
+frame at=19084 => snapshot tick=4332 over=false count=61 credits=4500,7300
+frame at=19117 => snapshot tick=4340 over=false count=61 credits=4750,7300
+frame at=19150 => snapshot tick=4348 over=false count=61 credits=4750,7300
+frame at=19183 => snapshot tick=4356 over=false count=61 credits=4750,7300
+frame at=19216 => snapshot tick=4363 over=false count=61 credits=4750,7300
+frame at=19249 => snapshot tick=4371 over=false count=63 credits=4550,7200
+frame at=19282 => snapshot tick=4379 over=false count=63 credits=4550,7200
+frame at=19315 => snapshot tick=4387 over=false count=62 credits=4800,7200
+frame at=19348 => snapshot tick=4395 over=false count=62 credits=4800,7200
+frame at=19381 => snapshot tick=4403 over=false count=62 credits=5050,6700
+frame at=19414 => snapshot tick=4411 over=false count=62 credits=5050,6700
+frame at=19447 => snapshot tick=4419 over=false count=62 credits=5050,6700
+frame at=19480 => snapshot tick=4427 over=false count=63 credits=5050,6300
+frame at=19513 => snapshot tick=4435 over=false count=63 credits=5050,6300
+frame at=19546 => snapshot tick=4443 over=false count=63 credits=5050,6300
+frame at=19579 => snapshot tick=4451 over=false count=63 credits=5050,6300
+frame at=19612 => snapshot tick=4458 over=false count=63 credits=5300,6300
+frame at=19645 => snapshot tick=4466 over=false count=62 credits=5300,6300
+frame at=19678 => snapshot tick=4474 over=false count=62 credits=5300,5800
+frame at=19711 => snapshot tick=4482 over=false count=62 credits=5300,5800
+frame at=19744 => snapshot tick=4490 over=false count=62 credits=5300,5800
+frame at=19777 => snapshot tick=4498 over=false count=62 credits=5300,5800
+frame at=19810 => snapshot tick=4506 over=false count=63 credits=4900,5800
+frame at=19843 => snapshot tick=4514 over=false count=63 credits=4900,5800
+frame at=19876 => snapshot tick=4522 over=false count=64 credits=4700,5800
+frame at=19909 => snapshot tick=4530 over=false count=63 credits=4700,5800
+frame at=19942 => snapshot tick=4538 over=false count=63 credits=4700,5800
+frame at=19975 => snapshot tick=4546 over=false count=63 credits=4700,5800
+frame at=20008 => snapshot tick=4554 over=false count=63 credits=4700,6050
+frame at=20041 => snapshot tick=4561 over=false count=63 credits=4700,6050
+frame at=20074 => snapshot tick=4569 over=false count=63 credits=4700,6050
+frame at=20107 => snapshot tick=4577 over=false count=64 credits=4700,6100
+frame at=20140 => snapshot tick=4585 over=false count=63 credits=4700,6100
+frame at=20173 => snapshot tick=4593 over=false count=63 credits=4700,5600
+frame at=20206 => snapshot tick=4601 over=false count=63 credits=4700,5600
+frame at=20239 => snapshot tick=4609 over=false count=63 credits=4700,5600
+frame at=20272 => snapshot tick=4617 over=false count=63 credits=4950,5850
+frame at=20305 => snapshot tick=4625 over=false count=62 credits=4950,5850
+frame at=20338 => snapshot tick=4633 over=false count=62 credits=4950,5850
+frame at=20371 => snapshot tick=4641 over=false count=62 credits=4950,5350
+frame at=20404 => snapshot tick=4649 over=false count=61 credits=5200,5350
+frame at=20437 => snapshot tick=4656 over=false count=61 credits=5200,4850
+frame at=20470 => snapshot tick=4664 over=false count=61 credits=5450,4850
+frame at=20503 => snapshot tick=4672 over=false count=61 credits=5450,4850
+frame at=20536 => snapshot tick=4680 over=false count=61 credits=5450,4850
+frame at=20569 => snapshot tick=4688 over=false count=61 credits=5450,4850
+frame at=20602 => snapshot tick=4696 over=false count=61 credits=5450,4850
+frame at=20635 => snapshot tick=4704 over=false count=61 credits=5450,4850
+frame at=20668 => snapshot tick=4712 over=false count=61 credits=5450,4850
+frame at=20701 => snapshot tick=4720 over=false count=61 credits=5450,4850
+frame at=20734 => snapshot tick=4728 over=false count=64 credits=5600,3850
+frame at=20767 => snapshot tick=4736 over=false count=64 credits=5600,3850
+frame at=20800 => snapshot tick=4744 over=false count=64 credits=5600,3850
+frame at=20833 => snapshot tick=4752 over=false count=64 credits=5600,3850
+frame at=20866 => snapshot tick=4759 over=false count=64 credits=5600,3850
+frame at=20899 => snapshot tick=4767 over=false count=64 credits=5600,3850
+frame at=20932 => snapshot tick=4775 over=false count=64 credits=5600,3850
+frame at=20965 => snapshot tick=4783 over=false count=64 credits=5600,3850
+frame at=20998 => snapshot tick=4791 over=false count=63 credits=5600,3850
+frame at=21031 => snapshot tick=4799 over=false count=63 credits=5600,3850
+frame at=21064 => snapshot tick=4807 over=false count=63 credits=5600,3850
+frame at=21097 => snapshot tick=4815 over=false count=63 credits=5600,3850
+frame at=21130 => snapshot tick=4823 over=false count=62 credits=5600,3850
+frame at=21163 => snapshot tick=4831 over=false count=62 credits=5600,3850
+frame at=21196 => snapshot tick=4839 over=false count=62 credits=5600,3850
+frame at=21229 => snapshot tick=4847 over=false count=61 credits=5600,3850
+frame at=21262 => snapshot tick=4854 over=false count=61 credits=5600,3850
+frame at=21295 => snapshot tick=4862 over=false count=61 credits=5600,3850
+frame at=21328 => snapshot tick=4870 over=false count=61 credits=5600,3850
+frame at=21361 => snapshot tick=4878 over=false count=61 credits=5600,3850
+frame at=21394 => snapshot tick=4886 over=false count=61 credits=5600,3850
+frame at=21427 => snapshot tick=4894 over=false count=61 credits=6100,3850
+frame at=21460 => snapshot tick=4902 over=false count=61 credits=6100,3850
+frame at=21493 => snapshot tick=4910 over=false count=61 credits=6100,3850
+frame at=21526 => snapshot tick=4918 over=false count=61 credits=6100,3850
+frame at=21559 => snapshot tick=4926 over=false count=61 credits=6350,3850
+frame at=21592 => snapshot tick=4934 over=false count=61 credits=6350,3850
+frame at=21625 => snapshot tick=4942 over=false count=62 credits=6150,3650
+frame at=21658 => snapshot tick=4950 over=false count=61 credits=6150,3650
+frame at=21691 => snapshot tick=4957 over=false count=61 credits=5350,3150
+frame at=21724 => snapshot tick=4965 over=false count=60 credits=5350,3150
+frame at=21757 => snapshot tick=4973 over=false count=60 credits=5350,3150
+frame at=21790 => snapshot tick=4981 over=false count=60 credits=5350,3150
+frame at=21823 => snapshot tick=4989 over=false count=59 credits=5600,3150
+frame at=21856 => snapshot tick=4997 over=false count=60 credits=5100,2650
+frame at=21889 => snapshot tick=5005 over=false count=60 credits=5100,2650
+frame at=21922 => snapshot tick=5013 over=false count=60 credits=5100,2650
+frame at=21955 => snapshot tick=5021 over=false count=60 credits=5100,2650
+frame at=21988 => snapshot tick=5029 over=false count=60 credits=5100,1850
+frame at=22021 => snapshot tick=5037 over=false count=59 credits=5100,1850
+frame at=22054 => snapshot tick=5045 over=false count=59 credits=4600,1850
+frame at=22087 => snapshot tick=5052 over=false count=58 credits=4600,1850
+frame at=22120 => snapshot tick=5060 over=false count=58 credits=4600,1850
+frame at=22153 => snapshot tick=5068 over=false count=58 credits=4600,1850
+frame at=22186 => snapshot tick=5076 over=false count=56 credits=4600,1850
+frame at=22219 => snapshot tick=5084 over=false count=56 credits=4600,1850
+frame at=22252 => snapshot tick=5092 over=false count=57 credits=3900,1850
+frame at=22285 => snapshot tick=5100 over=false count=56 credits=3900,1850
+frame at=22318 => snapshot tick=5108 over=false count=56 credits=3900,1350
+frame at=22351 => snapshot tick=5116 over=false count=56 credits=3900,1350
+frame at=22384 => snapshot tick=5124 over=false count=56 credits=3900,1350
+frame at=22417 => snapshot tick=5132 over=false count=56 credits=3900,1350
+frame at=22450 => snapshot tick=5140 over=false count=55 credits=3900,1350
+frame at=22483 => snapshot tick=5148 over=false count=55 credits=3900,1350
+frame at=22516 => snapshot tick=5155 over=false count=55 credits=4150,1350
+frame at=22549 => snapshot tick=5163 over=false count=55 credits=4150,1350
+frame at=22582 => snapshot tick=5171 over=false count=55 credits=4150,1350
+frame at=22615 => snapshot tick=5179 over=false count=55 credits=4150,1350
+frame at=22648 => snapshot tick=5187 over=false count=55 credits=4150,1350
+frame at=22681 => snapshot tick=5195 over=false count=54 credits=4150,1350
+frame at=22714 => snapshot tick=5203 over=false count=54 credits=4150,1350
+frame at=22747 => snapshot tick=5211 over=false count=54 credits=3650,1350
+frame at=22780 => snapshot tick=5219 over=false count=54 credits=3650,1350
+frame at=22813 => snapshot tick=5227 over=false count=53 credits=3650,1350
+frame at=22846 => snapshot tick=5235 over=false count=53 credits=3650,1350
+frame at=22879 => snapshot tick=5243 over=false count=54 credits=3650,850
+frame at=22912 => snapshot tick=5250 over=false count=55 credits=3650,850
+frame at=22945 => snapshot tick=5258 over=false count=55 credits=2850,850
+frame at=22978 => snapshot tick=5266 over=false count=55 credits=2850,850
+frame at=23011 => snapshot tick=5274 over=false count=54 credits=2850,850
+frame at=23044 => snapshot tick=5282 over=false count=54 credits=2850,850
+frame at=23077 => snapshot tick=5290 over=false count=53 credits=2850,850
+frame at=23110 => snapshot tick=5298 over=false count=57 credits=2750,350
+frame at=23143 => snapshot tick=5306 over=false count=57 credits=2750,350
+frame at=23176 => snapshot tick=5314 over=false count=57 credits=2750,350
+frame at=23209 => snapshot tick=5322 over=false count=57 credits=2750,350
+frame at=23242 => snapshot tick=5330 over=false count=57 credits=2750,350
+frame at=23275 => snapshot tick=5338 over=false count=57 credits=2750,350
+frame at=23308 => snapshot tick=5346 over=false count=57 credits=2750,350
+frame at=23341 => snapshot tick=5353 over=false count=56 credits=2750,350
+frame at=23374 => snapshot tick=5361 over=false count=56 credits=2750,350
+frame at=23407 => snapshot tick=5369 over=false count=56 credits=2750,350
+frame at=23440 => snapshot tick=5377 over=false count=56 credits=2750,350
+frame at=23473 => snapshot tick=5385 over=false count=56 credits=2750,350
+frame at=23506 => snapshot tick=5393 over=false count=56 credits=2750,350
+frame at=23539 => snapshot tick=5401 over=false count=56 credits=2750,350
+frame at=23572 => snapshot tick=5409 over=false count=55 credits=2750,350
+frame at=23605 => snapshot tick=5417 over=false count=56 credits=2250,350
+frame at=23638 => snapshot tick=5425 over=false count=55 credits=2250,350
+frame at=23671 => snapshot tick=5433 over=false count=55 credits=2250,350
+frame at=23704 => snapshot tick=5441 over=false count=55 credits=2250,350
+frame at=23737 => snapshot tick=5448 over=false count=55 credits=2250,350
+frame at=23770 => snapshot tick=5456 over=false count=54 credits=2250,350
+frame at=23803 => snapshot tick=5464 over=false count=54 credits=1750,350
+frame at=23836 => snapshot tick=5472 over=false count=54 credits=1750,350
+frame at=23869 => snapshot tick=5480 over=false count=55 credits=1750,350
+frame at=23902 => snapshot tick=5488 over=false count=55 credits=1750,350
+frame at=23935 => snapshot tick=5496 over=false count=55 credits=1750,350
+frame at=23968 => snapshot tick=5504 over=false count=55 credits=1750,350
+frame at=24001 => snapshot tick=5512 over=false count=55 credits=1750,350
+frame at=24034 => snapshot tick=5520 over=false count=55 credits=1750,350
+frame at=24067 => snapshot tick=5528 over=false count=55 credits=1750,350
+frame at=24100 => snapshot tick=5536 over=false count=55 credits=1750,350
+frame at=24133 => snapshot tick=5544 over=false count=55 credits=1750,350
+frame at=24166 => snapshot tick=5551 over=false count=54 credits=1750,350
+frame at=24199 => snapshot tick=5559 over=false count=53 credits=1750,350
+frame at=24232 => snapshot tick=5567 over=false count=54 credits=1250,350
+frame at=24265 => snapshot tick=5575 over=false count=54 credits=1250,350
+frame at=24298 => snapshot tick=5583 over=false count=54 credits=750,350
+frame at=24331 => snapshot tick=5591 over=false count=54 credits=750,350
+frame at=24364 => snapshot tick=5599 over=false count=56 credits=750,350
+frame at=24397 => snapshot tick=5607 over=false count=56 credits=750,350
+frame at=24430 => snapshot tick=5615 over=false count=55 credits=750,350
+frame at=24463 => snapshot tick=5623 over=false count=55 credits=750,350
+frame at=24496 => snapshot tick=5631 over=false count=55 credits=250,350
+frame at=24529 => snapshot tick=5639 over=false count=55 credits=250,350
+frame at=24562 => snapshot tick=5646 over=false count=55 credits=250,350
+frame at=24595 => snapshot tick=5654 over=false count=55 credits=250,350
+frame at=24628 => snapshot tick=5662 over=false count=55 credits=250,350
+frame at=24661 => snapshot tick=5670 over=false count=54 credits=250,350
+frame at=24694 => snapshot tick=5678 over=false count=54 credits=250,350
+frame at=24727 => snapshot tick=5686 over=false count=54 credits=250,350
+frame at=24760 => snapshot tick=5694 over=false count=54 credits=250,350
+frame at=24793 => snapshot tick=5702 over=false count=55 credits=250,350
+frame at=24826 => snapshot tick=5710 over=false count=55 credits=250,350
+frame at=24859 => snapshot tick=5718 over=false count=53 credits=250,350
+frame at=24892 => snapshot tick=5726 over=false count=53 credits=250,350
+frame at=24925 => snapshot tick=5734 over=false count=53 credits=250,350
+frame at=24958 => snapshot tick=5742 over=false count=53 credits=250,350
+frame at=24991 => snapshot tick=5749 over=false count=53 credits=250,350
+frame at=25024 => snapshot tick=5757 over=false count=53 credits=250,350
+frame at=25057 => snapshot tick=5765 over=false count=53 credits=250,350
+frame at=25090 => snapshot tick=5773 over=false count=52 credits=250,350
+frame at=25123 => snapshot tick=5781 over=false count=52 credits=250,350
+frame at=25156 => snapshot tick=5789 over=false count=52 credits=250,350
+frame at=25189 => snapshot tick=5797 over=false count=52 credits=250,350
+frame at=25222 => snapshot tick=5805 over=false count=52 credits=250,350
+frame at=25255 => snapshot tick=5813 over=false count=52 credits=250,350
+frame at=25288 => snapshot tick=5821 over=false count=52 credits=250,350
+frame at=25321 => snapshot tick=5829 over=false count=52 credits=250,350
+frame at=25354 => snapshot tick=5837 over=false count=52 credits=250,350
+frame at=25387 => snapshot tick=5844 over=false count=52 credits=250,350
+frame at=25420 => snapshot tick=5852 over=false count=52 credits=250,350
+frame at=25453 => snapshot tick=5860 over=false count=51 credits=250,350
+frame at=25486 => snapshot tick=5868 over=false count=51 credits=250,350
+frame at=25519 => snapshot tick=5876 over=false count=49 credits=250,350
+frame at=25552 => snapshot tick=5884 over=false count=49 credits=250,350
+frame at=25585 => snapshot tick=5892 over=false count=48 credits=250,350
+frame at=25618 => snapshot tick=5900 over=false count=49 credits=250,350
+frame at=25651 => snapshot tick=5908 over=false count=49 credits=250,350
+frame at=25684 => snapshot tick=5916 over=false count=49 credits=250,350
+frame at=25717 => snapshot tick=5924 over=false count=49 credits=250,350
+frame at=25750 => snapshot tick=5932 over=false count=50 credits=250,350
+frame at=25783 => snapshot tick=5940 over=false count=50 credits=250,350
+frame at=25816 => snapshot tick=5947 over=false count=50 credits=250,350
+frame at=25849 => snapshot tick=5955 over=false count=50 credits=250,350
+frame at=25882 => snapshot tick=5963 over=false count=50 credits=250,350
+frame at=25915 => snapshot tick=5971 over=false count=49 credits=250,350
+frame at=25948 => snapshot tick=5979 over=false count=48 credits=250,350
+frame at=25981 => snapshot tick=5987 over=false count=48 credits=250,350
+frame at=26014 => snapshot tick=5995 over=false count=47 credits=250,350
+frame at=26047 => snapshot tick=6003 over=false count=46 credits=250,350
+frame at=26080 => snapshot tick=6011 over=false count=46 credits=250,350
+frame at=26113 => snapshot tick=6019 over=false count=46 credits=250,350
+frame at=26146 => snapshot tick=6027 over=false count=46 credits=250,350
+frame at=26179 => snapshot tick=6035 over=false count=46 credits=250,350
+frame at=26212 => snapshot tick=6042 over=false count=46 credits=250,350
+frame at=26245 => snapshot tick=6050 over=false count=45 credits=250,350
+frame at=26278 => snapshot tick=6058 over=false count=44 credits=250,350
+frame at=26311 => snapshot tick=6066 over=false count=43 credits=250,350
+frame at=26344 => snapshot tick=6074 over=false count=43 credits=250,350
+frame at=26377 => snapshot tick=6082 over=false count=43 credits=250,350
+frame at=26410 => snapshot tick=6090 over=false count=43 credits=250,350
+frame at=26443 => snapshot tick=6098 over=false count=43 credits=250,350
+frame at=26476 => snapshot tick=6106 over=false count=43 credits=250,350
+frame at=26509 => snapshot tick=6114 over=false count=43 credits=250,350
+frame at=26542 => snapshot tick=6122 over=false count=43 credits=250,350
+frame at=26575 => snapshot tick=6130 over=false count=43 credits=250,350
+frame at=26608 => snapshot tick=6138 over=false count=43 credits=250,350
+frame at=26641 => snapshot tick=6145 over=false count=43 credits=250,350
+frame at=26674 => snapshot tick=6153 over=false count=44 credits=250,350
+frame at=26707 => snapshot tick=6161 over=false count=44 credits=250,350
+frame at=26740 => snapshot tick=6169 over=false count=44 credits=250,350
+frame at=26773 => snapshot tick=6177 over=false count=44 credits=250,350
+frame at=26806 => snapshot tick=6185 over=false count=44 credits=250,350
+frame at=26839 => snapshot tick=6193 over=false count=43 credits=250,350
+frame at=26872 => snapshot tick=6201 over=false count=42 credits=250,350
+frame at=26905 => snapshot tick=6209 over=false count=42 credits=250,350
+frame at=26938 => snapshot tick=6217 over=false count=42 credits=250,350
+frame at=26971 => snapshot tick=6225 over=false count=42 credits=250,350
+frame at=27004 => snapshot tick=6233 over=false count=42 credits=250,350
+frame at=27037 => snapshot tick=6240 over=false count=42 credits=250,350
+frame at=27070 => snapshot tick=6248 over=false count=42 credits=250,350
+frame at=27103 => snapshot tick=6256 over=false count=42 credits=250,350
+frame at=27136 => snapshot tick=6264 over=false count=42 credits=250,350
+frame at=27169 => snapshot tick=6272 over=false count=42 credits=250,350
+frame at=27202 => snapshot tick=6280 over=false count=42 credits=250,350
+frame at=27235 => snapshot tick=6288 over=false count=42 credits=250,350
+frame at=27268 => snapshot tick=6296 over=false count=42 credits=250,350
+frame at=27301 => snapshot tick=6304 over=false count=42 credits=250,350
+frame at=27334 => snapshot tick=6312 over=false count=42 credits=250,350
+frame at=27367 => snapshot tick=6314 over=true count=19 credits=250,350 | ended winner=1 reason=elimination ticks=6314 finalHash=2581276989 | replay endTick=6314 finalHash=2581276989 commands=0 hashes=21
+frame at=27400 => -
+frame at=27433 => -
+## trace play
+start seed=4 human=0 speed=1 at=1000 step=0 => -
+frame at=1000 => snapshot tick=0 over=false count=6 credits=2500,2500
+release at=1017 => -
+frame at=1017 => -
+frame at=1034 => -
+frame at=1051 => snapshot tick=1 over=false count=6 credits=2500,2500
+frame at=1068 => -
+frame at=1085 => snapshot tick=2 over=false count=7 credits=2500,500
+frame at=1102 => -
+frame at=1119 => snapshot tick=3 over=false count=7 credits=2500,500
+frame at=1136 => -
+frame at=1153 => snapshot tick=4 over=false count=7 credits=2500,500
+frame at=1170 => -
+frame at=1187 => snapshot tick=5 over=false count=7 credits=2500,500
+frame at=1204 => -
+frame at=1221 => snapshot tick=6 over=false count=7 credits=2500,500
+frame at=1238 => -
+frame at=1255 => snapshot tick=7 over=false count=7 credits=2500,500
+frame at=1272 => -
+frame at=1289 => snapshot tick=8 over=false count=7 credits=2500,500
+frame at=1306 => -
+frame at=1323 => snapshot tick=9 over=false count=7 credits=2500,500
+frame at=1340 => -
+frame at=1357 => snapshot tick=10 over=false count=7 credits=2500,500
+frame at=1374 => -
+frame at=1391 => snapshot tick=11 over=false count=7 credits=2500,500
+frame at=1408 => -
+frame at=1425 => snapshot tick=12 over=false count=7 credits=2500,500
+frame at=1442 => -
+frame at=1459 => snapshot tick=13 over=false count=7 credits=2500,500
+frame at=1476 => -
+frame at=1493 => snapshot tick=14 over=false count=7 credits=2500,500
+frame at=1510 => -
+frame at=1527 => snapshot tick=15 over=false count=7 credits=2500,500
+frame at=1544 => -
+frame at=1561 => snapshot tick=16 over=false count=7 credits=2500,500
+frame at=1578 => -
+frame at=1595 => snapshot tick=17 over=false count=7 credits=2500,500
+frame at=1612 => -
+frame at=1629 => snapshot tick=18 over=false count=7 credits=2500,500
+frame at=1646 => -
+frame at=1663 => snapshot tick=19 over=false count=7 credits=2500,500
+frame at=1680 => -
+frame at=1697 => snapshot tick=20 over=false count=7 credits=2500,500
+frame at=1714 => -
+frame at=1731 => snapshot tick=21 over=false count=7 credits=2500,500
+frame at=1748 => -
+frame at=1765 => snapshot tick=22 over=false count=7 credits=2500,500
+frame at=1782 => -
+frame at=1799 => snapshot tick=23 over=false count=7 credits=2500,500
+frame at=1816 => -
+frame at=1833 => snapshot tick=24 over=false count=7 credits=2500,500
+frame at=1850 => -
+frame at=1867 => snapshot tick=25 over=false count=7 credits=2500,500
+frame at=1884 => snapshot tick=26 over=false count=7 credits=2500,500
+frame at=1901 => -
+frame at=1918 => snapshot tick=27 over=false count=7 credits=2500,500
+frame at=1935 => -
+frame at=1952 => snapshot tick=28 over=false count=7 credits=2500,500
+frame at=1969 => -
+frame at=1986 => snapshot tick=29 over=false count=7 credits=2500,500
+frame at=2003 => -
+frame at=2020 => snapshot tick=30 over=false count=7 credits=2500,500
+probe request=1 typeIndex=1 tileX=21 tileY=16 => -
+frame at=2037 => probe 1 null
+intent build typeIndex=1 tileX=21 tileY=16 => -
+probe request=2 typeIndex=1 tileX=21 tileY=16 => -
+frame at=2054 => snapshot tick=31 over=false count=8 credits=2000,500 | probe 2 placement
+intent train structure=0:1 typeIndex=3 => -
+speed 4 => -
+frame at=2071 => -
+frame at=2088 => snapshot tick=33 over=false count=8 credits=1500,500
+frame at=2105 => snapshot tick=35 over=false count=8 credits=1500,500
+frame at=2122 => snapshot tick=37 over=false count=8 credits=1500,500
+frame at=2139 => snapshot tick=39 over=false count=8 credits=1500,500
+frame at=2156 => snapshot tick=41 over=false count=8 credits=1500,500
+frame at=2173 => snapshot tick=43 over=false count=8 credits=1500,500
+frame at=2190 => snapshot tick=45 over=false count=8 credits=1500,500
+frame at=2207 => snapshot tick=47 over=false count=8 credits=1500,500
+frame at=2224 => snapshot tick=49 over=false count=8 credits=1500,500
+frame at=2241 => snapshot tick=51 over=false count=8 credits=1500,500
+frame at=2258 => snapshot tick=53 over=false count=8 credits=1500,500
+frame at=2275 => snapshot tick=55 over=false count=8 credits=1500,500
+frame at=2292 => snapshot tick=57 over=false count=8 credits=1500,500
+frame at=2309 => snapshot tick=59 over=false count=8 credits=1500,500
+frame at=2326 => snapshot tick=61 over=false count=8 credits=1500,500
+frame at=2343 => snapshot tick=63 over=false count=8 credits=1500,500
+frame at=2360 => snapshot tick=65 over=false count=8 credits=1500,500
+frame at=2377 => snapshot tick=67 over=false count=8 credits=1500,500
+frame at=2394 => snapshot tick=69 over=false count=8 credits=1500,500
+frame at=2411 => snapshot tick=71 over=false count=8 credits=1500,500
+frame at=2428 => snapshot tick=73 over=false count=8 credits=1500,500
+frame at=2445 => snapshot tick=75 over=false count=8 credits=1500,500
+frame at=2462 => snapshot tick=77 over=false count=8 credits=1500,500
+frame at=2479 => snapshot tick=79 over=false count=8 credits=1500,500
+frame at=2496 => snapshot tick=82 over=false count=8 credits=1500,500
+frame at=2513 => snapshot tick=84 over=false count=8 credits=1500,500
+frame at=2530 => snapshot tick=86 over=false count=8 credits=1500,500
+frame at=2547 => snapshot tick=88 over=false count=8 credits=1500,500
+frame at=2564 => snapshot tick=90 over=false count=8 credits=1500,500
+pause true at=2564 => -
+frame at=2581 => -
+frame at=2598 => -
+frame at=2615 => -
+frame at=2632 => -
+frame at=2649 => -
+frame at=2666 => -
+frame at=2683 => -
+frame at=2700 => -
+frame at=2717 => -
+frame at=2734 => -
+probe request=3 typeIndex=1 tileX=25 tileY=16 => -
+frame at=2751 => probe 3 placement
+pause false at=2751 => -
+speed 2 => -
+frame at=2768 => -
+frame at=2785 => snapshot tick=91 over=false count=8 credits=1500,500
+frame at=2802 => snapshot tick=92 over=false count=8 credits=1500,500
+frame at=2819 => snapshot tick=93 over=false count=8 credits=1500,500
+frame at=2836 => snapshot tick=94 over=false count=8 credits=1500,500
+frame at=2853 => snapshot tick=95 over=false count=8 credits=1500,500
+frame at=2870 => snapshot tick=96 over=false count=8 credits=1500,500
+frame at=2887 => snapshot tick=97 over=false count=8 credits=1500,500
+frame at=2904 => snapshot tick=98 over=false count=8 credits=1500,500
+frame at=2921 => snapshot tick=99 over=false count=8 credits=1500,500
+frame at=2938 => snapshot tick=100 over=false count=8 credits=1500,500
+frame at=2955 => snapshot tick=101 over=false count=8 credits=1500,500
+frame at=2972 => snapshot tick=102 over=false count=8 credits=1500,500
+frame at=2989 => snapshot tick=103 over=false count=8 credits=1500,500
+frame at=3006 => snapshot tick=104 over=false count=8 credits=1500,500
+frame at=3023 => snapshot tick=105 over=false count=8 credits=1500,500
+frame at=3040 => snapshot tick=106 over=false count=8 credits=1500,500
+frame at=3057 => snapshot tick=107 over=false count=8 credits=1500,500
+frame at=3074 => snapshot tick=108 over=false count=8 credits=1500,500
+frame at=3091 => snapshot tick=109 over=false count=8 credits=1500,500
+frame at=3108 => snapshot tick=110 over=false count=8 credits=1500,500
+frame at=3125 => snapshot tick=111 over=false count=8 credits=1500,500
+frame at=3142 => snapshot tick=112 over=false count=8 credits=1500,500
+frame at=3159 => snapshot tick=113 over=false count=8 credits=1500,500
+frame at=3176 => snapshot tick=114 over=false count=8 credits=1500,500
+frame at=3193 => snapshot tick=115 over=false count=8 credits=1500,500
+frame at=3210 => snapshot tick=116 over=false count=8 credits=1500,500
+frame at=3227 => snapshot tick=117 over=false count=8 credits=1500,500
+frame at=3244 => snapshot tick=118 over=false count=8 credits=1500,500
+frame at=3261 => snapshot tick=119 over=false count=8 credits=1500,500
+intent move units=2:1,3:1 x=40960 y=53248 => -
+replay => endTick=119 finalHash=2909082157 commands=2 hashes=0
+frame at=3278 => snapshot tick=120 over=false count=8 credits=1500,500
+frame at=3295 => snapshot tick=121 over=false count=8 credits=1500,500
+frame at=3312 => snapshot tick=122 over=false count=8 credits=1500,500
+frame at=3329 => snapshot tick=123 over=false count=8 credits=1500,500
+frame at=3346 => snapshot tick=124 over=false count=8 credits=1500,500
+frame at=3363 => snapshot tick=125 over=false count=8 credits=1500,500
+frame at=3380 => snapshot tick=126 over=false count=8 credits=1500,500
+frame at=3397 => snapshot tick=127 over=false count=8 credits=1500,500
+frame at=3414 => snapshot tick=128 over=false count=8 credits=1500,500
+frame at=3431 => snapshot tick=129 over=false count=8 credits=1500,500
+intent build typeIndex=999 tileX=0 tileY=0 => -
+frame at=3448 => error
+frame at=3465 => -
+frame at=3482 => -
+## trace play to the end
+start seed=4 human=0 speed=4 at=1000 step=0 => -
+frame at=1000 => snapshot tick=0 over=false count=6 credits=2500,2500
+release at=1100 => -
+frame at=1100 => -
+frame at=1200 => snapshot tick=12 over=false count=7 credits=2500,500
+frame at=1300 => snapshot tick=24 over=false count=7 credits=2500,500
+frame at=1400 => snapshot tick=36 over=false count=7 credits=2500,500
+frame at=1500 => snapshot tick=48 over=false count=7 credits=2500,500
+frame at=1600 => snapshot tick=60 over=false count=7 credits=2500,500
+frame at=1700 => snapshot tick=72 over=false count=7 credits=2500,500
+frame at=1800 => snapshot tick=84 over=false count=7 credits=2500,500
+frame at=1900 => snapshot tick=96 over=false count=7 credits=2500,500
+frame at=2000 => snapshot tick=108 over=false count=7 credits=2500,500
+frame at=2100 => snapshot tick=120 over=false count=7 credits=2500,500
+frame at=2200 => snapshot tick=132 over=false count=7 credits=2500,500
+frame at=2300 => snapshot tick=144 over=false count=7 credits=2500,500
+frame at=2400 => snapshot tick=156 over=false count=7 credits=2500,500
+frame at=2500 => snapshot tick=168 over=false count=7 credits=2500,500
+frame at=2600 => snapshot tick=180 over=false count=7 credits=2500,500
+frame at=2700 => snapshot tick=192 over=false count=7 credits=2500,500
+frame at=2800 => snapshot tick=204 over=false count=7 credits=2500,500
+frame at=2900 => snapshot tick=216 over=false count=7 credits=2500,500
+frame at=3000 => snapshot tick=228 over=false count=7 credits=2500,500
+frame at=3100 => snapshot tick=240 over=false count=7 credits=2500,500
+frame at=3200 => snapshot tick=252 over=false count=7 credits=2500,500
+frame at=3300 => snapshot tick=264 over=false count=7 credits=2500,500
+frame at=3400 => snapshot tick=276 over=false count=7 credits=2500,500
+frame at=3500 => snapshot tick=288 over=false count=7 credits=2750,750
+frame at=3600 => snapshot tick=300 over=false count=7 credits=3000,1000
+frame at=3700 => snapshot tick=312 over=false count=8 credits=3000,1000
+frame at=3800 => snapshot tick=324 over=false count=8 credits=3000,1000
+frame at=3900 => snapshot tick=336 over=false count=8 credits=3000,1000
+frame at=4000 => snapshot tick=348 over=false count=8 credits=3000,1000
+frame at=4100 => snapshot tick=360 over=false count=8 credits=3000,1000
+frame at=4200 => snapshot tick=372 over=false count=8 credits=3000,1000
+frame at=4300 => snapshot tick=384 over=false count=8 credits=3000,1000
+frame at=4400 => snapshot tick=396 over=false count=8 credits=3000,1000
+frame at=4500 => snapshot tick=408 over=false count=8 credits=3000,1000
+frame at=4600 => snapshot tick=420 over=false count=8 credits=3000,1000
+frame at=4700 => snapshot tick=432 over=false count=8 credits=3000,1000
+frame at=4800 => snapshot tick=444 over=false count=8 credits=3000,1000
+frame at=4900 => snapshot tick=456 over=false count=8 credits=3000,1000
+frame at=5000 => snapshot tick=468 over=false count=8 credits=3000,1000
+frame at=5100 => snapshot tick=480 over=false count=8 credits=3000,1000
+frame at=5200 => snapshot tick=492 over=false count=8 credits=3000,1000
+frame at=5300 => snapshot tick=504 over=false count=8 credits=3000,1000
+frame at=5400 => snapshot tick=516 over=false count=8 credits=3250,1250
+frame at=5500 => snapshot tick=528 over=false count=9 credits=3250,50
+frame at=5600 => snapshot tick=540 over=false count=9 credits=3250,50
+frame at=5700 => snapshot tick=552 over=false count=9 credits=3500,300
+frame at=5800 => snapshot tick=564 over=false count=9 credits=3500,100
+frame at=5900 => snapshot tick=576 over=false count=9 credits=3500,100
+frame at=6000 => snapshot tick=588 over=false count=9 credits=3500,100
+frame at=6100 => snapshot tick=600 over=false count=9 credits=3500,350
+frame at=6200 => snapshot tick=612 over=false count=10 credits=3500,150
+frame at=6300 => snapshot tick=624 over=false count=10 credits=3500,150
+frame at=6400 => snapshot tick=636 over=false count=10 credits=3500,150
+frame at=6500 => snapshot tick=648 over=false count=10 credits=3500,150
+frame at=6600 => snapshot tick=660 over=false count=10 credits=3500,150
+frame at=6700 => snapshot tick=672 over=false count=10 credits=3500,150
+frame at=6800 => snapshot tick=684 over=false count=10 credits=3500,150
+frame at=6900 => snapshot tick=696 over=false count=10 credits=3500,150
+frame at=7000 => snapshot tick=708 over=false count=10 credits=3500,150
+frame at=7100 => snapshot tick=720 over=false count=10 credits=3500,150
+frame at=7200 => snapshot tick=732 over=false count=10 credits=3500,150
+frame at=7300 => snapshot tick=744 over=false count=10 credits=3500,150
+frame at=7400 => snapshot tick=756 over=false count=10 credits=3500,150
+frame at=7500 => snapshot tick=768 over=false count=11 credits=3750,300
+frame at=7600 => snapshot tick=780 over=false count=11 credits=3750,300
+frame at=7700 => snapshot tick=792 over=false count=11 credits=4000,300
+frame at=7800 => snapshot tick=804 over=false count=11 credits=4000,550
+frame at=7900 => snapshot tick=816 over=false count=11 credits=4000,550
+frame at=8000 => snapshot tick=828 over=false count=11 credits=4000,550
+frame at=8100 => snapshot tick=840 over=false count=11 credits=4000,550
+frame at=8200 => snapshot tick=852 over=false count=11 credits=4000,550
+frame at=8300 => snapshot tick=864 over=false count=11 credits=4000,550
+frame at=8400 => snapshot tick=876 over=false count=11 credits=4000,800
+frame at=8500 => snapshot tick=888 over=false count=11 credits=4000,1050
+frame at=8600 => snapshot tick=900 over=false count=11 credits=4000,1050
+frame at=8700 => snapshot tick=912 over=false count=12 credits=4000,1050
+frame at=8800 => snapshot tick=924 over=false count=12 credits=4000,1050
+frame at=8900 => snapshot tick=936 over=false count=12 credits=4000,1050
+frame at=9000 => snapshot tick=948 over=false count=12 credits=4000,1050
+frame at=9100 => snapshot tick=960 over=false count=12 credits=4000,1050
+frame at=9200 => snapshot tick=972 over=false count=12 credits=4000,1050
+frame at=9300 => snapshot tick=984 over=false count=13 credits=4000,950
+frame at=9400 => snapshot tick=996 over=false count=13 credits=4000,950
+frame at=9500 => snapshot tick=1008 over=false count=13 credits=4250,950
+frame at=9600 => snapshot tick=1020 over=false count=13 credits=4250,950
+frame at=9700 => snapshot tick=1032 over=false count=13 credits=4500,1200
+frame at=9800 => snapshot tick=1044 over=false count=13 credits=4500,1450
+frame at=9900 => snapshot tick=1056 over=false count=13 credits=4500,1450
+frame at=10000 => snapshot tick=1068 over=false count=13 credits=4500,1450
+frame at=10100 => snapshot tick=1080 over=false count=13 credits=4500,1450
+frame at=10200 => snapshot tick=1092 over=false count=13 credits=4500,1450
+frame at=10300 => snapshot tick=1104 over=false count=13 credits=4500,1450
+frame at=10400 => snapshot tick=1116 over=false count=13 credits=4500,1450
+frame at=10500 => snapshot tick=1128 over=false count=14 credits=4500,1350
+frame at=10600 => snapshot tick=1140 over=false count=14 credits=4500,1350
+frame at=10700 => snapshot tick=1152 over=false count=14 credits=4500,1600
+frame at=10800 => snapshot tick=1164 over=false count=14 credits=4500,1600
+frame at=10900 => snapshot tick=1176 over=false count=14 credits=4500,1850
+frame at=11000 => snapshot tick=1188 over=false count=14 credits=4500,2100
+frame at=11100 => snapshot tick=1200 over=false count=14 credits=4500,2100
+frame at=11200 => snapshot tick=1212 over=false count=14 credits=4500,2100
+frame at=11300 => snapshot tick=1224 over=false count=14 credits=4500,2100
+frame at=11400 => snapshot tick=1236 over=false count=14 credits=4500,2100
+frame at=11500 => snapshot tick=1248 over=false count=14 credits=4750,2100
+frame at=11600 => snapshot tick=1260 over=false count=14 credits=4750,2100
+frame at=11700 => snapshot tick=1272 over=false count=14 credits=4750,2100
+frame at=11800 => snapshot tick=1284 over=false count=15 credits=5000,1350
+frame at=11900 => snapshot tick=1296 over=false count=15 credits=5000,1350
+frame at=12000 => snapshot tick=1308 over=false count=15 credits=5000,1350
+frame at=12100 => snapshot tick=1320 over=false count=15 credits=5000,1350
+frame at=12200 => snapshot tick=1332 over=false count=15 credits=5000,1350
+frame at=12300 => snapshot tick=1344 over=false count=15 credits=5000,1350
+frame at=12400 => snapshot tick=1356 over=false count=15 credits=5000,1600
+frame at=12500 => snapshot tick=1368 over=false count=15 credits=5000,1600
+frame at=12600 => snapshot tick=1380 over=false count=15 credits=5000,1600
+frame at=12700 => snapshot tick=1392 over=false count=15 credits=5000,1850
+frame at=12800 => snapshot tick=1404 over=false count=15 credits=5000,1850
+frame at=12900 => snapshot tick=1416 over=false count=15 credits=5000,1850
+frame at=13000 => snapshot tick=1428 over=false count=16 credits=5000,1650
+frame at=13100 => snapshot tick=1440 over=false count=16 credits=5000,1650
+frame at=13200 => snapshot tick=1452 over=false count=16 credits=5000,1900
+frame at=13300 => snapshot tick=1464 over=false count=16 credits=5000,1900
+frame at=13400 => snapshot tick=1476 over=false count=16 credits=5000,1900
+frame at=13500 => snapshot tick=1488 over=false count=16 credits=5250,2150
+frame at=13600 => snapshot tick=1500 over=false count=16 credits=5250,2150
+frame at=13700 => snapshot tick=1512 over=false count=16 credits=5250,2150
+frame at=13800 => snapshot tick=1524 over=false count=16 credits=5500,2150
+frame at=13900 => snapshot tick=1536 over=false count=16 credits=5500,2150
+frame at=14000 => snapshot tick=1548 over=false count=16 credits=5500,2150
+frame at=14100 => snapshot tick=1560 over=false count=16 credits=5500,2150
+frame at=14200 => snapshot tick=1572 over=false count=16 credits=5500,2400
+frame at=14300 => snapshot tick=1584 over=false count=17 credits=5500,1600
+frame at=14400 => snapshot tick=1596 over=false count=17 credits=5500,1600
+frame at=14500 => snapshot tick=1608 over=false count=17 credits=5500,1850
+frame at=14600 => snapshot tick=1620 over=false count=17 credits=5500,1850
+frame at=14700 => snapshot tick=1632 over=false count=17 credits=5500,1850
+frame at=14800 => snapshot tick=1644 over=false count=18 credits=5500,1750
+frame at=14900 => snapshot tick=1656 over=false count=18 credits=5500,1750
+frame at=15000 => snapshot tick=1668 over=false count=18 credits=5500,1750
+frame at=15100 => snapshot tick=1680 over=false count=18 credits=5500,2000
+frame at=15200 => snapshot tick=1692 over=false count=18 credits=5500,2000
+frame at=15300 => snapshot tick=1704 over=false count=18 credits=5500,2000
+frame at=15400 => snapshot tick=1716 over=false count=18 credits=5500,2000
+frame at=15500 => snapshot tick=1728 over=false count=18 credits=5500,2250
+frame at=15600 => snapshot tick=1740 over=false count=18 credits=5750,2250
+frame at=15700 => snapshot tick=1752 over=false count=18 credits=5750,2500
+frame at=15800 => snapshot tick=1764 over=false count=18 credits=6000,2500
+frame at=15900 => snapshot tick=1776 over=false count=18 credits=6000,2500
+frame at=16000 => snapshot tick=1788 over=false count=18 credits=6000,2500
+frame at=16100 => snapshot tick=1800 over=false count=18 credits=6000,2500
+frame at=16200 => snapshot tick=1812 over=false count=18 credits=6000,2500
+frame at=16300 => snapshot tick=1824 over=false count=18 credits=6000,2500
+frame at=16400 => snapshot tick=1836 over=false count=18 credits=6000,2500
+frame at=16500 => snapshot tick=1848 over=false count=19 credits=6000,2400
+frame at=16600 => snapshot tick=1860 over=false count=19 credits=6000,2650
+frame at=16700 => snapshot tick=1872 over=false count=19 credits=6000,2650
+frame at=16800 => snapshot tick=1884 over=false count=20 credits=6000,2500
+frame at=16900 => snapshot tick=1896 over=false count=20 credits=6000,2500
+frame at=17000 => snapshot tick=1908 over=false count=20 credits=6000,2500
+frame at=17100 => snapshot tick=1920 over=false count=20 credits=6000,2500
+frame at=17200 => snapshot tick=1932 over=false count=20 credits=6000,2500
+frame at=17300 => snapshot tick=1944 over=false count=20 credits=6000,2750
+frame at=17400 => snapshot tick=1956 over=false count=20 credits=6000,2750
+frame at=17500 => snapshot tick=1968 over=false count=20 credits=6000,2750
+frame at=17600 => snapshot tick=1980 over=false count=20 credits=6250,2750
+frame at=17700 => snapshot tick=1992 over=false count=20 credits=6250,3000
+frame at=17800 => snapshot tick=2004 over=false count=21 credits=6250,2800
+frame at=17900 => snapshot tick=2016 over=false count=21 credits=6500,3050
+frame at=18000 => snapshot tick=2028 over=false count=21 credits=6500,3050
+frame at=18100 => snapshot tick=2040 over=false count=21 credits=6500,3050
+frame at=18200 => snapshot tick=2052 over=false count=21 credits=6500,3050
+frame at=18300 => snapshot tick=2064 over=false count=21 credits=6500,3050
+frame at=18400 => snapshot tick=2076 over=false count=21 credits=6500,3050
+frame at=18500 => snapshot tick=2088 over=false count=21 credits=6500,3050
+frame at=18600 => snapshot tick=2100 over=false count=21 credits=6500,3050
+frame at=18700 => snapshot tick=2112 over=false count=21 credits=6500,3050
+frame at=18800 => snapshot tick=2124 over=false count=21 credits=6500,3050
+frame at=18900 => snapshot tick=2136 over=false count=21 credits=6500,3300
+frame at=19000 => snapshot tick=2148 over=false count=22 credits=6500,3100
+frame at=19100 => snapshot tick=2160 over=false count=22 credits=6500,3100
+frame at=19200 => snapshot tick=2172 over=false count=22 credits=6500,3350
+frame at=19300 => snapshot tick=2184 over=false count=22 credits=6500,3350
+frame at=19400 => snapshot tick=2196 over=false count=22 credits=6500,3350
+frame at=19500 => snapshot tick=2208 over=false count=22 credits=6500,3600
+frame at=19600 => snapshot tick=2220 over=false count=22 credits=6750,3600
+frame at=19700 => snapshot tick=2232 over=false count=22 credits=6750,3600
+frame at=19800 => snapshot tick=2244 over=false count=22 credits=6750,3600
+frame at=19900 => snapshot tick=2256 over=false count=22 credits=7000,3850
+frame at=20000 => snapshot tick=2268 over=false count=22 credits=7000,3850
+frame at=20100 => snapshot tick=2280 over=false count=22 credits=7000,4100
+frame at=20200 => snapshot tick=2292 over=false count=22 credits=7000,4100
+frame at=20300 => snapshot tick=2304 over=false count=22 credits=7000,4100
+frame at=20400 => snapshot tick=2316 over=false count=22 credits=7000,4100
+frame at=20500 => snapshot tick=2328 over=false count=23 credits=7000,3300
+frame at=20600 => snapshot tick=2340 over=false count=23 credits=7000,3300
+frame at=20700 => snapshot tick=2352 over=false count=23 credits=7000,3300
+frame at=20800 => snapshot tick=2364 over=false count=24 credits=7000,3200
+frame at=20900 => snapshot tick=2376 over=false count=24 credits=7000,3200
+frame at=21000 => snapshot tick=2388 over=false count=24 credits=7000,3200
+frame at=21100 => snapshot tick=2400 over=false count=24 credits=7000,3200
+frame at=21200 => snapshot tick=2412 over=false count=24 credits=7000,3450
+frame at=21300 => snapshot tick=2424 over=false count=24 credits=7000,3450
+frame at=21400 => snapshot tick=2436 over=false count=24 credits=7000,3450
+frame at=21500 => snapshot tick=2448 over=false count=24 credits=7000,3700
+frame at=21600 => snapshot tick=2460 over=false count=24 credits=7000,3700
+frame at=21700 => snapshot tick=2472 over=false count=24 credits=7250,3950
+frame at=21800 => snapshot tick=2484 over=false count=24 credits=7250,3950
+frame at=21900 => snapshot tick=2496 over=false count=24 credits=7500,3950
+frame at=22000 => snapshot tick=2508 over=false count=24 credits=7500,3950
+frame at=22100 => snapshot tick=2520 over=false count=24 credits=7500,3950
+frame at=22200 => snapshot tick=2532 over=false count=24 credits=7500,3950
+frame at=22300 => snapshot tick=2544 over=false count=24 credits=7500,4200
+frame at=22400 => snapshot tick=2556 over=false count=24 credits=7500,4200
+frame at=22500 => snapshot tick=2568 over=false count=25 credits=7500,4250
+frame at=22600 => snapshot tick=2580 over=false count=25 credits=7500,4250
+frame at=22700 => snapshot tick=2592 over=false count=25 credits=7500,4250
+frame at=22800 => snapshot tick=2604 over=false count=25 credits=7500,4250
+frame at=22900 => snapshot tick=2616 over=false count=25 credits=7500,4250
+frame at=23000 => snapshot tick=2628 over=false count=26 credits=7500,3450
+frame at=23100 => snapshot tick=2640 over=false count=26 credits=7500,3450
+frame at=23200 => snapshot tick=2652 over=false count=26 credits=7500,3450
+frame at=23300 => snapshot tick=2664 over=false count=26 credits=7500,3450
+frame at=23400 => snapshot tick=2676 over=false count=26 credits=7500,3700
+frame at=23500 => snapshot tick=2688 over=false count=26 credits=7500,3700
+frame at=23600 => snapshot tick=2700 over=false count=26 credits=7500,3700
+frame at=23700 => snapshot tick=2712 over=false count=26 credits=7750,3700
+frame at=23800 => snapshot tick=2724 over=false count=27 credits=7750,3750
+frame at=23900 => snapshot tick=2736 over=false count=27 credits=8000,4000
+frame at=24000 => snapshot tick=2748 over=false count=27 credits=8000,4000
+frame at=24100 => snapshot tick=2760 over=false count=27 credits=8000,4000
+frame at=24200 => snapshot tick=2772 over=false count=27 credits=8000,4000
+frame at=24300 => snapshot tick=2784 over=false count=27 credits=8000,4000
+frame at=24400 => snapshot tick=2796 over=false count=27 credits=8000,4000
+frame at=24500 => snapshot tick=2808 over=false count=27 credits=8000,4000
+frame at=24600 => snapshot tick=2820 over=false count=27 credits=8000,4250
+frame at=24700 => snapshot tick=2832 over=false count=27 credits=8000,4500
+frame at=24800 => snapshot tick=2844 over=false count=27 credits=8000,4500
+frame at=24900 => snapshot tick=2856 over=false count=27 credits=8000,4500
+frame at=25000 => snapshot tick=2868 over=false count=27 credits=8000,4500
+frame at=25100 => snapshot tick=2880 over=false count=27 credits=8000,4500
+frame at=25200 => snapshot tick=2892 over=false count=27 credits=8000,4500
+frame at=25300 => snapshot tick=2904 over=false count=27 credits=8000,4500
+frame at=25400 => snapshot tick=2916 over=false count=27 credits=8000,4500
+frame at=25500 => snapshot tick=2928 over=false count=28 credits=8000,4400
+frame at=25600 => snapshot tick=2940 over=false count=28 credits=8000,4650
+frame at=25700 => snapshot tick=2952 over=false count=28 credits=8250,4650
+frame at=25800 => snapshot tick=2964 over=false count=28 credits=8250,4650
+frame at=25900 => snapshot tick=2976 over=false count=28 credits=8250,4900
+frame at=26000 => snapshot tick=2988 over=false count=28 credits=8500,4900
+frame at=26100 => snapshot tick=3000 over=false count=28 credits=8500,4900
+frame at=26200 => snapshot tick=3012 over=false count=28 credits=8500,5150
+frame at=26300 => snapshot tick=3024 over=false count=28 credits=8500,5150
+frame at=26400 => snapshot tick=3036 over=false count=28 credits=8500,5150
+frame at=26500 => snapshot tick=3048 over=false count=28 credits=8500,5150
+frame at=26600 => snapshot tick=3060 over=false count=28 credits=8500,5150
+frame at=26700 => snapshot tick=3072 over=false count=28 credits=8500,5150
+frame at=26800 => snapshot tick=3084 over=false count=29 credits=8500,4600
+frame at=26900 => snapshot tick=3096 over=false count=29 credits=8500,4600
+frame at=27000 => snapshot tick=3108 over=false count=29 credits=8500,4600
+frame at=27100 => snapshot tick=3120 over=false count=29 credits=8500,4600
+frame at=27200 => snapshot tick=3132 over=false count=29 credits=8500,4600
+frame at=27300 => snapshot tick=3144 over=false count=30 credits=8500,4500
+frame at=27400 => snapshot tick=3156 over=false count=30 credits=8500,4500
+frame at=27500 => snapshot tick=3168 over=false count=30 credits=8500,4500
+frame at=27600 => snapshot tick=3180 over=false count=30 credits=8500,4500
+frame at=27700 => snapshot tick=3192 over=false count=30 credits=8500,4500
+frame at=27800 => snapshot tick=3204 over=false count=30 credits=8750,4500
+frame at=27900 => snapshot tick=3216 over=false count=30 credits=8750,4500
+frame at=28000 => snapshot tick=3228 over=false count=30 credits=9000,4500
+frame at=28100 => snapshot tick=3240 over=false count=30 credits=9000,4500
+frame at=28200 => snapshot tick=3252 over=false count=30 credits=9000,4500
+frame at=28300 => snapshot tick=3264 over=false count=30 credits=9000,4500
+frame at=28400 => snapshot tick=3276 over=false count=30 credits=9000,4500
+frame at=28500 => snapshot tick=3288 over=false count=31 credits=9000,4400
+frame at=28600 => snapshot tick=3300 over=false count=31 credits=9000,4400
+frame at=28700 => snapshot tick=3312 over=false count=31 credits=9000,4400
+frame at=28800 => snapshot tick=3324 over=false count=31 credits=9000,4400
+frame at=28900 => snapshot tick=3336 over=false count=31 credits=9000,4400
+frame at=29000 => snapshot tick=3348 over=false count=31 credits=9000,4650
+frame at=29100 => snapshot tick=3360 over=false count=31 credits=9000,4650
+frame at=29200 => snapshot tick=3372 over=false count=31 credits=9000,4650
+frame at=29300 => snapshot tick=3384 over=false count=31 credits=9000,4650
+frame at=29400 => snapshot tick=3396 over=false count=31 credits=9000,4650
+frame at=29500 => snapshot tick=3408 over=false count=31 credits=9000,4650
+frame at=29600 => snapshot tick=3420 over=false count=31 credits=9000,4650
+frame at=29700 => snapshot tick=3432 over=false count=31 credits=9000,4650
+frame at=29800 => snapshot tick=3444 over=false count=32 credits=9250,4700
+frame at=29900 => snapshot tick=3456 over=false count=31 credits=9250,4950
+frame at=30000 => snapshot tick=3468 over=false count=31 credits=9250,4950
+frame at=30100 => snapshot tick=3480 over=false count=31 credits=9250,5450
+frame at=30200 => snapshot tick=3492 over=false count=31 credits=9250,5450
+frame at=30300 => snapshot tick=3504 over=false count=31 credits=9250,5450
+frame at=30400 => snapshot tick=3516 over=false count=31 credits=9250,5450
+frame at=30500 => snapshot tick=3528 over=false count=32 credits=9250,4650
+frame at=30600 => snapshot tick=3540 over=false count=32 credits=9250,4650
+frame at=30700 => snapshot tick=3552 over=false count=32 credits=9250,4650
+frame at=30800 => snapshot tick=3564 over=false count=32 credits=9250,4650
+frame at=30900 => snapshot tick=3576 over=false count=32 credits=9250,4650
+frame at=31000 => snapshot tick=3588 over=false count=33 credits=9250,4450
+frame at=31100 => snapshot tick=3600 over=false count=33 credits=9250,4450
+frame at=31200 => snapshot tick=3612 over=false count=33 credits=9250,4450
+frame at=31300 => snapshot tick=3624 over=false count=32 credits=9250,4450
+frame at=31400 => snapshot tick=3636 over=false count=32 credits=9250,4450
+frame at=31500 => snapshot tick=3648 over=false count=32 credits=9250,4450
+frame at=31600 => snapshot tick=3660 over=false count=32 credits=9250,4450
+frame at=31700 => snapshot tick=3672 over=false count=32 credits=9250,4700
+frame at=31800 => snapshot tick=3684 over=false count=32 credits=9250,4700
+frame at=31900 => snapshot tick=3696 over=false count=32 credits=9250,4700
+frame at=32000 => snapshot tick=3708 over=false count=32 credits=9250,4700
+frame at=32100 => snapshot tick=3720 over=false count=32 credits=9250,4950
+frame at=32200 => snapshot tick=3732 over=false count=32 credits=9250,5200
+frame at=32300 => snapshot tick=3744 over=false count=32 credits=9250,5200
+frame at=32400 => snapshot tick=3756 over=false count=32 credits=9250,5200
+frame at=32500 => snapshot tick=3768 over=false count=32 credits=9250,5700
+frame at=32600 => snapshot tick=3780 over=false count=32 credits=9250,5700
+frame at=32700 => snapshot tick=3792 over=false count=32 credits=9250,5700
+frame at=32800 => snapshot tick=3804 over=false count=33 credits=9250,5500
+frame at=32900 => snapshot tick=3816 over=false count=33 credits=9250,5500
+frame at=33000 => snapshot tick=3828 over=false count=33 credits=9250,5500
+frame at=33100 => snapshot tick=3840 over=false count=33 credits=9250,5500
+frame at=33200 => snapshot tick=3852 over=false count=33 credits=9250,5500
+frame at=33300 => snapshot tick=3864 over=false count=33 credits=9250,5500
+frame at=33400 => snapshot tick=3876 over=false count=33 credits=9250,5500
+frame at=33500 => snapshot tick=3888 over=false count=33 credits=9250,5500
+frame at=33600 => snapshot tick=3900 over=false count=33 credits=9250,5500
+frame at=33700 => snapshot tick=3912 over=false count=33 credits=9250,5500
+frame at=33800 => snapshot tick=3924 over=false count=33 credits=9250,5500
+frame at=33900 => snapshot tick=3936 over=false count=33 credits=9250,5500
+frame at=34000 => snapshot tick=3948 over=false count=33 credits=9250,5500
+frame at=34100 => snapshot tick=3960 over=false count=33 credits=9250,5500
+frame at=34200 => snapshot tick=3972 over=false count=33 credits=9250,5750
+frame at=34300 => snapshot tick=3984 over=false count=34 credits=9250,5350
+frame at=34400 => snapshot tick=3996 over=false count=34 credits=9250,5350
+frame at=34500 => snapshot tick=4008 over=false count=35 credits=9250,5500
+frame at=34600 => snapshot tick=4020 over=false count=35 credits=9250,6000
+frame at=34700 => snapshot tick=4032 over=false count=35 credits=9250,6000
+frame at=34800 => snapshot tick=4044 over=false count=35 credits=9250,6250
+frame at=34900 => snapshot tick=4056 over=false count=35 credits=9250,6250
+frame at=35000 => snapshot tick=4068 over=false count=35 credits=9250,6250
+frame at=35100 => snapshot tick=4080 over=false count=35 credits=9250,6250
+frame at=35200 => snapshot tick=4092 over=false count=35 credits=9250,6250
+frame at=35300 => snapshot tick=4104 over=false count=35 credits=9250,6250
+frame at=35400 => snapshot tick=4116 over=false count=35 credits=9250,6250
+frame at=35500 => snapshot tick=4128 over=false count=35 credits=9250,6250
+frame at=35600 => snapshot tick=4140 over=false count=35 credits=9250,6250
+frame at=35700 => snapshot tick=4152 over=false count=35 credits=9250,6250
+frame at=35800 => snapshot tick=4164 over=false count=35 credits=9250,6250
+frame at=35900 => snapshot tick=4176 over=false count=35 credits=9250,6250
+frame at=36000 => snapshot tick=4188 over=false count=35 credits=9250,6250
+frame at=36100 => snapshot tick=4200 over=false count=35 credits=9250,6250
+frame at=36200 => snapshot tick=4212 over=false count=35 credits=9250,6250
+frame at=36300 => snapshot tick=4224 over=false count=36 credits=9250,6050
+frame at=36400 => snapshot tick=4236 over=false count=36 credits=9250,6050
+frame at=36500 => snapshot tick=4248 over=false count=36 credits=9250,6050
+frame at=36600 => snapshot tick=4260 over=false count=36 credits=9250,6300
+frame at=36700 => snapshot tick=4272 over=false count=36 credits=9250,6800
+frame at=36800 => snapshot tick=4284 over=false count=36 credits=9250,7050
+frame at=36900 => snapshot tick=4296 over=false count=36 credits=9250,7300
+frame at=37000 => snapshot tick=4308 over=false count=36 credits=9250,7300
+frame at=37100 => snapshot tick=4320 over=false count=36 credits=9250,7300
+frame at=37200 => snapshot tick=4332 over=false count=36 credits=9250,7300
+frame at=37300 => snapshot tick=4344 over=false count=36 credits=9250,7300
+frame at=37400 => snapshot tick=4356 over=false count=36 credits=9250,7300
+frame at=37500 => snapshot tick=4368 over=false count=37 credits=9250,7200
+frame at=37600 => snapshot tick=4380 over=false count=37 credits=9250,7200
+frame at=37700 => snapshot tick=4392 over=false count=37 credits=9250,7200
+frame at=37800 => snapshot tick=4404 over=false count=37 credits=9250,7200
+frame at=37900 => snapshot tick=4416 over=false count=37 credits=9250,7200
+frame at=38000 => snapshot tick=4428 over=false count=38 credits=9250,6800
+frame at=38100 => snapshot tick=4440 over=false count=38 credits=9250,6800
+frame at=38200 => snapshot tick=4452 over=false count=38 credits=9250,6800
+frame at=38300 => snapshot tick=4464 over=false count=38 credits=9250,6800
+frame at=38400 => snapshot tick=4476 over=false count=38 credits=9250,6800
+frame at=38500 => snapshot tick=4488 over=false count=38 credits=9250,6800
+frame at=38600 => snapshot tick=4500 over=false count=38 credits=9250,6800
+frame at=38700 => snapshot tick=4512 over=false count=38 credits=9250,6800
+frame at=38800 => snapshot tick=4524 over=false count=38 credits=9250,7300
+frame at=38900 => snapshot tick=4536 over=false count=38 credits=9250,7550
+frame at=39000 => snapshot tick=4548 over=false count=38 credits=9250,7550
+frame at=39100 => snapshot tick=4560 over=false count=38 credits=9250,7800
+frame at=39200 => snapshot tick=4572 over=false count=38 credits=9250,7800
+frame at=39300 => snapshot tick=4584 over=false count=39 credits=9250,7850
+frame at=39400 => snapshot tick=4596 over=false count=39 credits=9250,7850
+frame at=39500 => snapshot tick=4608 over=false count=39 credits=9250,7850
+frame at=39600 => snapshot tick=4620 over=false count=39 credits=9250,7850
+frame at=39700 => snapshot tick=4632 over=false count=39 credits=9250,7850
+frame at=39800 => snapshot tick=4644 over=false count=39 credits=9250,7850
+frame at=39900 => snapshot tick=4656 over=false count=39 credits=9250,7850
+frame at=40000 => snapshot tick=4668 over=false count=39 credits=9250,7850
+frame at=40100 => snapshot tick=4680 over=false count=39 credits=9250,7850
+frame at=40200 => snapshot tick=4692 over=false count=39 credits=9250,7850
+frame at=40300 => snapshot tick=4704 over=false count=39 credits=9250,7850
+frame at=40400 => snapshot tick=4716 over=false count=39 credits=9250,7850
+frame at=40500 => snapshot tick=4728 over=false count=41 credits=9250,6850
+frame at=40600 => snapshot tick=4740 over=false count=41 credits=9250,6850
+frame at=40700 => snapshot tick=4752 over=false count=41 credits=9250,6850
+frame at=40800 => snapshot tick=4764 over=false count=41 credits=9250,6850
+frame at=40900 => snapshot tick=4776 over=false count=41 credits=9250,6850
+frame at=41000 => snapshot tick=4788 over=false count=41 credits=9250,7100
+frame at=41100 => snapshot tick=4800 over=false count=41 credits=9250,7350
+frame at=41200 => snapshot tick=4812 over=false count=41 credits=9250,7350
+frame at=41300 => snapshot tick=4824 over=false count=41 credits=9250,7600
+frame at=41400 => snapshot tick=4836 over=false count=41 credits=9250,7600
+frame at=41500 => snapshot tick=4848 over=false count=41 credits=9250,8100
+frame at=41600 => snapshot tick=4860 over=false count=41 credits=9250,8100
+frame at=41700 => snapshot tick=4872 over=false count=41 credits=9250,8100
+frame at=41800 => snapshot tick=4884 over=false count=41 credits=9250,8100
+frame at=41900 => snapshot tick=4896 over=false count=41 credits=9250,8100
+frame at=42000 => snapshot tick=4908 over=false count=41 credits=9250,8100
+frame at=42100 => snapshot tick=4920 over=false count=41 credits=9250,8100
+frame at=42200 => snapshot tick=4932 over=false count=41 credits=9250,8100
+frame at=42300 => snapshot tick=4944 over=false count=42 credits=9250,7900
+frame at=42400 => snapshot tick=4956 over=false count=42 credits=9250,7900
+frame at=42500 => snapshot tick=4968 over=false count=42 credits=9250,7900
+frame at=42600 => snapshot tick=4980 over=false count=42 credits=9250,7900
+frame at=42700 => snapshot tick=4982 over=true count=41 credits=9250,7900 | ended winner=1 reason=elimination ticks=4982 finalHash=1931736018 | replay endTick=4982 finalHash=1931736018 commands=0 hashes=16
+intent move units=- x=0 y=0 => -
+probe request=9 typeIndex=1 tileX=21 tileY=16 => -
+frame at=42800 => probe 9 defeated
+frame at=42900 => -
+replay => endTick=4982 finalHash=1931736018 commands=0 hashes=16

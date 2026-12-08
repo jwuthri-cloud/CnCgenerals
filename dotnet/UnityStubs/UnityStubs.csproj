@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- Hand-written declarations of the Unity 6.3 API that the Unity-side code uses (UnityEngine, UnityEditor, the
-       Universal Render Pipeline and NUnit), for the CI compile check of dotnet/Rts.Unity.Check only. Nothing runs
+       Universal Render Pipeline, the Input System, the UI package, the test framework and NUnit), for the CI compile check of dotnet/Rts.Unity.Check only. Nothing runs
        this code: every body throws. Each type names the documentation page that its declaration was checked
        against (docs/unity/unity-layer.md, section 1). One assembly holds all namespaces: the check is about C#,
        not about the borders of Unity's assemblies. No packages. -->
