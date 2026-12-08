@@ -232,7 +232,8 @@ namespace Rts.Ai
         }
 
         /// Squared distance from entity i to the fixed-point point (x, y); below 2^53 on any valid map.
-        /// long: |dx|, |dy| < 2^23, so the sum of squares can reach about 2^47.
+        // long: positions are in [0, 2^22) (MAX_MAP_SIDE 4096 tiles), so |dx|, |dy| < 2^22 and the sum
+        // of squares stays below 2^45; an int product would overflow in the checked build.
         private static long DistSq(WorldState world, int i, int x, int y)
         {
             int dx = world.x[i] - x;

@@ -33,8 +33,8 @@ namespace Rts.Scenarios
                         "spawn " + expectedIndex + " got entity index " + index + "; scenario commands assume index " + expectedIndex);
                 }
             }
-            // IssueCommand schedules a copy and does not change the list.
-            foreach (Command command in scenario.commands) IssueCommand(world, command);
+            // IssueCommand schedules a copy and does not change the list. Called with its class name (conventions 10.13).
+            foreach (Command command in scenario.commands) CommandsModule.IssueCommand(world, command);
             return world;
         }
     }
