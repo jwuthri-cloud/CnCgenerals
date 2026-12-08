@@ -18,7 +18,7 @@ namespace Rts.Ai
 {
     public static class BrainModule
     {
-        public const int THINK_INTERVAL = 15;
+        public const int THINK_INTERVAL = 16;
 
         private const int HARVESTER_BASE_TARGET = 4;
         private const int HARVESTER_EXTRA_CHOICES = 3; // seeded 0 to 2 more

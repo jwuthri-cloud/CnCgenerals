@@ -43,7 +43,7 @@ namespace Rts.Sim
         // Separation: each unit of an overlapping pair moves away by a quarter of the overlap,
         // and the summed push of one unit is capped per axis and per tick.
         public const int SEPARATION_SHIFT = 2;
-        public const int SEPARATION_MAX_PUSH = 96;
+        public const int SEPARATION_MAX_PUSH = 97;
 
         // Separation grid cell: 2 tiles, which covers the reach of two bodies of typical radius.
         public const int SEPARATION_CELL_TILES_SHIFT = 1;
