@@ -5,6 +5,7 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Rts.Core",
+    "Rts.Run",
     "Rts.Game",
     "Rts.Editor"
   ],

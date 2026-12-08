@@ -113,7 +113,9 @@ namespace Rts.Port.Tests
             return produced;
         }
 
-        private static void Compare(Report report, string file, OracleText oracle, ProducedText produced, bool tolerant, ExceptionLog exceptions)
+        /// One check per oracle section: the first line that differs, with both texts. `tolerant` lets integers
+        /// differ by PICK_TOLERANCE micro-units. Internal: RunTestTools.cs uses it for the oracles of Rts.Run.
+        internal static void Compare(Report report, string file, OracleText oracle, ProducedText produced, bool tolerant, ExceptionLog exceptions)
         {
             int count = Math.Max(oracle.sections.Count, produced.sections.Count);
             for (int i = 0; i < count; i++)

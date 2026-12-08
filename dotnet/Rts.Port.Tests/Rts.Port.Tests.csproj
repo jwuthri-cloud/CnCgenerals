@@ -16,5 +16,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Rts.Core/Rts.Core.csproj" />
+    <ProjectReference Include="../Rts.Run/Rts.Run.csproj" />
   </ItemGroup>
 </Project>

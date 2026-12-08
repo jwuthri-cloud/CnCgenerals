@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds the game without an engine (unity/Assets/Rts/Run, assembly Rts.Run) outside Unity, so that CI builds it
+       and the test group "run" of dotnet/Rts.Port.Tests runs it (docs/unity/unity-layer.md, section 7). The settings
+       are those of dotnet/Rts.Core: .NET Standard 2.1, C# 9 and overflow checks on, so that an int that would wrap
+       throws. Rts.Run may use Rts.Core and nothing of Unity. No packages.
+       While the folder has no source file, the build makes an empty assembly; the compiler may warn CS2008 ("No
+       source files specified"). That warning is not suppressed: it also shows a wrong path in the Compile item. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Rts.Run</AssemblyName>
+    <RootNamespace>Rts.Run</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <NoWarn>$(NoWarn);CS0162;CS0219;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Rts/Run/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rts.Core/Rts.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -2,7 +2,7 @@
 // Written by hand, not ported from a TypeScript file. This is the only file of Rts.Core that may call System.Math.
 //
 // A C# double has the arithmetic of a JavaScript number: +, -, *, / and Sqrt give the same bits.
-// Sin, Cos, Atan2, Pow and Hypot may differ from JavaScript in the last bits: compare them with a tolerance.
+// Sin, Cos, Tan, Atan2, Pow, Exp, Log and Hypot may differ from JavaScript in the last bits: compare them with a tolerance.
 using System;
 
 namespace Rts.Play
@@ -88,6 +88,24 @@ namespace Rts.Play
         public static double Pow(double x, double y)
         {
             return Math.Pow(x, y);
+        }
+
+        /// Math.tan. JavaScript may give another last bit.
+        public static double Tan(double x)
+        {
+            return Math.Tan(x);
+        }
+
+        /// Math.exp. JavaScript may give another last bit.
+        public static double Exp(double x)
+        {
+            return Math.Exp(x);
+        }
+
+        /// Math.log (the natural logarithm). JavaScript may give another last bit.
+        public static double Log(double x)
+        {
+            return Math.Log(x);
         }
 
         /// Number.isInteger

@@ -32,6 +32,9 @@
 //   reads back as the same double).
 // - A list is comma-separated; an empty list is "-". A boolean is true or false. An entity ref is id:serial.
 // - A case that throws gives the output "throws" (the error texts may differ between the languages).
+//
+// The helpers of this format that do not depend on the game (R, list, bool, attempt, runs, bits, the base class
+// Text and sampler) are in tools/port/run-oracles/lib/format.mjs, which the oracles of Rts.Run share.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -66,6 +69,7 @@ import { takeSnapshot } from '../../src/play/snapshot.ts';
 import { createMatchView } from '../../src/play/view.ts';
 import { FP_ONE, STATE_ATTACKING, STATE_IDLE, STATE_MOVING, canPlaceStructure, hashWorld } from '../../src/sim/index.ts';
 import { makeSnapshot } from '../../test/helpers/snapshots.ts';
+import { R, Text as BaseText, attempt, bits, bool, list, runs, sampler } from './run-oracles/lib/format.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const check = process.argv.includes('--check');
@@ -93,23 +97,6 @@ const SAMPLE_EVERY = 150; // the session files print a snapshot every 150 ticks 
 
 // ---------------------------------------------------------------- text
 
-/** A real number as micro-units. */
-function R(x) {
-  if (Number.isNaN(x)) return 'NaN';
-  if (x === Infinity) return 'Infinity';
-  if (x === -Infinity) return '-Infinity';
-  return String(Math.floor(x * 1e6 + 0.5));
-}
-
-function list(values, format = String) {
-  const items = Array.from(values, (value) => format(value));
-  return items.length === 0 ? '-' : items.join(',');
-}
-
-function bool(value) {
-  return value ? 'true' : 'false';
-}
-
 function refText(ref) {
   return ref === null || ref === undefined ? '~' : `${ref.id}:${ref.serial}`;
 }
@@ -126,60 +113,19 @@ function readSpeed(text) {
   return text === 'max' ? 'max' : Number(text);
 }
 
-/** Runs a case; "throws" when it throws. */
-function attempt(compute) {
-  try {
-    return compute();
-  } catch (error) {
-    if (!(error instanceof Error)) throw error;
-    return 'throws';
-  }
-}
-
-/** Run-length text of a byte array: value x count, comma-separated. */
-function runs(values) {
-  const parts = [];
-  let k = 0;
-  while (k < values.length) {
-    let end = k;
-    while (end < values.length && values[end] === values[k]) end++;
-    parts.push(`${values[k]}x${end - k}`);
-    k = end;
-  }
-  return parts.length === 0 ? '-' : parts.join(',');
-}
-
-function bits(values) {
-  return values.length === 0 ? '-' : Array.from(values, (value) => String(value)).join('');
-}
-
-class Text {
+/** The text of a file, with the definitions of snapshots and maps that the play layer's cases use. */
+class Text extends BaseText {
   constructor() {
-    this.sections = [];
-    this.current = null;
+    super();
     this.snapshots = new Map();
     this.maps = new Map();
   }
 
   section(name) {
-    this.current = [`## ${name}`];
-    this.sections.push(this.current);
+    super.section(name);
     // Definitions hold for one section, so that every section can be checked alone.
     this.snapshots = new Map();
     this.maps = new Map();
-  }
-
-  line(text) {
-    this.current.push(text);
-  }
-
-  /** "<input> => <output>", the output computed by `compute` or "throws". */
-  run(input, compute) {
-    this.line(`${input} => ${attempt(compute)}`);
-  }
-
-  toString() {
-    return this.sections.map((lines) => lines.join('\n')).join('\n') + '\n';
   }
 
   // ---- definitions of inputs
@@ -228,25 +174,6 @@ class Text {
     this.maps.set(name, map);
     return map;
   }
-}
-
-/** Sample inputs come from a fixed counter-based generator (the one of write-oracles.mjs), so the files are the same on every run. */
-function sampler(seed = 0x1234abcd) {
-  let state = seed;
-  const next = () => {
-    state = (state + 0x9e3779b9) >>> 0;
-    let z = state;
-    z = Math.imul(z ^ (z >>> 16), 0x85ebca6b);
-    z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35);
-    return (z ^ (z >>> 16)) >>> 0;
-  };
-  return {
-    uint32: next,
-    below: (bound) => next() % bound,
-    /** A real in [low, high) with `steps` steps: low + k * (high - low) / steps. */
-    real: (low, high, steps = 1000) => low + ((next() % steps) * (high - low)) / steps,
-    pick: (items) => items[next() % items.length],
-  };
 }
 
 // ---------------------------------------------------------------- shared formats

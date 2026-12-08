@@ -3,6 +3,7 @@
   "rootNamespace": "Rts.Editor",
   "references": [
     "Rts.Core",
+    "Rts.Run",
     "Rts.Game",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.RenderPipelines.Universal.Runtime",
