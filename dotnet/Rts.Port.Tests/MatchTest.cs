@@ -121,6 +121,11 @@ namespace Rts.Port.Tests
                 // Hash k is the hash at tick 300 * (k + 1): the match pushes a hash after each step that ends on a multiple of 300.
                 JsonValue expectedHashes = TraceTools.ParseField(expected, "hashes");
                 int index = TraceTools.FirstDifference(hashes, expectedHashes);
+                // The window may not pass the earlier of the two ends of the match: stepping a finished match
+                // throws, in this test and in tools/port/dump-state.mjs.
+                JsonValue expectedTicks = TraceTools.ParseField(expected, "ticks");
+                int endTick = ticks;
+                if (expectedTicks != null && expectedTicks.isInteger && expectedTicks.intValue < endTick) endTick = (int)expectedTicks.intValue;
                 string detail;
                 int windowFirst;
                 int windowLast;
@@ -134,12 +139,11 @@ namespace Rts.Port.Tests
                 {
                     // Same hashes: the fault is after the last hash, in the end of the match.
                     detail = DescribeEndDifference(line, expected);
-                    JsonValue expectedTicks = TraceTools.ParseField(expected, "ticks");
-                    int endTick = ticks;
-                    if (expectedTicks != null && expectedTicks.isInteger && expectedTicks.intValue < endTick) endTick = (int)expectedTicks.intValue;
                     windowFirst = hashes.Count * HASH_INTERVAL_TICKS;
-                    windowLast = endTick > windowFirst ? endTick : windowFirst;
+                    windowLast = endTick;
                 }
+                if (windowLast > endTick) windowLast = endTick;
+                if (windowLast < windowFirst) windowLast = windowFirst;
                 if (!windowWritten)
                 {
                     detail += "; dumps: dotnet/out/" + TraceTools.WriteWindow(report, KIND, seed, create, windowFirst, windowLast);

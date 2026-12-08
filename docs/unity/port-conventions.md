@@ -218,3 +218,32 @@ public delegate AiPlayer AiFactory(AiOptions options);
 11. **Visibility.** A constant or a function that the TypeScript does not export is `private`; it is `internal` only when another file of the port needs it. A type that is not exported is `internal`, unless a public field or signature uses it (then `public`).
 12. **`using static`** only for a module that has a static class. `TypesModule.cs` has none: its types are visible through the namespace.
 13. **A method, a delegate or a type with the name of an imported function hides it.** Call the function with its class name: `CommandsModule.IssueCommand(world, command)`, `StepModule.Step(world)`.
+
+## 11. Known differences from the TypeScript code
+
+The port gives the same bytes as the TypeScript code for every input that the tests cover. It differs in these cases, on purpose or by the nature of C#:
+
+| Case | TypeScript | C# |
+|---|---|---|
+| A number in a JSON text that is written as `1.0` or `1e3` | An integer | Not an integer: the validators refuse it. The files of this project never write such numbers |
+| A `Command.seq` of 2^31 or more | Accepted up to 2^32 - 1 | Refused: `seq` is an `int`. Every producer counts up from 0 |
+| A world that runs for 2^31 ticks or more | Keeps counting | Throws in a build with overflow checks. At 30 ticks per second that is more than two years |
+| A config object of the wrong shape (a field of the wrong type, `undefined` against `null`) | A validation error | Cannot exist in C#, or reads as "absent" |
+| An index out of range, in a case that the code's own checks rule out | Reads `undefined` | Throws an `IndexOutOfRangeException` |
+| The text and the type of an error | `Error` with a text | `SimException` for a check of the port, a .NET exception for a fault that the checks rule out; the text may differ |
+| An error while the static data loads (`UNIT_DATA`, `MATCH_DATA`) | Thrown when the module loads | Wrapped in a `TypeInitializationException` |
+| `ReadMapSources` | An object with its keys in order | A `Dictionary`: go through `MAP_SOURCE_FILES` for an ordered output |
+| A base64 text whose unused bits are not zero | Accepted by `atob` | May be refused by `Js.Atob`. The baked map files are canonical |
+
+## 12. The play layer (`src/play/` to `Rts.Play`)
+
+`src/play/` is the engine-free half of the match page: the session that runs a match for a person, the snapshot of what to draw, the controller of selection and orders, the models behind the heads-up display and the minimap, sight, picking and the replay. It goes to `unity/Assets/Rts/Core/Play/`, namespace `Rts.Play`, in the same assembly. Sections 1 to 11 hold, with these changes:
+
+1. **Real numbers.** The game logic has only integers; the play layer also has real numbers: world coordinates in tiles, heights, pixels, milliseconds, a blend factor. A TypeScript `number` that can hold a fraction is a `double` in C#, never a `float`: a `double` has the arithmetic of JavaScript, so `+`, `-`, `*`, `/` and the square root give the same bits. A number that is always an integer stays an `int` (or `long`, `uint`) by section 4.3.
+2. **`Float32Array` is `float[]`,** and a store into it is `(float)value`. This is the only use of `float`.
+3. **`System.Math` is allowed in `Rts.Play` only through `Rts.Play.JsNumber`** (`Play/JsNumber.cs`, written by hand; read it before you port). It has the functions of JavaScript's `Math` for `double` with JavaScript's rules where .NET differs: `Round` (halves go up, `Math.round(-2.5)` is `-2`), `Floor`, `Ceil`, `Trunc`, `Abs`, `Min`, `Max` (`NaN` rules), `Sqrt`, `Hypot`, `Sign`, `Sin`, `Cos`, `Atan2`, `Pow`, `IsInteger`, `IsFinite`, `ToInt32` (the wrap of `x | 0` for a `double`) and `Clamp` helpers. `Sin`, `Cos`, `Atan2` and `Pow` may differ from JavaScript in the last bits; a test compares their results with a tolerance.
+4. **Typed-array views and buffers.** A snapshot holds typed arrays; in C# they are plain arrays (`int[]`, `byte[]`, `ushort[]`, `float[]`). `snapshotBuffers` (the list of buffers to hand to another thread) has no C# twin: say so in a comment and do not port it.
+5. **Messages** (`PlayRequest`, `PlayEvent`, `PlayerIntent`, `Hit`, `Mode`, `WakePlan`): a union of object types with a `kind` or `type` text becomes one sealed class with that text field and every field of the variants, as `Command` in section 4.4. Say in a comment which fields each variant uses.
+6. **Callbacks and objects with methods** (`Session`, `Controller`, `Sight`, `Heightfield`, `HitTester`, `Pacer`, `ProbeGate`, the `deps` objects): a sealed class with the methods in PascalCase and the captured state as private fields; a `deps` object of functions becomes a class with delegate fields of the same names.
+7. **Time.** No clock is read in `Rts.Play`: where the TypeScript takes the time as a parameter (`nowMs`), the C# does the same.
+8. **The purity test** allows `double`, `float[]` and `Rts.Play.JsNumber` under `Play/`. Everything else of section 4.3 holds there too.

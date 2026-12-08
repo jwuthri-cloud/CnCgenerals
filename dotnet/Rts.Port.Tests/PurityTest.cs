@@ -10,9 +10,13 @@ namespace Rts.Port.Tests
 {
     public static class PurityTest
     {
+        private const string PATTERN_FLOAT = @"\bfloat\b";
+        private const string PATTERN_DOUBLE = @"\bdouble\b";
+        private const string PATTERN_MATH = @"\bMath\s*\.";
+
         private static readonly string[] BANNED =
         {
-            @"\bfloat\b", @"\bdouble\b", @"\bdecimal\b", @"\bMath\s*\.", @"\bMathF\b",
+            PATTERN_FLOAT, PATTERN_DOUBLE, @"\bdecimal\b", PATTERN_MATH, @"\bMathF\b",
             @"\bSystem\s*\.\s*Random\b", @"\bDateTime\b", @"\bStopwatch\b", @"\bGuid\b", @"\bEnvironment\b",
             @"\bGetHashCode\b", @"\bSystem\s*\.\s*IO\b", @"\bSystem\s*\.\s*Threading\b", @"\bSystem\s*\.\s*Linq\b",
             @"\bUnityEngine\b", @"\bUnityEditor\b", @"\bdynamic\b", @"\bunsafe\b", @"\bstackalloc\b", @"\bParallel\b",
@@ -30,8 +34,13 @@ namespace Rts.Port.Tests
                 string code = StripCommentsAndStrings(File.ReadAllText(file));
                 string relative = file.Substring(root.Length).TrimStart(Path.DirectorySeparatorChar);
                 bool clean = true;
+                // The play layer may use real numbers (docs/unity/port-conventions.md, section 12); JsNumber.cs wraps System.Math for it.
+                bool play = relative.Replace('\\', '/').Contains("/Core/Play/");
+                bool jsNumber = play && relative.EndsWith("JsNumber.cs", StringComparison.Ordinal);
                 foreach (string pattern in BANNED)
                 {
+                    if (play && (pattern == PATTERN_FLOAT || pattern == PATTERN_DOUBLE)) continue;
+                    if (jsNumber && pattern == PATTERN_MATH) continue;
                     Match match = Regex.Match(code, pattern);
                     if (!match.Success) continue;
                     clean = false;
