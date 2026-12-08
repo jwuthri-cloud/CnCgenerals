@@ -23,3 +23,8 @@
 *.exe
 sysinfo.txt
 mono_crash.*
+
+# Made by the editor scripts and by a test round (docs/unity/unity-layer.md, section 2).
+/Assets/Rts/Generated/
+/Assets/Rts/Generated.meta
+/Report/

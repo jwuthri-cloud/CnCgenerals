@@ -1,0 +1,1444 @@
+// The test round of the Unity build (docs/unity/unity-layer.md, section 6).
+//
+// Usage:
+//   node tools/unity/run.mjs [--unity <path>] [--steps open,setup,tests,models,shot] [--timeout <minutes>]
+//   node tools/unity/run.mjs --push
+//   node tools/unity/run.mjs --self-test
+//   node tools/unity/run.mjs --help
+//
+// Each step is its own batch-mode start of the editor, with its own log file under unity/Report/logs/ and a time
+// limit. The round writes unity/Report/report.md and unity/Report/report.json. The raw logs stay on the machine:
+// only short excerpts (the error lines) go into the report, after the private texts are replaced.
+//
+// The facts about the editor come from Unity's documentation for 6000.3:
+// - Command-line options (-batchmode, -quit, -projectPath, -logFile, -executeMethod), exit code 1 on an exception,
+//   the editor path on each system (the round never passes -nographics):
+//   https://docs.unity.com/en-us/engine/6000.3/manual/unity-editor/command-line-arguments/editor
+// - Test options (-runTests, -testPlatform EditMode, -testResults; -quit is not supported while tests run; the
+//   result file is NUnit XML; there is no common definition for exit codes):
+//   https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/test-framework-introduction/reference-command-line
+// - The default folders of the Unity Hub: https://docs.unity.com/en-us/hub/settings
+// - In batch mode the editor quits when the project has compiler errors:
+//   https://docs.unity.com/en-us/engine/6000.3/manual/programming-environment/script-compilation/safe-mode
+// - The attributes of the result file (test-run: total, passed, failed, inconclusive, skipped; test-case: fullname,
+//   result; message): Unity's own reader of the file, TestResultXmlParser.cs of
+//   https://github.com/Unity-Technologies/UnityTestRunnerResultsReporter
+// - The compiler message form "[file(line,column):] error CSxxxx: message":
+//   https://learn.microsoft.com/en-us/dotnet/api/microsoft.csharp.compilererror.tostring
+// Only standard Node modules and the project's own PNG reader are used.
+
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { decodePng, encodePng } from '../lib/png.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PROJECT = path.join(REPO, 'unity');
+const REPORT_DIR = path.join(PROJECT, 'Report');
+const LOG_DIR = path.join(REPORT_DIR, 'logs');
+const STEP_DIR = path.join(REPORT_DIR, 'steps');
+const UNITS_JSON = path.join(PROJECT, 'Assets', 'Rts', 'Models', 'units.json');
+const TEST_RESULTS = path.join(LOG_DIR, 'tests-results.xml');
+
+const REPORT_BRANCH = 'unity-report';
+const STEP_NAMES = ['open', 'setup', 'tests', 'models', 'shot'];
+const DEFAULT_TIMEOUT_MINUTES = { open: 60, setup: 20, tests: 30, models: 30, shot: 20 };
+/** The editor methods of section 5 of the contract, and the names their step files may have. */
+const METHODS = {
+  setup: { method: 'Rts.Editor.BatchEntry.Setup', files: ['setup'] },
+  models: { method: 'Rts.Editor.BatchEntry.Models', files: ['models'] },
+  shot: { method: 'Rts.Editor.BatchEntry.ModelRowShot', files: ['modelrowshot', 'shot'] },
+};
+const SHOT_WIDTH = 1920;
+const SHOT_HEIGHT = 1080;
+const MIN_COLOURS = 1000;
+/** After a step has written its result, the editor gets this long to quit by itself before it is stopped. */
+const GRACE_AFTER_DONE_MS = 120_000;
+/** After a polite stop, the editor gets this long before it is killed. */
+const GRACE_AFTER_TERM_MS = 30_000;
+const POLL_MS = 5_000;
+const MTIME_MARGIN_MS = 2_000;
+const MAX_ERROR_LINES = 20;
+const MAX_LINE_LENGTH = 300;
+const TOKENS = ['repo', 'home', 'user', 'host'];
+
+const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, section 6).
+
+  node tools/unity/run.mjs                  runs every step and writes unity/Report/report.md and report.json
+  node tools/unity/run.mjs --push           commits the report to the branch ${REPORT_BRANCH} and pushes it, then
+                                            commits the .meta files, unity/ProjectSettings/ and
+                                            unity/Packages/packages-lock.json to the current branch and pushes it
+  node tools/unity/run.mjs --self-test      checks the parts that need no Unity
+
+Options of a round:
+  --unity <path>        the editor program (else UNITY_EDITOR, else the newest 6000.3 editor of the Unity Hub)
+  --steps <list>        some of ${STEP_NAMES.join(',')} (default: all)
+  --timeout <minutes>   the time limit of each step (default: ${STEP_NAMES.map((s) => `${s} ${DEFAULT_TIMEOUT_MINUTES[s]}`).join(', ')})
+  --help                this text
+
+Close the project in the editor first: batch mode cannot open a project that an editor has open.`;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pure parts (exported for the self-test)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Parses an editor version such as "6000.3.2f1". Returns null for any other text. */
+export function parseUnityVersion(text) {
+  const match = /^(\d+)\.(\d+)\.(\d+)([a-z])(\d+)(?![0-9])/.exec(text);
+  if (match === null) return null;
+  return {
+    text: match[0],
+    major: Number(match[1]),
+    minor: Number(match[2]),
+    patch: Number(match[3]),
+    kind: match[4],
+    build: Number(match[5]),
+  };
+}
+
+/** Of the folder names of the Hub, the newest final release (letter f) of major.minor, or null. */
+export function pickNewestEditor(names, major = 6000, minor = 3) {
+  let best = null;
+  for (const name of names) {
+    const version = parseUnityVersion(name);
+    if (version === null || version.major !== major || version.minor !== minor || version.kind !== 'f') continue;
+    if (best === null || version.patch > best.version.patch
+      || (version.patch === best.version.patch && version.build > best.version.build)) {
+      best = { name, version };
+    }
+  }
+  return best === null ? null : best.name;
+}
+
+/** The editor program inside a version folder of the Hub (the paths of the command-line page of the manual). */
+export function editorExecutable(versionDir, platform) {
+  if (platform === 'darwin') return path.join(versionDir, 'Unity.app', 'Contents', 'MacOS', 'Unity');
+  if (platform === 'win32') return path.join(versionDir, 'Editor', 'Unity.exe');
+  return path.join(versionDir, 'Editor', 'Unity');
+}
+
+/** The default folder of the Hub for editors on each system (Hub settings reference, "Installs location"). */
+export function hubEditorFolders(platform, env, home) {
+  if (platform === 'darwin') return ['/Applications/Unity/Hub/Editor'];
+  if (platform === 'win32') {
+    const programFiles = env.ProgramFiles ?? 'C:\\Program Files';
+    return [path.win32.join(programFiles, 'Unity', 'Hub', 'Editor')];
+  }
+  return [path.join(home, 'Unity', 'Hub', 'Editor')];
+}
+
+const COMPILER_ERROR = /^\s*(.+?)\s*\((\d+),(\d+)(?:,\d+,\d+)?\)\s*:\s*(?:fatal\s+)?error\s+(CS\d+)\s*:\s*(.*?)\s*$/;
+const COMPILER_ERROR_NO_FILE = /^\s*(?:fatal\s+)?error\s+(CS\d+)\s*:\s*(.*?)\s*$/;
+
+/**
+ * The C# compiler errors in a log text, each once, in the order of their first line.
+ * A line has the form "file(line,column): error CSxxxx: message" (the form of the C# compiler).
+ */
+export function findCompilerErrors(logText) {
+  const errors = [];
+  const seen = new Set();
+  for (const line of logText.split(/\r?\n/)) {
+    let error = null;
+    const match = COMPILER_ERROR.exec(line);
+    if (match !== null) {
+      error = {
+        file: match[1].replaceAll('\\', '/'),
+        line: Number(match[2]),
+        column: Number(match[3]),
+        code: match[4],
+        message: match[5],
+      };
+    } else {
+      const bare = COMPILER_ERROR_NO_FILE.exec(line);
+      if (bare !== null) error = { file: '', line: 0, column: 0, code: bare[1], message: bare[2] };
+    }
+    if (error === null) continue;
+    const key = `${error.file}|${error.line}|${error.column}|${error.code}|${error.message}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    errors.push(error);
+  }
+  return errors;
+}
+
+const ERROR_WORDS = /\berror\b|exception|\bfailed\b|\bfatal\b|\baborting\b|could not be found|not found/i;
+
+/** The last lines of a log that name an error, each once, cut to a short length. */
+export function errorExcerpt(logText, limit = MAX_ERROR_LINES) {
+  const lines = [];
+  const seen = new Set();
+  for (const raw of logText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === '' || !ERROR_WORDS.test(line) || seen.has(line)) continue;
+    seen.add(line);
+    lines.push(line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line);
+  }
+  return lines.slice(-limit);
+}
+
+function decodeEntities(text) {
+  const named = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+  return text.replace(/&(#x[0-9a-fA-F]+|#[0-9]+|lt|gt|amp|quot|apos);/g, (all, entity) => {
+    if (entity.startsWith('#x')) return String.fromCodePoint(parseInt(entity.slice(2), 16));
+    if (entity.startsWith('#')) return String.fromCodePoint(parseInt(entity.slice(1), 10));
+    return named[entity];
+  });
+}
+
+/** The text content of an XML element body: CDATA sections as they are, other text with entities decoded. */
+function xmlText(raw) {
+  let out = '';
+  let index = 0;
+  while (index < raw.length) {
+    const start = raw.indexOf('<![CDATA[', index);
+    if (start < 0) {
+      out += decodeEntities(raw.slice(index));
+      break;
+    }
+    out += decodeEntities(raw.slice(index, start));
+    const end = raw.indexOf(']]>', start + 9);
+    if (end < 0) throw new Error('test results: a CDATA section is not closed');
+    out += raw.slice(start + 9, end);
+    index = end + 3;
+  }
+  return out;
+}
+
+/** Reads the attributes of a start tag from `index` (just after the tag name) to its end. */
+function readAttributes(xml, index) {
+  const attributes = {};
+  const pattern = /\s*([A-Za-z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
+  let position = index;
+  for (;;) {
+    pattern.lastIndex = position;
+    const match = pattern.exec(xml);
+    if (match === null) break;
+    attributes[match[1]] = decodeEntities(match[2] ?? match[3]);
+    position = pattern.lastIndex;
+  }
+  while (position < xml.length && /\s/.test(xml[position])) position++;
+  if (xml.startsWith('/>', position)) return { attributes, end: position + 2, selfClosing: true };
+  if (xml[position] === '>') return { attributes, end: position + 1, selfClosing: false };
+  throw new Error(`test results: a start tag is not well formed near character ${index}`);
+}
+
+/** Every element `tag` of an XML text that does not nest in itself, with its attributes and (on request) body. */
+function findElements(xml, tag, withBody) {
+  const elements = [];
+  const open = `<${tag}`;
+  let from = 0;
+  for (;;) {
+    const start = xml.indexOf(open, from);
+    if (start < 0) break;
+    const next = xml[start + open.length];
+    if (next !== undefined && !/[\s/>]/.test(next)) {
+      from = start + open.length;
+      continue;
+    }
+    const { attributes, end, selfClosing } = readAttributes(xml, start + open.length);
+    let body = '';
+    let after = end;
+    if (!selfClosing && withBody) {
+      const close = xml.indexOf(`</${tag}>`, end);
+      if (close < 0) throw new Error(`test results: <${tag}> is not closed`);
+      body = xml.slice(end, close);
+      after = close + tag.length + 3;
+    }
+    elements.push({ attributes, body });
+    from = after;
+  }
+  return elements;
+}
+
+function countAttribute(attributes, name) {
+  const value = attributes[name];
+  if (value === undefined) return 0;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 0) throw new Error(`test results: ${name}="${value}" is not a count`);
+  return number;
+}
+
+/**
+ * Reads a test result file (NUnit XML, as the Test Framework writes it): the counts of <test-run> and every
+ * <test-case> whose result is Failed, with the text of its <failure><message>.
+ */
+export function parseTestResults(xml) {
+  const run = findElements(xml, 'test-run', false)[0];
+  if (run === undefined) throw new Error('test results: no <test-run> element');
+  const failures = [];
+  for (const testCase of findElements(xml, 'test-case', true)) {
+    const result = testCase.attributes.result ?? '';
+    if (!result.startsWith('Failed')) continue;
+    const message = findElements(testCase.body, 'message', true)[0];
+    failures.push({
+      name: testCase.attributes.fullname ?? testCase.attributes.name ?? '(no name)',
+      message: message === undefined ? '' : xmlText(message.body).trim(),
+    });
+  }
+  return {
+    result: run.attributes.result ?? '',
+    total: countAttribute(run.attributes, 'total'),
+    passed: countAttribute(run.attributes, 'passed'),
+    failed: countAttribute(run.attributes, 'failed'),
+    skipped: countAttribute(run.attributes, 'skipped'),
+    inconclusive: countAttribute(run.attributes, 'inconclusive'),
+    failures,
+  };
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Makes the scrubber of private texts: the repository folder becomes <repo>, the home folder <home>, the user
+ * name <user> and the host name <host>. Folders match in any letter case and with either slash; a name matches
+ * only where no letter or digit touches it.
+ */
+export function makeScrubber({ repos = [], homes = [], users = [], hosts = [] }) {
+  const pathRules = [];
+  const addPath = (folder, token, label) => {
+    if (typeof folder !== 'string') return;
+    const trimmed = folder.replace(/[\\/]+$/, '');
+    if (trimmed.length < 2) return; // the root folder cannot be replaced
+    const forms = new Set([trimmed, trimmed.replaceAll('\\', '/'), trimmed.replaceAll('/', '\\')]);
+    for (const form of [...forms]) forms.add(form.replaceAll('\\', '\\\\')); // as JSON writes it
+    for (const form of forms) pathRules.push({ token, label, source: escapeRegExp(form), length: form.length });
+  };
+  for (const repo of repos) addPath(repo, 'repo', 'the repository folder');
+  for (const home of homes) addPath(home, 'home', 'the home folder');
+  pathRules.sort((a, b) => b.length - a.length);
+
+  const nameRules = [];
+  const addName = (name, token, label) => {
+    if (typeof name !== 'string' || name.trim() === '') return;
+    nameRules.push({ token, label, source: `(?<![A-Za-z0-9])${escapeRegExp(name.trim())}(?![A-Za-z0-9])`, length: name.length });
+  };
+  for (const user of users) addName(user, 'user', 'the user name');
+  for (const host of hosts) {
+    if (typeof host !== 'string' || host.toLowerCase() === 'localhost') continue;
+    addName(host, 'host', 'the host name');
+    const short = host.split('.')[0];
+    if (short !== host && short.toLowerCase() !== 'localhost') addName(short, 'host', 'the host name');
+  }
+  nameRules.sort((a, b) => b.length - a.length);
+  const rules = [...pathRules, ...nameRules];
+
+  const scrub = (text) => {
+    let out = text;
+    for (const rule of rules) out = out.replace(new RegExp(rule.source, 'gi'), `<${rule.token}>`);
+    return out;
+  };
+  const scrubValue = (value) => {
+    if (typeof value === 'string') return scrub(value);
+    if (Array.isArray(value)) return value.map(scrubValue);
+    if (value !== null && typeof value === 'object') {
+      const out = {};
+      for (const [key, item] of Object.entries(value)) out[key] = scrubValue(item);
+      return out;
+    }
+    return value;
+  };
+  const tokenPattern = new RegExp(`<(?:${TOKENS.join('|')})>|&lt;(?:${TOKENS.join('|')})&gt;`, 'g');
+  /** The labels of the private texts that are still in `text` (an empty list when none is). */
+  const findLeaks = (text) => {
+    const cleaned = text.replace(tokenPattern, ' ');
+    const labels = new Set();
+    for (const rule of rules) if (new RegExp(rule.source, 'i').test(cleaned)) labels.add(rule.label);
+    return [...labels];
+  };
+  return { scrub, scrubValue, findLeaks };
+}
+
+/** Number of different RGB colours of a decoded image (alpha is left out; grey counts each level once). */
+export function countColours(image) {
+  const seen = new Uint8Array(1 << 21); // one bit per 24-bit colour
+  let count = 0;
+  const { data, channels } = image;
+  for (let i = 0; i < data.length; i += channels) {
+    const colour = channels >= 3 ? (data[i] << 16) | (data[i + 1] << 8) | data[i + 2] : data[i] * 0x010101;
+    const byte = colour >>> 3;
+    const bit = 1 << (colour & 7);
+    if ((seen[byte] & bit) === 0) {
+      seen[byte] |= bit;
+      count++;
+    }
+  }
+  return count;
+}
+
+/** Whether a file name in Report/steps/ is the step file of `step` ("Setup.json", "model-row-shot.json", ...). */
+export function isStepFileOf(step, fileName) {
+  if (!fileName.toLowerCase().endsWith('.json')) return false;
+  const base = fileName.slice(0, -5).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return METHODS[step] !== undefined && METHODS[step].files.includes(base);
+}
+
+/** The model rows in the details of the models step: the first array whose items carry a typeId. */
+export function extractModelRows(details) {
+  const queue = [details];
+  while (queue.length > 0) {
+    const value = queue.shift();
+    if (Array.isArray(value)) {
+      if (value.length > 0 && value.every((item) => item !== null && typeof item === 'object' && 'typeId' in item)) {
+        return value;
+      }
+      queue.push(...value);
+    } else if (value !== null && typeof value === 'object') {
+      queue.push(...Object.values(value));
+    }
+  }
+  return null;
+}
+
+/** Checks the rows of the models step against the types of units.json. */
+export function checkModels(rows, unitTypes) {
+  const problems = [];
+  const table = [];
+  if (rows === null) {
+    problems.push('the step file has no model rows');
+  } else {
+    for (const row of rows) {
+      const entry = {
+        typeId: String(row.typeId),
+        modelId: row.modelId === undefined || row.modelId === null ? '' : String(row.modelId),
+        ok: row.ok === true && row.placeholder !== true,
+        triangles: Number.isFinite(row.triangles) ? row.triangles : null,
+        sizeX: Number.isFinite(row.sizeX) ? row.sizeX : null,
+        sizeY: Number.isFinite(row.sizeY) ? row.sizeY : null,
+        sizeZ: Number.isFinite(row.sizeZ) ? row.sizeZ : null,
+        error: typeof row.error === 'string' ? row.error : '',
+      };
+      if (row.placeholder === true && entry.error === '') entry.error = 'placeholder';
+      if (!entry.ok) problems.push(`${entry.typeId}: ${entry.error || 'not ok'}`);
+      table.push(entry);
+    }
+  }
+  if (unitTypes === null) {
+    problems.push('units.json could not be read');
+  } else if (rows !== null) {
+    const built = new Set(table.map((row) => row.typeId));
+    for (const type of unitTypes) if (!built.has(type)) problems.push(`${type}: no row in the step file`);
+  }
+  return { table, problems };
+}
+
+/**
+ * Decides the result of one step from what the round collected. `input` holds: exitCode, signal, timedOut,
+ * spawnError, logText, and per step stepJson / stepJsonError (setup, models, shot), testXml (tests),
+ * unitTypes (models), picture (shot: { file, width, height, colours } or { file, error } or null).
+ */
+export function evaluateStep(name, input) {
+  const notes = [];
+  let ok = true;
+  const fail = (note) => {
+    ok = false;
+    notes.push(note);
+  };
+  const compilerErrors = findCompilerErrors(input.logText ?? '');
+  const out = { name, compilerErrors };
+  if (input.spawnError) fail(`the editor did not start: ${input.spawnError}`);
+  if (input.timedOut) fail('stopped at the time limit');
+  if (compilerErrors.length > 0) fail(`${compilerErrors.length} compiler error(s)`);
+  // A step that wrote its result but did not quit is stopped by the round; its exit code then means nothing.
+  const exitCounts = !input.spawnError && !input.timedOut && !input.stoppedAfterDone;
+  if (input.stoppedAfterDone) notes.push('the editor did not quit after the step and was stopped');
+
+  if (name === 'open') {
+    if (exitCounts && input.exitCode !== 0) fail(`exit code ${input.exitCode ?? input.signal}`);
+  } else if (name === 'tests') {
+    // The exit code is kept in the report but not used: the documentation gives it no common meaning.
+    if (typeof input.testXml !== 'string') {
+      fail('no result file');
+    } else {
+      try {
+        const tests = parseTestResults(input.testXml);
+        out.tests = tests;
+        if (tests.failed > 0 || tests.result.startsWith('Failed')) fail(`${tests.failed} of ${tests.total} test(s) failed`);
+        else if (tests.total === 0) fail('no test ran');
+        else notes.push(`${tests.passed} of ${tests.total} test(s) passed`);
+      } catch (error) {
+        fail(error.message);
+      }
+    }
+  } else {
+    if (input.stepJsonError) fail(`the step file is not valid: ${input.stepJsonError}`);
+    else if (input.stepJson === null || input.stepJson === undefined) fail('no step file');
+    else if (input.stepJson.ok !== true) fail(`the step says: ${input.stepJson.error || 'not ok'}`);
+    if (exitCounts && input.exitCode !== 0) fail(`exit code ${input.exitCode ?? input.signal}`);
+    if (name === 'models' && input.stepJson) {
+      const models = checkModels(extractModelRows(input.stepJson.details ?? null), input.unitTypes ?? null);
+      out.models = models.table;
+      for (const problem of models.problems) fail(problem);
+      if (models.problems.length === 0) notes.push(`${models.table.length} model(s) built`);
+    }
+    if (name === 'shot') {
+      const picture = input.picture ?? null;
+      if (picture === null) fail('no picture');
+      else {
+        out.picture = picture;
+        if (picture.error) fail(`${picture.file}: ${picture.error}`);
+        else {
+          if (picture.width !== SHOT_WIDTH || picture.height !== SHOT_HEIGHT) {
+            fail(`${picture.file} has ${picture.width} x ${picture.height} pixels, not ${SHOT_WIDTH} x ${SHOT_HEIGHT}`);
+          }
+          if (picture.colours <= MIN_COLOURS) fail(`${picture.file} has ${picture.colours} colours, not more than ${MIN_COLOURS}`);
+          else notes.push(`${picture.file}: ${picture.colours} colours`);
+        }
+      }
+    }
+  }
+  out.status = ok ? 'pass' : 'fail';
+  out.summary = notes.join('; ');
+  out.errorLines = ok ? [] : errorExcerpt(input.logText ?? '');
+  return out;
+}
+
+function mdText(text) {
+  return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('|', '\\|').replace(/\r?\n/g, ' ');
+}
+
+function mdCode(text) {
+  return `\`${String(text).replaceAll('`', "'").replaceAll('|', '\\|').replace(/\r?\n/g, ' ')}\``;
+}
+
+function formatSize(value) {
+  return value === null ? '?' : value.toFixed(3);
+}
+
+function renderMarkdown(report) {
+  const lines = [];
+  lines.push('# Unity test round', '');
+  lines.push(`- Date: ${mdText(report.date)}`);
+  lines.push(`- Commit: ${mdText(report.commit || 'unknown')}`);
+  lines.push(`- Editor: ${mdText(report.editorVersion || 'unknown')}`);
+  lines.push(`- System: ${mdText(report.system)}`);
+  lines.push(`- Result: **${report.result}**`, '');
+
+  lines.push('## Steps', '', '| Step | Result | Seconds | Exit code | Note |', '|---|---|---|---|---|');
+  for (const step of report.steps) {
+    const exit = step.exitCode === null || step.exitCode === undefined ? '' : String(step.exitCode);
+    const seconds = step.seconds === null || step.seconds === undefined ? '' : String(step.seconds);
+    lines.push(`| ${step.name} | ${step.status} | ${seconds} | ${exit} | ${mdText(step.summary ?? '')} |`);
+  }
+  lines.push('');
+
+  lines.push('## Compiler errors', '');
+  if (report.compilerErrors.length === 0) lines.push('None.');
+  for (const error of report.compilerErrors) {
+    const where = error.file === '' ? 'no file' : `${mdCode(error.file)} line ${error.line}, column ${error.column}`;
+    lines.push(`- ${where}: ${error.code} ${mdCode(error.message)}`);
+  }
+  lines.push('');
+
+  lines.push('## Tests', '');
+  if (report.tests === null) lines.push('No result.');
+  else {
+    const t = report.tests;
+    lines.push(`Total ${t.total}, passed ${t.passed}, failed ${t.failed}, skipped ${t.skipped}, inconclusive ${t.inconclusive}.`);
+    for (const failure of t.failures) lines.push(`- ${mdCode(failure.name)}: ${mdCode(failure.message)}`);
+  }
+  lines.push('');
+
+  lines.push('## Models', '');
+  if (report.models === null) lines.push('No result.');
+  else {
+    lines.push('| Type | Model | Result | Triangles | Size x, y, z (tiles) | Error |', '|---|---|---|---|---|---|');
+    for (const row of report.models) {
+      const size = `${formatSize(row.sizeX)}, ${formatSize(row.sizeY)}, ${formatSize(row.sizeZ)}`;
+      const triangles = row.triangles === null ? '?' : String(row.triangles);
+      lines.push(`| ${mdText(row.typeId)} | ${mdText(row.modelId)} | ${row.ok ? 'ok' : 'fail'} | ${triangles} | ${size} | ${mdText(row.error)} |`);
+    }
+  }
+  lines.push('');
+
+  lines.push('## Pictures', '');
+  if (report.pictures.length === 0) lines.push('None.');
+  for (const picture of report.pictures) {
+    if (picture.error) lines.push(`- ${mdCode(picture.file)}: ${mdText(picture.error)}`);
+    else lines.push(`- ${mdCode(picture.file)}: ${picture.width} x ${picture.height} pixels, ${picture.colours} colours`);
+  }
+  lines.push('');
+
+  const failed = report.steps.filter((step) => step.errorLines && step.errorLines.length > 0);
+  if (failed.length > 0) {
+    lines.push('## Error lines of the failed steps', '');
+    for (const step of failed) {
+      lines.push(`### ${step.name}`, '', '```text', ...step.errorLines.map((line) => line.replaceAll('```', "'''")), '```', '');
+    }
+  }
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/**
+ * Builds the report from the collected round: { json (object), jsonText, markdown }. Every string goes through
+ * the scrubber; the caller must still check both texts with findLeaks before it writes them.
+ */
+export function buildReport(round, scrubber) {
+  const steps = round.steps.map((step) => ({
+    name: step.name,
+    status: step.status,
+    seconds: step.seconds ?? null,
+    exitCode: step.exitCode ?? null,
+    timedOut: step.timedOut === true,
+    summary: step.summary ?? '',
+    errorLines: step.errorLines ?? [],
+  }));
+  const compilerErrors = [];
+  const seen = new Set();
+  for (const step of round.steps) {
+    for (const error of step.compilerErrors ?? []) {
+      const key = `${error.file}|${error.line}|${error.column}|${error.code}|${error.message}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      compilerErrors.push({ ...error, step: step.name });
+    }
+  }
+  const ran = steps.filter((step) => step.status !== 'not run');
+  const passed = ran.length > 0 && ran.every((step) => step.status === 'pass');
+  const testsStep = round.steps.find((step) => step.tests !== undefined);
+  const modelsStep = round.steps.find((step) => step.models !== undefined);
+  const json = scrubber.scrubValue({
+    schema: 1,
+    date: round.date,
+    commit: round.commit ?? '',
+    editorVersion: round.editorVersion ?? '',
+    system: round.system,
+    result: passed ? 'pass' : 'fail',
+    steps,
+    compilerErrors,
+    tests: testsStep === undefined ? null : testsStep.tests,
+    models: modelsStep === undefined ? null : modelsStep.models,
+    pictures: round.pictures ?? [],
+  });
+  return { json, jsonText: `${JSON.stringify(json, null, 2)}\n`, markdown: renderMarkdown(json) };
+}
+
+/** Where a changed path of `git status` belongs when the round pushes. */
+export function classifyPath(relPath) {
+  const p = relPath.replaceAll('\\', '/');
+  if (p.startsWith('unity/Report/')) return 'report';
+  if (p === 'unity/Assets/Rts/Generated.meta' || p.startsWith('unity/Assets/Rts/Generated/')) return 'generated';
+  if (p.startsWith('unity/Assets/') && p.endsWith('.meta')) return 'commit';
+  if (p.startsWith('unity/ProjectSettings/')) return 'commit';
+  if (p === 'unity/Packages/packages-lock.json') return 'commit';
+  return 'other';
+}
+
+/** Parses `git status --porcelain=v1 -z` into { code, path } entries (a rename gives both of its paths). */
+export function parseStatus(text) {
+  const entries = [];
+  const parts = text.split('\0');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part === '') continue;
+    const code = part.slice(0, 2);
+    entries.push({ code, path: part.slice(3) });
+    if (code[0] === 'R' || code[0] === 'C') {
+      i++;
+      if (parts[i]) entries.push({ code, path: parts[i] });
+    }
+  }
+  return entries;
+}
+
+/**
+ * The keys of a project settings file that hold a cloud project id or an organisation id. The key names are those
+ * of ProjectSettings/ProjectSettings.asset in Unity's own sample projects (an older editor; no 6000.3 page names
+ * the keys of this file).
+ */
+export function findCloudIds(text) {
+  const found = [];
+  const pattern = /^[ \t]*(cloudProjectId|organizationId)[ \t]*:[ \t]*(.*?)[ \t]*$/gm;
+  for (const match of text.matchAll(pattern)) {
+    const value = match[2];
+    if (value !== '' && value !== "''" && value !== '""' && value !== '~' && value !== 'null') found.push(match[1]);
+  }
+  return found;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The round on a machine with Unity
+// ---------------------------------------------------------------------------------------------------------------
+
+function realpathOrNull(target) {
+  try {
+    return fs.realpathSync(target);
+  } catch {
+    return null;
+  }
+}
+
+function machineScrubber() {
+  const users = [process.env.USER, process.env.USERNAME, process.env.LOGNAME];
+  try {
+    users.push(os.userInfo().username);
+  } catch {
+    // Some systems have no entry for the user: the names of the environment remain.
+  }
+  return makeScrubber({
+    repos: [REPO, realpathOrNull(REPO)],
+    homes: [os.homedir(), realpathOrNull(os.homedir())],
+    users,
+    hosts: [os.hostname()],
+  });
+}
+
+function systemFamily() {
+  const names = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
+  return `${names[process.platform] ?? process.platform} ${process.arch}`;
+}
+
+function relativeToRepo(target) {
+  return path.relative(REPO, target).split(path.sep).join('/');
+}
+
+/** Turns a path given by the developer into the editor program: an .app or a Hub version folder is accepted. */
+function editorFromGivenPath(given, source) {
+  let candidate = path.resolve(given);
+  if (process.platform === 'darwin' && candidate.endsWith('.app')) {
+    candidate = path.join(candidate, 'Contents', 'MacOS', 'Unity');
+  } else if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+    candidate = editorExecutable(candidate, process.platform);
+  }
+  if (!fs.existsSync(candidate)) throw new Error(`${source}: no editor program at ${candidate}`);
+  return candidate;
+}
+
+function resolveEditor(option) {
+  if (option !== undefined) return editorFromGivenPath(option, '--unity');
+  if (process.env.UNITY_EDITOR) return editorFromGivenPath(process.env.UNITY_EDITOR, 'UNITY_EDITOR');
+  const folders = hubEditorFolders(process.platform, process.env, os.homedir());
+  const found = [];
+  for (const folder of folders) {
+    if (!fs.existsSync(folder)) continue;
+    const entries = fs.readdirSync(folder);
+    found.push(...entries);
+    const name = pickNewestEditor(entries);
+    if (name !== null) {
+      const program = editorExecutable(path.join(folder, name), process.platform);
+      if (fs.existsSync(program)) return program;
+    }
+  }
+  throw new Error([
+    'No Unity 6000.3 editor was found.',
+    `Searched the default folder of the Unity Hub: ${folders.join(', ')}.`,
+    found.length > 0 ? `Versions there: ${found.join(', ')}.` : 'That folder has no editor.',
+    'Install Unity 6.3 LTS with the Unity Hub, or give the editor program with --unity <path>',
+    'or the environment variable UNITY_EDITOR.',
+  ].join('\n'));
+}
+
+function editorVersionOf(program) {
+  for (const part of program.split(/[\\/]/)) {
+    const version = parseUnityVersion(part);
+    if (version !== null) return version.text;
+  }
+  return '';
+}
+
+let currentChild = null;
+
+function killTree(child, signal) {
+  if (child.pid === undefined) return;
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal); // the editor leads its own process group (detached start)
+  } catch (error) {
+    if (error.code !== 'ESRCH') console.error(`warning: could not stop the editor (${error.message})`);
+  }
+}
+
+/**
+ * Starts the editor and waits for it. It is stopped at `timeoutMs`, or `GRACE_AFTER_DONE_MS` after `isDone()`
+ * first returns true (the step has written its result but the editor did not quit).
+ */
+function runEditor(program, args, timeoutMs, isDone) {
+  return new Promise((resolve) => {
+    let settled = false;
+    let timedOut = false;
+    let stoppedAfterDone = false;
+    let doneAt = null;
+    let killTimer = null;
+    const child = spawn(program, args, {
+      cwd: PROJECT, // so that a relative path in an editor method (Report/steps/...) lands in unity/
+      stdio: 'ignore',
+      detached: process.platform !== 'win32',
+      windowsHide: true,
+    });
+    currentChild = child;
+    const stop = () => {
+      killTree(child, 'SIGTERM');
+      killTimer = setTimeout(() => killTree(child, 'SIGKILL'), GRACE_AFTER_TERM_MS);
+    };
+    const limit = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, timeoutMs);
+    const poll = setInterval(() => {
+      if (doneAt === null && isDone()) doneAt = Date.now();
+      if (doneAt !== null && !stoppedAfterDone && Date.now() - doneAt > GRACE_AFTER_DONE_MS) {
+        stoppedAfterDone = true;
+        stop();
+      }
+    }, POLL_MS);
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(limit);
+      clearInterval(poll);
+      if (killTimer !== null) clearTimeout(killTimer);
+      currentChild = null;
+      resolve({ timedOut, stoppedAfterDone, ...result });
+    };
+    child.on('error', (error) => finish({ exitCode: null, signal: null, spawnError: error.message }));
+    child.on('exit', (code, signal) => finish({ exitCode: code, signal, spawnError: null }));
+  });
+}
+
+/**
+ * The command line of the editor for one step. No step gets -nographics: the shot step draws, and the edit-mode
+ * tests run the model pipeline (import, materials, mesh bake), which must run as it does in the models step.
+ */
+export function editorArguments(step, logPath) {
+  const common = ['-batchmode', '-projectPath', PROJECT, '-logFile', logPath];
+  if (step === 'open') return [...common, '-quit'];
+  // -quit is not supported while tests run; the round reads the result file and stops the editor if needed.
+  if (step === 'tests') return [...common, '-runTests', '-testPlatform', 'EditMode', '-testResults', TEST_RESULTS];
+  // The editor methods end the editor themselves; -quit covers a method that returns without doing so.
+  return [...common, '-quit', '-executeMethod', METHODS[step].method];
+}
+
+function readFileIfNewer(file, sinceMs) {
+  try {
+    const stat = fs.statSync(file);
+    if (stat.mtimeMs < sinceMs) return null;
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+function findStepFile(step, sinceMs) {
+  if (!fs.existsSync(STEP_DIR)) return null;
+  for (const name of fs.readdirSync(STEP_DIR)) {
+    if (!isStepFileOf(step, name)) continue;
+    const file = path.join(STEP_DIR, name);
+    if (fs.statSync(file).mtimeMs >= sinceMs) return file;
+  }
+  return null;
+}
+
+function readUnitTypes() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(UNITS_JSON, 'utf8'));
+    if (parsed === null || typeof parsed.units !== 'object' || parsed.units === null) return null;
+    return Object.keys(parsed.units);
+  } catch {
+    return null;
+  }
+}
+
+function collectPngPaths(value, out) {
+  if (typeof value === 'string' && value.toLowerCase().endsWith('.png')) out.push(value);
+  else if (Array.isArray(value)) for (const item of value) collectPngPaths(item, out);
+  else if (value !== null && typeof value === 'object') for (const item of Object.values(value)) collectPngPaths(item, out);
+}
+
+function newestPngUnder(folder, sinceMs) {
+  let best = null;
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (full !== LOG_DIR) walk(full);
+      } else if (entry.name.toLowerCase().endsWith('.png')) {
+        const mtime = fs.statSync(full).mtimeMs;
+        if (mtime >= sinceMs && (best === null || mtime > best.mtime)) best = { file: full, mtime };
+      }
+    }
+  };
+  if (fs.existsSync(folder)) walk(folder);
+  return best === null ? null : best.file;
+}
+
+/** Finds the picture of the shot step, copies it into Report/ when it lies elsewhere, and measures it. */
+function measureShot(stepJson, sinceMs) {
+  const named = [];
+  if (stepJson) collectPngPaths(stepJson.details ?? null, named);
+  let source = null;
+  for (const name of named) {
+    const options = path.isAbsolute(name) ? [name] : [path.join(PROJECT, name), path.join(REPO, name), path.join(REPORT_DIR, name)];
+    source = options.find((option) => fs.existsSync(option)) ?? null;
+    if (source !== null) break;
+  }
+  if (source === null) source = newestPngUnder(REPORT_DIR, sinceMs);
+  if (source === null) return null;
+  let target = source;
+  const inside = path.relative(REPORT_DIR, source);
+  if (inside.startsWith('..') || path.isAbsolute(inside) || inside.split(path.sep)[0] === 'logs' || inside.split(path.sep)[0] === 'steps') {
+    target = path.join(REPORT_DIR, path.basename(source));
+    fs.copyFileSync(source, target);
+  }
+  const file = path.relative(REPORT_DIR, target).split(path.sep).join('/');
+  try {
+    const image = decodePng(new Uint8Array(fs.readFileSync(target)));
+    return { file, width: image.width, height: image.height, colours: countColours(image) };
+  } catch (error) {
+    return { file, error: error.message };
+  }
+}
+
+async function runStep(step, program, timeoutMs) {
+  const logPath = path.join(LOG_DIR, `${step}.log`);
+  // Files of this step are those written after its start; the margin covers file systems with coarse times.
+  const started = Date.now() - MTIME_MARGIN_MS;
+  const isDone = step === 'open'
+    ? () => false
+    : step === 'tests'
+      ? () => (readFileIfNewer(TEST_RESULTS, started) ?? '').includes('</test-run>')
+      : () => findStepFile(step, started) !== null;
+  const run = await runEditor(program, editorArguments(step, logPath), timeoutMs, isDone);
+  const seconds = Math.round((Date.now() - started - MTIME_MARGIN_MS) / 1000);
+  const input = { ...run, logText: readFileIfNewer(logPath, started) ?? '' };
+  if (step === 'tests') input.testXml = readFileIfNewer(TEST_RESULTS, started);
+  if (METHODS[step] !== undefined) {
+    const file = findStepFile(step, started);
+    input.stepJson = null;
+    if (file !== null) {
+      try {
+        input.stepJson = JSON.parse(fs.readFileSync(file, 'utf8'));
+      } catch (error) {
+        input.stepJsonError = error.message;
+      }
+    }
+  }
+  if (step === 'models') input.unitTypes = readUnitTypes();
+  if (step === 'shot') input.picture = measureShot(input.stepJson, started);
+  const result = evaluateStep(step, input);
+  return { ...result, seconds, exitCode: run.exitCode, timedOut: run.timedOut };
+}
+
+function gitText(args) {
+  const result = spawnSync('git', args, { cwd: REPO, encoding: 'utf8' });
+  return result.status === 0 ? result.stdout.trim() : '';
+}
+
+function writeReport(round) {
+  const scrubber = machineScrubber();
+  const report = buildReport(round, scrubber);
+  const leaks = [...new Set([...scrubber.findLeaks(report.jsonText), ...scrubber.findLeaks(report.markdown)])];
+  if (leaks.length > 0) throw new Error(`The report still holds ${leaks.join(', ')}. It was not written.`);
+  fs.mkdirSync(REPORT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(REPORT_DIR, 'report.json'), report.jsonText);
+  fs.writeFileSync(path.join(REPORT_DIR, 'report.md'), report.markdown);
+  return report.json;
+}
+
+async function runRound(values) {
+  const steps = parseStepList(values.steps);
+  const timeoutMinutes = values.timeout === undefined ? null : Number(values.timeout);
+  if (timeoutMinutes !== null && !(Number.isFinite(timeoutMinutes) && timeoutMinutes > 0)) {
+    throw new UsageError(`--timeout must be a number of minutes above 0, got ${values.timeout}`);
+  }
+  if (!fs.existsSync(PROJECT)) throw new Error(`No Unity project at ${relativeToRepo(PROJECT)}`);
+  const program = resolveEditor(values.unity);
+  const editorVersion = editorVersionOf(program);
+  console.log(`Editor: ${editorVersion || 'version not known from its path'}`);
+  if (editorVersion !== '' && !editorVersion.startsWith('6000.3.')) {
+    console.log(`warning: the project targets Unity 6000.3, this editor is ${editorVersion}`);
+  }
+  fs.mkdirSync(LOG_DIR, { recursive: true });
+  fs.mkdirSync(STEP_DIR, { recursive: true });
+  // The report of an earlier round goes first, so that --push never sends it when this round writes none.
+  for (const name of ['report.md', 'report.json']) fs.rmSync(path.join(REPORT_DIR, name), { force: true });
+
+  const date = new Date().toISOString();
+  const results = [];
+  let openFailed = false;
+  for (const step of STEP_NAMES) {
+    if (!steps.includes(step)) {
+      results.push({ name: step, status: 'not run', summary: 'not asked for' });
+      continue;
+    }
+    if (openFailed) {
+      results.push({ name: step, status: 'skipped', summary: 'the open step failed' });
+      continue;
+    }
+    const minutes = timeoutMinutes ?? DEFAULT_TIMEOUT_MINUTES[step];
+    console.log(`[${step}] started (time limit ${minutes} min, log ${relativeToRepo(path.join(LOG_DIR, `${step}.log`))})`);
+    const result = await runStep(step, program, minutes * 60_000);
+    results.push(result);
+    console.log(`[${step}] ${result.status} in ${result.seconds} s${result.summary ? `: ${result.summary}` : ''}`);
+    if (step === 'open' && result.status !== 'pass') openFailed = true;
+  }
+
+  const shot = results.find((result) => result.picture !== undefined);
+  const report = writeReport({
+    date,
+    commit: gitText(['rev-parse', '--short', 'HEAD']),
+    editorVersion,
+    system: systemFamily(),
+    steps: results,
+    pictures: shot === undefined ? [] : [shot.picture],
+  });
+  console.log(`Result: ${report.result}. Report: ${relativeToRepo(path.join(REPORT_DIR, 'report.md'))}`);
+  console.log('Next: node tools/unity/run.mjs --push');
+  return report.result === 'pass' ? 0 : 1;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// --push
+// ---------------------------------------------------------------------------------------------------------------
+
+class UsageError extends Error {}
+
+function git(args, { env = {}, input, allowFail = false } = {}) {
+  const result = spawnSync('git', args, {
+    cwd: REPO,
+    encoding: 'utf8',
+    input,
+    maxBuffer: 256 * 1024 * 1024,
+    env: { ...process.env, GIT_LITERAL_PATHSPECS: '1', ...env },
+  });
+  if (result.error) throw new Error(`git ${args[0]} did not start: ${result.error.message}`);
+  if (result.status !== 0 && !allowFail) {
+    throw new Error(`git ${args.join(' ')} failed (exit ${result.status}):\n${result.stderr.trim()}`);
+  }
+  return result;
+}
+
+function remoteHasBranch(branch) {
+  return git(['ls-remote', '--heads', 'origin', `refs/heads/${branch}`]).stdout.trim() !== '';
+}
+
+function fetchBranch(branch) {
+  git(['fetch', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]);
+  return git(['rev-parse', '--verify', `refs/remotes/origin/${branch}^{commit}`]).stdout.trim();
+}
+
+/** Commits `files` (paths relative to the repository) as the whole tree of a new commit on the report branch. */
+function commitReportBranch(files, message) {
+  const parent = remoteHasBranch(REPORT_BRANCH) ? fetchBranch(REPORT_BRANCH) : null;
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-report-index-'));
+  const env = { GIT_INDEX_FILE: path.join(temp, 'index') };
+  try {
+    git(['read-tree', '--empty'], { env });
+    for (const file of files) {
+      const blob = git(['hash-object', '-w', '--', file]).stdout.trim();
+      git(['update-index', '--add', '--cacheinfo', '100644', blob, file], { env });
+    }
+    const tree = git(['write-tree'], { env }).stdout.trim();
+    if (parent !== null && git(['rev-parse', `${parent}^{tree}`]).stdout.trim() === tree) {
+      return { commit: null, parent };
+    }
+    const args = ['commit-tree', tree, '-m', message];
+    if (parent !== null) args.push('-p', parent);
+    const commit = git(args).stdout.trim();
+    // A plain push: the new commit has the remote tip as its parent, so it is a fast-forward.
+    git(['push', 'origin', `${commit}:refs/heads/${REPORT_BRANCH}`]);
+    return { commit, parent };
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+function pushRound() {
+  if (git(['rev-parse', '--is-inside-work-tree'], { allowFail: true }).stdout.trim() !== 'true') {
+    throw new Error('--push needs a git work tree.');
+  }
+  const top = git(['rev-parse', '--show-toplevel']).stdout.trim();
+  if (realpathOrNull(top) !== realpathOrNull(REPO)) throw new Error('--push must run in the repository that holds this tool.');
+  const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true }).stdout.trim();
+  if (branch === '') throw new Error('--push needs a checked-out branch (HEAD is detached).');
+  if (branch === REPORT_BRANCH) throw new Error(`--push does not run on the branch ${REPORT_BRANCH}.`);
+
+  const scrubber = machineScrubber();
+
+  // 1. The report: it must exist and hold no private text.
+  const reportJsonPath = path.join(REPORT_DIR, 'report.json');
+  const reportMdPath = path.join(REPORT_DIR, 'report.md');
+  if (!fs.existsSync(reportJsonPath) || !fs.existsSync(reportMdPath)) {
+    throw new Error('No report: run node tools/unity/run.mjs first.');
+  }
+  const reportJsonText = fs.readFileSync(reportJsonPath, 'utf8');
+  const reportMdText = fs.readFileSync(reportMdPath, 'utf8');
+  const reportLeaks = [...new Set([...scrubber.findLeaks(reportJsonText), ...scrubber.findLeaks(reportMdText)])];
+  if (reportLeaks.length > 0) throw new Error(`The report holds ${reportLeaks.join(', ')}. Nothing was pushed.`);
+  const report = JSON.parse(reportJsonText);
+  const reportFiles = [relativeToRepo(reportMdPath), relativeToRepo(reportJsonPath)];
+  for (const picture of report.pictures ?? []) {
+    const file = path.resolve(REPORT_DIR, picture.file);
+    const inside = path.relative(REPORT_DIR, file);
+    if (inside.startsWith('..') || path.isAbsolute(inside)) throw new Error(`The picture ${picture.file} is outside unity/Report/.`);
+    if (fs.existsSync(file)) reportFiles.push(relativeToRepo(file));
+  }
+
+  // 2. The work tree: only paths that the round makes may have changed.
+  const entries = parseStatus(git(['status', '--porcelain=v1', '-z', '--untracked-files=all']).stdout);
+  const others = entries.filter((entry) => classifyPath(entry.path) === 'other');
+  if (others.length > 0) {
+    throw new Error([
+      'The work tree has changes that the round may not commit. Commit, stash or remove them first:',
+      ...others.map((entry) => `  ${entry.code} ${entry.path}`),
+    ].join('\n'));
+  }
+  const toCommit = [...new Set(entries.filter((entry) => classifyPath(entry.path) === 'commit').map((entry) => entry.path))];
+
+  // 3. The files for the current branch: no private text, no cloud project id, no organisation id.
+  const problems = [];
+  for (const file of toCommit) {
+    const full = path.join(REPO, file);
+    if (!fs.existsSync(full)) continue; // a deletion
+    const text = fs.readFileSync(full, 'latin1');
+    const leaks = scrubber.findLeaks(text);
+    if (leaks.length > 0) problems.push(`${file}: holds ${leaks.join(', ')}`);
+    if (file.startsWith('unity/ProjectSettings/')) {
+      for (const key of findCloudIds(text)) problems.push(`${file}: ${key} is set`);
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(['Nothing was committed or pushed. These files need a look first:', ...problems.map((p) => `  ${p}`)].join('\n'));
+  }
+
+  // 4. The current branch must not hold local commits that are not on the remote: --push pushes only its own.
+  const remoteBranch = remoteHasBranch(branch);
+  if (remoteBranch) {
+    fetchBranch(branch);
+    const ahead = Number(git(['rev-list', '--count', `refs/remotes/origin/${branch}..HEAD`]).stdout.trim());
+    if (ahead > 0) throw new Error(`The branch ${branch} has ${ahead} local commit(s) that are not on origin. Push or drop them first.`);
+  }
+
+  // 5. The report branch.
+  const message = `Unity test round: ${report.result}, ${report.editorVersion || 'editor unknown'}, ${report.system}, ${report.date}`;
+  const { commit: reportCommit } = commitReportBranch(reportFiles, message);
+  if (reportCommit === null) console.log(`The report is the same as on ${REPORT_BRANCH}: nothing pushed there.`);
+  else console.log(`Pushed the report (${reportFiles.length} file(s)) to ${REPORT_BRANCH}: commit ${reportCommit.slice(0, 12)}.`);
+
+  // 6. The current branch.
+  if (toCommit.length === 0) {
+    console.log(`No .meta file, project setting or package lock changed: nothing to commit on ${branch}.`);
+    return 0;
+  }
+  git(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: toCommit.join('\0') });
+  const staged = git(['diff', '--cached', '--name-only', '-z']).stdout.split('\0').filter((p) => p !== '');
+  const strays = staged.filter((p) => classifyPath(p) !== 'commit');
+  if (strays.length > 0) throw new Error(`The index holds other files: ${strays.join(', ')}. Nothing was committed.`);
+  git(['commit', '-m', 'Unity: .meta files, project settings and package lock from a test round', '-m',
+    'Written by node tools/unity/run.mjs --push on a machine with Unity.']);
+  const commit = git(['rev-parse', 'HEAD']).stdout.trim();
+  console.log(`Committed ${staged.length} file(s) to ${branch}: commit ${commit.slice(0, 12)}.`);
+  if (remoteBranch) {
+    git(['pull', '--rebase', 'origin', branch]);
+    console.log(`Pulled ${branch} from origin with rebase.`);
+  }
+  git(['push', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]);
+  console.log(`Pushed ${branch} to origin.`);
+  return 0;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Self-test
+// ---------------------------------------------------------------------------------------------------------------
+
+function selfTest() {
+  const cases = [];
+  const check = (name, fn) => {
+    try {
+      fn();
+      cases.push({ name, ok: true });
+    } catch (error) {
+      cases.push({ name, ok: false, error: error.message });
+    }
+  };
+  const expect = (condition, message) => {
+    if (!condition) throw new Error(message);
+  };
+
+  check('compiler errors: form, duplicates, warnings, Windows paths', () => {
+    const log = [
+      'Refreshing native plugins',
+      "Assets/Rts/Game/UnitVisual.cs(12,34): error CS0103: The name 'colour' does not exist in the current context",
+      "Assets/Rts/Game/UnitVisual.cs(12,34): error CS0103: The name 'colour' does not exist in the current context",
+      'Assets/Rts/Game/UnitVisual.cs(20,1): warning CS0168: The variable is declared but never used',
+      'Assets\\Rts\\Editor\\Shots.cs(7,5): error CS0246: The type or namespace name \'Foo\' could not be found',
+      'error CS2001: Source file could not be found.',
+    ].join('\r\n');
+    const errors = findCompilerErrors(log);
+    expect(errors.length === 3, `3 errors expected, got ${errors.length}`);
+    expect(errors[0].file === 'Assets/Rts/Game/UnitVisual.cs' && errors[0].line === 12 && errors[0].column === 34, 'first error');
+    expect(errors[0].code === 'CS0103', 'first code');
+    expect(errors[1].file === 'Assets/Rts/Editor/Shots.cs' && errors[1].code === 'CS0246', 'second error');
+    expect(errors[2].file === '' && errors[2].code === 'CS2001', 'error without a file');
+  });
+
+  check('error excerpt: only error lines, each once, at most the limit', () => {
+    const log = ['ok', 'Error: one', 'fine', 'Error: one', 'NullReferenceException: x', 'Aborting batchmode due to failure'].join('\n');
+    const lines = errorExcerpt(log, 2);
+    expect(lines.length === 2 && lines[0].startsWith('NullReference') && lines[1].startsWith('Aborting'), JSON.stringify(lines));
+  });
+
+  const sampleXml = `<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="3" result="Failed(Child)" total="3" passed="2" failed="1" inconclusive="0" skipped="0" asserts="0">
+  <test-suite type="Assembly" name="Rts.Tests.Editor.dll" result="Failed">
+    <test-case id="1001" name="ParsesModels" fullname="Rts.Tests.ManifestTests.ParsesModels" result="Passed" duration="0.01" />
+    <test-case id="1002" name="Case(&quot;a&gt;b&quot;)" fullname="Rts.Tests.ManifestTests.Case(&quot;a>b&quot;)" result="Passed"></test-case>
+    <test-case id="1003" name="FindsTurret" fullname="Rts.Tests.ManifestTests.FindsTurret" result="Failed" label="">
+      <failure>
+        <message><![CDATA[  Expected: "Turret"
+  But was:  null
+]]></message>
+        <stack-trace><![CDATA[at Rts.Tests.ManifestTests.FindsTurret ()]]></stack-trace>
+      </failure>
+    </test-case>
+  </test-suite>
+</test-run>`;
+  check('test results: counts and failures', () => {
+    const tests = parseTestResults(sampleXml);
+    expect(tests.total === 3 && tests.passed === 2 && tests.failed === 1, JSON.stringify(tests));
+    expect(tests.failures.length === 1, 'one failure');
+    expect(tests.failures[0].name === 'Rts.Tests.ManifestTests.FindsTurret', tests.failures[0].name);
+    expect(tests.failures[0].message.startsWith('Expected: "Turret"'), tests.failures[0].message);
+  });
+  check('test results: a file without <test-run> is an error', () => {
+    let threw = false;
+    try {
+      parseTestResults('<xml/>');
+    } catch {
+      threw = true;
+    }
+    expect(threw, 'no error');
+  });
+
+  const scrubber = makeScrubber({
+    repos: ['/Users/sam/work/game'],
+    homes: ['/Users/sam'],
+    users: ['sam'],
+    hosts: ['sams-box.local'],
+  });
+  check('scrubber: folders, names, word edges', () => {
+    const text = 'Loaded /Users/sam/work/game/unity/Assets/x.cs and /users/SAM/Library/Unity; user sam on sams-box; samsung';
+    const out = scrubber.scrub(text);
+    expect(out === 'Loaded <repo>/unity/Assets/x.cs and <home>/Library/Unity; user <user> on <host>; samsung', out);
+    expect(scrubber.findLeaks(out).length === 0, `leaks: ${scrubber.findLeaks(out)}`);
+    expect(scrubber.findLeaks('at /Users/sam/x').includes('the home folder'), 'home not found');
+    expect(scrubber.findLeaks('by sam.').includes('the user name'), 'user not found');
+    expect(scrubber.findLeaks('host sams-box.local').includes('the host name'), 'host not found');
+  });
+  check('scrubber: Windows folders, both slashes, JSON escapes', () => {
+    const windows = makeScrubber({ repos: ['C:\\Users\\Sam\\game'], homes: ['C:\\Users\\Sam'], users: ['Sam'], hosts: [] });
+    const out = windows.scrub('C:/Users/Sam/game/unity and c:\\users\\sam\\AppData');
+    expect(out === '<repo>/unity and <home>\\AppData', out);
+    const json = JSON.stringify({ path: 'C:\\Users\\Sam\\game\\x' });
+    expect(windows.findLeaks(json).includes('the repository folder'), 'escaped path not found');
+    expect(windows.findLeaks(JSON.stringify(windows.scrubValue({ path: 'C:\\Users\\Sam\\game\\x' }))).length === 0, 'scrubValue');
+  });
+
+  check('editor versions: newest 6000.3 final release', () => {
+    const names = ['6000.3.1f1', '6000.3.10f1', '6000.3.10f2', '6000.4.0f1', '6000.3.12b1', '2022.3.5f1', 'notes'];
+    expect(pickNewestEditor(names) === '6000.3.10f2', String(pickNewestEditor(names)));
+    expect(pickNewestEditor(['6000.4.0f1']) === null, 'other minor');
+    expect(parseUnityVersion('6000.3.2f1').patch === 2, 'parse');
+    expect(editorExecutable('/A/6000.3.2f1', 'darwin').endsWith(path.join('Unity.app', 'Contents', 'MacOS', 'Unity')), 'mac path');
+  });
+
+  check('editor command lines of the steps', () => {
+    const log = path.join(LOG_DIR, 'x.log');
+    for (const step of STEP_NAMES) {
+      const args = editorArguments(step, log);
+      expect(args[0] === '-batchmode' && args.includes('-projectPath') && args.includes('-logFile'), `${step}: common`);
+      expect(!args.includes('-nographics'), `${step}: -nographics`);
+      expect(args.includes('-quit') === (step !== 'tests'), `${step}: -quit`);
+    }
+    const tests = editorArguments('tests', log);
+    expect(tests.includes('-runTests') && tests[tests.indexOf('-testPlatform') + 1] === 'EditMode'
+      && tests[tests.indexOf('-testResults') + 1] === TEST_RESULTS, 'tests');
+    expect(editorArguments('shot', log).at(-1) === 'Rts.Editor.BatchEntry.ModelRowShot', 'shot method');
+    expect(editorArguments('setup', log).at(-1) === 'Rts.Editor.BatchEntry.Setup', 'setup method');
+    expect(editorArguments('models', log).at(-1) === 'Rts.Editor.BatchEntry.Models', 'models method');
+  });
+
+  check('step files: names of the editor methods', () => {
+    expect(isStepFileOf('shot', 'ModelRowShot.json') && isStepFileOf('shot', 'shot.json'), 'shot');
+    expect(isStepFileOf('setup', 'Setup.json') && !isStepFileOf('setup', 'models.json'), 'setup');
+    expect(isStepFileOf('models', 'models.json') && !isStepFileOf('models', 'models.txt'), 'models');
+  });
+
+  check('models step: a missing type and a placeholder fail', () => {
+    const stepJson = {
+      step: 'models', ok: true, seconds: 3, error: '',
+      details: {
+        results: [
+          { typeId: 'vehicle_tank', modelId: 'tank-zsky', ok: true, error: '', triangles: 2796, sizeX: 2.3, sizeY: 0.811, sizeZ: 0.941 },
+          { typeId: 'infantry_rifle', modelId: 'soldier', ok: true, placeholder: true, error: '', triangles: 12, sizeX: 1, sizeY: 1, sizeZ: 1 },
+        ],
+      },
+    };
+    const result = evaluateStep('models', { exitCode: 0, logText: '', stepJson, unitTypes: ['vehicle_tank', 'infantry_rifle', 'structure_hq'] });
+    expect(result.status === 'fail', result.status);
+    expect(result.summary.includes('infantry_rifle: placeholder') && result.summary.includes('structure_hq: no row'), result.summary);
+    expect(result.models.length === 2 && result.models[0].ok, 'rows');
+    const good = { ...stepJson, details: { results: [stepJson.details.results[0]] } };
+    expect(evaluateStep('models', { exitCode: 0, logText: '', stepJson: good, unitTypes: ['vehicle_tank'] }).status === 'pass', 'good models');
+  });
+
+  check('shot step: size and colours', () => {
+    const stepJson = { step: 'shot', ok: true, seconds: 5, error: '', details: {} };
+    const few = evaluateStep('shot', { exitCode: 0, logText: '', stepJson, picture: { file: 'model-row.png', width: 1920, height: 1080, colours: 5 } });
+    expect(few.status === 'fail' && few.summary.includes('5 colours'), few.summary);
+    const good = evaluateStep('shot', { exitCode: 0, logText: '', stepJson, picture: { file: 'model-row.png', width: 1920, height: 1080, colours: 40000 } });
+    expect(good.status === 'pass', good.summary);
+    const none = evaluateStep('shot', { exitCode: 1, logText: '', stepJson: null, picture: null });
+    expect(none.status === 'fail' && none.summary.includes('no step file') && none.summary.includes('no picture'), none.summary);
+  });
+
+  check('open and tests steps', () => {
+    const log = 'Assets/Rts/Game/A.cs(1,2): error CS1002: ; expected';
+    const open = evaluateStep('open', { exitCode: 1, logText: log });
+    expect(open.status === 'fail' && open.compilerErrors.length === 1 && open.errorLines.length === 1, JSON.stringify(open));
+    expect(evaluateStep('open', { exitCode: 0, logText: 'done' }).status === 'pass', 'clean open');
+    const tests = evaluateStep('tests', { exitCode: 2, logText: '', testXml: sampleXml });
+    expect(tests.status === 'fail' && tests.tests.failed === 1, tests.summary);
+    expect(evaluateStep('tests', { exitCode: 0, logText: '', testXml: null }).summary === 'no result file', 'no file');
+    expect(evaluateStep('setup', { exitCode: null, timedOut: true, logText: '', stepJson: null }).summary.startsWith('stopped at the time limit'), 'timeout');
+  });
+
+  check('colour count of a picture written and read with tools/lib/png.mjs', () => {
+    const width = 40;
+    const height = 30;
+    const data = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      data[i * 4] = i % 256;
+      data[i * 4 + 1] = Math.floor(i / 256);
+      data[i * 4 + 2] = 7;
+      data[i * 4 + 3] = i % 2 === 0 ? 255 : 128; // alpha does not make a new colour
+    }
+    const image = decodePng(encodePng({ width, height, channels: 4, data }));
+    expect(countColours(image) === width * height, String(countColours(image)));
+    const grey = decodePng(encodePng({ width: 4, height: 1, channels: 1, data: Uint8Array.of(0, 0, 9, 255) }));
+    expect(countColours(grey) === 3, String(countColours(grey)));
+  });
+
+  check('report: built, scrubbed, no leaks, tables', () => {
+    const steps = [
+      evaluateStep('open', { exitCode: 0, logText: '' }),
+      { ...evaluateStep('setup', { exitCode: 1, logText: 'Error at /Users/sam/work/game/unity/Assets/x.cs by sam', stepJson: { ok: false, error: 'failed at /Users/sam/tmp' } }), seconds: 4, exitCode: 1 },
+      evaluateStep('tests', { exitCode: 2, logText: '', testXml: sampleXml }),
+      { name: 'models', status: 'not run', summary: 'not asked for' },
+      { name: 'shot', status: 'skipped', summary: 'the open step failed' },
+    ];
+    const report = buildReport({ date: '2026-12-07T10:00:00.000Z', commit: 'abc1234', editorVersion: '6000.3.2f1', system: 'macOS arm64', steps, pictures: [] }, scrubber);
+    expect(scrubber.findLeaks(report.jsonText).length === 0, `json leaks ${scrubber.findLeaks(report.jsonText)}`);
+    expect(scrubber.findLeaks(report.markdown).length === 0, `markdown leaks ${scrubber.findLeaks(report.markdown)}`);
+    const json = JSON.parse(report.jsonText);
+    expect(json.result === 'fail' && json.steps.length === 5 && json.tests.failed === 1, 'json shape');
+    expect(json.steps[1].summary.includes('<home>/tmp'), json.steps[1].summary);
+    expect(report.markdown.includes('| setup | fail | 4 | 1 |'), 'step row');
+    expect(report.markdown.includes('&lt;home&gt;/tmp'), 'token escaped in markdown');
+    expect(report.markdown.includes('### setup') && report.markdown.includes('<repo>/unity/Assets/x.cs by <user>'), 'error lines');
+    expect(report.markdown.includes('Rts.Tests.ManifestTests.FindsTurret'), 'failed test');
+  });
+
+  check('push: classification of changed paths', () => {
+    expect(classifyPath('unity/Assets/Rts/Game/UnitVisual.cs.meta') === 'commit', 'meta');
+    expect(classifyPath('unity/Assets/Rts/Generated/Prefabs/x.prefab') === 'generated', 'generated');
+    expect(classifyPath('unity/Assets/Rts/Generated.meta') === 'generated', 'generated meta');
+    expect(classifyPath('unity/ProjectSettings/ProjectSettings.asset') === 'commit', 'settings');
+    expect(classifyPath('unity/Packages/packages-lock.json') === 'commit', 'lock');
+    expect(classifyPath('unity/Packages/manifest.json') === 'other', 'manifest');
+    expect(classifyPath('unity/Report/report.md') === 'report', 'report');
+    expect(classifyPath('unity/Assets/Rts/Game/UnitVisual.cs') === 'other', 'source');
+    const status = parseStatus(' M unity/ProjectSettings/a.asset\0R  new.meta\0old.meta\0?? unity/Report/x\0');
+    expect(status.length === 4 && status[1].path === 'new.meta' && status[2].path === 'old.meta', JSON.stringify(status));
+  });
+
+  check('push: cloud project id and organisation id', () => {
+    const asset = 'PlayerSettings:\n  cloudProjectId: \n  organizationId: abc123\n  productName: Rts\n  cloudProjectId: ""\n';
+    const found = findCloudIds(asset);
+    expect(found.length === 1 && found[0] === 'organizationId', JSON.stringify(found));
+  });
+
+  let failed = 0;
+  for (const result of cases) {
+    if (result.ok) console.log(`pass  ${result.name}`);
+    else {
+      failed++;
+      console.log(`FAIL  ${result.name}: ${result.error}`);
+    }
+  }
+  console.log(failed === 0 ? `self-test: pass (${cases.length} cases)` : `self-test: FAIL (${failed} of ${cases.length})`);
+  return failed === 0 ? 0 : 1;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Command line
+// ---------------------------------------------------------------------------------------------------------------
+
+function parseStepList(text) {
+  if (text === undefined) return [...STEP_NAMES];
+  const asked = text.split(',').map((step) => step.trim()).filter((step) => step !== '');
+  const unknown = asked.filter((step) => !STEP_NAMES.includes(step));
+  if (unknown.length > 0 || asked.length === 0) {
+    throw new UsageError(`--steps takes some of ${STEP_NAMES.join(',')}; got ${text}`);
+  }
+  return STEP_NAMES.filter((step) => asked.includes(step)); // always in the order of the contract
+}
+
+async function main(argv) {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      strict: true,
+      allowPositionals: false,
+      options: {
+        unity: { type: 'string' },
+        steps: { type: 'string' },
+        timeout: { type: 'string' },
+        push: { type: 'boolean' },
+        'self-test': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    }));
+  } catch (error) {
+    console.error(`${error.message}\n\n${HELP}`);
+    return 2;
+  }
+  if (values.help) {
+    console.log(HELP);
+    return 0;
+  }
+  if (values['self-test']) return selfTest();
+  try {
+    if (values.push) {
+      if (values.unity !== undefined || values.steps !== undefined || values.timeout !== undefined) {
+        throw new UsageError('--push takes no other option: it pushes the report of the last round.');
+      }
+      return pushRound();
+    }
+    return await runRound(values);
+  } catch (error) {
+    console.error(error instanceof UsageError ? `${error.message}\n\n${HELP}` : `error: ${error.message}`);
+    return 2;
+  }
+}
+
+function isMainModule() {
+  if (process.argv[1] === undefined) return false;
+  return realpathOrNull(path.resolve(process.argv[1])) === realpathOrNull(fileURLToPath(import.meta.url));
+}
+
+if (isMainModule()) {
+  process.on('SIGINT', () => {
+    if (currentChild !== null) killTree(currentChild, 'SIGKILL');
+    process.exit(130);
+  });
+  process.exitCode = await main(process.argv.slice(2));
+}

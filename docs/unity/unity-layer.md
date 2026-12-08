@@ -99,7 +99,7 @@ To replace a model:
 1. Put the new file (and its textures) in a new folder under `unity/Assets/Rts/Models/`.
 2. Add an entry to `models.json`. Only `id` and `file` are required.
 3. Point the unit type to the new `id` in `units.json`.
-4. In Unity: menu **Rts > Models > Rebuild**. Or use the window **Rts > Models**, which does steps 2 to 4 when a model is dragged on a slot.
+4. In Unity: menu **Rts > Models > Rebuild**. Or use the window **Rts > Models > Open Window**, which does steps 2 to 4 when a model is dragged on a slot.
 
 The editor script `ModelPipeline` then makes one prefab per type under `Assets/Rts/Generated/Prefabs/`:
 

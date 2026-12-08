@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor and Tests/Editor) against the hand-written Unity
+       declarations of dotnet/UnityStubs and against the game logic of dotnet/Rts.Core, so that CI finds C# faults
+       on a machine without Unity (docs/unity/unity-layer.md, section 1). It proves nothing about Unity itself: a
+       wrong declaration hides a wrong call. The settings mirror Unity 6.3: .NET Standard 2.1, C# 9, no overflow
+       checks (Unity's default), and the symbols that Unity defines for editor code and for test assemblies.
+       The output is never run. No packages. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_INCLUDE_TESTS</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Rts.Unity.Check</AssemblyName>
+    <RootNamespace>Rts</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Rts/Game/**/*.cs" />
+    <Compile Include="../../unity/Assets/Rts/Editor/**/*.cs" />
+    <Compile Include="../../unity/Assets/Rts/Tests/Editor/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Rts.Core/Rts.Core.csproj" />
+    <ProjectReference Include="../UnityStubs/UnityStubs.csproj" />
+  </ItemGroup>
+</Project>

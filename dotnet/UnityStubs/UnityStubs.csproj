@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hand-written declarations of the Unity 6.3 API that the Unity-side code uses (UnityEngine, UnityEditor, the
+       Universal Render Pipeline and NUnit), for the CI compile check of dotnet/Rts.Unity.Check only. Nothing runs
+       this code: every body throws. Each type names the documentation page that its declaration was checked
+       against (docs/unity/unity-layer.md, section 1). One assembly holds all namespaces: the check is about C#,
+       not about the borders of Unity's assemblies. No packages. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>UnityStubs</AssemblyName>
+    <RootNamespace>UnityEngine</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <!-- CS0649: fields that the stubs never assign (they have no bodies that could). -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+</Project>

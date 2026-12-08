@@ -7,6 +7,7 @@ on:
     branches: [unity]
     paths:
       - 'unity/Assets/Rts/Core/**'
+      - 'unity/Assets/Rts/**'
       - 'dotnet/**'
       - '.github/workflows/csharp-port.yml'
   workflow_dispatch:
@@ -48,3 +49,21 @@ jobs:
             build.log
           if-no-files-found: ignore
           retention-days: 7
+
+  # Compiles the Unity-side C# (unity/Assets/Rts/Game, Editor, Tests/Editor) against the hand-written Unity
+  # declarations of dotnet/UnityStubs: docs/unity/unity-layer.md, section 1. It finds C# faults only; it does not
+  # prove that Unity has the API. No secrets, no packages.
+  unity-compile-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Compile the Unity-side code against the declarations
+        run: dotnet build dotnet/Rts.Unity.Check/Rts.Unity.Check.csproj -c Release
