@@ -24,7 +24,7 @@ namespace Rts.Run
         // rings.ts
         public const int MAX_SELECTION_MARKS = 256; // rings.ts:16
         public static readonly double[] SELECTION_COLOR = { 0.35, 1, 0.45 }; // rings.ts:18
-        public const double RING_THICKNESS = 0.08; // rings.ts:19 (share of the diameter)
+        public const double RING_THICKNESS = 0.07; // rings.ts:19 (share of the diameter)
         public const double RING_LIFT = 0.08; // rings.ts:21
         public const double SQUARE_LINE = 0.05; // rings.ts:23 (share of the side)
         public const double SQUARE_LIFT = 0.04; // rings.ts:24
@@ -46,7 +46,7 @@ namespace Rts.Run
         // health-bars.ts, feed.ts. The width and lift tables are Float32Array in the TypeScript: float constants,
         // read as double.
         public const int FULL_HP = 255; // health-bars.ts:21, feed.ts:29
-        public const double UNIT_BAR_THICKNESS = 0.17; // health-bars.ts:22
+        public const double UNIT_BAR_THICKNESS = 0.16; // health-bars.ts:22
         public const double UNIT_BAR_BORDER = 0.06; // health-bars.ts:24
         public const double BAR_BACKING_GREY = 0.08; // health-bars.ts:25, structures.ts:54
         public const double BAR_BLUE = 0.08; // health-bars.ts:154, structures.ts:157

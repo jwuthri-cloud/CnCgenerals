@@ -32,7 +32,7 @@ namespace Rts.Run
         internal static readonly double[] WATER_SPECULAR = { 0.45, 0.45, 0.42 };
 
         /// Height difference between neighbouring corners where the slope turns fully to rock, in world units.
-        internal const double ROCK_SLOPE_START = 0.36;
+        internal const double ROCK_SLOPE_START = 0.35;
         internal const double ROCK_SLOPE_FULL = 0.7;
         /// The highest ground is this much lighter than the lowest.
         internal const double HEIGHT_LIGHTEN = 0.14;

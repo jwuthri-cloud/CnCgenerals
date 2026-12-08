@@ -19,7 +19,7 @@ namespace Rts.Run
     /// FrameOutput.newErrors once and into the status line, and the other parts go on.
     public sealed class MatchApp
     {
-        public const double MAX_STEP_MS = 90;   // play-page.ts:62: upper bound of the step of animation and camera
+        public const double MAX_STEP_MS = 100;   // play-page.ts:62: upper bound of the step of animation and camera
         public const int FRAME_SAMPLES = 600;    // play-page.ts:54: capacity of the frame-time ring
         public const int FRAME_RATE_FRAMES = 60; // play-page.ts:56: the top bar's frames per second average this many frames
 

@@ -12,7 +12,7 @@ namespace Rts.Run
     {
         public const double MARGIN = 8;              // panels from the screen edges (play.css:39, :61, :66)
         public const double BORDER = 1;              // panel border (play.css:34)
-        public const double TOP_BAR_HEIGHT = 39;     // play.css:39
+        public const double TOP_BAR_HEIGHT = 38;     // play.css:39
         public const double TOP_BAR_BOTTOM = 46;     // play.css:4
         public const double TOP_PAD_X = 12;          // play.css:39
         public const double GROUP_GAP = 18;          // play.css:43

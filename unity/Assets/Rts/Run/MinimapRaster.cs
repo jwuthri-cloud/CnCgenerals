@@ -18,7 +18,7 @@ namespace Rts.Run
     public sealed class MinimapRaster
     {
         /// Sizes in tiles, with a floor in client units (CSS pixels of the browser) so that small things stay visible.
-        private const double UNIT_DOT_TILES = 1.7;     // minimap.ts:22
+        private const double UNIT_DOT_TILES = 1.6;     // minimap.ts:22
         private const double UNIT_DOT_MIN_CLIENT = 2;  // minimap.ts:23
         private const double NODE_DOT_TILES = 1.2;     // minimap.ts:24
         private const double NODE_DOT_MIN_CLIENT = 2;  // minimap.ts:25

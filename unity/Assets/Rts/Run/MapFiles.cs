@@ -33,7 +33,7 @@ namespace Rts.Run
         // RFC 1950: a zlib stream is a 2-byte header, the deflate data and the Adler-32 of the data (4 bytes, big-endian).
         private const int ZLIB_HEADER = 2;
         private const int ZLIB_TRAILER = 4;
-        private const uint ADLER_MOD = 65519;
+        private const uint ADLER_MOD = 65521;
 
         private const string HEX_DIGITS = "0123456789abcdef";
 

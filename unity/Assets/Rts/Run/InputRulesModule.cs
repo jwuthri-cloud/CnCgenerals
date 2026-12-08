@@ -13,7 +13,7 @@ namespace Rts.Run
     public static class InputRulesModule
     {
         /// A press and release at most this far apart (client units) is a click, not a drag.
-        public const double CLICK_SLOP_PX = 5;
+        public const double CLICK_SLOP_PX = 4;
         /// Two clicks at most this far apart in time and space are a double click.
         public const double DOUBLE_CLICK_MS = 300;
         public const double DOUBLE_CLICK_SLOP_PX = 6;
