@@ -1,6 +1,6 @@
 # Tech stack decision: browser, Unity, Unreal or Godot for a modern, original 3D RTS?
 
-Research date: 2026-12-06. Status: recommendation, to be confirmed by a 1-week spike.
+Research date: 2026-12-06. Status: recommendation, to be confirmed by a 1-week spike. Reviewed on 2026-12-07, after the spike: section 13.
 Evidence appendix: [tech-stack-evidence.md](tech-stack-evidence.md) (512 checked claims; ids such as `unity/c14` point into it).
 
 ## 1. Verdict
@@ -165,7 +165,7 @@ Decision rules:
 
 ## 11. Open questions
 
-1. How well does Godot 4 work with the agent on this laptop? A 15-minute trial answers it (the trial needs the developer's exception to the tool rule), and it keeps plan B alive.
+1. How well does Godot 4 work with the agent on this laptop? A 15-minute trial answers it (the trial needs the developer's exception to the tool rule), and it keeps plan B alive. (2026-12-07: replaced by the trial of Unity of section 13.)
 2. How should the game reach players later: a web link, a desktop app, or Steam? The web games on Steam in the evidence are 2D (for example `distribution-and-assets/c4`); no wrapped 3D RTS was found.
 3. Which setting makes a Soviet faction fit a modern game: an alternate timeline, or a period setting?
 
@@ -176,3 +176,44 @@ Decision rules:
 - The web-search budget ran out late in the work. Later agents used known URLs only.
 - Engine facts change fast: versions, prices and tool status are as of 2026-12-06.
 - Licence and legal points are readings of public texts, not legal advice.
+
+## 13. Review of 2026-12-07, after the spike
+
+**What changed.**
+
+1. The spike ran. Every gate that was run passes on the laptop of section 2 ([spike log](../spike/spike-log.md)). Not run: real Chrome and Safari, a weaker GPU, a 4 times slower CPU. The developer has not accepted the look yet.
+2. The developer makes the exception that section 2 allows: one engine may be installed for a short trial. The trial runs on a second laptop. The browser build keeps the tool rule.
+
+With that exception, the second reason of the verdict (section 1) no longer excludes an engine. So the choice was judged again.
+
+**Method.** 9 agents (claude-opus-5-5) read this file, the evidence appendix, the spike log and the code. They changed no file. They had four roles. 3 judges scored the stacks with the criteria and weights of section 4.1 (new brief, stylized look), without the cost of a move. 4 advocates argued one side each: a move to Unity, to Godot or to Unreal, or staying without a trial. Each advocate had to say if it would really choose its own side. 1 analyst estimated the cost of a port. 1 writer wrote pre-mortems (a pre-mortem imagines that the project has failed and names the likely causes).
+
+**All scores, chances, day counts and reasons below are judgements of AI agents, not measurements.** No engine was run.
+
+**Scores** (weighted mean of 3 judges, scale 1 to 5):
+
+| Stack | 2026-12-07 | Section 4.1, new brief, stylized look (2026-12-06) |
+|---|---|---|
+| Browser, Babylon.js | 3.94 | 3.58 |
+| Unity 6.3 LTS | 3.94 | 3.97 |
+| Godot 4 | 3.77 | 3.80 |
+| Unreal Engine 5 | 2.90 | 2.83 |
+
+- The judges' reason for the rise of the browser: the spike measured what was a guess before (the agent's loop, the frame time, the speed of the simulation and its determinism).
+- Unity leads on the content pipeline (4.6 against 3.1), the visual target (4.3 against 3.5), performance headroom (4.5 against 3.9), precedent and API stability (4.3 against 2.4) and distribution (4.8 against 3.3).
+- The browser leads on "the agent can build, run, test and see the game alone" (4.7 against 3.1), the edit-run-test loop (4.8 against 3.0), the deterministic simulation (4.9 against 3.4), "works on the laptop" (4.8 against 3.8) and cost (5.0 against 4.1).
+- On a Windows machine with a separate GPU, only the scores of Unreal move by a point or more. Unreal stays last.
+
+**Decisions of the agents.**
+
+- No agent recommends a migration now (0 of 9). The advocates for Unity, Godot and Unreal would not choose their own side.
+- 3 of 3 judges: stay, and run one short trial of Unity before more drawing and page code is written.
+- The advocate for staying would run a trial only after a gate of the browser build fails, or after the developer rejects the look for a reason of drawing. Its trial engine was Godot (Unity on a Windows machine with a separate GPU, if Steam is chosen).
+
+**Cost of a port** (one analyst, low confidence): 4 to 12 days of agent work to reach today's state in Unity, 3.5 to 11 in Godot. The analyst judges that after a port, drawing and page work would be 1.5 to 3 times slower than in the browser. The simulation ports by translation, and the two hash scripts of the handoff (`bench/engine-hashes.mjs` and `bench/engine-match-hashes.mjs`) give a byte-by-byte check of a port ([engine-trial-spec.md](../spike/engine-trial-spec.md), section 10 and appendix B).
+
+**Pre-mortems** (chance of a skirmish that a person enjoys, in 3 months): stay 35 to 55%, Godot 25 to 40%, Unity 20 to 40%. The ranges overlap. The writer judges that the design of the game is a top risk of every path and does not depend on the stack. For Unity and Godot the time of the port is an equal risk. For the browser the look of the models is the second risk.
+
+**Result.** The project stays on the browser stack. On 2026-12-07 the developer decided to run one time-boxed trial of Unity 6.3 LTS on a second laptop, with gates that are fixed before the run: [engine-trial-spec.md](../spike/engine-trial-spec.md). The tie on paper rests on unknowns that a trial can measure: how well the agent works alone in Unity, and the frame time and the look of Unity in this project. Plan B of section 1 (Godot) is not tried now, because Unity is the stronger rival on these scores.
+
+**Limits.** The agents are one model family. The weights are those of section 4.1. The agents did not know the hardware of the trial machine. How the game reaches players is not decided; a choice of Steam would raise the weight of the engines. The raw record of the panel is not published.
