@@ -94,10 +94,13 @@ Order: by how much of the match depends on the call. A fault high in the list hi
 21. **`Mouse.position` is in pixels with the origin at the bottom left, in the same space as `Camera.pixelWidth`** (`InputReader`, `InputFrame.SetPointerFromScreen`).
     - Page: "window space"; the origin and pixels versus points are not stated.
     - If wrong: clicks land at the mirrored y, or at half or double the position on a high-density display. Seen only in menu play (`Rts > Play Match`).
+    - On a Mac with a high-density display this item decides the whole of menu play. With points against pixels, everything that uses the pointer is wrong in the same way: clicks, the drag box, the hover of the buttons and the edge pan all land at half the distance from the bottom left corner, and only that quarter of the view answers. Unity's page of the Game view names the option "Low Resolution Aspect Ratios" (it needs a chosen aspect): if the fault goes away when the option is turned on, this item is the cause. Say in the report of the fault whether the option was on.
 
 22. **`Mouse.scroll.y` is 1 per notch with positive = away from the user** (`InputFrame.SetWheelFromScroll`).
     - Page: the Mouse page gives no unit or sign (the InputSettings page gives the -1..1 default range).
     - If wrong: the wheel zooms the wrong way, or one notch zooms by a fraction of a step.
+    - On a Mac the setting "natural scrolling" of the system turns the direction for every program, the browser build included. Compare the direction with the browser build on the same machine before you call it a fault.
+    - A trackpad and a mouse with a touch surface send many small values, and more after the fingers lift. The code takes at most one notch per frame, so a fast swipe can zoom from one end to the other in a fraction of a second. No page gives the size of these values: the zoom speed on a trackpad is not known before a person tries it.
 
 23. **`Keyboard.this[Key]` for every key of `InputReader.KEYS`, and `wasPressedThisFrame` on the first read** (`InputReader`).
     - Page: the indexer throws `ArgumentOutOfRangeException` for a key that is not valid; the first read may miss fast presses. All 106 names exist on the Key page (checked).
@@ -125,6 +128,14 @@ Order: by how much of the match depends on the call. A fault high in the list hi
 
 33. **The packages** (`unity/Packages/manifest.json`). Checked on Unity's package registry on 2026-12-08: `com.unity.cloud.gltfast` 6.21.0 and `com.unity.inputsystem` 1.20.1 exist. The render pipeline 17.3.0, the UI package 2.0.0 and the test framework 1.6.0 are not on the registry: they come with the editor, and the editor decides their version. If the step `open` fails on a package, its error names the package and the version that the editor wants.
 
+## E. The machine
+
+34. **A display that sleeps, or a locked screen, while a step draws** (the steps `shot` and `playtests`; macOS). On a Mac the round holds off the sleep of the system, not of the display (`tools/unity/run.mjs`, `keepAwake`).
+    - Page: none says whether the editor in batch mode draws into a render target while the display sleeps or the screen is locked.
+    - If wrong: the pictures from that moment on are black or missing, or the step waits until its time limit. The time of the step in the report tells when. Then run the round again and keep the display on.
+
 ## Pages opened in this review (Unity 6.3 script reference unless named)
 
 `object/destroy`, `unityeditor/editorbuildsettingsscene`, `unityeditor/editorbuildsettings/scenes`, `mesh/setindices`, `mesh/setvertices`, `mesh/setuvs`, `mesh/setcolors`, `mesh/clear`, `texture2d/setpixeldata`, `texture2d/ctor`, `texture2d/readpixels`, `texture2d/apply`, `rendertexturedescriptor/ctor`, `canvas`, `canvas/updaterecttransformforstandalone`, `canvas/vertexcoloralwaysgammaspace`, `standalonerenderresize`, `rendering/renderpipeline/submitrenderrequest`, `rendering/renderpipeline/supportsrenderrequest`, `rendering/renderpipeline/standardrequest`, `rendering/graphicssettings/currentrenderpipeline`, `font/createdynamicfontfromosfont`, `animation/play`, `animation/crossfade`, `animationstate`, `unityeditor/scenemanagement/editorscenemanager/savescene`, `unityeditor/editorapplication/enterplaymode`, `camera/pixelwidth`, `light/shadows`, `light/shadowstrength`, `resources/load`, `material/ctor`, `object/instantiate`; uGUI 2.0: `Graphic`, `Image`, `RawImage`, `Text`, `CanvasScaler`, `CanvasScaler.ScaleMode`, `CanvasScaler.ScreenMatchMode`; Input System 1.20: `Keyboard`, `Mouse`, `Pointer`, `Key`, `Controls.ButtonControl`, `InputControl-1`; Test Framework 1.6: `UnityTestAttribute`, `UnityTearDownAttribute`, `LogAssert`, namespace `UnityEngine.TestTools`; manual: `workflow-create-test-assembly`, `edit-mode-vs-play-mode-tests`.
+
+For the items 21, 22 and 34 (2026-12-08): the manual page of the Game view (`unity-editor/editor-windows-views-reference/game-view`: "Play Maximized", "Low Resolution Aspect Ratios", and that the play mode settings of the view cannot change in play mode), the page of the Input System's `Key` (keys are named by their place on a US keyboard), and the manual page of `caffeinate` on macOS.

@@ -12,10 +12,12 @@
 //    there, then checks the exit code and the report.
 // 3. For the push it makes a bare repository as "origin" of a clone, and runs "node tools/unity/run.mjs --push"
 //    only when origin is that bare repository.
+// 4. For the signal it starts a round whose editor hangs, sends the round a SIGHUP as a closed terminal window
+//    does, and checks that no editor is left.
 // It prints one line per check and exits with 1 when a check fails. It removes the temporary folder at the end,
 // unless --keep is given. It runs on macOS and Linux: the editor program is a shell script that starts the stand-in.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -302,6 +304,10 @@ const SCENARIOS = [
       check(scope, 'the step error names <home>', setup.summary.includes('Sharing violation on path <home>/Library/Unity'), setup.summary);
       check(scope, 'the error lines name <user> and <host>', setup.errorLines.some((line) => line.includes('licensing client of <user> on <host>')), JSON.stringify(setup.errorLines));
       check(scope, 'report.md writes the tokens as text', md.includes('&lt;home&gt;/Library/Unity') || md.includes('<home>/Library/Unity'));
+      const lines = setup.errorLines.join('\n');
+      check(scope, 'an e-mail address, a machine id and an IP address are replaced', lines.includes('no entitlement for <email> (Machine Id: <id>)')
+        && lines.includes('[IP] <ip> [Port] 55504'), lines);
+      check(scope, 'none of the three is in report.md or report.json', !/example\.org|QxXa8b3kLmN0pQ9z|192\.168\.1\.23/.test(`${md}${JSON.stringify(json)}`));
     },
   },
 ];
@@ -334,9 +340,14 @@ function assertOriginIsBare(clone, bare) {
   }
 }
 
-function runPush(clone, bare) {
+function runPush(clone, bare, env = {}) {
   assertOriginIsBare(clone, bare);
-  return runTool(clone, ['--push']);
+  return runTool(clone, ['--push'], env);
+}
+
+/** The author and the committer of a commit, as "name <address>|name <address>". */
+function identityOf(repository, commit) {
+  return git(repository, ['log', '-1', '--format=%an <%ae>|%cn <%ce>', commit]);
 }
 
 function bareRefs(bare) {
@@ -375,16 +386,60 @@ function testPush(temp, seed, editors) {
   const branchBefore = git(bare, ['rev-parse', `refs/heads/${branch}`]);
   check(scope, `origin has no branch ${REPORT_BRANCH} before the first push`, git(bare, ['rev-parse', '--verify', '--quiet', `refs/heads/${REPORT_BRANCH}`], { allowFail: true }) === '');
 
+  // No address set in the clone: nothing goes out, because the commits are public. An identity of the machine
+  // (git's settings for every repository) or of the shell does not count.
+  const [, address] = IDENTITY.find(([key]) => key === 'user.email');
+  const machineConfig = path.join(temp, 'machine.gitconfig');
+  // The settings of the machine also ask for a signature on every commit, with a signing program that fails, and
+  // for a push of the tags: the commits of --push must be made without a signature, and no tag may go out.
+  fs.writeFileSync(machineConfig, [
+    '[user]', '\tname = Machine Person', '\temail = machine@example.invalid',
+    '[commit]', '\tgpgsign = true', '[gpg]', '\tprogram = false', '[push]', '\tfollowTags = true', '',
+  ].join('\n'));
+  git(clone, ['config', '--unset', 'user.email']);
+  const machineIdentity = spawnSync('git', ['config', '--get', 'user.email'], { cwd: clone, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: machineConfig } }).stdout.trim();
+  check(scope, 'no address in the clone: git itself would take the one of the machine', machineIdentity === 'machine@example.invalid', machineIdentity);
+  let push = runPush(clone, bare, {
+    GIT_CONFIG_GLOBAL: machineConfig, GIT_AUTHOR_EMAIL: 'shell@example.invalid', GIT_COMMITTER_EMAIL: 'shell@example.invalid', EMAIL: 'shell@example.invalid',
+  });
+  check(scope, 'no address in the clone: the push ends with 2 and says how to set it', push.code === 2 && push.out.includes('git config user.email') && push.out.includes('Nothing was committed or pushed'), push.out);
+  check(scope, `no address in the clone: origin has no branch ${REPORT_BRANCH}`, git(bare, ['rev-parse', '--verify', '--quiet', `refs/heads/${REPORT_BRANCH}`], { allowFail: true }) === '');
+  check(scope, `no address in the clone: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
+  git(clone, ['config', 'user.email', address]);
+
   // A file that the round may not commit: the report still goes out, and the current branch gets no commit.
+  // The shell names another person: the commits must still carry the identity of the clone. This push makes the
+  // first commit of the report branch.
+  const shell = {
+    GIT_CONFIG_GLOBAL: machineConfig,
+    GIT_AUTHOR_NAME: 'Shell Person', GIT_AUTHOR_EMAIL: 'shell@example.invalid', GIT_COMMITTER_NAME: 'Shell Person', GIT_COMMITTER_EMAIL: 'shell@example.invalid',
+  };
+  const signedCommit = spawnSync('git', ['commit', '--allow-empty', '-m', 'x'], { cwd: clone, encoding: 'utf8', env: { ...process.env, ...shell } });
+  check(scope, 'the settings of the machine make a plain git commit fail at the signature', signedCommit.status !== 0 && git(clone, ['rev-parse', 'HEAD']) === branchBefore, signedCommit.stderr);
+  const cloneIdentity = `${IDENTITY[0][1]} <${IDENTITY[1][1]}>`;
   const stray = path.join(clone, 'unity', 'Assets', 'Notes.txt');
+  const outside = path.join(clone, 'plan of the week.txt');
+  // A file of the Unity project whose name holds the user name: the public message must not carry the name.
+  const userName = os.userInfo().username;
+  const named = path.join(clone, 'unity', 'Assets', `scene of ${userName}.txt`);
   fs.writeFileSync(stray, 'a note\n');
-  let push = runPush(clone, bare);
+  fs.writeFileSync(outside, 'a file that is not of the Unity project\n');
+  fs.writeFileSync(named, 'a file with a name in its name\n');
+  push = runPush(clone, bare, shell);
   check(scope, 'a stray file: the push ends with 2 and names it', push.code === 2 && push.out.includes('unity/Assets/Notes.txt'), push.out);
+  check(scope, 'a stray file outside unity/: the push names it on this machine', push.out.includes('plan of the week.txt'), push.out);
   check(scope, `a stray file: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
   const strayMessage = git(bare, ['log', '-1', '--format=%B', REPORT_BRANCH], { allowFail: true });
   check(scope, 'a stray file: the report is on origin, and its commit message names the file', strayMessage.includes('were not committed') && strayMessage.includes('unity/Assets/Notes.txt'), strayMessage);
+  check(scope, 'a stray file outside unity/: the public commit message counts it and does not name it', strayMessage.includes('and 1 changed path(s) outside unity/') && !strayMessage.includes('plan of the week'), strayMessage);
+  check(scope, 'a stray file with the user name in its name: the public commit message replaces the name', strayMessage.includes('unity/Assets/scene of <user>.txt')
+    && !new RegExp(`(?<![A-Za-z0-9])${userName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i').test(strayMessage.replaceAll('<user>', ' ')), strayMessage);
+  check(scope, `a stray file: the first commit of ${REPORT_BRANCH} carries the identity of the clone, not of the shell`, identityOf(bare, REPORT_BRANCH) === `${cloneIdentity}|${cloneIdentity}`, identityOf(bare, REPORT_BRANCH));
+  check(scope, `a stray file: the commit of ${REPORT_BRANCH} gives its time in UTC`, git(bare, ['log', '-1', '--format=%ad|%cd', '--date=format:%z', REPORT_BRANCH]) === '+0000|+0000');
   check(scope, 'a stray file: no commit was made in the clone', git(clone, ['rev-parse', 'HEAD']) === branchBefore);
   fs.rmSync(stray);
+  fs.rmSync(outside);
+  fs.rmSync(named);
   const reportAfterStray = git(bare, ['rev-parse', REPORT_BRANCH]);
 
   // An organisation id in the project settings: the current branch gets no commit; the report is already there.
@@ -412,8 +467,16 @@ function testPush(temp, seed, editors) {
   // The push.
   const expectedCommit = [...expectedCommitFiles(clone), 'unity/Packages/manifest.json'].sort();
   const report = readReport(clone).json;
-  push = runPush(clone, bare);
+  // A tag with a message on a commit that origin has: the settings of the machine would send it with the branch.
+  git(clone, ['tag', '-a', 'e2e-local-tag', '-m', 'a local tag']);
+  const tagsBefore = git(bare, ['tag', '--list']);
+  push = runPush(clone, bare, shell);
   check(scope, 'the push exits with 0', push.code === 0, push.out);
+  check(scope, 'the push sends no tag', git(bare, ['tag', '--list']) === tagsBefore, git(bare, ['tag', '--list']));
+  check(scope, `${branch}: the commit has no signature`, !git(bare, ['cat-file', 'commit', `refs/heads/${branch}`]).includes('gpgsig'));
+  check(scope, 'the push says which name and address its commits carry', push.out.includes(`The commits of --push carry: ${cloneIdentity}`), push.out);
+  check(scope, `${REPORT_BRANCH}: author and committer are the identity of the clone, not of the shell`, identityOf(bare, REPORT_BRANCH) === `${cloneIdentity}|${cloneIdentity}`, identityOf(bare, REPORT_BRANCH));
+  check(scope, `${branch}: author and committer are the identity of the clone, also after the rebase`, identityOf(bare, `refs/heads/${branch}`) === `${cloneIdentity}|${cloneIdentity}`, identityOf(bare, `refs/heads/${branch}`));
   const reportTree = git(bare, ['ls-tree', '-r', '--name-only', REPORT_BRANCH], { allowFail: true }).split('\n').filter(Boolean).sort();
   const expectedReport = ['unity/Report/report.json', 'unity/Report/report.md', ...report.pictures.map((picture) => `unity/Report/${picture.file}`)].sort();
   check(scope, `${REPORT_BRANCH} holds the report and its ${report.pictures.length} pictures, nothing else`, JSON.stringify(reportTree) === JSON.stringify(expectedReport), reportTree.join(', '));
@@ -445,17 +508,98 @@ function testPush(temp, seed, editors) {
   check(scope, `${REPORT_BRANCH}: the new commit follows the first`, git(bare, ['rev-parse', `${REPORT_BRANCH}^`], { allowFail: true }) === firstReport);
   const secondTree = git(bare, ['ls-tree', '-r', '--name-only', REPORT_BRANCH]).split('\n').filter(Boolean).sort();
   check(scope, `${REPORT_BRANCH}: the second report has no picture`, JSON.stringify(secondTree) === JSON.stringify(['unity/Report/report.json', 'unity/Report/report.md']), secondTree.join(', '));
+
+  // A branch that origin does not have, with a commit of its own: the push must not send that commit.
+  git(clone, ['switch', '--quiet', '-c', 'local-only']);
+  fs.writeFileSync(path.join(clone, 'docs', 'e2e-local.md'), 'A commit that was never pushed.\n');
+  git(clone, ['add', 'docs/e2e-local.md']);
+  git(clone, ['commit', '--quiet', '-m', 'A local commit']);
+  fs.appendFileSync(path.join(clone, 'unity', 'ProjectSettings', 'ProjectSettings.asset'), '# changed again\n');
+  const refsBefore = bareRefs(bare);
+  push = runPush(clone, bare);
+  check(scope, 'a branch that is not on origin: the push ends with 2 and says so', push.code === 2 && push.out.includes('is not on origin and has 1 commit(s) that origin does not have'), push.out);
+  check(scope, 'a branch that is not on origin: origin is unchanged', bareRefs(bare) === refsBefore, bareRefs(bare));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The signal
+// ---------------------------------------------------------------------------------------------------------------
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Polls `read` until it returns a value that is not undefined, or gives undefined after `limitMs`. */
+async function waitFor(read, limitMs) {
+  const end = Date.now() + limitMs;
+  for (;;) {
+    const value = read();
+    if (value !== undefined || Date.now() > end) return value;
+    await sleep(100);
+  }
+}
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The process ids whose command line holds `text` (pgrep -f). */
+function processesWith(text) {
+  const result = spawnSync('pgrep', ['-f', text], { encoding: 'utf8' });
+  return result.status === 0 ? result.stdout.split('\n').filter((line) => line !== '').map(Number) : [];
+}
+
+/**
+ * A round whose second step hangs gets a SIGHUP, as from a closed terminal window. The editor leads its own
+ * process group, so it must be stopped by the round. On macOS the round also holds the system awake while it runs.
+ */
+async function testSignal(temp, seed, editors) {
+  const scope = 'signal';
+  const clone = cloneInto(seed, path.join(temp, 'round-signal'));
+  const pidFile = path.join(temp, 'pids-signal.txt');
+  const round = spawn(process.execPath, ['tools/unity/run.mjs', '--unity', editors.hub, '--steps', 'open,setup'], {
+    cwd: clone,
+    stdio: 'ignore',
+    env: { ...process.env, FAKE_EDITOR_SCENARIO: 'hang', FAKE_EDITOR_VERSION: EDITOR_VERSION, FAKE_EDITOR_PID_FILE: pidFile },
+  });
+  const ended = new Promise((resolve) => round.on('exit', (code, signal) => resolve({ code, signal })));
+  const readPids = () => (fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8').split('\n').filter((line) => line !== '').map(Number) : []);
+  // The second process is the editor of the step setup, which never ends.
+  const editorPid = await waitFor(() => readPids()[1], 60_000);
+  if (!check(scope, 'the editor of the hanging step started', editorPid !== undefined && isAlive(editorPid), `pids: ${readPids().join(', ')}`)) {
+    round.kill('SIGKILL');
+    for (const pid of readPids()) if (isAlive(pid)) process.kill(pid, 'SIGKILL');
+    return;
+  }
+  // The end of the line is part of the pattern: the process id of another round can start with the same digits.
+  const awake = `caffeinate -i -w ${round.pid}$`;
+  if (process.platform === 'darwin') {
+    check(scope, 'macOS: the round holds the system awake while it runs', (await waitFor(() => (processesWith(awake).length > 0 ? true : undefined), 5_000)) === true);
+  }
+  round.kill('SIGHUP');
+  const end = await Promise.race([ended, sleep(30_000).then(() => null)]);
+  if (end === null) round.kill('SIGKILL');
+  check(scope, 'SIGHUP ends the round with the exit code 129', end !== null && end.code === 129, JSON.stringify(end));
+  const editorGone = await waitFor(() => (isAlive(editorPid) ? undefined : true), 10_000);
+  check(scope, 'no editor process is left', editorGone === true);
+  if (editorGone !== true) process.kill(editorPid, 'SIGKILL');
+  if (process.platform === 'darwin') {
+    check(scope, 'macOS: the hold ends with the round', (await waitFor(() => (processesWith(awake).length === 0 ? true : undefined), 10_000)) === true);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------------------------------------------
 
-function main() {
+async function main() {
   const { values } = parseArgs({ options: { keep: { type: 'boolean' }, only: { type: 'string' } }, strict: true });
   if (process.platform === 'win32') throw new Error('The end-to-end test needs macOS or Linux: the editor program is a shell script.');
   if (git(SOURCE, ['rev-parse', '--is-inside-work-tree'], { allowFail: true }) !== 'true') throw new Error(`${SOURCE} is not a git work tree.`);
-  const names = [...SCENARIOS.map((scenario) => scenario.name), 'push'];
+  const names = [...SCENARIOS.map((scenario) => scenario.name), 'push', 'signal'];
   const only = values.only === undefined ? names : values.only.split(',').map((name) => name.trim());
   const unknown = only.filter((name) => !names.includes(name));
   if (unknown.length > 0) throw new Error(`--only takes some of ${names.join(', ')}; got ${unknown.join(', ')}`);
@@ -466,6 +610,7 @@ function main() {
     const editors = makeEditors(temp, seed);
     for (const [index, scenario] of SCENARIOS.entries()) if (only.includes(scenario.name)) runScenario(temp, seed, editors, scenario, index);
     if (only.includes('push')) testPush(temp, seed, editors);
+    if (only.includes('signal')) await testSignal(temp, seed, editors);
   } finally {
     if (values.keep) console.log(`note  the temporary folder stays: ${temp}`);
     else fs.rmSync(temp, { recursive: true, force: true });
@@ -475,7 +620,7 @@ function main() {
 }
 
 try {
-  process.exitCode = main();
+  process.exitCode = await main();
 } catch (error) {
   console.error(`error: ${error.message}`);
   process.exitCode = 1;

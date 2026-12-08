@@ -17,13 +17,16 @@ The developer installs and signs in. The agent never does.
 2. In the Hub: sign in and add a licence that Unity's terms allow.
 3. In the Hub: the editor **Unity 6.3 LTS** (a version `6000.3.x`), the newest patch. Add no module and no code editor. On a Mac with Apple silicon, take the Apple silicon build.
 4. Node 25 or later.
-5. Git, with the right to push to the repository.
+5. Git, with the right to push to the repository. GitHub does not take the password of the account for a push over HTTPS: use a personal access token, the sign-in of its command-line tool, or SSH.
+6. In the clone (you make it in the next section), the name and the address of the commits: `git config user.name "<name>"` and `git config user.email "<address>"`, with your own values. `--push` makes public commits with them. It reads them only from the clone: a setting for every repository of the machine does not count, and `--push` stops when one of the two is missing. A "noreply" address of the git host keeps a real address out of the commits.
 
 Keep the Hub's default folder for editors. Then the round finds the editor by itself. With another folder, give the editor program with `--unity <path>` or the environment variable `UNITY_EDITOR`.
 
 ## The first round
 
 Close the project in the Unity editor first: batch mode cannot open a project that an editor has open.
+
+Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. After the clone, and before `--push`, do item 6 of the install list in it.
 
 ```bash
 git clone <repository> && cd <folder> && git switch unity   # or, in a clone you have: git switch unity && git pull
@@ -44,21 +47,31 @@ node tools/unity/run.mjs --push
 | `playtests` | The play-mode tests: a watched match to its end, a scripted match of a person, the projection check, with pictures | No failed test, and every picture is 1920 x 1080 with more than 1,000 colours |
 
 - A failed step does not stop the later ones, except `open`: with a compiler error nothing else can run.
+- Ctrl-C stops the round and the editor of its step. A step can be silent for a long time: its log grows in `unity/Report/logs/`.
 - `match` needs the render pipeline of `setup`. It makes a missing prefab itself. `playtests` needs what `models` and `match` made.
 - The time limits in minutes: `open` 60, `setup` 20, `tests` 30, `models` 30, `shot` 20, `match` 20, `playtests` 60.
 - Options: `--steps match,playtests` runs only some steps, always in the order of the table. `--timeout 90` sets the time limit of each step in minutes. `--unity <path>` names the editor program. `--help` prints all of them.
 - `node tools/unity/run.mjs --push` sends the result back through git:
-  1. It commits the report and its pictures to the branch `unity-report` and pushes it. Your checkout stays on its branch. The report always goes first: nothing in the work tree can hold it back.
-  2. It then looks for what stands in the way of a commit to the current branch: a changed file that the round may not commit, a private text or an id of a cloud project in a file of the round, or local commits that are not on `origin`. If it finds one, it lists it, commits nothing to the current branch and ends with the exit code 2. The report is on `unity-report` all the same, and the message of its commit names what was found.
-  3. Else it commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/`, `unity/Packages/packages-lock.json` and `unity/Packages/manifest.json` (when Unity wrote it again), and the two settings files that the render pipeline makes at the root of `unity/Assets/` (`UniversalRenderPipelineGlobalSettings.asset` and `DefaultVolumeProfile.asset`). It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
-  4. It prints what it did. It never forces a push.
+  1. It reads the name and the address of the commits from the clone (item 6 of the install list), prints them, and stops when one is missing. It gives both to git itself, so a name from the shell cannot take their place. Its commits have no signature, give their time in UTC, and take no tag with them.
+  2. It looks for what stands in the way of a commit to the current branch: a changed file that the round may not commit, a private text or an id of a cloud project in a file of the round, local commits that are not on `origin`, or a branch that `origin` does not have and that holds commits of its own. This is the first contact with `origin`: git may ask you to sign in here. If the contact fails, nothing is pushed.
+  3. It commits the report and its pictures to the branch `unity-report` and pushes it, whatever step 2 found. Your checkout stays on its branch. Nothing in the work tree can hold the report back.
+  4. If step 2 found something, it lists it, commits nothing to the current branch and ends with the exit code 2. The message of the report's commit, which is public, says so too: it names the paths under `unity/` and only counts the other paths.
+  5. Else it commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/`, `unity/Packages/packages-lock.json` and `unity/Packages/manifest.json` (when Unity wrote it again), and the two settings files that the render pipeline makes at the root of `unity/Assets/` (`UniversalRenderPipelineGlobalSettings.asset` and `DefaultVolumeProfile.asset`). It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
+  6. It prints what it did. It never forces a push.
 - `node tools/unity/run.mjs --self-test` checks the parts of the tool that need no Unity.
-- `node tools/unity/test/e2e.mjs` is the end-to-end test of the tool. It runs whole rounds and pushes in throwaway clones under the system's temporary folder, with a local bare repository as `origin`, and with a stand-in for the editor (`tools/unity/test/fake-editor.mjs`) that writes what the C# and the Test Framework write. It needs macOS or Linux, takes about half a minute, and `--keep` keeps its folder.
+- `node tools/unity/test/e2e.mjs` is the end-to-end test of the tool. It runs whole rounds and pushes in throwaway clones under the system's temporary folder, with a local bare repository as `origin`, and with a stand-in for the editor (`tools/unity/test/fake-editor.mjs`) that writes what the C# and the Test Framework write. It needs macOS or Linux, takes about a minute, and `--keep` keeps its folder.
 - The end-to-end test proves nothing about Unity: it shows only that the tool reads, reports and pushes what the stand-in writes. It uses `--timeout 0.05` (3 seconds) to test the time limit. The log lines, the test messages and the faults of the stand-in follow the C# and the form of real editor logs, but they are not copies of a real log.
 
-## Other systems
+## The systems
 
-The round was tested only on macOS, with the stand-in. On Windows and Linux two things differ:
+The round was tested only on macOS, with the stand-in.
+
+On a Mac:
+
+- The round asks macOS to stay awake until it ends (`caffeinate`, a part of macOS). The display may still sleep, and a closed lid can still sleep the machine: keep the lid open and the power plugged in.
+- On a new Mac, the first `git` command can offer to install Apple's command line developer tools, which hold git.
+
+On Windows and Linux two things differ:
 
 - Windows PowerShell 5.1 does not know `&&`. Run the commands of the first round one by one, or use PowerShell 7.
 - The round never passes `-nographics`, so the editor starts its graphics device in each step. On Linux, start the round in a desktop session with a display, not over a plain SSH login.
@@ -82,7 +95,14 @@ The round writes `unity/Report/report.md` (for a person) and `unity/Report/repor
 
 The play-mode tests write one states file per test into `unity/Report/play/` (`watch`, `scripted`, `projection`). The round reads them and puts them into `report.json`, so the states files are not pushed.
 
-The report holds no path outside the repository, no user name and no host name: the tool writes `<repo>`, `<home>`, `<user>` and `<host>` in their place. It stops with an error if such a text is still there.
+The tool replaces these texts in the report:
+
+- the repository folder (`<repo>`), the home folder (`<home>`), the user name (`<user>`) and the host name (`<host>`). It stops with an error if one of the four is still there. A user name or a host name that is also a word of the report itself (`test`, `unity`) makes this check fail at the end of the round;
+- on a Mac, also the local host name and the computer name (`<host>`) and the full name of the account (`<user>`), when the name has 4 or more characters. These never stop the report. When the system does not give one of them, the round prints a warning and does not replace it;
+- e-mail addresses (`<email>`) and IPv4 addresses (`<ip>`);
+- a value of 8 or more characters after "Id" or "ID" and a ":" or "=", as in `Machine Id: ...`, `machineId=...` and `"machineId": "..."`, and after "serial", "serial number" or `serialNumber` (`<id>`).
+
+The last two lines are guesses at what an editor log can hold: an address or an id in another form stays. The tool removes nothing else. It replaces each text in the whole line first and cuts a long line to 300 characters after that. The error lines and the last lines of a failed step are lines of the editor log, and the tool cannot know every private text that the editor may write there. The branch `unity-report` is as public as the repository: read the section "Log lines of the failed steps" of `unity/Report/report.md` before `--push`. The round says so at its end when the report holds such lines.
 
 The full logs stay on the machine, in `unity/Report/logs/`. They are never pushed. Look there when the error lines of the report are not enough.
 
@@ -90,8 +110,9 @@ The full logs stay on the machine, in `unity/Report/logs/`. They are never pushe
 
 1. Run the test round once (`node tools/unity/run.mjs`). It sets the project up and makes the prefabs, the materials and the match scene.
 2. Open the project in the editor (section "How to open the project by hand").
-3. Use the menu **Rts > Play Match**. It makes what is missing, asks to save the scenes you changed, opens the match scene and starts play mode. Leave play mode with the Play button of the editor.
-4. Click into the Game view first, so that it gets the mouse and the keys.
+3. In the toolbar of the Game view, choose the aspect **16:9** and **Play Maximized**. The HUD is laid out for a screen that is 1080 units high, and it scales with the height of the Game view: a small docked Game view gives very small text. Set it before play: Unity's page of the Game view says that these settings cannot change in play mode.
+4. Use the menu **Rts > Play Match**. It makes what is missing, asks to save the scenes you changed, opens the match scene and starts play mode. Leave play mode with the Play button of the editor.
+5. Click into the Game view first, so that it gets the mouse and the keys.
 
 The settings of the match are on the component `MatchBoot` of the object `Match` in the scene `Assets/Rts/Generated/Scenes/Match.unity`. Select the object and change them in the Inspector:
 
@@ -119,7 +140,7 @@ The controls are those of the browser build:
 | Z, X, C, V, B, N | The train and build buttons, in the order the command bar shows them |
 | Left click after a build button | Places the structure. With Shift: you can place another one |
 | Escape, or right click | Cancels the attack move or the placing. With neither, Escape clears the selection |
-| Ctrl (or Cmd) and 1 to 9 | Stores the selection as a group |
+| Ctrl and 1 to 9 | Stores the selection as a group. Cmd works too, but not in the Unity editor on a Mac (see below) |
 | 1 to 9 | Selects the group |
 | H or Space | Centres the camera on your base |
 | Arrow keys | Pan the camera. In full screen, the pointer at a screen edge also pans |
@@ -130,6 +151,15 @@ The controls are those of the browser build:
 | Top bar | The speed buttons and the pause button |
 
 When you watch, only the camera, the minimap, P, F, the speed and the pause work.
+
+The letter keys work by their place on a US keyboard, not by the letter that is printed on the key. (The browser build reads the printed letter.) On an AZERTY keyboard, press Q for A and W for Z. On a QWERTZ keyboard, press Y for Z. The digits, the arrows, Space and Escape are the same on every layout.
+
+On a Mac:
+
+- Use Ctrl, not Cmd, for the groups. In the editor, Cmd with a digit can open a window of the editor.
+- A right click on a trackpad is the "secondary click" of the system settings, by default a click with two fingers.
+- The zoom should follow the scroll direction of the system ("natural scrolling"), as the browser build does on the same machine. If it goes the other way, that is item 22 of [open-risks.md](open-risks.md): say so with the report. On a trackpad the zoom speed is not tuned yet.
+- Pan with the arrow keys alone. Ctrl with an arrow key or a digit can be a shortcut of Mission Control (System Settings > Keyboard > Keyboard Shortcuts).
 
 ## How to replace a model
 

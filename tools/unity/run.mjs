@@ -78,7 +78,7 @@ const POLL_MS = 5_000;
 const MTIME_MARGIN_MS = 2_000;
 const MAX_ERROR_LINES = 20;
 const MAX_LINE_LENGTH = 300;
-const TOKENS = ['repo', 'home', 'user', 'host'];
+const TOKENS = ['repo', 'home', 'user', 'host', 'email', 'ip', 'id'];
 
 const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, sections 6 and 7.7).
 
@@ -87,6 +87,8 @@ const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, sect
                                             commits the .meta files, unity/ProjectSettings/ (not the build list
                                             EditorBuildSettings.asset) and unity/Packages/packages-lock.json to the
                                             current branch and pushes it
+                                            (its commits are public: set git config user.name and user.email
+                                            in this clone first)
   node tools/unity/run.mjs --self-test      checks the parts that need no Unity
 
 Options of a round:
@@ -185,7 +187,10 @@ export function findCompilerErrors(logText) {
 
 const ERROR_WORDS = /\berror\b|exception|\bfailed\b|\bfatal\b|\baborting\b|could not be found|not found/i;
 
-/** The last lines of a log that name an error, each once, cut to a short length. */
+/**
+ * The last lines of a log that name an error, each once. The lines are whole: buildReport cuts them after the
+ * scrubber, because a private text that is cut in two is found by no rule.
+ */
 export function errorExcerpt(logText, limit = MAX_ERROR_LINES) {
   const lines = [];
   const seen = new Set();
@@ -193,15 +198,19 @@ export function errorExcerpt(logText, limit = MAX_ERROR_LINES) {
     const line = raw.trim();
     if (line === '' || !ERROR_WORDS.test(line) || seen.has(line)) continue;
     seen.add(line);
-    lines.push(line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line);
+    lines.push(line);
   }
   return lines.slice(-limit);
 }
 
-/** The last lines of a log that are not empty, cut to a short length. A crash or a hang often names no error. */
+/** The last lines of a log that are not empty, whole as in errorExcerpt. A crash or a hang often names no error. */
 export function logTail(logText, limit = MAX_ERROR_LINES) {
-  return logText.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '').slice(-limit)
-    .map((line) => (line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line));
+  return logText.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '').slice(-limit);
+}
+
+/** A log line of the report at its short length. Call it only on a line that the scrubber has cleaned. */
+function cutLine(line) {
+  return line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line;
 }
 
 /** The editor version in the header of an editor log ("... Version is '6000.3.2f1 (0a1b2c3d4e5f) ...'"), or ''. */
@@ -325,12 +334,42 @@ function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** One part of an IPv4 address: 0 to 255. */
+const OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+/**
+ * Texts that are private on any machine. The scrubber replaces them and never stops a report for them: a log line
+ * with an address in it is still worth reading. These rules are guesses at what an editor log can hold; the reader
+ * of a report must still read its log lines.
+ * - An e-mail address becomes <email>. Its last part must be letters, so a package id such as
+ *   com.unity.inputsystem@1.20.1 stays. A file name with a size suffix (button@2x.png) stays.
+ * - An IPv4 address becomes <ip>, also at the end of a sentence. A number with more than four parts, a number
+ *   after a letter ("v1.2.3.4") and a number after the word "version" ("Version=4.0.0.0") stay.
+ * - A value of 8 or more characters after "Id" or "ID" and a ":" or "=" becomes <id>: "Machine Id: ...",
+ *   machineId=..., "machineId": "...". The licensing lines of an editor log hold such values. A short value
+ *   (a process id) stays, and so does a value after a name that ends in "ID" in capitals (fileID).
+ * - A value of 8 or more letters, digits and hyphens after "serial", "serial number" or serialNumber and a ":" or
+ *   "=" becomes <id>.
+ */
+const PATTERN_RULES = [
+  { pattern: /[A-Za-z0-9._%+-]+@(?!\d+x\.)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])/g, replacement: '<email>' },
+  { pattern: new RegExp(`(?<![\\w.])(?<!version[ =:])(?:${OCTET}\\.){3}${OCTET}(?!\\w|\\.\\d)`, 'gi'), replacement: '<ip>' },
+  {
+    pattern: /(?:(?<=[a-z])Id|\b(?:Id|ID))("?\s*[:=]\s*)"?[^\s"',;)\]<]{8,}"?/g,
+    replacement: (match, separator) => `${match.slice(0, 2)}${separator}<id>`,
+  },
+  { pattern: /\b(serial(?:Number)?\b(?:\s+number)?[^:=\n]{0,30}[:=]\s*)"?[A-Za-z0-9-]{8,}"?/gi, replacement: '$1<id>' },
+];
+/** A computer name or a full name shorter than this is not replaced: it would be a common word. */
+const MIN_SOFT_NAME_LENGTH = 4;
+
 /**
  * Makes the scrubber of private texts: the repository folder becomes <repo>, the home folder <home>, the user
  * name <user> and the host name <host>. Folders match in any letter case and with either slash; a name matches
- * only where no letter or digit touches it.
+ * only where no letter or digit touches it. `computers` (other names of the machine) and `fullNames` (the name of
+ * the person) are replaced the same way, as <host> and <user>, but findLeaks does not look for them: such a name
+ * can be a common phrase, and it must not stop a report. The texts of PATTERN_RULES are replaced first.
  */
-export function makeScrubber({ repos = [], homes = [], users = [], hosts = [] }) {
+export function makeScrubber({ repos = [], homes = [], users = [], hosts = [], computers = [], fullNames = [] }) {
   const pathRules = [];
   const addPath = (folder, token, label) => {
     if (typeof folder !== 'string') return;
@@ -345,9 +384,10 @@ export function makeScrubber({ repos = [], homes = [], users = [], hosts = [] })
   pathRules.sort((a, b) => b.length - a.length);
 
   const nameRules = [];
-  const addName = (name, token, label) => {
+  const addName = (name, token, label, soft = false) => {
     if (typeof name !== 'string' || name.trim() === '') return;
-    nameRules.push({ token, label, source: `(?<![A-Za-z0-9])${escapeRegExp(name.trim())}(?![A-Za-z0-9])`, length: name.length });
+    if (soft && name.trim().length < MIN_SOFT_NAME_LENGTH) return;
+    nameRules.push({ token, label, soft, source: `(?<![A-Za-z0-9])${escapeRegExp(name.trim())}(?![A-Za-z0-9])`, length: name.length });
   };
   for (const user of users) addName(user, 'user', 'the user name');
   for (const host of hosts) {
@@ -356,11 +396,16 @@ export function makeScrubber({ repos = [], homes = [], users = [], hosts = [] })
     const short = host.split('.')[0];
     if (short !== host && short.toLowerCase() !== 'localhost') addName(short, 'host', 'the host name');
   }
+  for (const computer of computers) addName(computer, 'host', 'the computer name', true);
+  for (const fullName of fullNames) addName(fullName, 'user', 'the full name', true);
+  // The longest name first: a computer name often holds the user name ("Sam's laptop").
   nameRules.sort((a, b) => b.length - a.length);
   const rules = [...pathRules, ...nameRules];
 
   const scrub = (text) => {
     let out = text;
+    // The patterns first: an address that holds the user name becomes <email> as a whole, not <user> and a rest.
+    for (const rule of PATTERN_RULES) out = out.replace(rule.pattern, rule.replacement);
     for (const rule of rules) out = out.replace(new RegExp(rule.source, 'gi'), `<${rule.token}>`);
     return out;
   };
@@ -379,7 +424,7 @@ export function makeScrubber({ repos = [], homes = [], users = [], hosts = [] })
   const findLeaks = (text) => {
     const cleaned = text.replace(tokenPattern, ' ');
     const labels = new Set();
-    for (const rule of rules) if (new RegExp(rule.source, 'i').test(cleaned)) labels.add(rule.label);
+    for (const rule of rules) if (!rule.soft && new RegExp(rule.source, 'i').test(cleaned)) labels.add(rule.label);
     return [...labels];
   };
   return { scrub, scrubValue, findLeaks };
@@ -828,8 +873,8 @@ export function buildReport(round, scrubber) {
     exitCode: step.exitCode ?? null,
     timedOut: step.timedOut === true,
     summary: step.summary ?? '',
-    errorLines: step.errorLines ?? [],
-    lastLines: step.lastLines ?? [],
+    errorLines: (step.errorLines ?? []).map((line) => cutLine(scrubber.scrub(line))),
+    lastLines: (step.lastLines ?? []).map((line) => cutLine(scrubber.scrub(line))),
   }));
   const compilerErrors = [];
   const seen = new Set();
@@ -962,6 +1007,34 @@ function realpathOrNull(target) {
   }
 }
 
+/** The first line that a command prints, or null when it prints none. A command that fails is said: the report then replaces one name less. */
+function commandLine(program, args, what) {
+  const result = spawnSync(program, args, { encoding: 'utf8' });
+  if (result.error || result.status !== 0) {
+    console.error(`warning: could not read ${what} (${path.basename(program)}); the report does not replace it`);
+    return null;
+  }
+  const line = result.stdout.split(/\r?\n/)[0].trim();
+  return line === '' ? null : line;
+}
+
+/**
+ * The other names of a Mac and of its user. The host name of os.hostname() can come from the network; the local
+ * host name and the computer name ("Sam's laptop") are set on the machine, and the account has a full name next to
+ * its short user name (Apple's page "Change your computer's name or local hostname on Mac"; the manual pages of
+ * scutil and id).
+ */
+function macNames() {
+  if (process.platform !== 'darwin') return { computers: [], fullNames: [] };
+  return {
+    computers: [
+      commandLine('/usr/sbin/scutil', ['--get', 'LocalHostName'], 'the local host name'),
+      commandLine('/usr/sbin/scutil', ['--get', 'ComputerName'], 'the computer name'),
+    ],
+    fullNames: [commandLine('/usr/bin/id', ['-F'], 'the full name of the user')],
+  };
+}
+
 function machineScrubber() {
   const users = [process.env.USER, process.env.USERNAME, process.env.LOGNAME];
   try {
@@ -974,6 +1047,7 @@ function machineScrubber() {
     homes: [os.homedir(), realpathOrNull(os.homedir())],
     users,
     hosts: [os.hostname()],
+    ...macNames(),
   });
 }
 
@@ -1267,11 +1341,45 @@ function writeReport(round) {
   return report.json;
 }
 
+/**
+ * macOS: asks the system not to sleep while this process lives. A round can take hours, and a laptop that sleeps
+ * stops the editor in the middle of a step. caffeinate is part of macOS: -i holds off the sleep of an idle system,
+ * and with -w it ends when this process ends, however that happens (manual page of caffeinate). The display may
+ * still sleep, and a closed lid still sleeps the machine.
+ */
+function keepAwake() {
+  if (process.platform !== 'darwin') return;
+  const child = spawn('/usr/bin/caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' });
+  child.on('error', (error) => {
+    console.error(`warning: could not ask macOS to stay awake (${error.message}). Keep the Mac awake during the round.`);
+  });
+  child.on('spawn', () => {
+    console.log('macOS: the round asks the system to stay awake until it ends. Keep the lid open and the power plugged in.');
+  });
+  child.unref();
+}
+
+/**
+ * Ctrl-C, a closed terminal window (SIGHUP) and a polite stop (SIGTERM) must not leave the editor behind. It leads
+ * its own process group, so the signal does not reach it, and it would keep the project open. Only a round sets
+ * these: --push runs git calls that block, and a handler would hold the signal back until the push is done.
+ */
+function stopEditorOnSignals() {
+  for (const [signal, exitCode] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) {
+    process.on(signal, () => {
+      if (currentChild !== null) killTree(currentChild, 'SIGKILL');
+      process.exit(exitCode);
+    });
+  }
+}
+
 async function runRound(values) {
+  stopEditorOnSignals();
   const steps = parseStepList(values.steps);
   const timeoutMinutes = parseTimeoutMinutes(values.timeout);
   if (!fs.existsSync(PROJECT)) throw new Error(`No Unity project at ${relativeToRepo(PROJECT)}`);
   const program = resolveEditor(values.unity);
+  keepAwake();
   const pathVersion = editorVersionOf(program);
   console.log(`Editor: ${pathVersion || 'version not known from its path; the round reads it from the editor log'}`);
   if (pathVersion !== '' && !pathVersion.startsWith('6000.3.')) {
@@ -1328,6 +1436,10 @@ async function runRound(values) {
     pictures,
   });
   console.log(`Result: ${report.result}. Report: ${relativeToRepo(path.join(REPORT_DIR, 'report.md'))}`);
+  const logLines = report.steps.reduce((sum, step) => sum + step.errorLines.length + step.lastLines.length, 0);
+  if (logLines > 0) {
+    console.log(`The report holds ${logLines} line(s) of the editor logs (section "Log lines of the failed steps"). --push makes them public: read them first.`);
+  }
   console.log('Next: node tools/unity/run.mjs --push');
   return report.result === 'pass' ? 0 : 1;
 }
@@ -1338,19 +1450,44 @@ async function runRound(values) {
 
 class UsageError extends Error {}
 
+/** The identity of the commits of --push, as git reads it from the environment. pushRound sets it once. */
+let identityEnv = {};
+
 function git(args, { env = {}, input, allowFail = false } = {}) {
-  const result = spawnSync('git', args, {
+  // No signature: a commit of --push carries the identity of the clone and nothing else of the person (a signing
+  // key set for every repository of the machine would add one).
+  const result = spawnSync('git', ['-c', 'commit.gpgSign=false', ...args], {
     cwd: REPO,
     encoding: 'utf8',
     input,
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, GIT_LITERAL_PATHSPECS: '1', ...env },
+    env: { ...process.env, GIT_LITERAL_PATHSPECS: '1', ...identityEnv, ...env },
   });
   if (result.error) throw new Error(`git ${args[0]} did not start: ${result.error.message}`);
   if (result.status !== 0 && !allowFail) {
     throw new Error(`git ${args.join(' ')} failed (exit ${result.status}):\n${result.stderr.trim()}`);
   }
   return result;
+}
+
+/**
+ * The name and the address of the commits of --push. Both go to a public place, so they must be set on purpose in
+ * this clone. With no setting at all git takes the full name of the account and <user>@<host> (git-commit, section
+ * "Commit information"), and a setting for every repository of a machine may not be meant for this one.
+ */
+function commitIdentity() {
+  const read = (key) => git(['config', '--local', '--get', key], { allowFail: true }).stdout.trim();
+  const name = read('user.name');
+  const address = read('user.email');
+  if (name === '' || address === '') {
+    throw new Error([
+      'The commits of --push are public and carry a name and an address. Set both for this clone first:',
+      '  git config user.name "<name>"',
+      '  git config user.email "<address>"',
+      'Nothing was committed or pushed.',
+    ].join('\n'));
+  }
+  return { name, address };
 }
 
 function remoteHasBranch(branch) {
@@ -1381,7 +1518,7 @@ function commitReportBranch(files, message) {
     if (parent !== null) args.push('-p', parent);
     const commit = git(args).stdout.trim();
     // A plain push: the new commit has the remote tip as its parent, so it is a fast-forward.
-    git(['push', 'origin', `${commit}:refs/heads/${REPORT_BRANCH}`]);
+    git(['push', '--no-follow-tags', 'origin', `${commit}:refs/heads/${REPORT_BRANCH}`]);
     return { commit, parent };
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
@@ -1398,6 +1535,18 @@ function pushRound() {
   const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true }).stdout.trim();
   if (branch === '') throw new Error('--push needs a checked-out branch (HEAD is detached).');
   if (branch === REPORT_BRANCH) throw new Error(`--push does not run on the branch ${REPORT_BRANCH}.`);
+
+  // Every commit of --push (the report, the files of the branch, the rebase) carries the identity of this clone.
+  // It is given to git in the environment, so that an identity from the shell cannot take its place.
+  const identity = commitIdentity();
+  identityEnv = {
+    GIT_AUTHOR_NAME: identity.name,
+    GIT_AUTHOR_EMAIL: identity.address,
+    GIT_COMMITTER_NAME: identity.name,
+    GIT_COMMITTER_EMAIL: identity.address,
+    TZ: 'UTC', // the commits give their time in UTC, as the report does, not with the offset of the machine
+  };
+  console.log(`The commits of --push carry: ${identity.name} <${identity.address}>`);
 
   const scrubber = machineScrubber();
 
@@ -1425,12 +1574,22 @@ function pushRound() {
   const entries = parseStatus(git(['status', '--porcelain=v1', '-z', '--untracked-files=all']).stdout);
   const others = entries.filter((entry) => classifyPath(entry.path) === 'other');
   const toCommit = [...new Set(entries.filter((entry) => classifyPath(entry.path) === 'commit').map((entry) => entry.path))];
+  // `blockers` is said on this machine. `publicBlockers` goes into the message of the report's commit, which is
+  // public: it names only the paths of the Unity project, because those tell which file of Unity the round does
+  // not know. The name of another file of the work tree stays on the machine.
   const blockers = [];
+  const publicBlockers = [];
+  const block = (...lines) => {
+    blockers.push(...lines);
+    publicBlockers.push(...lines);
+  };
   if (others.length > 0) {
-    blockers.push(
-      'The work tree has changes that the round may not commit. Commit, stash or remove them first:',
-      ...others.map((entry) => `  ${entry.code} ${entry.path}`),
-    );
+    const head = 'The work tree has changes that the round may not commit. Commit, stash or remove them first:';
+    const row = (entry) => `  ${entry.code} ${entry.path}`;
+    const inProject = others.filter((entry) => entry.path.replaceAll('\\', '/').startsWith('unity/'));
+    blockers.push(head, ...others.map(row));
+    publicBlockers.push(head, ...inProject.map(row));
+    if (inProject.length < others.length) publicBlockers.push(`  and ${others.length - inProject.length} changed path(s) outside unity/`);
   }
 
   // 3. The files for the current branch: no private text, no cloud project id, no organisation id.
@@ -1440,28 +1599,33 @@ function pushRound() {
     if (!fs.existsSync(full)) continue; // a deletion
     problems.push(...commitFileProblems(file, fs.readFileSync(full), scrubber));
   }
-  if (problems.length > 0) blockers.push('These files need a look first:', ...problems.map((problem) => `  ${problem}`));
+  if (problems.length > 0) block('These files need a look first:', ...problems.map((problem) => `  ${problem}`));
 
   // 4. The current branch must not hold local commits that are not on the remote: --push pushes only its own.
+  //    This is the first call that reaches origin, so a question of git for a sign-in comes here.
+  console.log('Contacting origin. Git may ask you to sign in to the git host.');
   const remoteBranch = remoteHasBranch(branch);
   if (remoteBranch) {
     fetchBranch(branch);
     const ahead = Number(git(['rev-list', '--count', `refs/remotes/origin/${branch}..HEAD`]).stdout.trim());
-    if (ahead > 0) blockers.push(`The branch ${branch} has ${ahead} local commit(s) that are not on origin. Push or drop them first.`);
+    if (ahead > 0) block(`The branch ${branch} has ${ahead} local commit(s) that are not on origin. Push or drop them first.`);
+  } else {
+    // Origin has no branch of this name. A push would send every commit of the branch that origin does not have.
+    const unknown = Number(git(['rev-list', '--count', 'HEAD', '--not', '--remotes=origin']).stdout.trim());
+    if (unknown > 0) block(`The branch ${branch} is not on origin and has ${unknown} commit(s) that origin does not have. Push the branch yourself first.`);
   }
 
   // 5. The report branch. When something blocks the commit to the current branch, the message of the report's
   //    commit says what, so that the reader of the report branch knows it too.
   const subject = `Unity test round: ${report.result}, ${report.editorVersion || 'editor unknown'}, ${report.system}, ${report.date}`;
-  const blockerText = scrubber.scrub(blockers.join('\n'));
-  const message = blockers.length === 0
+  const message = scrubber.scrub(blockers.length === 0
     ? subject
-    : `${subject}\n\nThe files that Unity made were not committed to ${branch}:\n${blockerText}`;
+    : `${subject}\n\nThe files that Unity made were not committed to ${branch}:\n${publicBlockers.join('\n')}`);
   const { commit: reportCommit } = commitReportBranch(reportFiles, message);
   if (reportCommit === null) console.log(`The report is the same as on ${REPORT_BRANCH}: nothing pushed there.`);
   else console.log(`Pushed the report (${reportFiles.length} file(s)) to ${REPORT_BRANCH}: commit ${reportCommit.slice(0, 12)}.`);
   if (blockers.length > 0) {
-    console.error(`Nothing was committed to ${branch}. The report is on ${REPORT_BRANCH}.\n${blockerText}`);
+    console.error(`Nothing was committed to ${branch}. The report is on ${REPORT_BRANCH}.\n${blockers.join('\n')}`);
     return 2;
   }
 
@@ -1482,7 +1646,7 @@ function pushRound() {
     git(['pull', '--rebase', 'origin', branch]);
     console.log(`Pulled ${branch} from origin with rebase.`);
   }
-  git(['push', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]);
+  git(['push', '--no-follow-tags', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]);
   console.log(`Pushed ${branch} to origin.`);
   return 0;
 }
@@ -1597,6 +1761,66 @@ function selfTest() {
     const json = JSON.stringify({ path: 'C:\\Users\\Sam\\game\\x' });
     expect(windows.findLeaks(json).includes('the repository folder'), 'escaped path not found');
     expect(windows.findLeaks(JSON.stringify(windows.scrubValue({ path: 'C:\\Users\\Sam\\game\\x' }))).length === 0, 'scrubValue');
+  });
+
+  check('scrubber: an e-mail address, an IP address and an id are replaced; package ids and versions stay', () => {
+    const cases = [
+      ['no entitlement for sam.doe+unity@mail.example.org now', 'no entitlement for <email> now'],
+      ['git@example.com:owner/game.git', '<email>:owner/game.git'],
+      ['Packages/com.unity.inputsystem@1.20.1/InputSystem/Keyboard.cs(12,3)', null],
+      ['Library/PackageCache/com.unity.render-pipelines.universal@a55da47cc43f/Shaders/Lit.shader', null],
+      ['[IP] 192.168.1.23 [Port] 55504 [Id] OSXEditor(0,box)', '[IP] <ip> [Port] 55504 [Id] OSXEditor(0,box)'],
+      ['Host joined multi-casting on [225.0.0.222:54997]', 'Host joined multi-casting on [<ip>:54997]'],
+      ['mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089', null],
+      ['Unity 6000.3.2f1 with the package 17.3.0 and the tool v1.2.3.4', null],
+      ['Machine Id: QxXa8+/b3kLmN0pQ==', 'Machine Id: <id>'],
+      ['External correlation Id: "0b4e7a1c-55aa-4d0e-9a53-000000000000"', 'External correlation Id: <id>'],
+      ['(Machine Id: QxXa8b3kLmN0pQ9z)', '(Machine Id: <id>)'],
+      ['Process Id: 4242, entity Id: 17', null],
+      ['Serial number assigned to: "F4-ABCD-1234-EFGH-5678"', 'Serial number assigned to: <id>'],
+      ['SerializationException: the type Rts.Game.MatchBoot is not marked as serializable', null],
+      // The end of a sentence, and a number after "=".
+      ['Connecting to 192.168.1.23.', 'Connecting to <ip>.'],
+      ['peer=10.0.0.7, port=4242', 'peer=<ip>, port=4242'],
+      ['Assembly Version 4.0.0.0 and build 1.2.3.4.5 and 300.1.2.3', null],
+      // Ids in a name and in JSON; a serial in a name. An asset id of Unity stays.
+      ['machineId=QxXa8b3kLmN0pQ9z', 'machineId=<id>'],
+      ['{"machineId":"QxXa8b3kLmN0pQ9z","ok":true}', '{"machineId":<id>,"ok":true}'],
+      ['cloudProjectId: 0b4e7a1c-55aa-4d0e-9a53-000000000000', 'cloudProjectId: <id>'],
+      ['serialNumber=F4ABCD1234EFGH', 'serialNumber=<id>'],
+      ['{fileID: 2100000000, guid: 0000000000000000f000000000000000, type: 0}', null],
+      // A file name with a size suffix is not an address.
+      ['Assets/Icons/button@2x.png(3,4): error', null],
+    ];
+    for (const [line, expected] of cases) {
+      const out = scrubber.scrub(line);
+      expect(out === (expected ?? line), `${line} -> ${out}`);
+    }
+    expect(scrubber.findLeaks('jo.doe@mail.example.org at 192.168.1.23, Machine Id: QxXa8b3kLmN0pQ9z').length === 0, 'a pattern must not stop a report');
+    expect(scrubber.scrub('mail sam@sams-box.local') === 'mail <email>', 'an address with the user name and the host name is one <email>');
+    const value = scrubber.scrubValue({ lines: ['at 10.0.0.7', { mail: 'a.b@example.org' }], count: 3 });
+    expect(JSON.stringify(value) === '{"lines":["at <ip>",{"mail":"<email>"}],"count":3}', JSON.stringify(value));
+  });
+  check('report: a log line is cut after the private texts are replaced, not before', () => {
+    // The private text crosses the cut: a line that is cut first would keep "/Use" or "sam@s", and no rule would
+    // find such a piece.
+    const filler = 'x'.repeat(MAX_LINE_LENGTH - 12);
+    const logText = `Error: ${filler} /Users/sam/work/game/unity/Assets/x.cs failed\nlast ${filler} sam@sams-box.local`;
+    const failed = evaluateStep('setup', { exitCode: 1, logText, stepJson: null });
+    expect(failed.errorLines[0].length > MAX_LINE_LENGTH && failed.lastLines.at(-1).endsWith('sam@sams-box.local'), 'the step keeps whole lines');
+    const report = buildReport({ date: 'd', system: 's', steps: [failed], pictures: [] }, scrubber);
+    const lines = [...report.json.steps[0].errorLines, ...report.json.steps[0].lastLines];
+    expect(lines.every((line) => line.length <= MAX_LINE_LENGTH + 4), 'a line is too long');
+    expect(lines.every((line) => !/Users|sam|box/i.test(line)), lines.join(' | '));
+    expect(report.json.steps[0].errorLines[0].endsWith(' <rep ...') && report.json.steps[0].lastLines.at(-1).endsWith(' <email ...'), lines.map((line) => line.slice(-12)).join(' | '));
+    expect(scrubber.findLeaks(report.jsonText).length === 0 && scrubber.findLeaks(report.markdown).length === 0, 'leaks');
+  });
+  check('scrubber: the other names of a Mac are replaced and never stop a report', () => {
+    const mac = makeScrubber({ users: ['sam'], hosts: ['box.lan'], computers: ['Sams-Laptop', 'Sam\u2019s Laptop', 'Mac'], fullNames: ['Alex Doe', 'Al'] });
+    const out = mac.scrub('host Sams-Laptop.local, name "Sam\u2019s Laptop", licence of Alex Doe, user sam on box, a Mac, by Al');
+    expect(out === 'host <host>.local, name "<host>", licence of <user>, user <user> on <host>, a Mac, by Al', out);
+    expect(mac.findLeaks('the laptop of Alex Doe is Sams-Laptop').length === 0, 'a computer name or a full name must not stop a report');
+    expect(mac.findLeaks('user sam').join() === 'the user name' && mac.findLeaks('on box.lan').join() === 'the host name', 'the user name and the host name still stop it');
   });
 
   check('editor versions: newest 6000.3 final release', () => {
@@ -1921,6 +2145,10 @@ async function main(argv) {
     return 0;
   }
   if (values['self-test']) return selfTest();
+  // The project asks for Node 25 or later. An older Node that can start the tool gets a warning, not a stop.
+  if (Number(process.versions.node.split('.')[0]) < 25) {
+    console.error(`warning: this is Node ${process.versions.node}; the tool is tested with Node 25 and later (docs/unity/README.md).`);
+  }
   try {
     if (values.push) {
       if (values.unity !== undefined || values.steps !== undefined || values.timeout !== undefined) {
@@ -1937,9 +2165,10 @@ async function main(argv) {
 
 // import.meta.main is true only in the module that Node started (Node 24.2 and later). No path is compared.
 if (import.meta.main) {
-  process.on('SIGINT', () => {
-    if (currentChild !== null) killTree(currentChild, 'SIGKILL');
-    process.exit(130);
-  });
   process.exitCode = await main(process.argv.slice(2));
+} else if (import.meta.main === undefined) {
+  // A Node that does not know import.meta.main (before 22.18, and 23.0 to 24.1). Without this branch the tool
+  // would print nothing and end with 0.
+  console.error(`This tool needs Node 25 or later (docs/unity/README.md); this is Node ${process.versions.node}.`);
+  process.exitCode = 2;
 }

@@ -31,7 +31,7 @@ const SCENARIOS = {
   'play-test-stopped': 'the test framework stops the watched play-mode test at its time limit',
   hang: 'the step setup never ends',
   'exit-no-file': 'the step match ends the editor with exit code 1 and writes no step file',
-  private: 'the step setup fails; its log and step file hold the home folder, the user name and the host name',
+  private: 'the step setup fails; its log and step file hold the home folder, the user name, the host name, an e-mail address, an IP address and a machine id',
 };
 
 const VALUE_OPTIONS = new Set(['-projectPath', '-logFile', '-executeMethod', '-testPlatform', '-testResults']);
@@ -574,6 +574,10 @@ function stepSetup(project, log, details) {
     const user = os.userInfo().username;
     const host = os.hostname();
     log.line(`[Licensing::Client] Error: the licensing client of ${user} on ${host} did not answer in time`);
+    // Texts that are private on any machine. The words follow the licensing and player-connection lines of an
+    // editor log; they are not copies of one.
+    log.line('[Licensing::Module] Error: no entitlement for sam.doe@example.org (Machine Id: QxXa8b3kLmN0pQ9z)');
+    log.line('Player connection [4242] Error: could not join [IP] 192.168.1.23 [Port] 55504');
     throw new CsException('IOException', `Sharing violation on path ${path.join(home, 'Library', 'Unity', 'cache', 'packages', 'settings.lock')}`, [
       'System.IO.FileStream..ctor (System.String path, System.IO.FileMode mode) [0x00000] in <8b2c1a9f>:0',
       `Rts.Editor.ProjectSetup.Apply () [0x00041] in ${path.join(project, 'Assets', 'Rts', 'Editor', 'ProjectSetup.cs')}:61`,
