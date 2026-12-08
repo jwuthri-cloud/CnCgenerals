@@ -1,0 +1,482 @@
+// The end-to-end test of the test round (tools/unity/run.mjs) with a stand-in for the Unity editor
+// (tools/unity/test/fake-editor.mjs). It proves nothing about Unity. It shows that the round runs from start to
+// end: it starts the editor once per step, reads what the editor wrote, writes the report, and pushes it.
+//
+// Usage:
+//   node tools/unity/test/e2e.mjs [--keep] [--only <scenario,...>]
+//
+// The test works in a temporary folder and never touches this checkout or its remote:
+// 1. It clones the current commit (git clone --local) and copies in the working copies of the tool and its test,
+//    so that the test runs the code as it is now. It commits them in the clone when they differ.
+// 2. For each scenario of the stand-in it makes a fresh clone and runs "node tools/unity/run.mjs --unity <editor>"
+//    there, then checks the exit code and the report.
+// 3. For the push it makes a bare repository as "origin" of a clone, and runs "node tools/unity/run.mjs --push"
+//    only when origin is that bare repository.
+// It prints one line per check and exits with 1 when a check fails. It removes the temporary folder at the end,
+// unless --keep is given. It runs on macOS and Linux: the editor program is a shell script that starts the stand-in.
+
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { editorExecutable } from '../run.mjs';
+
+const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+/** The files of the working tree that the test runs: the tool, its PNG reader, the stand-in and this test. */
+const TOOL_FILES = ['tools/unity/run.mjs', 'tools/lib/png.mjs', 'tools/unity/test/fake-editor.mjs', 'tools/unity/test/e2e.mjs'];
+const EDITOR_VERSION = '6000.3.0f1';
+const ALL_STEPS = ['open', 'setup', 'tests', 'models', 'shot', 'match', 'playtests'];
+const REPORT_BRANCH = 'unity-report';
+const MATCH_SCENE = 'Assets/Rts/Generated/Scenes/Match.unity';
+const IDENTITY = [['user.name', 'test'], ['user.email', 'test@example.invalid']];
+
+let failures = 0;
+
+function check(scope, name, ok, detail = '') {
+  if (ok) console.log(`pass  ${scope}: ${name}`);
+  else {
+    failures++;
+    console.log(`FAIL  ${scope}: ${name}${detail === '' ? '' : ` (${detail})`}`);
+  }
+  return ok;
+}
+
+function git(cwd, args, { allowFail = false } = {}) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (result.error) throw new Error(`git ${args[0]} did not start: ${result.error.message}`);
+  if (result.status !== 0 && !allowFail) throw new Error(`git ${args.join(' ')} failed in ${cwd}:\n${result.stderr.trim()}`);
+  return result.stdout.trim();
+}
+
+/** A clone with the neutral identity of the test. */
+function cloneInto(from, to, extra = []) {
+  git(path.dirname(to), ['clone', '--quiet', '--local', ...extra, from, to]);
+  if (!extra.includes('--bare')) for (const [key, value] of IDENTITY) git(to, ['config', key, value]);
+  return to;
+}
+
+/** The first clone: the current commit, with the working copies of the tool committed on top when they differ. */
+function makeSeed(temp) {
+  const seed = cloneInto(SOURCE, path.join(temp, 'seed'));
+  for (const file of TOOL_FILES) {
+    fs.mkdirSync(path.dirname(path.join(seed, file)), { recursive: true });
+    fs.copyFileSync(path.join(SOURCE, file), path.join(seed, file));
+  }
+  git(seed, ['add', '--', ...TOOL_FILES]);
+  const changed = git(seed, ['diff', '--cached', '--name-only']);
+  if (changed !== '') {
+    git(seed, ['commit', '--quiet', '-m', 'End-to-end test: the working copies of the tool and its test']);
+    console.log(`note  the clone runs the working copies of: ${changed.split('\n').join(', ')}`);
+  }
+  return seed;
+}
+
+/**
+ * The editor programs: shell scripts that start the stand-in. `hub` is a Hub version folder with the editor at its
+ * place, so the version shows in the path. `plain` is a program whose path names no version.
+ */
+function makeEditors(temp, seed) {
+  const fake = path.join(seed, 'tools', 'unity', 'test', 'fake-editor.mjs');
+  const script = `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(fake)} "$@"\n`;
+  const hub = path.join(temp, 'editors', EDITOR_VERSION);
+  const plain = path.join(temp, 'editor-without-version', 'Unity');
+  for (const program of [editorExecutable(hub, process.platform), plain]) {
+    fs.mkdirSync(path.dirname(program), { recursive: true });
+    fs.writeFileSync(program, script, { mode: 0o755 });
+  }
+  return { hub, plain };
+}
+
+function runTool(clone, args, env = {}) {
+  const result = spawnSync(process.execPath, ['tools/unity/run.mjs', ...args], {
+    cwd: clone,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    timeout: 10 * 60_000,
+  });
+  if (result.error) throw new Error(`run.mjs did not start: ${result.error.message}`);
+  return { code: result.status, out: `${result.stdout}${result.stderr}` };
+}
+
+/** The private texts of this machine, read at run time: the home folder, the user name, the host name. */
+function privateTexts(extraFolders) {
+  const folders = [os.homedir(), ...extraFolders];
+  for (const folder of [...folders]) {
+    try {
+      folders.push(fs.realpathSync(folder));
+    } catch {
+      // A folder that does not exist cannot be in the report.
+    }
+  }
+  const names = [os.userInfo().username, process.env.USER, process.env.LOGNAME].filter((name) => typeof name === 'string' && name !== '');
+  const host = os.hostname();
+  const hosts = [host, host.split('.')[0]].filter((name) => name !== '' && name.toLowerCase() !== 'localhost');
+  const word = (text) => new RegExp(`(?<![A-Za-z0-9])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'i');
+  return [
+    ...[...new Set(folders)].map((folder) => ({ label: 'a private folder', test: (text) => text.includes(folder) || text.includes(JSON.stringify(folder).slice(1, -1)) })),
+    ...[...new Set(names)].map((name) => ({ label: 'the user name', test: (text) => word(name).test(text.replace(/<(?:repo|home|user|host)>|&lt;(?:repo|home|user|host)&gt;/g, ' ')) })),
+    ...[...new Set(hosts)].map((name) => ({ label: 'the host name', test: (text) => word(name).test(text) })),
+  ];
+}
+
+function readReport(clone) {
+  const folder = path.join(clone, 'unity', 'Report');
+  const jsonFile = path.join(folder, 'report.json');
+  const mdFile = path.join(folder, 'report.md');
+  if (!fs.existsSync(jsonFile) || !fs.existsSync(mdFile)) return null;
+  return { json: JSON.parse(fs.readFileSync(jsonFile, 'utf8')), jsonText: fs.readFileSync(jsonFile, 'utf8'), md: fs.readFileSync(mdFile, 'utf8') };
+}
+
+/** The checks that every round shares: the exit code, the step results, the editor, the pictures, no private text. */
+function checkRound(scope, clone, run, expected) {
+  check(scope, `exit code ${expected.exitCode}`, run.code === expected.exitCode, `got ${run.code}; output:\n${run.out}`);
+  const report = readReport(clone);
+  if (!check(scope, 'report.md and report.json written', report !== null)) return null;
+  const { json, md } = report;
+  check(scope, `result ${expected.result}`, json.result === expected.result, json.result);
+  for (const [step, status] of Object.entries(expected.steps)) {
+    const row = json.steps.find((item) => item.name === step);
+    check(scope, `step ${step}: ${status}`, row !== undefined && row.status === status, row === undefined ? 'missing' : `${row.status}: ${row.summary}`);
+    if (row !== undefined) check(scope, `report.md row of ${step}`, md.includes(`| ${step} | ${status} |`));
+  }
+  check(scope, `editor version ${EDITOR_VERSION}`, json.editorVersion === EDITOR_VERSION && md.includes(`- Editor: ${EDITOR_VERSION}`), json.editorVersion);
+  for (const picture of json.pictures) {
+    const good = picture.width === 1920 && picture.height === 1080 && picture.colours > 1000;
+    check(scope, `picture ${picture.file}: 1920 x 1080, more than 1,000 colours`, good, JSON.stringify(picture));
+    check(scope, `picture ${picture.file} listed in report.md`, md.includes(`\`${picture.file}\`: ${picture.width} x ${picture.height} pixels, ${picture.colours} colours`));
+  }
+  if (expected.pictures !== undefined) {
+    const files = json.pictures.map((picture) => picture.file);
+    check(scope, `pictures ${expected.pictures.join(', ') || 'none'}`, JSON.stringify(files) === JSON.stringify(expected.pictures), files.join(', '));
+  }
+  const leaks = privateTexts([clone, SOURCE]).filter((rule) => rule.test(report.jsonText) || rule.test(md)).map((rule) => rule.label);
+  check(scope, 'no private text in the report', leaks.length === 0, [...new Set(leaks)].join(', '));
+  return json;
+}
+
+const stepRow = (json, name) => json.steps.find((step) => step.name === name);
+
+// ---------------------------------------------------------------------------------------------------------------
+// The scenarios of the round
+// ---------------------------------------------------------------------------------------------------------------
+
+const PASS_PICTURES = ['model-row.png', 'play/watch-start.png', 'play/watch-end.png', 'play/scripted-tick-000000.png',
+  'play/scripted-tick-000300.png', 'play/scripted-tick-000900.png', 'play/scripted-end.png', 'play/projection.png'];
+const allPass = Object.fromEntries(ALL_STEPS.map((step) => [step, 'pass']));
+
+const SCENARIOS = [
+  {
+    name: 'pass',
+    expected: { exitCode: 0, result: 'pass', steps: allPass, pictures: PASS_PICTURES },
+    checks(scope, json, md) {
+      check(scope, 'edit-mode tests counted, none failed', json.tests.total > 0 && json.tests.failed === 0 && json.tests.passed > 0, JSON.stringify(json.tests));
+      check(scope, 'play-mode tests: 3 passed', json.playTests.passed === 3 && json.playTests.failed === 0, JSON.stringify(json.playTests));
+      check(scope, 'models: 8 rows, all ok, none a box', json.models.length === 8 && json.models.every((row) => row.ok && !row.box), JSON.stringify(json.models));
+      check(scope, 'match assets: 9 materials, the match scene first', json.matchAssets.materials.length === 9 && json.matchAssets.firstBuildScene === MATCH_SCENE);
+      check(scope, 'watched match: Unity and the oracle agree', json.match.watch.ok === true && json.match.watch.result.finalHash === json.match.watch.expected.finalHash);
+      check(scope, 'report.md: the oracle row', /\| Oracle \| 1 \| elimination \| 6314 \| 2581276989 \|/.test(md));
+      check(scope, 'scripted match: 3 pictures in its table', (md.match(/\| \d+ \| \d+ \| `play\/scripted-tick-/g) ?? []).length === 3);
+      check(scope, 'no compiler error', json.compilerErrors.length === 0);
+    },
+  },
+  {
+    name: 'compile-error',
+    // The editor path names no version: the report must take it from the editor log.
+    editor: 'plain',
+    expected: {
+      exitCode: 1, result: 'fail', pictures: [],
+      steps: { open: 'fail', ...Object.fromEntries(ALL_STEPS.slice(1).map((step) => [step, 'skipped'])) },
+    },
+    checks(scope, json, md) {
+      const errors = json.compilerErrors;
+      check(scope, 'two compiler errors with file, line and code', errors.length === 2
+        && errors[0].file === 'Assets/Rts/Game/UnitVisual.cs' && errors[0].line === 42 && errors[0].column === 17 && errors[0].code === 'CS0103'
+        && errors[1].file === 'Assets/Rts/Editor/Shots.cs' && errors[1].code === 'CS0246', JSON.stringify(errors));
+      check(scope, 'report.md names the first error', md.includes('`Assets/Rts/Game/UnitVisual.cs` line 42, column 17: CS0103'));
+      check(scope, 'log lines of open hold the compiler error', stepRow(json, 'open').errorLines.some((line) => line.includes('error CS0103')));
+    },
+  },
+  {
+    name: 'edit-test-fails',
+    expected: { exitCode: 1, result: 'fail', steps: { ...allPass, tests: 'fail' }, pictures: PASS_PICTURES },
+    checks(scope, json, md) {
+      const failure = json.tests.failures[0];
+      check(scope, 'one failed edit-mode test with its full name', json.tests.failed === 1 && json.tests.failures.length === 1
+        && failure.name === 'Rts.Tests.ManifestTests.RealListsNameFilesThatExist', JSON.stringify(json.tests.failures));
+      check(scope, 'its message, as Assert.Fail wrote it', failure !== undefined && failure.message.startsWith('expected every model file to exist; faults:\nmodel '), failure?.message);
+      check(scope, 'report.md names the test and gives its message on one line', md.includes('`Rts.Tests.ManifestTests.RealListsNameFilesThatExist`: `expected every model file to exist; faults: model '));
+      check(scope, 'step summary: 1 of N failed', /^1 of \d+ test\(s\) failed/.test(stepRow(json, 'tests').summary), stepRow(json, 'tests').summary);
+    },
+  },
+  {
+    name: 'model-box',
+    expected: { exitCode: 1, result: 'fail', steps: { ...allPass, models: 'fail' }, pictures: PASS_PICTURES },
+    checks(scope, json, md) {
+      const box = json.models.find((row) => !row.ok);
+      check(scope, 'one model failed and is a box', json.models.filter((row) => !row.ok).length === 1 && box.box === true
+        && box.error.startsWith('model "'), JSON.stringify(box));
+      const summary = stepRow(json, 'models').summary;
+      check(scope, 'the step summary names the type and the step error', summary.includes(`${box?.typeId}: model "`) && summary.includes('models failed'), summary);
+      const side = box?.sizeX?.toFixed(3);
+      check(scope, 'report.md row of the box: 12 triangles, a cube of the size of its type', box?.sizeY === box?.sizeX && box?.sizeZ === box?.sizeX
+        && md.includes(`| ${box?.typeId} | ${box?.modelId} | fail | 12 | ${side}, ${side}, ${side} |`), JSON.stringify(box));
+    },
+  },
+  {
+    name: 'play-test-fails',
+    expected: {
+      exitCode: 1, result: 'fail', steps: { ...allPass, playtests: 'fail' },
+      pictures: PASS_PICTURES.filter((file) => file !== 'play/scripted-tick-000900.png'),
+    },
+    checks(scope, json, md) {
+      const failure = json.playTests.failures[0];
+      check(scope, 'the scripted test failed in the result file', json.playTests.failed === 1
+        && failure.name === 'Rts.Tests.Play.PlayMatchTests.ScriptedMatchOfAPersonPlays' && failure.message.startsWith('scripted: step build-button'), JSON.stringify(json.playTests));
+      check(scope, 'its states file: not ok, with the fault', json.match.scripted.ok === false && json.match.scripted.fault.startsWith('step build-button'));
+      check(scope, 'the step summary gives the fault', stepRow(json, 'playtests').summary.includes('scripted: step build-button'));
+      check(scope, 'report.md: result and fault of the scripted match', md.includes('### Scripted match\n\nResult: fail. Fault: step build-button'));
+      check(scope, 'the other play-mode tests passed', json.match.watch.ok === true && json.match.projection.ok === true);
+    },
+  },
+  {
+    name: 'play-test-stopped',
+    expected: {
+      exitCode: 1, result: 'fail', steps: { ...allPass, playtests: 'fail' },
+      pictures: PASS_PICTURES.filter((file) => file !== 'play/watch-end.png'),
+    },
+    checks(scope, json, md) {
+      const failure = json.playTests.failures[0];
+      check(scope, 'the watched test failed at its time limit', json.playTests.failed === 1
+        && failure.name === 'Rts.Tests.Play.PlayMatchTests.WatchedMatchEndsAsTheOracleSays' && failure.message.includes('Timeout'), JSON.stringify(json.playTests));
+      check(scope, 'its states file: stopped by the framework', json.match.watch.ok === false && json.match.watch.fault.startsWith('the test framework stopped the test'));
+      check(scope, 'report.md: the watched match without a result', md.includes('### Watched match\n\nResult: fail.') && md.includes('| Unity | ? | ? | ? | ? |'));
+    },
+  },
+  {
+    name: 'hang',
+    args: ['--steps', 'open,setup,tests', '--timeout', '0.05'],
+    expected: {
+      exitCode: 1, result: 'fail', pictures: [],
+      steps: { open: 'pass', setup: 'fail', tests: 'pass', models: 'not run', shot: 'not run', match: 'not run', playtests: 'not run' },
+    },
+    checks(scope, json, md, clone, pids) {
+      const setup = stepRow(json, 'setup');
+      check(scope, 'setup stopped at the time limit', setup.timedOut === true && setup.summary.startsWith('stopped at the time limit'), JSON.stringify(setup));
+      check(scope, 'setup ran about 3 s, not its default 20 min', setup.seconds !== null && setup.seconds < 30, String(setup.seconds));
+      check(scope, 'the last lines of the log of setup show where it waited', setup.lastLines.at(-1)?.includes('waiting for the package manager'), JSON.stringify(setup.lastLines));
+      check(scope, 'report.md gives the last lines of setup', md.includes('### setup\n\nError lines:') && md.includes('Last lines of the log:'));
+      const alive = pids.filter((pid) => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      check(scope, `no editor process is left (${pids.length} started)`, pids.length === 3 && alive.length === 0, `alive: ${alive.join(', ')}`);
+    },
+  },
+  {
+    name: 'exit-no-file',
+    expected: { exitCode: 1, result: 'fail', steps: { ...allPass, match: 'fail', playtests: 'fail' }, pictures: ['model-row.png'] },
+    checks(scope, json, md) {
+      const match = stepRow(json, 'match');
+      check(scope, 'match: no step file, exit code 1', match.summary.includes('no step file') && match.summary.includes('exit code 1') && match.exitCode === 1, match.summary);
+      check(scope, 'the last lines of the log of match hold the crash', match.lastLines.includes('Received signal SIGSEGV') && match.lastLines.at(-1) === 'Crash!!!', JSON.stringify(match.lastLines));
+      check(scope, 'the play-mode tests fail without the match assets', json.playTests.failed === 3, JSON.stringify(json.playTests));
+      const fault = json.match.watch.fault;
+      check(scope, 'the states file keeps the whole exception, with the project folder replaced', fault.includes('MatchBoot could not start the match')
+        && fault.includes('in <repo>/unity/Assets/Rts/Game/MatchResources.cs:') && fault.includes('\n'), fault);
+      check(scope, 'the step summary gives the first line of each fault', /(?:^|; )watch: the test threw [^;]*MatchBoot could not start the match/.test(stepRow(json, 'playtests').summary)
+        && !stepRow(json, 'playtests').summary.includes('\n') && !stepRow(json, 'playtests').summary.includes('MatchResources.cs:'), stepRow(json, 'playtests').summary);
+      check(scope, 'the failure messages of the result file have the project folder replaced', json.playTests.failures.every((item) => item.message.includes('<repo>/unity/Assets/Rts/')), JSON.stringify(json.playTests.failures));
+    },
+  },
+  {
+    name: 'private',
+    expected: { exitCode: 1, result: 'fail', steps: { ...allPass, setup: 'fail' }, pictures: PASS_PICTURES },
+    checks(scope, json, md) {
+      const setup = stepRow(json, 'setup');
+      check(scope, 'the step error names <home>', setup.summary.includes('Sharing violation on path <home>/Library/Unity'), setup.summary);
+      check(scope, 'the error lines name <user> and <host>', setup.errorLines.some((line) => line.includes('licensing client of <user> on <host>')), JSON.stringify(setup.errorLines));
+      check(scope, 'report.md writes the tokens as text', md.includes('&lt;home&gt;/Library/Unity') || md.includes('<home>/Library/Unity'));
+    },
+  },
+];
+
+function runScenario(temp, seed, editors, scenario, index) {
+  // A neutral folder name: the name of a scenario (compile-error) would put the word "error" into every path.
+  const clone = cloneInto(seed, path.join(temp, `round-${index + 1}`));
+  const editor = editors[scenario.editor ?? 'hub'];
+  const pidFile = path.join(temp, `pids-${scenario.name}.txt`);
+  const run = runTool(clone, ['--unity', editor, ...(scenario.args ?? [])], {
+    FAKE_EDITOR_SCENARIO: scenario.name, FAKE_EDITOR_VERSION: EDITOR_VERSION, FAKE_EDITOR_PID_FILE: pidFile,
+  });
+  const scope = scenario.name;
+  const json = checkRound(scope, clone, run, scenario.expected);
+  if (json === null) return;
+  const pids = fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8').split('\n').filter((line) => line !== '').map(Number) : [];
+  scenario.checks(scope, json, readReport(clone).md, clone, pids);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The push
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Refuses to go on unless origin of the clone is the bare repository of this test. */
+function assertOriginIsBare(clone, bare) {
+  const origin = git(clone, ['remote', 'get-url', 'origin']);
+  console.log(`note  origin of the push clone: ${origin}`);
+  if (fs.realpathSync(path.resolve(clone, origin)) !== fs.realpathSync(bare)) {
+    throw new Error(`origin of ${clone} is ${origin}, not the bare repository ${bare} of the test. No push was run.`);
+  }
+}
+
+function runPush(clone, bare) {
+  assertOriginIsBare(clone, bare);
+  return runTool(clone, ['--push']);
+}
+
+function bareRefs(bare) {
+  return git(bare, ['for-each-ref', '--format=%(refname) %(objectname)']);
+}
+
+/** The files that the push must commit to the current branch, from what the stand-in left in the work tree. */
+function expectedCommitFiles(clone) {
+  const files = [];
+  const walk = (folder, relative) => {
+    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+      const rel = `${relative}/${entry.name}`;
+      if (rel === 'unity/Assets/Rts/Generated' || rel === 'unity/Assets/Rts/Generated.meta') continue;
+      if (entry.isDirectory()) walk(path.join(folder, entry.name), rel);
+      else if (entry.name.endsWith('.meta')) files.push(rel);
+    }
+  };
+  walk(path.join(clone, 'unity', 'Assets'), 'unity/Assets');
+  files.push('unity/Assets/UniversalRenderPipelineGlobalSettings.asset', 'unity/Assets/DefaultVolumeProfile.asset');
+  for (const name of fs.readdirSync(path.join(clone, 'unity', 'ProjectSettings'))) {
+    if (name !== 'EditorBuildSettings.asset') files.push(`unity/ProjectSettings/${name}`);
+  }
+  files.push('unity/Packages/packages-lock.json');
+  return files.sort();
+}
+
+function testPush(temp, seed, editors) {
+  const editor = editors.hub;
+  const scope = 'push';
+  const bare = cloneInto(seed, path.join(temp, 'origin.git'), ['--bare']);
+  const clone = cloneInto(bare, path.join(temp, 'push'));
+  const branch = git(clone, ['symbolic-ref', '--short', 'HEAD']);
+  const env = { FAKE_EDITOR_SCENARIO: 'pass', FAKE_EDITOR_VERSION: EDITOR_VERSION };
+  const round = runTool(clone, ['--unity', editor], env);
+  if (!check(scope, 'the round before the push passes', round.code === 0, round.out)) return;
+  const branchBefore = git(bare, ['rev-parse', `refs/heads/${branch}`]);
+  check(scope, `origin has no branch ${REPORT_BRANCH} before the first push`, git(bare, ['rev-parse', '--verify', '--quiet', `refs/heads/${REPORT_BRANCH}`], { allowFail: true }) === '');
+
+  // A file that the round may not commit: the report still goes out, and the current branch gets no commit.
+  const stray = path.join(clone, 'unity', 'Assets', 'Notes.txt');
+  fs.writeFileSync(stray, 'a note\n');
+  let push = runPush(clone, bare);
+  check(scope, 'a stray file: the push ends with 2 and names it', push.code === 2 && push.out.includes('unity/Assets/Notes.txt'), push.out);
+  check(scope, `a stray file: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
+  const strayMessage = git(bare, ['log', '-1', '--format=%B', REPORT_BRANCH], { allowFail: true });
+  check(scope, 'a stray file: the report is on origin, and its commit message names the file', strayMessage.includes('were not committed') && strayMessage.includes('unity/Assets/Notes.txt'), strayMessage);
+  check(scope, 'a stray file: no commit was made in the clone', git(clone, ['rev-parse', 'HEAD']) === branchBefore);
+  fs.rmSync(stray);
+  const reportAfterStray = git(bare, ['rev-parse', REPORT_BRANCH]);
+
+  // An organisation id in the project settings: the current branch gets no commit; the report is already there.
+  const settingsFile = path.join(clone, 'unity', 'ProjectSettings', 'ProjectSettings.asset');
+  const settings = fs.readFileSync(settingsFile, 'utf8');
+  fs.writeFileSync(settingsFile, settings.replace(/^ {2}organizationId:.*$/m, '  organizationId: org-0123456789'));
+  push = runPush(clone, bare);
+  check(scope, 'an organisation id: the push ends with 2 and names it', push.code === 2 && push.out.includes('organizationId is set'), push.out);
+  check(scope, `an organisation id: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
+  check(scope, 'an organisation id: the same report is not pushed twice', git(bare, ['rev-parse', REPORT_BRANCH]) === reportAfterStray && push.out.includes('nothing pushed there'), push.out);
+  fs.writeFileSync(settingsFile, settings);
+
+  // The editor may write the package manifest again: it is committed with the lock file.
+  const manifestFile = path.join(clone, 'unity', 'Packages', 'manifest.json');
+  fs.writeFileSync(manifestFile, `${JSON.stringify(JSON.parse(fs.readFileSync(manifestFile, 'utf8')), null, 4)}\n`);
+
+  // Someone else pushed to the branch in the meantime: the push must rebase on it.
+  const other = cloneInto(bare, path.join(temp, 'other'));
+  fs.writeFileSync(path.join(other, 'docs', 'e2e-note.md'), 'A commit from another machine.\n');
+  git(other, ['add', 'docs/e2e-note.md']);
+  git(other, ['commit', '--quiet', '-m', 'A commit from another machine']);
+  git(other, ['push', '--quiet', 'origin', branch]);
+  const otherCommit = git(other, ['rev-parse', 'HEAD']);
+
+  // The push.
+  const expectedCommit = [...expectedCommitFiles(clone), 'unity/Packages/manifest.json'].sort();
+  const report = readReport(clone).json;
+  push = runPush(clone, bare);
+  check(scope, 'the push exits with 0', push.code === 0, push.out);
+  const reportTree = git(bare, ['ls-tree', '-r', '--name-only', REPORT_BRANCH], { allowFail: true }).split('\n').filter(Boolean).sort();
+  const expectedReport = ['unity/Report/report.json', 'unity/Report/report.md', ...report.pictures.map((picture) => `unity/Report/${picture.file}`)].sort();
+  check(scope, `${REPORT_BRANCH} holds the report and its ${report.pictures.length} pictures, nothing else`, JSON.stringify(reportTree) === JSON.stringify(expectedReport), reportTree.join(', '));
+  const pushedJson = git(bare, ['show', `${REPORT_BRANCH}:unity/Report/report.json`]);
+  check(scope, `${REPORT_BRANCH}: report.json is the one of the round`, pushedJson === fs.readFileSync(path.join(clone, 'unity', 'Report', 'report.json'), 'utf8').trim());
+  const committed = git(clone, ['show', '--name-only', '--format=', 'HEAD']).split('\n').filter(Boolean).sort();
+  check(scope, `${branch}: the commit holds the .meta files, project settings, package manifest, lock file and pipeline settings (${expectedCommit.length} files)`,
+    JSON.stringify(committed) === JSON.stringify(expectedCommit), `missing: ${expectedCommit.filter((f) => !committed.includes(f)).join(', ')}; extra: ${committed.filter((f) => !expectedCommit.includes(f)).join(', ')}`);
+  check(scope, `${branch}: the build list is not committed`, !committed.includes('unity/ProjectSettings/EditorBuildSettings.asset'));
+  check(scope, `${branch}: origin has the commit`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === git(clone, ['rev-parse', 'HEAD']));
+  check(scope, `${branch}: the commit sits on the commit from the other machine`, git(clone, ['rev-parse', 'HEAD^']) === otherCommit);
+  check(scope, `the checkout stayed on ${branch}`, git(clone, ['symbolic-ref', '--short', 'HEAD']) === branch);
+  const status = git(clone, ['status', '--porcelain', '--untracked-files=all']);
+  check(scope, 'the work tree keeps only the build list', status === '?? unity/ProjectSettings/EditorBuildSettings.asset', status);
+
+  // A second push with nothing new.
+  const afterFirst = bareRefs(bare);
+  push = runPush(clone, bare);
+  check(scope, 'a second push with nothing new exits with 0', push.code === 0, push.out);
+  check(scope, 'a second push says there is nothing to send', push.out.includes('nothing pushed there') && push.out.includes('nothing to commit'), push.out);
+  check(scope, 'a second push leaves origin unchanged', bareRefs(bare) === afterFirst);
+
+  // A new round and its push: the report branch grows by one commit.
+  const firstReport = git(bare, ['rev-parse', REPORT_BRANCH]);
+  const second = runTool(clone, ['--unity', editor, '--steps', 'open'], env);
+  check(scope, 'a second round (open only) passes', second.code === 0, second.out);
+  push = runPush(clone, bare);
+  check(scope, 'the push of the second round exits with 0', push.code === 0, push.out);
+  check(scope, `${REPORT_BRANCH}: the new commit follows the first`, git(bare, ['rev-parse', `${REPORT_BRANCH}^`], { allowFail: true }) === firstReport);
+  const secondTree = git(bare, ['ls-tree', '-r', '--name-only', REPORT_BRANCH]).split('\n').filter(Boolean).sort();
+  check(scope, `${REPORT_BRANCH}: the second report has no picture`, JSON.stringify(secondTree) === JSON.stringify(['unity/Report/report.json', 'unity/Report/report.md']), secondTree.join(', '));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Main
+// ---------------------------------------------------------------------------------------------------------------
+
+function main() {
+  const { values } = parseArgs({ options: { keep: { type: 'boolean' }, only: { type: 'string' } }, strict: true });
+  if (process.platform === 'win32') throw new Error('The end-to-end test needs macOS or Linux: the editor program is a shell script.');
+  if (git(SOURCE, ['rev-parse', '--is-inside-work-tree'], { allowFail: true }) !== 'true') throw new Error(`${SOURCE} is not a git work tree.`);
+  const names = [...SCENARIOS.map((scenario) => scenario.name), 'push'];
+  const only = values.only === undefined ? names : values.only.split(',').map((name) => name.trim());
+  const unknown = only.filter((name) => !names.includes(name));
+  if (unknown.length > 0) throw new Error(`--only takes some of ${names.join(', ')}; got ${unknown.join(', ')}`);
+
+  const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'unity-e2e-')));
+  try {
+    const seed = makeSeed(temp);
+    const editors = makeEditors(temp, seed);
+    for (const [index, scenario] of SCENARIOS.entries()) if (only.includes(scenario.name)) runScenario(temp, seed, editors, scenario, index);
+    if (only.includes('push')) testPush(temp, seed, editors);
+  } finally {
+    if (values.keep) console.log(`note  the temporary folder stays: ${temp}`);
+    else fs.rmSync(temp, { recursive: true, force: true });
+  }
+  console.log(failures === 0 ? 'e2e: pass' : `e2e: FAIL (${failures} check(s))`);
+  return failures === 0 ? 0 : 1;
+}
+
+try {
+  process.exitCode = main();
+} catch (error) {
+  console.error(`error: ${error.message}`);
+  process.exitCode = 1;
+}

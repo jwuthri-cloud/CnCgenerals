@@ -136,14 +136,17 @@ export function editorExecutable(versionDir, platform) {
   return path.join(versionDir, 'Editor', 'Unity');
 }
 
-/** The default folder of the Hub for editors on each system (Hub settings reference, "Installs location"). */
+/**
+ * The folders of the Hub for editors on each system. The first is the default of the Hub settings reference
+ * ("Installs location"). On Linux the command-line page of the manual names a second folder, /opt/Unity/Hub/Editor.
+ */
 export function hubEditorFolders(platform, env, home) {
   if (platform === 'darwin') return ['/Applications/Unity/Hub/Editor'];
   if (platform === 'win32') {
     const programFiles = env.ProgramFiles ?? 'C:\\Program Files';
     return [path.win32.join(programFiles, 'Unity', 'Hub', 'Editor')];
   }
-  return [path.join(home, 'Unity', 'Hub', 'Editor')];
+  return [path.posix.join(home, 'Unity', 'Hub', 'Editor'), '/opt/Unity/Hub/Editor'];
 }
 
 const COMPILER_ERROR = /^\s*(.+?)\s*\((\d+),(\d+)(?:,\d+,\d+)?\)\s*:\s*(?:fatal\s+)?error\s+(CS\d+)\s*:\s*(.*?)\s*$/;
@@ -193,6 +196,19 @@ export function errorExcerpt(logText, limit = MAX_ERROR_LINES) {
     lines.push(line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line);
   }
   return lines.slice(-limit);
+}
+
+/** The last lines of a log that are not empty, cut to a short length. A crash or a hang often names no error. */
+export function logTail(logText, limit = MAX_ERROR_LINES) {
+  return logText.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== '').slice(-limit)
+    .map((line) => (line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)} ...` : line));
+}
+
+/** The editor version in the header of an editor log ("... Version is '6000.3.2f1 (0a1b2c3d4e5f) ...'"), or ''. */
+export function editorVersionInLog(logText) {
+  const match = /Version is '([^' ]+)/.exec(logText);
+  if (match === null) return '';
+  return parseUnityVersion(match[1])?.text ?? '';
 }
 
 function decodeEntities(text) {
@@ -508,8 +524,9 @@ function checkPlayStates(states, pictures, fail, notes) {
       continue;
     }
     match[json.test] = json;
-    // A failed test already fails the step through the result file; the note gives its fault.
-    if (json.ok !== true) notes.push(`${json.test}: ${typeof json.fault === 'string' && json.fault !== '' ? json.fault : 'not ok'}`);
+    // A failed test already fails the step through the result file; the note gives the first line of its fault.
+    // A fault can hold a whole exception with its stack; the match section of the report gives all of it.
+    if (json.ok !== true) notes.push(`${json.test}: ${typeof json.fault === 'string' && json.fault.trim() !== '' ? json.fault.trim().split(/\r?\n/)[0] : 'not ok'}`);
   }
 
   const measured = new Map(pictures.map((picture) => [picture.file, picture]));
@@ -626,8 +643,20 @@ export function evaluateStep(name, input) {
   }
   out.status = ok ? 'pass' : 'fail';
   out.summary = notes.join('; ');
-  out.errorLines = ok ? [] : errorExcerpt(input.logText ?? '');
+  const logText = input.logText ?? '';
+  out.errorLines = ok ? [] : errorExcerpt(logText);
+  // A crash or a hang often names no error at the end of the log, and an editor log holds error lines that do not
+  // matter. So a failed step that ended without its result, or whose log names no error, also gets its last lines.
+  out.lastLines = !ok && (out.errorLines.length === 0 || endedWithoutResult(name, input)) ? logTail(logText) : [];
   return out;
+}
+
+/** Whether the editor of a step was stopped, ended by a signal, or left no step file or result file. */
+function endedWithoutResult(name, input) {
+  if (input.spawnError || input.timedOut || input.signal) return true;
+  if (TEST_STEPS[name] !== undefined) return typeof input.testXml !== 'string';
+  if (METHODS[name] !== undefined) return (input.stepJson === null || input.stepJson === undefined) && !input.stepJsonError;
+  return true; // the step open has no result file: when it fails, its log is all there is
 }
 
 function mdText(text) {
@@ -772,11 +801,16 @@ function renderMarkdown(report) {
   }
   lines.push('');
 
-  const failed = report.steps.filter((step) => step.errorLines && step.errorLines.length > 0);
+  const failed = report.steps.filter((step) => step.errorLines.length > 0 || step.lastLines.length > 0);
   if (failed.length > 0) {
-    lines.push('## Error lines of the failed steps', '');
+    lines.push('## Log lines of the failed steps', '');
+    const block = (label, logLines) => {
+      if (logLines.length > 0) lines.push(label, '', '```text', ...logLines.map((line) => line.replaceAll('```', "'''")), '```', '');
+    };
     for (const step of failed) {
-      lines.push(`### ${step.name}`, '', '```text', ...step.errorLines.map((line) => line.replaceAll('```', "'''")), '```', '');
+      lines.push(`### ${step.name}`, '');
+      block('Error lines:', step.errorLines);
+      block('Last lines of the log:', step.lastLines);
     }
   }
   return `${lines.join('\n').trimEnd()}\n`;
@@ -795,6 +829,7 @@ export function buildReport(round, scrubber) {
     timedOut: step.timedOut === true,
     summary: step.summary ?? '',
     errorLines: step.errorLines ?? [],
+    lastLines: step.lastLines ?? [],
   }));
   const compilerErrors = [];
   const seen = new Set();
@@ -846,7 +881,8 @@ export function classifyPath(relPath) {
   // The step match writes it again on each machine.
   if (p === 'unity/ProjectSettings/EditorBuildSettings.asset') return 'generated';
   if (p.startsWith('unity/ProjectSettings/')) return 'commit';
-  if (p === 'unity/Packages/packages-lock.json') return 'commit';
+  // Unity may write the package manifest again when it resolves the packages. It goes with the lock file.
+  if (p === 'unity/Packages/packages-lock.json' || p === 'unity/Packages/manifest.json') return 'commit';
   return 'other';
 }
 
@@ -880,6 +916,38 @@ export function findCloudIds(text) {
     if (value !== '' && value !== "''" && value !== '""' && value !== '~' && value !== 'null') found.push(match[1]);
   }
   return found;
+}
+
+/**
+ * The problems of a file that --push would commit: private texts, and in a project settings file a cloud project id
+ * or an organisation id. The bytes are read as UTF-8, the encoding of Unity's text files, so that a name with letters
+ * outside ASCII is found.
+ */
+export function commitFileProblems(file, bytes, scrubber) {
+  const text = Buffer.from(bytes).toString('utf8');
+  const problems = [];
+  const leaks = scrubber.findLeaks(text);
+  if (leaks.length > 0) problems.push(`${file}: holds ${leaks.join(', ')}`);
+  if (file.startsWith('unity/ProjectSettings/')) {
+    for (const key of findCloudIds(text)) problems.push(`${file}: ${key} is set`);
+  }
+  return problems;
+}
+
+/** setTimeout runs a longer delay at once (Node documentation of setTimeout). */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/** The time limit of --timeout in minutes, or null when the option is not given. */
+export function parseTimeoutMinutes(text) {
+  if (text === undefined) return null;
+  const minutes = Number(text);
+  if (!(Number.isFinite(minutes) && minutes > 0)) {
+    throw new UsageError(`--timeout must be a number of minutes above 0, got ${text}`);
+  }
+  if (minutes * 60_000 > MAX_TIMER_MS) {
+    throw new UsageError(`--timeout must be at most ${Math.floor(MAX_TIMER_MS / 60_000)} minutes, got ${text}`);
+  }
+  return minutes;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -967,6 +1035,8 @@ let currentChild = null;
 function killTree(child, signal) {
   if (child.pid === undefined) return;
   if (process.platform === 'win32') {
+    // Without /F, taskkill only asks the windows of a process to close, and the editor in batch mode has none.
+    // So /F ends the editor and its children (/T) at once, and the polite first stop is the same as the last.
     spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
     return;
   }
@@ -1178,7 +1248,7 @@ async function runStep(step, program, timeoutMs) {
   if (step === 'models') input.unitTypes = readUnitTypes();
   if (step === 'shot') input.picture = measureShot(input.stepJson, started);
   const result = evaluateStep(step, input);
-  return { ...result, seconds, exitCode: run.exitCode, timedOut: run.timedOut };
+  return { ...result, seconds, exitCode: run.exitCode, timedOut: run.timedOut, logVersion: editorVersionInLog(input.logText) };
 }
 
 function gitText(args) {
@@ -1199,16 +1269,13 @@ function writeReport(round) {
 
 async function runRound(values) {
   const steps = parseStepList(values.steps);
-  const timeoutMinutes = values.timeout === undefined ? null : Number(values.timeout);
-  if (timeoutMinutes !== null && !(Number.isFinite(timeoutMinutes) && timeoutMinutes > 0)) {
-    throw new UsageError(`--timeout must be a number of minutes above 0, got ${values.timeout}`);
-  }
+  const timeoutMinutes = parseTimeoutMinutes(values.timeout);
   if (!fs.existsSync(PROJECT)) throw new Error(`No Unity project at ${relativeToRepo(PROJECT)}`);
   const program = resolveEditor(values.unity);
-  const editorVersion = editorVersionOf(program);
-  console.log(`Editor: ${editorVersion || 'version not known from its path'}`);
-  if (editorVersion !== '' && !editorVersion.startsWith('6000.3.')) {
-    console.log(`warning: the project targets Unity 6000.3, this editor is ${editorVersion}`);
+  const pathVersion = editorVersionOf(program);
+  console.log(`Editor: ${pathVersion || 'version not known from its path; the round reads it from the editor log'}`);
+  if (pathVersion !== '' && !pathVersion.startsWith('6000.3.')) {
+    console.log(`warning: the project targets Unity 6000.3, this editor is ${pathVersion}`);
   }
   fs.mkdirSync(LOG_DIR, { recursive: true });
   fs.mkdirSync(STEP_DIR, { recursive: true });
@@ -1233,6 +1300,17 @@ async function runRound(values) {
     results.push(result);
     console.log(`[${step}] ${result.status} in ${result.seconds} s${result.summary ? `: ${result.summary}` : ''}`);
     if (step === 'open' && result.status !== 'pass') openFailed = true;
+  }
+
+  // The version that the editor wrote into its log is the one that ran; the path only names a folder.
+  const logVersions = [...new Set(results.map((result) => result.logVersion).filter((version) => version))];
+  if (logVersions.length > 1) console.log(`warning: the editor logs name more than one version: ${logVersions.join(', ')}`);
+  const editorVersion = logVersions[0] ?? pathVersion;
+  if (logVersions.length > 0 && pathVersion !== '' && logVersions[0] !== pathVersion) {
+    console.log(`warning: the editor path names ${pathVersion}, the editor log ${logVersions[0]}; the report gives the log's version`);
+  }
+  if (editorVersion !== pathVersion && editorVersion !== '' && !editorVersion.startsWith('6000.3.')) {
+    console.log(`warning: the project targets Unity 6000.3, this editor is ${editorVersion}`);
   }
 
   // The picture of the shot step first, then those of the play-mode tests (watch, scripted, projection).
@@ -1314,8 +1392,9 @@ function pushRound() {
   if (git(['rev-parse', '--is-inside-work-tree'], { allowFail: true }).stdout.trim() !== 'true') {
     throw new Error('--push needs a git work tree.');
   }
-  const top = git(['rev-parse', '--show-toplevel']).stdout.trim();
-  if (realpathOrNull(top) !== realpathOrNull(REPO)) throw new Error('--push must run in the repository that holds this tool.');
+  // Git runs in the folder of the repository, so an empty prefix says that this folder is the top of the work tree.
+  // No path is compared: on Windows, git and Node can spell the same folder with a different drive letter case.
+  if (git(['rev-parse', '--show-prefix']).stdout.trim() !== '') throw new Error('--push must run in the repository that holds this tool.');
   const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFail: true }).stdout.trim();
   if (branch === '') throw new Error('--push needs a checked-out branch (HEAD is detached).');
   if (branch === REPORT_BRANCH) throw new Error(`--push does not run on the branch ${REPORT_BRANCH}.`);
@@ -1341,46 +1420,50 @@ function pushRound() {
     if (fs.existsSync(file)) reportFiles.push(relativeToRepo(file));
   }
 
-  // 2. The work tree: only paths that the round makes may have changed.
+  // 2. What stands in the way of a commit to the current branch. None of it stops the report: the report is the
+  //    only way the result of a round comes back, so it is pushed first.
   const entries = parseStatus(git(['status', '--porcelain=v1', '-z', '--untracked-files=all']).stdout);
   const others = entries.filter((entry) => classifyPath(entry.path) === 'other');
+  const toCommit = [...new Set(entries.filter((entry) => classifyPath(entry.path) === 'commit').map((entry) => entry.path))];
+  const blockers = [];
   if (others.length > 0) {
-    throw new Error([
+    blockers.push(
       'The work tree has changes that the round may not commit. Commit, stash or remove them first:',
       ...others.map((entry) => `  ${entry.code} ${entry.path}`),
-    ].join('\n'));
+    );
   }
-  const toCommit = [...new Set(entries.filter((entry) => classifyPath(entry.path) === 'commit').map((entry) => entry.path))];
 
   // 3. The files for the current branch: no private text, no cloud project id, no organisation id.
   const problems = [];
   for (const file of toCommit) {
     const full = path.join(REPO, file);
     if (!fs.existsSync(full)) continue; // a deletion
-    const text = fs.readFileSync(full, 'latin1');
-    const leaks = scrubber.findLeaks(text);
-    if (leaks.length > 0) problems.push(`${file}: holds ${leaks.join(', ')}`);
-    if (file.startsWith('unity/ProjectSettings/')) {
-      for (const key of findCloudIds(text)) problems.push(`${file}: ${key} is set`);
-    }
+    problems.push(...commitFileProblems(file, fs.readFileSync(full), scrubber));
   }
-  if (problems.length > 0) {
-    throw new Error(['Nothing was committed or pushed. These files need a look first:', ...problems.map((p) => `  ${p}`)].join('\n'));
-  }
+  if (problems.length > 0) blockers.push('These files need a look first:', ...problems.map((problem) => `  ${problem}`));
 
   // 4. The current branch must not hold local commits that are not on the remote: --push pushes only its own.
   const remoteBranch = remoteHasBranch(branch);
   if (remoteBranch) {
     fetchBranch(branch);
     const ahead = Number(git(['rev-list', '--count', `refs/remotes/origin/${branch}..HEAD`]).stdout.trim());
-    if (ahead > 0) throw new Error(`The branch ${branch} has ${ahead} local commit(s) that are not on origin. Push or drop them first.`);
+    if (ahead > 0) blockers.push(`The branch ${branch} has ${ahead} local commit(s) that are not on origin. Push or drop them first.`);
   }
 
-  // 5. The report branch.
-  const message = `Unity test round: ${report.result}, ${report.editorVersion || 'editor unknown'}, ${report.system}, ${report.date}`;
+  // 5. The report branch. When something blocks the commit to the current branch, the message of the report's
+  //    commit says what, so that the reader of the report branch knows it too.
+  const subject = `Unity test round: ${report.result}, ${report.editorVersion || 'editor unknown'}, ${report.system}, ${report.date}`;
+  const blockerText = scrubber.scrub(blockers.join('\n'));
+  const message = blockers.length === 0
+    ? subject
+    : `${subject}\n\nThe files that Unity made were not committed to ${branch}:\n${blockerText}`;
   const { commit: reportCommit } = commitReportBranch(reportFiles, message);
   if (reportCommit === null) console.log(`The report is the same as on ${REPORT_BRANCH}: nothing pushed there.`);
   else console.log(`Pushed the report (${reportFiles.length} file(s)) to ${REPORT_BRANCH}: commit ${reportCommit.slice(0, 12)}.`);
+  if (blockers.length > 0) {
+    console.error(`Nothing was committed to ${branch}. The report is on ${REPORT_BRANCH}.\n${blockerText}`);
+    return 2;
+  }
 
   // 6. The current branch.
   if (toCommit.length === 0) {
@@ -1391,7 +1474,7 @@ function pushRound() {
   const staged = git(['diff', '--cached', '--name-only', '-z']).stdout.split('\0').filter((p) => p !== '');
   const strays = staged.filter((p) => classifyPath(p) !== 'commit');
   if (strays.length > 0) throw new Error(`The index holds other files: ${strays.join(', ')}. Nothing was committed.`);
-  git(['commit', '-m', 'Unity: .meta files, pipeline settings, project settings and package lock from a test round', '-m',
+  git(['commit', '-m', 'Unity: .meta files, pipeline settings, project settings and package files from a test round', '-m',
     'Written by node tools/unity/run.mjs --push on a machine with Unity.']);
   const commit = git(['rev-parse', 'HEAD']).stdout.trim();
   console.log(`Committed ${staged.length} file(s) to ${branch}: commit ${commit.slice(0, 12)}.`);
@@ -1460,6 +1543,21 @@ function selfTest() {
     </test-case>
   </test-suite>
 </test-run>`;
+  check('last lines of a step that crashed or hung, and the version in the log header', () => {
+    const header = 'Built from \'6000.3/staging\' branch; Version is \'6000.3.2f1 (0a1b2c3d4e5f) revision 1\'; Build Type \'Release\'';
+    const crash = [header, '[Licensing::Module] Error: Access token is unavailable', 'Received signal SIGSEGV', 'Crash!!!'].join('\n');
+    const result = evaluateStep('match', { exitCode: 1, logText: crash, stepJson: null });
+    expect(result.status === 'fail' && result.errorLines.length === 1 && result.lastLines.at(-1) === 'Crash!!!', JSON.stringify(result));
+    const hang = evaluateStep('setup', { exitCode: null, signal: 'SIGTERM', timedOut: true, logText: 'Error: z\nwaiting', stepJson: null });
+    expect(hang.lastLines.join() === 'Error: z,waiting', JSON.stringify(hang.lastLines));
+    const said = evaluateStep('setup', { exitCode: 1, logText: 'x\nError: y', stepJson: { ok: false, error: 'e' } });
+    expect(said.errorLines.join() === 'Error: y' && said.lastLines.length === 0, 'a step file and an error line: no last lines');
+    const silent = evaluateStep('setup', { exitCode: 1, logText: 'x\ny', stepJson: { ok: false, error: 'e' } });
+    expect(silent.errorLines.length === 0 && silent.lastLines.join() === 'x,y', 'no error line: the last lines');
+    expect(evaluateStep('open', { exitCode: 0, logText: 'Error: y' }).lastLines.length === 0, 'a passed step: no lines');
+    expect(editorVersionInLog(crash) === '6000.3.2f1' && editorVersionInLog('no header') === '', 'version in the log');
+  });
+
   check('test results: counts and failures', () => {
     const tests = parseTestResults(sampleXml);
     expect(tests.total === 3 && tests.passed === 2 && tests.failed === 1, JSON.stringify(tests));
@@ -1612,6 +1710,9 @@ function selfTest() {
     expect(none.status === 'fail' && none.summary.includes('no states file'), none.summary);
     const broken = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', error: 'Unexpected end of JSON input' }], pictures: [] });
     expect(broken.status === 'fail' && broken.summary.includes('play/watch.json: not valid JSON'), broken.summary);
+    const thrown = { ...watchState, ok: false, fault: 'the test threw System.Exception: x\n  at A.B () in /a/b.cs:1', pictures: [] };
+    const stack = evaluateStep('playtests', { exitCode: 2, logText: '', testXml: sampleXml, states: [{ file: 'play/watch.json', json: thrown }], pictures: [] });
+    expect(stack.summary.includes('; watch: the test threw System.Exception: x;') && stack.match.watch.fault === thrown.fault, stack.summary);
     const outside = { ...watchState, pictures: ['../../x.png'] };
     const escape = evaluateStep('playtests', { exitCode: 0, logText: '', testXml: passingXml, states: [{ file: 'play/watch.json', json: outside }], pictures: [] });
     expect(escape.status === 'fail' && escape.pictures.length === 0, escape.summary);
@@ -1682,7 +1783,8 @@ function selfTest() {
     expect(json.steps[1].summary.includes('<home>/tmp'), json.steps[1].summary);
     expect(report.markdown.includes('| setup | fail | 4 | 1 |'), 'step row');
     expect(report.markdown.includes('&lt;home&gt;/tmp'), 'token escaped in markdown');
-    expect(report.markdown.includes('### setup') && report.markdown.includes('<repo>/unity/Assets/x.cs by <user>'), 'error lines');
+    expect(report.markdown.includes('## Log lines of the failed steps') && report.markdown.includes('### setup\n\nError lines:')
+      && report.markdown.includes('<repo>/unity/Assets/x.cs by <user>') && json.steps[1].lastLines.length === 0, 'error lines');
     expect(report.markdown.includes('Rts.Tests.ManifestTests.FindsTurret'), 'failed test');
     expect(report.markdown.includes('## Edit-mode tests') && json.playTests === null && json.match === null, 'edit-mode only');
   });
@@ -1722,7 +1824,7 @@ function selfTest() {
     expect(classifyPath('unity/Assets/Rts/Generated.meta') === 'generated', 'generated meta');
     expect(classifyPath('unity/ProjectSettings/ProjectSettings.asset') === 'commit', 'settings');
     expect(classifyPath('unity/Packages/packages-lock.json') === 'commit', 'lock');
-    expect(classifyPath('unity/Packages/manifest.json') === 'other', 'manifest');
+    expect(classifyPath('unity/Packages/manifest.json') === 'commit', 'manifest');
     expect(classifyPath('unity/Report/report.md') === 'report', 'report');
     expect(classifyPath('unity/Assets/Rts/Game/UnitVisual.cs') === 'other', 'source');
     expect(classifyPath('unity/ProjectSettings/EditorBuildSettings.asset') === 'generated', 'build list');
@@ -1740,6 +1842,32 @@ function selfTest() {
     const asset = 'PlayerSettings:\n  cloudProjectId: \n  organizationId: abc123\n  productName: Rts\n  cloudProjectId: ""\n';
     const found = findCloudIds(asset);
     expect(found.length === 1 && found[0] === 'organizationId', JSON.stringify(found));
+  });
+
+  check('push: a file to commit is read as UTF-8, with CRLF line ends', () => {
+    const accented = makeScrubber({ repos: [], homes: ['C:\\Users\\Zoë'], users: ['Zoë'], hosts: [] });
+    const bytes = new TextEncoder().encode('PlayerSettings:\r\n  organizationId: abc\r\n  path: C:/Users/Zoë/x\r\n');
+    const problems = commitFileProblems('unity/ProjectSettings/ProjectSettings.asset', bytes, accented);
+    expect(problems.length === 2 && problems[0].includes('the home folder') && problems[0].includes('the user name')
+      && problems[1].endsWith('organizationId is set'), JSON.stringify(problems));
+    expect(commitFileProblems('unity/Assets/a.meta', new TextEncoder().encode('organizationId: abc\n'), accented).length === 0, 'meta');
+  });
+
+  check('editor folders of the Hub and --timeout', () => {
+    expect(hubEditorFolders('win32', { ProgramFiles: 'D:\\Programs' }, 'C:\\Users\\x')[0] === 'D:\\Programs\\Unity\\Hub\\Editor', 'win32');
+    const linux = hubEditorFolders('linux', {}, '/home/x');
+    expect(linux.join() === '/home/x/Unity/Hub/Editor,/opt/Unity/Hub/Editor', linux.join());
+    expect(hubEditorFolders('darwin', {}, '/Users/x').join() === '/Applications/Unity/Hub/Editor', 'darwin');
+    expect(parseTimeoutMinutes(undefined) === null && parseTimeoutMinutes('0.05') === 0.05 && parseTimeoutMinutes('35791') === 35791, 'valid');
+    for (const bad of ['0', '-1', 'x', '35792']) {
+      let threw = false;
+      try {
+        parseTimeoutMinutes(bad);
+      } catch (error) {
+        threw = error instanceof UsageError;
+      }
+      expect(threw, `--timeout ${bad} was accepted`);
+    }
   });
 
   let failed = 0;
@@ -1807,12 +1935,8 @@ async function main(argv) {
   }
 }
 
-function isMainModule() {
-  if (process.argv[1] === undefined) return false;
-  return realpathOrNull(path.resolve(process.argv[1])) === realpathOrNull(fileURLToPath(import.meta.url));
-}
-
-if (isMainModule()) {
+// import.meta.main is true only in the module that Node started (Node 24.2 and later). No path is compared.
+if (import.meta.main) {
   process.on('SIGINT', () => {
     if (currentChild !== null) killTree(currentChild, 'SIGKILL');
     process.exit(130);

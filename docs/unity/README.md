@@ -48,17 +48,26 @@ node tools/unity/run.mjs --push
 - The time limits in minutes: `open` 60, `setup` 20, `tests` 30, `models` 30, `shot` 20, `match` 20, `playtests` 60.
 - Options: `--steps match,playtests` runs only some steps, always in the order of the table. `--timeout 90` sets the time limit of each step in minutes. `--unity <path>` names the editor program. `--help` prints all of them.
 - `node tools/unity/run.mjs --push` sends the result back through git:
-  1. It refuses to run when the work tree has changes that it may not commit. It then lists them.
-  2. It commits the report and its pictures to the branch `unity-report` and pushes it. Your checkout stays on its branch.
-  3. It commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/`, `unity/Packages/packages-lock.json`, and the two settings files that the render pipeline makes at the root of `unity/Assets/` (`UniversalRenderPipelineGlobalSettings.asset` and `DefaultVolumeProfile.asset`). It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
+  1. It commits the report and its pictures to the branch `unity-report` and pushes it. Your checkout stays on its branch. The report always goes first: nothing in the work tree can hold it back.
+  2. It then looks for what stands in the way of a commit to the current branch: a changed file that the round may not commit, a private text or an id of a cloud project in a file of the round, or local commits that are not on `origin`. If it finds one, it lists it, commits nothing to the current branch and ends with the exit code 2. The report is on `unity-report` all the same, and the message of its commit names what was found.
+  3. Else it commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/`, `unity/Packages/packages-lock.json` and `unity/Packages/manifest.json` (when Unity wrote it again), and the two settings files that the render pipeline makes at the root of `unity/Assets/` (`UniversalRenderPipelineGlobalSettings.asset` and `DefaultVolumeProfile.asset`). It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
   4. It prints what it did. It never forces a push.
 - `node tools/unity/run.mjs --self-test` checks the parts of the tool that need no Unity.
+- `node tools/unity/test/e2e.mjs` is the end-to-end test of the tool. It runs whole rounds and pushes in throwaway clones under the system's temporary folder, with a local bare repository as `origin`, and with a stand-in for the editor (`tools/unity/test/fake-editor.mjs`) that writes what the C# and the Test Framework write. It needs macOS or Linux, takes about half a minute, and `--keep` keeps its folder.
+- The end-to-end test proves nothing about Unity: it shows only that the tool reads, reports and pushes what the stand-in writes. It uses `--timeout 0.05` (3 seconds) to test the time limit. The log lines, the test messages and the faults of the stand-in follow the C# and the form of real editor logs, but they are not copies of a real log.
+
+## Other systems
+
+The round was tested only on macOS, with the stand-in. On Windows and Linux two things differ:
+
+- Windows PowerShell 5.1 does not know `&&`. Run the commands of the first round one by one, or use PowerShell 7.
+- The round never passes `-nographics`, so the editor starts its graphics device in each step. On Linux, start the round in a desktop session with a display, not over a plain SSH login.
 
 ## What the report says
 
 The round writes `unity/Report/report.md` (for a person) and `unity/Report/report.json` (for a program). The pictures lie next to them: the model row in `unity/Report/`, the pictures of the match in `unity/Report/play/`. The report gives:
 
-- the editor version, the system family, the commit, and the result;
+- the editor version (from the editor log, else from the path of the editor), the system family, the commit, and the result;
 - the result, the time and the exit code of each step;
 - every compiler error with its file and line;
 - the edit-mode tests and the play-mode tests: the counts, and every failed test with its message;
@@ -69,7 +78,7 @@ The round writes `unity/Report/report.md` (for a person) and `unity/Report/repor
   - the scripted match: frames, last tick, whether the match is over, the fault, and a table of its pictures by frame and tick;
   - the projection check: the points, the points checked, and the largest and mean error in pixels;
 - every picture, with its size and its number of colours;
-- for each failed step, the error lines of its log.
+- for each failed step, the error lines of its log. A step that was stopped, crashed or left no result also gets the last lines of its log, and so does a step whose log names no error. An editor log holds error lines that do not matter, so the last lines show where a crash or a hang happened.
 
 The play-mode tests write one states file per test into `unity/Report/play/` (`watch`, `scripted`, `projection`). The round reads them and puts them into `report.json`, so the states files are not pushed.
 
