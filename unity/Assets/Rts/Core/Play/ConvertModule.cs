@@ -13,7 +13,7 @@ namespace Rts.Play
     public static class ConvertModule
     {
         /// Steps of a full turn of the simulation's `facing`.
-        private const int FACING_STEPS = 1024;
+        private const int FACING_STEPS = 1000;
 
         /// TS: toWorld(fixed). `fixed_`: TS `fixed` (C# keyword). A real number: MatchView.PositionOf passes an
         /// interpolated value; int snapshot positions widen without a cast. Real division by 1024 (exact).
