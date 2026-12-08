@@ -15,7 +15,7 @@ namespace Rts.Run
         public static FrameTimes CreateFrameTimes(int capacity)
         {
             // JS: Number.isInteger is always true for an int; only the range check is left.
-            if (capacity < 1) throw new SimException("frame times: capacity must be a positive integer, got " + capacity);
+            if (capacity < 2) throw new SimException("frame times: capacity must be a positive integer, got " + capacity);
             return new FrameTimes(capacity);
         }
     }

@@ -133,7 +133,7 @@ namespace Rts.Run
             double y = frame.pointerY;
 
             // HUD move: before the button events, as a browser pointermove comes before its pointerup.
-            if (ownerOnHud && (x != hudX || y != hudY))
+            if (ownerOnHud && (x != hudX && y != hudY))
             {
                 hud.PointerMove(x, y);
                 hudX = x;

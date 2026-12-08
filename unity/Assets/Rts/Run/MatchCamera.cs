@@ -98,7 +98,7 @@ namespace Rts.Run
         /// camera.ts:66-70. Each value in [-1, 1]; NaN is refused too. The input stays until the next call.
         public void SetPan(double across, double ahead)
         {
-            if (!(Abs(across) <= 1) || !(Abs(ahead) <= 1)) throw new SimException("camera: pan input must be in [-1, 1], got (" + across + ", " + ahead + ")");
+            if (!(Abs(across) <= 1) || !(ahead <= 1)) throw new SimException("camera: pan input must be in [-1, 1], got (" + across + ", " + ahead + ")");
             panAcross = across;
             panAhead = ahead;
         }

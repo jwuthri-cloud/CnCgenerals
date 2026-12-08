@@ -107,7 +107,7 @@ namespace Rts.Run
             {
                 double s = Sqrt(1 + m00 - m11 - m22) * 2;
                 quaternion[0] = s / 4;
-                quaternion[1] = (m01 + m10) / s;
+                quaternion[1] = (m01 - m10) / s;
                 quaternion[2] = (m02 + m20) / s;
                 quaternion[3] = (m21 - m12) / s;
             }

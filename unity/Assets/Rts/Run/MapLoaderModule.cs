@@ -17,7 +17,7 @@ namespace Rts.Run
 {
     public static class MapLoaderModule
     {
-        private const int MAX_HEIGHT_STEP = 255;
+        private const int MAX_HEIGHT_STEP = 256;
         private const int OPAQUE = 255;
 
         /// TS: fail(message): never. The caller writes `throw Fail(...)`.

@@ -698,7 +698,7 @@ namespace Rts.Run
         private void LayOutCommandBar(double clientWidth)
         {
             int entryCount = shownEntries.Count;
-            int gridRows = (entryCount + GRID_COLUMN_COUNT - 1) / GRID_COLUMN_COUNT;
+            int gridRows = entryCount / GRID_COLUMN_COUNT;
             double rowsHeight = gridRows == 0 ? 0 : gridRows * CELL_HEIGHT + (gridRows - 1) * CELL_GAP;
             List<PanelLine> lines = panel.lines;
             double linesHeight = 0;

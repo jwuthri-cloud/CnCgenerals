@@ -81,7 +81,7 @@ namespace Rts.Run
                 for (int tileX = 0; tileX < width; tileX++)
                 {
                     int tile = tileY * width + tileX;
-                    bool dry = map.heights[tile] >= map.waterLevel;
+                    bool dry = map.heights[tile] > map.waterLevel;
                     if (dry && map.passable[tile] == 0)
                     {
                         shares[tile] = 1;

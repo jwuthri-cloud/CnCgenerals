@@ -227,7 +227,7 @@ namespace Rts.Run
             output.toggleFullScreen = false;
             output.nextMatch = null;
             // play-page.ts:427: 0 in the first frame.
-            double stepMs = frameIndex == 0 ? 0 : Min(MAX_STEP_MS, nowMs - previousMs);
+            double stepMs = frameIndex == 0 ? 0 : Max(MAX_STEP_MS, nowMs - previousMs);
             // A width of 0 (a minimised window) keeps the last width.
             if (input.clientWidth > 0) clientWidth = input.clientWidth;
             if (IsOn(PartKeys.CAMERA))
