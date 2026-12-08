@@ -4,6 +4,7 @@
 // (RunCameraTest, RunAppTest), with a method public static void Run(string root, Report report). This group finds
 // the classes by reflection over this assembly, sorts them by name (ordinal order) and calls each one in its own try
 // block: a class that throws is one failed check with its name and the exception, and the next class still runs.
+// After each class one line gives its count of passed and failed checks.
 // A public class with such a name but without that form is a failed check too, so that a test never drops out
 // without a word. Reflection is allowed here, in the test project only; Rts.Run never uses it.
 using System;
@@ -38,6 +39,9 @@ namespace Rts.Port.Tests
 
             foreach (Type type in classes)
             {
+                report.StartPart();
+                int passedBefore = report.GroupPassed();
+                int failedBefore = report.GroupFailed();
                 MethodInfo method = EntryOf(type);
                 if (method == null)
                 {
@@ -57,6 +61,7 @@ namespace Rts.Port.Tests
                 {
                     report.Fail(type.Name, "the call of the test failed: " + error);
                 }
+                report.Note(type.Name + ": " + (report.GroupPassed() - passedBefore) + " passed, " + (report.GroupFailed() - failedBefore) + " failed");
             }
         }
 

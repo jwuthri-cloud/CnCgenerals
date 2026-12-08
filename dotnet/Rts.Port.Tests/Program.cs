@@ -70,7 +70,7 @@ namespace Rts.Port.Tests
         }
     }
 
-    /// Counts and prints the checks. It prints every failure of a group up to a limit, and one line per group.
+    /// Counts and prints the checks. It prints the failures of a group, or of each part of a group, up to a limit, and one line per group.
     public sealed class Report
     {
         private const int MAX_PRINTED_FAILURES = 25;
@@ -78,6 +78,7 @@ namespace Rts.Port.Tests
         private string group = "";
         private int groupPassed;
         private int groupFailed;
+        private int printedFailures;
         private int passed;
         private int failed;
         private readonly List<string> failedGroups = new List<string>();
@@ -92,6 +93,7 @@ namespace Rts.Port.Tests
             group = name;
             groupPassed = 0;
             groupFailed = 0;
+            printedFailures = 0;
             Console.WriteLine("== " + name);
         }
 
@@ -111,8 +113,27 @@ namespace Rts.Port.Tests
         {
             groupFailed += 1;
             failed += 1;
-            if (groupFailed <= MAX_PRINTED_FAILURES) Console.WriteLine("  FAIL " + name + ": " + detail);
-            else if (groupFailed == MAX_PRINTED_FAILURES + 1) Console.WriteLine("  (more failures of this group are not printed)");
+            printedFailures += 1;
+            if (printedFailures <= MAX_PRINTED_FAILURES) Console.WriteLine("  FAIL " + name + ": " + detail);
+            else if (printedFailures == MAX_PRINTED_FAILURES + 1) Console.WriteLine("  (more failures of this part are not printed)");
+        }
+
+        /// Starts a part of a group (one test class of the group "run"): its failures are printed again up to the limit.
+        public void StartPart()
+        {
+            printedFailures = 0;
+        }
+
+        /// The passed checks of the current group so far.
+        public int GroupPassed()
+        {
+            return groupPassed;
+        }
+
+        /// The failed checks of the current group so far.
+        public int GroupFailed()
+        {
+            return groupFailed;
         }
 
         public void Check(bool ok, string name, string detail)
