@@ -24,7 +24,7 @@ All models in the spike are built in code from simple shapes. No model files are
 ## 3. Stack and rules
 
 - Babylon.js `@babylonjs/core` 9.35.0, WebGL2 `Engine` (not WebGPU). Import by deep path, for example `import { Engine } from '@babylonjs/core/Engines/engine.js'`, and add the side-effect imports that a feature needs. The page resolves `@babylonjs/core/` through an import map to `/node_modules/@babylonjs/core/`. There is no bundler.
-- Check every Babylon API you use against the type files in `node_modules/@babylonjs/core/**/*.d.ts`, and type-check with `npx tsc --noEmit -p tsconfig.render.json`.
+- Check every Babylon API you use against the type files in `node_modules/@babylonjs/core/**/*.d.ts`, and type-check with `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.render.json`.
 - TypeScript is erasable-only (no `enum`, `namespace`, parameter properties, decorators). Relative imports end in `.ts`.
 - No other packages. No network requests except the page's own files and `POST /report`.
 - World units: 1 unit = 1 map tile. The map is 256 x 256. Y is up. The simulation's `(x, y)` on the map is the renderer's `(x, z)`.
