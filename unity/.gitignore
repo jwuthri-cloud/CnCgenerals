@@ -1,0 +1,25 @@
+# Folders and files that Unity makes on each machine.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Ll]ogs/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Uu]ser[Ss]ettings/
+/[Mm]emory[Cc]aptures/
+/[Rr]ecordings/
+/[Aa]ssets/_Recovery/
+/[Aa]ssets/_Recovery.meta
+/[Aa]ssets/InitTestScene*
+.utmp/
+.vs/
+.idea/
+.vsconfig
+*.csproj
+*.sln
+*.slnx
+*.log
+*.app
+*.exe
+sysinfo.txt
+mono_crash.*

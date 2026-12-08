@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds the engine-free game logic of unity/Assets/Rts/Core outside Unity, for the differential test in CI.
+       The settings mirror what Unity 6.3 allows: .NET Standard 2.1 and C# 9. Overflow checks are on, so that an
+       int that would wrap throws (docs/unity/port-conventions.md, section 4.3). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <CheckForOverflowUnderflow>true</CheckForOverflowUnderflow>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Rts.Core</AssemblyName>
+    <RootNamespace>Rts</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <NoWarn>$(NoWarn);CS0162;CS0219;CS0414;CS0649;CS0169</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../unity/Assets/Rts/Core/**/*.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,50 @@
+# Builds the engine-free C# game logic (unity/Assets/Rts/Core) outside Unity and compares it with the
+# TypeScript code: docs/unity/port-conventions.md, section 9. No secrets, no packages.
+name: csharp-port
+
+on:
+  push:
+    branches: [unity]
+    paths:
+      - 'unity/Assets/Rts/Core/**'
+      - 'dotnet/**'
+      - '.github/workflows/csharp-port.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: csharp-port-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: 'true'
+      DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Tools on the runner
+        run: dotnet --list-sdks && dotnet --list-runtimes
+      - name: Build
+        run: dotnet build dotnet/Rts.Port.Tests/Rts.Port.Tests.csproj -c Release -v minimal -clp:NoSummary 2>&1 | tee build.log
+      - name: Test
+        run: dotnet run --project dotnet/Rts.Port.Tests/Rts.Port.Tests.csproj -c Release --no-build -- --root "$GITHUB_WORKSPACE"
+      # actions/upload-artifact v7.0.2
+      - name: Keep the state dumps of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: port-test-out
+          path: |
+            dotnet/out/
+            build.log
+          if-no-files-found: ignore
+          retention-days: 7
