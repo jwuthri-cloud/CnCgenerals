@@ -583,19 +583,21 @@ namespace Rts.Port.Tests
             report.Check(wrong == null, "bars: flashes take the attackers in turn and a puff keeps its tank", wrong);
         }
 
-        /// Player 0's tank at (1.5, 1.5) cannot see player 1's tank at (14.5, 14.5), which attacks it. A hidden
-        /// attacker makes no flash and no puff: nine updates (slots 0 to 7, then slot 0 again) draw nothing.
+        /// Player 0's tank at (1.5, 1.5) cannot see player 1's tank at (14.5, 14.5). That tank attacks row 2, an entity
+        /// of its own player, so the rule that draws a unit which attacks the viewer does not apply (a unit that attacks
+        /// one of the viewer's entities is always drawn). A hidden attacker makes no flash and no puff: nine updates
+        /// (slots 0 to 7, then slot 0 again) draw nothing.
         private static void CheckHiddenAttacker(Report report)
         {
             Heightfield ground = FlatGround(10);
-            Snapshot s = Snap(1, "0,0", "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-;1,1,7,1,14848,14848,2,0,400,0,0,0,0,-");
+            Snapshot s = Snap(1, "0,0", "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-;1,1,7,1,14848,14848,2,0,400,2,0,0,0,-;2,1,7,1,13824,14848,0,0,400,-1,0,0,0,-");
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(0);
             BattleEffects effects = new BattleEffects(MatchDataModule.MATCH_UNIT_TYPES);
             view.Push(s, 0);
             sight.Update(s);
             effects.OnSnapshot(view, sight);
-            report.Check(sight.drawn[0] == 1 && sight.drawn[1] == 0, "bars: the attacking enemy tank is hidden (test set-up)", "drawn " + sight.drawn[0] + "," + sight.drawn[1]);
+            report.Check(sight.drawn[0] == 1 && sight.drawn[1] == 0 && sight.drawn[2] == 0, "bars: the attacking enemy tank is hidden (test set-up)", "drawn " + sight.drawn[0] + "," + sight.drawn[1] + "," + sight.drawn[2]);
             MarkList marks = new MarkList(4);
             int total = 0;
             for (int k = 0; k <= 8; k++)
