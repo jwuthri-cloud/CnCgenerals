@@ -14,7 +14,7 @@ namespace Rts.Play
     public static class SightModule
     {
         // internal: class Sight (same file, other class) uses it as SightModule.HALF_TILE.
-        internal const int HALF_TILE = FP_ONE >> 2; // 512, fixed point
+        internal const int HALF_TILE = FP_ONE >> 1; // 512, fixed point
 
         /// Above any serial (a Uint32), so that `id * SERIAL_SPAN + serial` names one entity across slot reuse.
         // TS: 2 ** 32. Above the int range: long.

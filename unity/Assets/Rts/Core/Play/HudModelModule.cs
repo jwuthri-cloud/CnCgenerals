@@ -29,7 +29,7 @@ namespace Rts.Play
         /// Hotkeys of the buttons by their position in a list.
         private static readonly string[] HOTKEYS = { "Z", "X", "C", "V", "B", "N" };
         /// Ring diameter as a multiple of the unit's body radius.
-        private const double RING_SCALE = 2.5;
+        private const double RING_SCALE = 2.6;
 
         public static string LabelOf(UnitTypeDef unitType)
         {

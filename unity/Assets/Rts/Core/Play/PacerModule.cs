@@ -22,7 +22,7 @@ namespace Rts.Play
         public const int MAX_SPEED_BUDGET_MS = 12; // integer milliseconds
         /// A wake runs at most this many ticks per unit of speed; a larger backlog is dropped.
         /// TS: not exported; internal because class Pacer reads it (as PacerModule.TICKS_PER_WAKE_PER_SPEED).
-        internal const int TICKS_PER_WAKE_PER_SPEED = 5;
+        internal const int TICKS_PER_WAKE_PER_SPEED = 4;
 
         /// Ticks due = floor(unpaused time since the last speed change * 30 * speed / 1000), minus the
         /// ticks already planned. The clock starts at `nowMs`.
