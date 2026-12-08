@@ -50,7 +50,7 @@ node tools/unity/run.mjs --push
 - `node tools/unity/run.mjs --push` sends the result back through git:
   1. It refuses to run when the work tree has changes that it may not commit. It then lists them.
   2. It commits the report and its pictures to the branch `unity-report` and pushes it. Your checkout stays on its branch.
-  3. It commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/` and `unity/Packages/packages-lock.json`. It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
+  3. It commits what Unity made and the project needs to the current branch: the `.meta` files under `unity/Assets/` (not under `Generated/`), `unity/ProjectSettings/`, `unity/Packages/packages-lock.json`, and the two settings files that the render pipeline makes at the root of `unity/Assets/` (`UniversalRenderPipelineGlobalSettings.asset` and `DefaultVolumeProfile.asset`). It leaves out the build list `unity/ProjectSettings/EditorBuildSettings.asset`: it names the generated match scene, which differs on each machine, and the step `match` writes it again. Before the commit it checks the files for private texts and for a cloud project id or an organisation id. Then it pulls with rebase and pushes.
   4. It prints what it did. It never forces a push.
 - `node tools/unity/run.mjs --self-test` checks the parts of the tool that need no Unity.
 

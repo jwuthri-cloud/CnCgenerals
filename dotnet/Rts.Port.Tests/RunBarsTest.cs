@@ -5,8 +5,8 @@
 //   quad is R of m0:m1:m2:m4:m5:m6:m12:m13:m14:r:g:b of a thin instance; this test makes the same numbers from each
 //   billboard mark and the camera axes, each stored as a float first, as the browser's Float32Array does.
 // - Hand checks of what has no TypeScript twin: the checks of the constructors, the aim, the schedule of shot flashes
-//   and smoke, the death bursts and the draw order of Overlay.Build. The expected numbers were worked out from the
-//   rules of the overlay (docs/unity/unity-layer.md) and written down here.
+//   and smoke, the death bursts, and the draw order, bounds and alpha of Overlay.Build. The expected numbers were
+//   worked out from the rules of the overlay (docs/unity/unity-layer.md) and written down here.
 using System;
 using System.Collections.Generic;
 using Rts.Data;
@@ -21,6 +21,8 @@ namespace Rts.Port.Tests
         private const string KEY = "bars";
         private const double CLOSE = 1e-9;
         private const double HALF_PI = 1.5707963267948966;
+        /// For a muzzle: the aim is stored as a float, so cos and sin of it miss by up to 1e-7.
+        private const double NEAR = 1e-6;
 
         public static void Run(string root, Report report)
         {
@@ -31,6 +33,11 @@ namespace Rts.Port.Tests
             Guard(report, "bars: shot schedule", CheckShotSchedule);
             Guard(report, "bars: deaths", CheckDeaths);
             Guard(report, "bars: Overlay.Build", CheckOverlayBuild);
+            Guard(report, "bars: attacker round robin", CheckRoundRobin);
+            Guard(report, "bars: hidden attacker", CheckHiddenAttacker);
+            Guard(report, "bars: structure death", CheckStructureDeath);
+            Guard(report, "bars: Overlay bounds", CheckOverlayBounds);
+            Guard(report, "bars: Overlay alpha", CheckOverlayAlpha);
         }
 
         // ---------------------------------------------------------------- the oracle
@@ -233,18 +240,23 @@ namespace Rts.Port.Tests
         /// A 16 x 16 map whose tiles all have the height step `step` (world height step x 0.1).
         private static Heightfield FlatGround(byte step)
         {
-            const int SIDE = 16;
-            const int TILES = SIDE * SIDE;
+            return FlatGround(16, 16, step);
+        }
+
+        /// A width x height map whose tiles all have the height step `step` (world height step x 0.1).
+        private static Heightfield FlatGround(int width, int height, byte step)
+        {
+            int tiles = width * height;
             MapRender map = new MapRender
             {
-                width = SIDE,
-                height = SIDE,
-                heights = new byte[TILES],
-                blend = new byte[TILES * 4],
-                passable = new byte[TILES],
+                width = width,
+                height = height,
+                heights = new byte[tiles],
+                blend = new byte[tiles * 4],
+                passable = new byte[tiles],
                 waterLevel = 0,
             };
-            for (int i = 0; i < TILES; i++)
+            for (int i = 0; i < tiles; i++)
             {
                 map.heights[i] = step;
                 map.blend[i * 4] = 255;
@@ -366,6 +378,13 @@ namespace Rts.Port.Tests
                     && Close(smoke.size, 0.68203125) && Close(smoke.a, 0.467578125);
             }
             report.Check(second, "bars: the second update adds the first puff", marks.count + " marks" + (marks.count == 2 ? ": " + MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : ""));
+            // The colours run from the start colour to the end colour over the life: c = from + (to - from) x t.
+            // Flash, t = 31.25 / 290: (1 - 0.5 t, 0.925 - 0.775 t, 0.425 - 0.425 t).
+            // Smoke, t = 31.25 / 2000 = 0.015625: (0.485 + 0.015 t, 0.465 + 0.035 t, 0.44 + 0.06 t).
+            bool colours = marks.count == 2
+                && Close(marks.items[0].r, 0.9461206896551724) && Close(marks.items[0].g, 0.8414870689655173) && Close(marks.items[0].b, 0.37920258620689656)
+                && Close(marks.items[1].r, 0.485234375) && Close(marks.items[1].g, 0.465546875) && Close(marks.items[1].b, 0.4409375);
+            report.Check(colours, "bars: flash and smoke colours move to their end colours", marks.count + " marks" + (marks.count == 2 ? ": " + MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : ""));
 
             view.Push(idle, 31.25);
             sight.Update(idle);
@@ -404,6 +423,12 @@ namespace Rts.Port.Tests
                 seen = seen && Close(puff.size, 0.6664) && Close(puff.x, 8.500032);
             }
             report.Check(seen, "bars: a seen death makes a burst and a puff", marks.count + " marks" + (marks.count > 0 ? ": " + MarkText(marks.items[0]) : ""));
+            // Burst, t = 16 / 700: the flash colours (1 - 0.5 t, 0.925 - 0.775 t, 0.425 - 0.425 t).
+            // Puff, t = 16 / 2000 = 0.008: (0.485 + 0.015 t, 0.465 + 0.035 t, 0.44 + 0.06 t), alpha 0.475 x (1 - t).
+            bool tints = marks.count == 2
+                && Close(marks.items[0].r, 0.9885714285714285) && Close(marks.items[0].g, 0.9072857142857144) && Close(marks.items[0].b, 0.41528571428571426)
+                && Close(marks.items[1].r, 0.48512) && Close(marks.items[1].g, 0.46528) && Close(marks.items[1].b, 0.44048) && Close(marks.items[1].a, 0.4712);
+            report.Check(tints, "bars: colours of a death burst and its puff", marks.count + " marks" + (marks.count == 2 ? ": " + MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : ""));
 
             // Player 0's tank at (1.5, 1.5) cannot see (14.5, 14.5): no burst.
             const string FAR_TANK = "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-";
@@ -502,6 +527,136 @@ namespace Rts.Port.Tests
             MarkShape[] watched = { MarkShape.Band, MarkShape.Billboard, MarkShape.Billboard, MarkShape.Billboard, MarkShape.Billboard, MarkShape.Billboard };
             report.Check(SameShapes(overlay.marks, watched), "bars: Overlay.Build without a controller has no ghost and no ring", ShapesText(overlay.marks));
             CheckBatch(report, overlay.batch, "watch");
+        }
+
+        /// Three tanks of player 0 attack, each a rifle 3 tiles away: A at (3.5, 3.5) aims +z, B at (8.5, 3.5) aims -x,
+        /// C at (12.5, 8.5) aims -z. The viewer sees everything. The first step is 0 ms, the next ones 31.25 ms, so slot
+        /// k relocates at update k, slot 0 again at update 8 and slot 1 again at update 9. The round robin is
+        /// next = (next + 1) % 3 from 0: the picks are B, C, A, B, C, A, B, C, then A for slot 0 at update 8. A smoke
+        /// slot keeps its tank while it attacks: slot 1 puffs at C again at update 9. Each update adds one effect and
+        /// none dies before update 10 (a flash lives 290 ms), so the newest effect is the last mark.
+        private static void CheckRoundRobin(Report report)
+        {
+            Heightfield ground = FlatGround(10);
+            Snapshot s = Snap(1, "0,0",
+                "0,1,7,0,3584,3584,2,0,400,3,0,0,0,-;" +  // A at (3.5, 3.5), target row 3
+                "1,1,7,0,8704,3584,2,0,400,4,0,0,0,-;" +  // B at (8.5, 3.5), target row 4
+                "2,1,7,0,12800,8704,2,0,400,5,0,0,0,-;" + // C at (12.5, 8.5), target row 5
+                "3,1,4,1,3584,6656,0,0,100,-1,0,0,0,-;" + // rifle at (3.5, 6.5)
+                "4,1,4,1,5632,3584,0,0,100,-1,0,0,0,-;" + // rifle at (5.5, 3.5)
+                "5,1,4,1,12800,5632,0,0,100,-1,0,0,0,-"); // rifle at (12.5, 5.5)
+            MatchView view = ViewModule.CreateMatchView(1);
+            Sight sight = SightOf(null);
+            BattleEffects effects = new BattleEffects(MatchDataModule.MATCH_UNIT_TYPES);
+            view.Push(s, 0);
+            sight.Update(s);
+            effects.OnSnapshot(view, sight);
+            // A flash stands at the muzzle, 0.9 along the aim. A puff stands on its tank. After s = 0.03125 s of age it
+            // has drifted by 0.125 s^2 along x and 0.05 s^2 along z.
+            const double DRIFT_X = 0.0001220703125;
+            const double DRIFT_Z = 0.000048828125;
+            double[] expected =
+            {
+                7.6, 3.5,                      // update 0: flash of B
+                12.5 + DRIFT_X, 8.5 + DRIFT_Z, // update 1: puff of C
+                3.5, 4.4,                      // update 2: flash of A
+                8.5 + DRIFT_X, 3.5 + DRIFT_Z,  // update 3: puff of B
+                12.5, 7.6,                     // update 4: flash of C
+                3.5 + DRIFT_X, 3.5 + DRIFT_Z,  // update 5: puff of A
+                7.6, 3.5,                      // update 6: flash of B
+                12.5 + DRIFT_X, 8.5 + DRIFT_Z, // update 7: puff of C
+                3.5, 4.4,                      // update 8: flash of A
+                12.5 + DRIFT_X, 8.5 + DRIFT_Z, // update 9: puff of C again
+            };
+            MarkList marks = new MarkList(16);
+            string wrong = null;
+            for (int k = 0; k < 10 && wrong == null; k++)
+            {
+                marks.Clear();
+                effects.Update(k == 0 ? 0 : 31.25, view, sight, ground, marks);
+                Mark newest = marks.count > 0 ? marks.items[marks.count - 1] : null;
+                if (marks.count != k + 1 || Math.Abs(newest.x - expected[2 * k]) > NEAR || Math.Abs(newest.z - expected[2 * k + 1]) > NEAR)
+                {
+                    wrong = "update " + k + ": " + marks.count + " marks" + (newest != null ? ", newest " + MarkText(newest) : "");
+                }
+            }
+            report.Check(wrong == null, "bars: flashes take the attackers in turn and a puff keeps its tank", wrong);
+        }
+
+        /// Player 0's tank at (1.5, 1.5) cannot see player 1's tank at (14.5, 14.5), which attacks it. A hidden
+        /// attacker makes no flash and no puff: nine updates (slots 0 to 7, then slot 0 again) draw nothing.
+        private static void CheckHiddenAttacker(Report report)
+        {
+            Heightfield ground = FlatGround(10);
+            Snapshot s = Snap(1, "0,0", "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-;1,1,7,1,14848,14848,2,0,400,0,0,0,0,-");
+            MatchView view = ViewModule.CreateMatchView(1);
+            Sight sight = SightOf(0);
+            BattleEffects effects = new BattleEffects(MatchDataModule.MATCH_UNIT_TYPES);
+            view.Push(s, 0);
+            sight.Update(s);
+            effects.OnSnapshot(view, sight);
+            report.Check(sight.drawn[0] == 1 && sight.drawn[1] == 0, "bars: the attacking enemy tank is hidden (test set-up)", "drawn " + sight.drawn[0] + "," + sight.drawn[1]);
+            MarkList marks = new MarkList(4);
+            int total = 0;
+            for (int k = 0; k <= 8; k++)
+            {
+                marks.Clear();
+                effects.Update(k == 0 ? 0 : 31.25, view, sight, ground, marks);
+                total += marks.count;
+            }
+            report.Check(total == 0, "bars: a hidden attacker makes no flash and no puff", total + " marks in 9 updates");
+        }
+
+        /// Player 1's headquarters (footprint 4) with its centre at (4, 4) is gone from the next snapshot. After 16 ms the
+        /// burst is 4 x (0.6 + (1.6 - 0.6) x 16 / 700) wide. The puff has the scale max(1, 0.6 x 4) = 2.4, so it is
+        /// 2.4 x (0.65 + 2.05 x 16 / 2000) = 1.59936 wide.
+        private static void CheckStructureDeath(Report report)
+        {
+            const string TANK = "0,1,7,0,5632,6656,0,0,400,-1,0,0,0,-";
+            Heightfield ground = FlatGround(10);
+            MarkList marks = DeathMarks(ground, null, TANK + ";5,1,0,1,4096,4096,0,0,3000,-1,0,0,0,-", TANK, out _);
+            bool ok = marks.count == 2
+                && Close(marks.items[0].x, 4) && Close(marks.items[0].z, 4) && Close(marks.items[0].size, 2.4914285714285715)
+                && Close(marks.items[1].size, 1.59936) && Close(marks.items[1].height, 1.59936);
+            report.Check(ok, "bars: the death of a structure is as large as its footprint", marks.count + " marks" + (marks.count == 2 ? ": " + MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : ""));
+        }
+
+        /// The bounds hold x in [-8, width + 8], z in [-8, height + 8] and y in [-8, maxHeight + 64]. On a 24 x 16 ground
+        /// of height 1 that is the centre (12, (65 - 8) / 2, 8) = (12, 28.5, 8) and the size (40, 73, 32).
+        private static void CheckOverlayBounds(Report report)
+        {
+            Heightfield ground = FlatGround(24, 16, 10);
+            report.Check(Close(ground.maxHeight, 1), "bars: the top of the 24 x 16 ground is 1 (test set-up)", "maxHeight " + ground.maxHeight);
+            Overlay overlay = new Overlay(MatchDataModule.MATCH_UNIT_TYPES, ground);
+            double[] centre = overlay.batch.boundsCenter;
+            double[] size = overlay.batch.boundsSize;
+            bool ok = Close(centre[0], 12) && Close(centre[1], 28.5) && Close(centre[2], 8) && Close(size[0], 40) && Close(size[1], 73) && Close(size[2], 32);
+            report.Check(ok, "bars: Overlay bounds of a 24 x 16 ground",
+                "centre " + centre[0] + "," + centre[1] + "," + centre[2] + ", size " + size[0] + "," + size[1] + "," + size[2]);
+        }
+
+        /// A damaged tank (200 of 400 hp) moves from (8.5, 8.5) to (9.5, 8.5) between two snapshots. Overlay.Build with
+        /// alpha 0.25 and no controller draws only its bar: first the backing at x = 8.5 + (9.5 - 8.5) x 0.25 = 8.75,
+        /// z = 8.5, then the bar.
+        private static void CheckOverlayAlpha(Report report)
+        {
+            Heightfield ground = FlatGround(10);
+            MatchView view = ViewModule.CreateMatchView(1);
+            Sight sight = SightOf(null);
+            Overlay overlay = new Overlay(MatchDataModule.MATCH_UNIT_TYPES, ground);
+            Snapshot first = Snap(1, "0,0", "0,1,7,0,8704,8704,0,0,200,-1,0,0,0,-");
+            Snapshot second = Snap(2, "0,0", "0,1,7,0,9728,8704,0,0,200,-1,0,0,0,-");
+            view.Push(first, 0);
+            sight.Update(first);
+            overlay.OnSnapshot(view, sight);
+            view.Push(second, 100);
+            sight.Update(second);
+            overlay.OnSnapshot(view, sight);
+            CameraPose pose = new CameraPose { rightX = 1, upY = 1, forwardZ = 1 };
+            overlay.Build(new OverlayInput { view = view, sight = sight, controller = null, alpha = 0.25, stepMs = 16, camera = pose });
+            bool ok = overlay.marks.count == 2 && Close(overlay.marks.items[0].x, 8.75) && Close(overlay.marks.items[0].z, 8.5);
+            report.Check(ok, "bars: Overlay.Build gives its alpha to the unit bars",
+                ShapesText(overlay.marks) + (overlay.marks.count > 0 ? ": " + MarkText(overlay.marks.items[0]) : ""));
         }
 
         private static bool SameShapes(MarkList marks, MarkShape[] expected)

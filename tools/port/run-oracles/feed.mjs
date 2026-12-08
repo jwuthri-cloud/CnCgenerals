@@ -322,6 +322,9 @@ function colourLines(t) {
     ['80808080', 1],
     ['FF0000FF', 0],
     ['FF8040C0', 1.5],
+    // A half rounds up (Math.round): 45 * 0.5 = 22.5 gives 23. A negative product clamps to 0.
+    ['2D2D2DFF', 0.5],
+    ['FF8040C0', -0.5],
   ];
   for (const [hex, factor] of shades) t.run(`shade ${hex} ${String(factor)}`, () => `c=${hexOf(shade(parseInt(hex, 16) >>> 0, factor))}`);
 }
@@ -623,6 +626,18 @@ function caseLines(t) {
   setup('owner2', 'hills', 'match', 'none', null, 1);
   push('owner2', 'owner2', 0);
   frame('owner2', 0, 0);
+
+  // The clock moves by each step also before the first snapshot (baked-clips.ts:54-61). A structure under
+  // construction at full hit points still has a bar (structures.ts:155): 1200 of 1200, 100 of 450 ticks left.
+  defineSnapshot('fullbuild', {
+    tick: 1,
+    entities: [{ id: 0, typeIndex: BARRACKS, owner: 0, x: footprintCentre(2, 3), y: footprintCentre(2, 3), hp: 1200, constructionLeft: 100 }],
+  });
+  setup('early', 'hills', 'match', 'none', null, 1);
+  frame('early', 0, 20);
+  frame('early', 5, 12.5);
+  push('early', 'fullbuild', 10);
+  frame('early', 20, 16);
 }
 
 /** A PNG file as the browser decodes it for map-loader.ts: RGBA, 4 bytes per pixel (grey g gives g, g, g, 255). */

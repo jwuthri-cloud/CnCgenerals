@@ -21,8 +21,10 @@ namespace Rts.Port.Tests
             Hand(report, "vertex colours", VertexColors);
             Hand(report, "quad batch limits", QuadBatchLimits);
             Hand(report, "mark list", MarkListReuse);
+            Hand(report, "mark list resets every field", MarkReset);
             Hand(report, "counts per shape", CountsPerShape);
             Hand(report, "band on flat ground", BandOnFlatGround);
+            Hand(report, "band triangles of two bands", BandTriangles);
             Hand(report, "band on a slope", BandOnSlope);
             Hand(report, "winding", Winding);
             Hand(report, "billboard corners", BillboardCorners);
@@ -317,6 +319,8 @@ namespace Rts.Port.Tests
         // The sRGB transfer function, worked out in double for each input: 0.04045 / 12.92 x 255 = 0.80 -> 1;
         // 0.08 -> 1.83 -> 2; 0.22 -> 10.12 -> 10; 0.35 -> 25.62 -> 26; 0.42 -> 37.57 -> 38; 0.5 -> 54.58 -> 55;
         // 0.62 -> 87.31 -> 87; 0.95 -> 226.95 -> 227. Alpha: 0.42 x 255 = 107.1 -> 107; 0.475 x 255 = 121.125 -> 121.
+        // Two alphas round up, so that a cast that cuts the fraction fails: 0.5 x 255 = 127.5 -> 128 and
+        // 0.002 x 255 = 0.51 -> 1.
         private static string VertexColors()
         {
             double[] inputs = { 0, 0.04045, 0.08, 0.22, 0.35, 0.42, 0.5, 0.62, 0.95, 1, -0.5, 1.5 };
@@ -326,8 +330,8 @@ namespace Rts.Port.Tests
                 byte got = VertexColor.LinearByte(inputs[i]);
                 if (got != expected[i]) return "LinearByte(" + inputs[i] + ") = " + got + ", expected " + expected[i];
             }
-            double[] alphas = { 0.42, 0.475, 0, 1, -1, 2 };
-            int[] alphaBytes = { 107, 121, 0, 255, 0, 255 };
+            double[] alphas = { 0.42, 0.475, 0, 1, -1, 2, 0.5, 0.002 };
+            int[] alphaBytes = { 107, 121, 0, 255, 0, 255, 128, 1 };
             for (int i = 0; i < alphas.Length; i++)
             {
                 byte got = VertexColor.AlphaByte(alphas[i]);
@@ -383,6 +387,26 @@ namespace Rts.Port.Tests
                 return "the arrays of a full-size batch have the wrong lengths";
             }
             if (full.boundsCenter[2] != 3 || full.boundsSize[0] != 4) return "the bounds were not kept";
+            // A Unity mesh with 16-bit indices holds the vertices 0 to 65535: 65536 vertices at most. The constants go
+            // through locals, so that the compiler does not fold the comparisons.
+            int maxVertices = QuadBatch.MAX_VERTICES;
+            int vertexCapacity = OverlayStyle.VERTEX_CAPACITY;
+            int indexCapacity = OverlayStyle.INDEX_CAPACITY;
+            if (maxVertices != 65536) return "MAX_VERTICES is " + maxVertices + ", expected 65536";
+            if (!Throws(() => SmallBatch(65537, 6))) return "a vertex capacity of 65537 did not throw";
+            // The smallest legal batch holds one triangle: 3 vertices and 3 indices.
+            QuadBatch smallest = SmallBatch(3, 3);
+            smallest.AddVertex(0, 0, 0, 0, 0, 0, 0);
+            smallest.AddVertex(0, 0, 1, 0, 0, 0, 0);
+            smallest.AddVertex(1, 0, 1, 0, 0, 0, 0);
+            smallest.AddTriangle(0, 1, 2);
+            if (smallest.vertexCount != 3 || smallest.indexCount != 3) return "the batch of 3 vertices and 3 indices did not take one triangle";
+            if (!Throws(() => new QuadBatch(4, 6, new double[] { 0, 0, 0 }, new double[] { 1, double.PositiveInfinity, 1 }))) return "an infinite bounds size did not throw";
+            if (!Throws(() => new QuadBatch(4, 6, new double[] { double.NegativeInfinity, 0, 0 }, new double[] { 1, 1, 1 }))) return "an infinite bounds centre did not throw";
+            // Each shape adds at most one triangle per vertex (a band 64 of each, a quad 2 per 4 vertices), so the
+            // overlay's indices must not run out before its vertices; and its vertices must fit a 16-bit mesh.
+            if (indexCapacity < 3 * vertexCapacity) return "INDEX_CAPACITY " + indexCapacity + " is below 3 x VERTEX_CAPACITY " + vertexCapacity;
+            if (vertexCapacity > 65536) return "VERTEX_CAPACITY " + vertexCapacity + " is above 65536";
             return null;
         }
 
@@ -402,6 +426,38 @@ namespace Rts.Port.Tests
             Mark again = marks.Add(MarkShape.Plate);
             if (!ReferenceEquals(again, first)) return "Add after Clear did not reuse the first Mark";
             if (again.shape != MarkShape.Plate || again.x != 0 || again.a != 0) return "Add did not reset the reused Mark";
+            return null;
+        }
+
+        // A reused Mark must lose every value of the frame before: the shapes leave some fields unset (a plate sets no
+        // line, a ring no shift), so a stale value would move or reshape the next mark. Every field gets a value that
+        // is not 0, then Add must give 0 for each.
+        private static string MarkReset()
+        {
+            MarkList marks = new MarkList(1);
+            Mark old = marks.Add(MarkShape.Billboard);
+            old.x = 1;
+            old.y = 2;
+            old.z = 3;
+            old.size = 4;
+            old.height = 5;
+            old.line = 6;
+            old.lift = 7;
+            old.shift = 8;
+            old.r = 0.1;
+            old.g = 0.2;
+            old.b = 0.3;
+            old.a = 0.4;
+            marks.Clear();
+            Mark mark = marks.Add(MarkShape.Band);
+            if (!ReferenceEquals(mark, old)) return "Add after Clear did not reuse the Mark";
+            if (mark.shape != MarkShape.Band) return "the reused Mark has the shape " + mark.shape + ", expected Band";
+            string[] names = { "x", "y", "z", "size", "height", "line", "lift", "shift", "r", "g", "b", "a" };
+            double[] values = { mark.x, mark.y, mark.z, mark.size, mark.height, mark.line, mark.lift, mark.shift, mark.r, mark.g, mark.b, mark.a };
+            for (int i = 0; i < names.Length; i++)
+            {
+                if (values[i] != 0) return "the reused Mark has " + names[i] + " = " + values[i] + ", expected 0";
+            }
             return null;
         }
 
@@ -479,6 +535,53 @@ namespace Rts.Port.Tests
                 if (batch.colors[c] != 26 || batch.colors[c + 1] != 255 || batch.colors[c + 2] != 44 || batch.colors[c + 3] != 255)
                 {
                     return "vertex " + v + " has the colour " + batch.colors[c] + ", " + batch.colors[c + 1] + ", " + batch.colors[c + 2] + ", " + batch.colors[c + 3];
+                }
+            }
+            return null;
+        }
+
+        // Two bands in one batch, as two selected units give. Flat ground at 2, lift 0.08. Band 0 at (10, 20), size 2,
+        // line 0.14: vertices 0 to 63. Band 1 at (5, 8), size 1, line 0.1: vertices 64 to 127, radii 0.45 and 0.55,
+        // so vertex 64 is (5.45, 2.08, 8) and vertex 65 is (5.55, 2.08, 8).
+        // The rule, for a band whose first vertex is f and a segment k with k1 = (k + 1) % 32: the triangles
+        // (f + 2k, f + 2k1, f + 2k1 + 1) and (f + 2k, f + 2k1 + 1, f + 2k + 1), at indices 6 (32 b + k) on.
+        // Worked out by hand: band 0, k = 0: (0, 2, 3), (0, 3, 1). Band 1, k = 31 (k1 = 0): (126, 64, 65), (126, 65, 127).
+        // The winding check cannot see a triangle of the right turn over the wrong corners, nor a second band that
+        // points at the vertices of the first.
+        private static string BandTriangles()
+        {
+            Heightfield ground = FlatGround(32, 32, 20);
+            QuadBatch batch = SmallBatch(128, 384);
+            MarkList marks = new MarkList(2);
+            AddMark(marks, MarkShape.Band, 10, 2.08, 20, 2, 0.14).lift = 0.08;
+            AddMark(marks, MarkShape.Band, 5, 2.08, 8, 1, 0.1).lift = 0.08;
+            OverlayGeometry.Append(batch, marks, ground, null);
+            if (batch.vertexCount != 128 || batch.indexCount != 384) return batch.vertexCount + " vertices, " + batch.indexCount + " indices; expected 128, 384";
+            float[] p = batch.positions;
+            if (!Near(p[192], 5.45, 1e-6) || !Near(p[193], 2.08, 1e-6) || !Near(p[194], 8, 1e-6)) return "vertex 64 is " + PointText(batch, 64) + ", expected (5.45, 2.08, 8)";
+            if (!Near(p[195], 5.55, 1e-6) || !Near(p[196], 2.08, 1e-6) || !Near(p[197], 8, 1e-6)) return "vertex 65 is " + PointText(batch, 65) + ", expected (5.55, 2.08, 8)";
+            int[] firstSegment = { 0, 2, 3, 0, 3, 1 };
+            for (int j = 0; j < 6; j++)
+            {
+                if (batch.indices[j] != firstSegment[j]) return "band 0, segment 0: index " + j + " is " + batch.indices[j] + ", expected " + firstSegment[j];
+            }
+            int[] lastSegment = { 126, 64, 65, 126, 65, 127 };
+            for (int j = 0; j < 6; j++)
+            {
+                if (batch.indices[378 + j] != lastSegment[j]) return "band 1, segment 31: index " + j + " is " + batch.indices[378 + j] + ", expected " + lastSegment[j];
+            }
+            for (int band = 0; band < 2; band++)
+            {
+                int f = 64 * band;
+                for (int k = 0; k < 32; k++)
+                {
+                    int k1 = (k + 1) % 32;
+                    int[] want = { f + 2 * k, f + 2 * k1, f + 2 * k1 + 1, f + 2 * k, f + 2 * k1 + 1, f + 2 * k + 1 };
+                    int at = 6 * (32 * band + k);
+                    for (int j = 0; j < 6; j++)
+                    {
+                        if (batch.indices[at + j] != want[j]) return "band " + band + ", segment " + k + ": index " + j + " is " + batch.indices[at + j] + ", expected " + want[j];
+                    }
                 }
             }
             return null;
@@ -590,6 +693,29 @@ namespace Rts.Port.Tests
             {
                 if (batch.indices[i] != triangles[i]) return "the triangles are not (a, b, c), (a, c, d)";
             }
+            return TurnedBillboardCorners(ground);
+        }
+
+        // A pose whose six components all differ and are not 0, so that a component read from the wrong axis or the
+        // wrong coordinate moves a corner: right (0.5, 0.25, -0.75), up (0.125, 1, 0.375). The formula is linear, so
+        // the axes need not be of length 1. Centre (5, 2, 7), shift 0.5: c = (5.25, 2.125, 6.625). Size 2 gives
+        // across = right x 1 = (0.5, 0.25, -0.75); height 0.5 gives up x 0.25 = (0.03125, 0.25, 0.09375).
+        // Bottom left c - across - up = (4.71875, 1.625, 7.28125); top left c - across + up = (4.78125, 2.125, 7.46875);
+        // top right c + across + up = (5.78125, 2.625, 5.96875); bottom right c + across - up = (5.71875, 2.125, 5.78125).
+        // All exact floats.
+        private static string TurnedBillboardCorners(Heightfield ground)
+        {
+            QuadBatch batch = SmallBatch(16, 12);
+            MarkList marks = new MarkList(1);
+            Mark mark = AddMark(marks, MarkShape.Billboard, 5, 2, 7, 2, 0);
+            mark.height = 0.5;
+            mark.shift = 0.5;
+            OverlayGeometry.Append(batch, marks, ground, Pose(0.5, 0.25, -0.75, 0.125, 1, 0.375));
+            float[] expected = { 4.71875f, 1.625f, 7.28125f, 4.78125f, 2.125f, 7.46875f, 5.78125f, 2.625f, 5.96875f, 5.71875f, 2.125f, 5.78125f };
+            for (int i = 0; i < expected.Length; i++)
+            {
+                if (batch.positions[i] != expected[i]) return "turned pose: corner " + (i / 3) + " is " + PointText(batch, i / 3);
+            }
             return null;
         }
 
@@ -626,13 +752,28 @@ namespace Rts.Port.Tests
             {
                 string failure = QuadCorners(batch, 4 * q, quads[q][0], quads[q][1], quads[q][2], quads[q][3]);
                 if (failure != null) return "frame quad " + q + ": " + failure;
+                failure = QuadTriangles(batch, 4 * q);
+                if (failure != null) return "frame quad " + q + ": " + failure;
             }
             batch.Clear();
             marks.Clear();
             AddMark(marks, MarkShape.Plate, 3, 1, 4, 2, 0);
             OverlayGeometry.Append(batch, marks, ground, null);
-            string plate = QuadCorners(batch, 0, 2, 4, 3, 5);
+            string plate = QuadCorners(batch, 0, 2, 4, 3, 5) ?? QuadTriangles(batch, 0);
             return plate == null ? null : "plate: " + plate;
+        }
+
+        /// The triangles (a, b, c) and (a, c, d) of the quad whose corner a is the vertex `first`, at the indices
+        /// 6 x first / 4 on. The winding check passes for (b, c, d) too, which leaves a hole: only the exact list sees it.
+        private static string QuadTriangles(QuadBatch batch, int first)
+        {
+            int[] corners = { 0, 1, 2, 0, 2, 3 };
+            int at = 6 * first / 4;
+            for (int j = 0; j < 6; j++)
+            {
+                if (batch.indices[at + j] != first + corners[j]) return "index " + (at + j) + " is " + batch.indices[at + j] + ", expected " + (first + corners[j]);
+            }
+            return null;
         }
 
         /// The corners a = (x0, z0), b = (x0, z1), c = (x1, z1), d = (x1, z0) from vertex `first` on, within 1e-6.
@@ -749,6 +890,15 @@ namespace Rts.Port.Tests
             if (mark.shape != MarkShape.Band || mark.x != 3 || mark.z != 4 || mark.y != 2.0 + 0.1 || mark.size != 1.8) return "the marker's place or size is wrong";
             if (mark.line != 0.09 * 1.8 || mark.lift != 0.1 || mark.a != 1) return "the marker's band width " + mark.line + ", lift " + mark.lift + " or alpha " + mark.a + " is wrong";
             if (mark.r != 0.35 || mark.g != 1 || mark.b != 0.45) return "the marker's colour is wrong";
+            // 300 ms later: t = 300 / 600 = 0.5, diameter 1.8 x (1 - 0.65 x 0.5) = 1.215, band width 0.09 x 1.215
+            // = 0.10935 (the torus thickness scales with the diameter, markers.ts:37,99-101), alpha 0.5. At t = 0 a
+            // band width of 0.09 x the start diameter looks the same, so only an aged marker sees it.
+            MarkList aged = new MarkList(1);
+            markers.Update(300, ground, aged);
+            if (aged.count != 1) return aged.count + " marks for one marker after 300 ms";
+            Mark older = aged.items[0];
+            if (!Near(older.size, 1.215, 1e-12) || !Near(older.line, 0.10935, 1e-12)) return "after 300 ms the diameter is " + older.size + " and the band width " + older.line + ", expected 1.215 and 0.10935";
+            if (older.a != 0.5 || older.lift != 0.1 || !Near(older.y, 2.1, 1e-12)) return "after 300 ms the alpha is " + older.a + ", the lift " + older.lift + ", y " + older.y;
             if (!Throws(() => markers.Update(-1, ground, new MarkList(1)))) return "a negative dtMs did not throw";
             if (!Throws(() => markers.Update(double.NaN, ground, new MarkList(1)))) return "a NaN dtMs did not throw";
             return null;

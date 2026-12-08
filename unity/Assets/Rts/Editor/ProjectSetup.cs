@@ -41,6 +41,16 @@ namespace Rts.Editor
         private const string ActiveInputHandlerField = "activeInputHandler";
         private const string PostProcessDataInPackage = "/Runtime/Data/PostProcessData.asset";
 
+        /// Max Distance of the URP asset, in world units. A new asset has 50, which puts all visible
+        /// ground out of range at the watch radius. URP has no shadow distance per camera, so this value
+        /// covers the widest view: MatchCamera.MAX_RADIUS 95 at 40 degrees with a 0.8 rad vertical field
+        /// of view. The URP asset page measures this distance from the camera. At that view, flat ground
+        /// at the top corners of a 16:9 picture lies about 194 units from the camera.
+        public const float ShadowDistance = 200f;
+
+        /// The browser build renders sun shadows with 4 cascades (src/render/scene.ts, SHADOW_CASCADES).
+        public const int ShadowCascades = 4;
+
         [MenuItem("Rts/Set Up Project")]
         public static void Apply()
         {
@@ -150,6 +160,14 @@ namespace Rts.Editor
             {
                 pipeline.upscalingFilter = UpscalingFilterSelection.Linear;
             }
+            if (pipeline.shadowDistance != ShadowDistance)
+            {
+                pipeline.shadowDistance = ShadowDistance;
+            }
+            if (pipeline.shadowCascadeCount != ShadowCascades)
+            {
+                pipeline.shadowCascadeCount = ShadowCascades;
+            }
             return pipeline;
         }
 
@@ -182,6 +200,8 @@ namespace Rts.Editor
             if (GraphicsSettings.defaultRenderPipeline != pipeline) faults.Add("the default render pipeline is not " + PipelineAssetPath);
             int levels = CountQualityLevelsWith(pipeline);
             if (levels != QualitySettings.count) faults.Add(levels + " of " + QualitySettings.count + " quality levels use " + PipelineAssetPath);
+            if (pipeline.shadowDistance != ShadowDistance) faults.Add("shadow distance is " + pipeline.shadowDistance);
+            if (pipeline.shadowCascadeCount != ShadowCascades) faults.Add("shadow cascade count is " + pipeline.shadowCascadeCount);
             if (PlayerSettings.companyName != CompanyName) faults.Add("company name is " + PlayerSettings.companyName);
             if (PlayerSettings.productName != ProductName) faults.Add("product name is " + PlayerSettings.productName);
             ScriptingImplementation backend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);

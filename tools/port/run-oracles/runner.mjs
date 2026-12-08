@@ -128,6 +128,17 @@ function frameTimes(t) {
     }
   }
   stats();
+  // Capacity 1 is the smallest that passes. A time of 0 is valid: two frames on the same clock reading, or a CPU
+  // time below the step of the clock. With every interval 0 the total is 0, so the frame rate is 0, not Infinity.
+  create(1);
+  add(0, 0, false);
+  frameRate(1);
+  stats();
+  // Each frame replaces the one before, its hidden flag too.
+  add(20, 3, true);
+  add(25, 4, false);
+  frameRate(5);
+  stats();
 }
 
 // ---------------------------------------------------------------- match-config
@@ -453,6 +464,28 @@ function playToTheEndScript(h) {
   h.replay();
 }
 
+/**
+ * A train order with a stale structure ref schedules nothing (play-worker.ts:37), so the next probe is answered at
+ * once. A train order with the current ref holds the next probe until the tick of the order has run.
+ */
+function staleTrainScript(h) {
+  h.start(4, HUMAN_PLAYER, 1, 1000, 0);
+  h.frame(1000);
+  h.release(1017);
+  const first = h.latest;
+  const hq = headquartersRow(first);
+  const tileX = Math.floor(first.x[hq] / 1024) + 3;
+  const tileY = Math.floor(first.y[hq] / 1024) - 2;
+  h.intent({ type: 'train', structure: { id: first.id[hq], serial: first.serial[hq] + 1 }, typeIndex: HARVESTER });
+  h.probe(7, BARRACKS, tileX, tileY);
+  // 0 ms after the release: no tick.
+  h.frame(1017);
+  h.intent({ type: 'train', structure: { id: first.id[hq], serial: first.serial[hq] }, typeIndex: HARVESTER });
+  h.probe(8, BARRACKS, tileX, tileY);
+  // 34 ms after the release: floor(34 * 30 / 1000) = 1 tick.
+  h.frame(1051);
+}
+
 export async function write() {
   const t = new Text();
   timingStats(t);
@@ -463,5 +496,6 @@ export async function write() {
   await trace(t, 'watch 8 at 30 fps', 2, watchScript(8, 0));
   await trace(t, 'play', 3, playScript);
   await trace(t, 'play to the end', 4, playToTheEndScript);
+  await trace(t, 'stale train', 5, staleTrainScript);
   return t.toString();
 }

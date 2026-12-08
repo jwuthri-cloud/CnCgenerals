@@ -24,6 +24,14 @@ namespace Rts.Port.Tests
             Guard(report, "hud-text minimap structure", () => CheckMinimapStructure(report));
             Guard(report, "hud-text minimap remembered", () => CheckMinimapRemembered(report));
             Guard(report, "hud-text minimap throws", () => CheckMinimapThrows(report));
+            Guard(report, "hud-text messages expire", () => CheckMessagesExpire(report));
+            Guard(report, "hud-text minimap real map", () => CheckMinimapRealMap(report));
+            Guard(report, "hud-text minimap tiles", () => CheckMinimapTiles(report));
+            Guard(report, "hud-text minimap wide map", () => CheckMinimapWideMap(report));
+            Guard(report, "hud-text minimap shapes", () => CheckMinimapShapes(report));
+            Guard(report, "hud-text minimap node floor", () => CheckMinimapNodeFloor(report));
+            Guard(report, "hud-text minimap hidden", () => CheckMinimapHidden(report));
+            Guard(report, "hud-text minimap outline", () => CheckMinimapOutline(report));
         }
 
         // ---------------------------------------------------------------- oracle sections
@@ -333,15 +341,22 @@ namespace Rts.Port.Tests
 
         private static MapRender GrassMap()
         {
-            byte[] blend = new byte[16 * 4];
-            for (int tile = 0; tile < 16; tile++)
+            return FlatMap(4, 4);
+        }
+
+        /// Grass at height 0 on every tile, every tile passable.
+        private static MapRender FlatMap(int width, int height)
+        {
+            int tiles = width * height;
+            byte[] blend = new byte[tiles * 4];
+            for (int tile = 0; tile < tiles; tile++)
             {
                 blend[tile * 4] = 255;
                 blend[tile * 4 + 3] = 255;
             }
-            byte[] passable = new byte[16];
-            for (int tile = 0; tile < 16; tile++) passable[tile] = 1;
-            return new MapRender { width = 4, height = 4, heights = new byte[16], blend = blend, passable = passable, waterLevel = 0 };
+            byte[] passable = new byte[tiles];
+            for (int tile = 0; tile < tiles; tile++) passable[tile] = 1;
+            return new MapRender { width = width, height = height, heights = new byte[tiles], blend = blend, passable = passable, waterLevel = 0 };
         }
 
         /// Type 0: a unit with a sight of one tile. Type 1: a structure with a footprint of 2.
@@ -455,6 +470,8 @@ namespace Rts.Port.Tests
             report.Check(raster.version == 2 && ReferenceEquals(first, raster.pixels), "hud-text minimap base: same size keeps the array",
                 "version " + raster.version);
             CheckPixel(report, "base redraw", raster, 0, 0, BASE);
+            // Each draw starts again from the base picture: the outline blends once, not twice.
+            CheckPixel(report, "base redraw", raster, 3, 3, OUTLINE_ON_BASE);
             raster.Draw(16, empty, sight, Corners(2, 2));
             report.Check(raster.version == 3 && raster.size == 16 && raster.pixels.Length == 16 * 16 * 4 && !ReferenceEquals(first, raster.pixels),
                 "hud-text minimap base: a new size makes a new array", "size " + raster.size + ", version " + raster.version);
@@ -566,6 +583,289 @@ namespace Rts.Port.Tests
             report.Check(ThrowsSim(() => raster.Draw(SIDE, empty, sight, Corners(double.NaN, 2))), "hud-text minimap: a corner that is not finite", "no throw");
             report.Check(ThrowsSim(() => new MinimapRaster(new MapRender { width = 2, height = 2, heights = new byte[3], blend = new byte[16], passable = new byte[4] }, new ResourceNode[0], Types())),
                 "hud-text minimap: a map whose arrays do not match its size", "no throw");
+        }
+
+        // ---- checks of the values that the first checks did not reach
+
+        /// Several notices at once (messages.ts: one timer per notice). Two entries that end before the same time go in
+        /// one Expire. When the first entry goes, the second moves to index 0 with its own text and its own end time.
+        private static void CheckMessagesExpire(Report report)
+        {
+            HudMessages messages = new HudMessages();
+            messages.Show("rejected", 0);
+            messages.Show("cannot-place", 100);
+            messages.Expire(5000);
+            report.Check(messages.count == 0, "hud-text messages: one expire removes two entries", "count " + messages.count);
+
+            messages.Show("rejected", 0);
+            messages.Show("cannot-place", 1000);
+            messages.Expire(2000);
+            report.Check(messages.count == 1 && messages.NoticeAt(0) == "cannot-place" && messages.TextAt(0) == "Cannot build here",
+                "hud-text messages: the second entry moves to index 0", "count " + messages.count);
+            messages.Expire(2999);
+            report.Check(messages.count == 1, "hud-text messages: the second entry shows until 1000 + 2000", "count " + messages.count);
+            messages.Expire(3000);
+            report.Check(messages.count == 0, "hud-text messages: the second entry is gone at 3000", "count " + messages.count);
+
+            report.Check(ThrowsSim(() => messages.Show("rejected", double.PositiveInfinity)), "hud-text messages: an infinite time throws", "no throw");
+            report.Check(ThrowsSim(() => messages.Expire(double.NegativeInfinity)), "hud-text messages: an expire at minus infinity throws", "no throw");
+            report.Check(ThrowsSim(() => messages.Expire(double.NaN)), "hud-text messages: an expire at NaN throws", "no throw");
+            report.Check(ThrowsSim(() => messages.TextAt(-1)), "hud-text messages: no entry -1", "no throw");
+        }
+
+        // MinimapBase colours of minimap-model.ts: a tile of pure dirt, of pure rock, and an impassable tile.
+        private static readonly int[] DIRT_BASE = { 132, 106, 74 };
+        private static readonly int[] ROCK_BASE = { 120, 118, 112 };
+        private static readonly int[] IMPASSABLE_BASE = { 58, 58, 62 };
+
+        /// Makes one tile of a FlatMap pure dirt (channel 1) or pure rock (channel 2).
+        private static void SetBlend(MapRender map, int tileX, int tileY, int channel)
+        {
+            int tile = tileY * map.width + tileX;
+            map.blend[tile * 4] = 0;
+            map.blend[tile * 4 + channel] = 255;
+        }
+
+        /// Types() and type 2: a structure with a footprint of 1.
+        private static UnitTypeDef[] TypesWithPost()
+        {
+            UnitTypeDef[] types = Types();
+            return new UnitTypeDef[]
+            {
+                types[0],
+                types[1],
+                new UnitTypeDef { id = "post", maxHp = 500, radius = 512, sight = 0, structure = new StructureDef { footprint = 1, dropOff = false, produces = new int[0] } },
+            };
+        }
+
+        private static Sight SightFor(MapRender map, UnitTypeDef[] types, int? viewer, Snapshot snapshot)
+        {
+            Sight sight = SightModule.CreateSight(new MapSize { width = map.width, height = map.height }, types, viewer);
+            sight.Update(snapshot);
+            return sight;
+        }
+
+        /// The map of maps/spike-crossing has 128 x 128 tiles. Hud draws the raster at round(S * 2) pixels, with S from
+        /// 120 to 200 (HudStyle.MinimapSize; a client width of 550 or more gives 200), so 240 and 400 pixels are the two ends.
+        /// Spectator. Units of player 0 at world (4, 12) and (8, 16), a unit of player 1 at (64, 64), a node at tile (40, 23).
+        /// At 240: 1.875 pixels per tile; unit side Max(2 * 2, 1.6 * 1.875 = 3) = 4, the floor in client units.
+        /// Unit (4, 12): centre (4 / 128 * 240, (1 - 12 / 128) * 240) = (7.5, 217.5); [5.5, 9.5) x [215.5, 219.5):
+        /// columns 5-8, rows 215-218.
+        /// At 400: 3.125 pixels per tile; unit side Max(4, 1.6 * 3.125 = 5) = 5, the size in tiles. Unit (8, 16): centre
+        /// (25, 350); [22.5, 27.5) x [347.5, 352.5): columns 22-26, rows 347-351. Unit (64, 64): centre (200, 200), red.
+        /// Node side Max(4, 1.2 * 3.125 = 3.75) = 4; centre (40.5 * 3.125, 400 - 23.5 * 3.125) = (126.5625, 326.5625);
+        /// [124.5625, 128.5625) x [324.5625, 328.5625): columns 125-128, rows 325-328.
+        /// The unit edges lie on pixel centres and the node edges 1/16 pixel past them, so a dot size that differs a
+        /// little adds or drops a pixel. Corners at world (120, 120): far from the checked pixels.
+        private static void CheckMinimapRealMap(Report report)
+        {
+            MapRender map = FlatMap(128, 128);
+            ResourceNode[] nodes = { new ResourceNode { tileX = 40, tileY = 23, amount = 100 } };
+            MinimapRaster raster = new MinimapRaster(map, nodes, Types());
+            Snapshot snapshot = MakeSnapshot(new int[][]
+            {
+                new int[] { 0, 0, 4 * 1024, 12 * 1024 },
+                new int[] { 0, 0, 8 * 1024, 16 * 1024 },
+                new int[] { 0, 1, 64 * 1024, 64 * 1024 },
+            }, new int[] { 100 });
+            Sight sight = SightFor(map, Types(), null, snapshot);
+
+            raster.Draw(240, snapshot, sight, Corners(120, 120));
+            CheckPixel(report, "real 240 unit", raster, 5, 215, BLUE);
+            CheckPixel(report, "real 240 unit", raster, 8, 218, BLUE);
+            CheckPixel(report, "real 240 unit", raster, 4, 216, BASE);
+            CheckPixel(report, "real 240 unit", raster, 9, 216, BASE);
+            CheckPixel(report, "real 240 unit", raster, 6, 214, BASE);
+            CheckPixel(report, "real 240 unit", raster, 6, 219, BASE);
+
+            raster.Draw(400, snapshot, sight, Corners(120, 120));
+            CheckPixel(report, "real 400 unit", raster, 22, 347, BLUE);
+            CheckPixel(report, "real 400 unit", raster, 26, 351, BLUE);
+            CheckPixel(report, "real 400 unit", raster, 21, 349, BASE);
+            CheckPixel(report, "real 400 unit", raster, 27, 349, BASE);
+            CheckPixel(report, "real 400 unit", raster, 24, 346, BASE);
+            CheckPixel(report, "real 400 unit", raster, 24, 352, BASE);
+            CheckPixel(report, "real 400 unit of player 1", raster, 199, 199, RED);
+            CheckPixel(report, "real 400 node", raster, 125, 325, GOLD);
+            CheckPixel(report, "real 400 node", raster, 128, 328, GOLD);
+            CheckPixel(report, "real 400 node", raster, 124, 326, BASE);
+            CheckPixel(report, "real 400 node", raster, 129, 326, BASE);
+            CheckPixel(report, "real 400 node", raster, 126, 324, BASE);
+            CheckPixel(report, "real 400 node", raster, 126, 329, BASE);
+            CheckPixel(report, "real 400 base", raster, 0, 0, BASE);
+            CheckPixel(report, "real 400 base", raster, 399, 399, BASE);
+        }
+
+        /// The 4 x 4 map at 6 pixels: 1.5 pixels per tile. Column c takes tile column Floor((c + 0.5) / 1.5): columns 0-5
+        /// give tiles 0, 1, 1, 2, 3, 3. The centres 1.5 and 4.5 lie exactly on a tile edge and take the tile that starts
+        /// there; the quotients are exact in binary. Without the + 0.5, columns 1 and 4 change. Rows give picture rows
+        /// the same way, and picture row p is tileY 3 - p (+z up). Rock at tile (0, 3), dirt at tile (2, 2), impassable ground at
+        /// tile (1, 0). Corners at world (4, 4) = pixel (6, 0): the outline covers pixel (5, 0) only, which is not checked.
+        private static void CheckMinimapTiles(Report report)
+        {
+            MapRender map = FlatMap(4, 4);
+            SetBlend(map, 0, 3, 2);
+            SetBlend(map, 2, 2, 1);
+            map.passable[1] = 0; // tile (1, 0)
+            MinimapRaster raster = new MinimapRaster(map, new ResourceNode[0], Types());
+            Snapshot empty = MakeSnapshot(new int[0][], new int[0]);
+            raster.Draw(6, empty, SightFor(map, Types(), null, empty), Corners(4, 4));
+            CheckPixel(report, "tiles", raster, 0, 0, ROCK_BASE);       // tile (0, 3)
+            CheckPixel(report, "tiles", raster, 1, 0, BASE);            // tile (1, 3)
+            CheckPixel(report, "tiles", raster, 0, 1, BASE);            // tile (0, 2)
+            CheckPixel(report, "tiles", raster, 2, 1, BASE);            // tile (1, 2)
+            CheckPixel(report, "tiles", raster, 3, 1, DIRT_BASE);       // tile (2, 2)
+            CheckPixel(report, "tiles", raster, 3, 2, DIRT_BASE);       // tile (2, 2)
+            CheckPixel(report, "tiles", raster, 4, 1, BASE);            // tile (3, 2)
+            CheckPixel(report, "tiles", raster, 3, 3, BASE);            // tile (2, 1)
+            CheckPixel(report, "tiles", raster, 1, 4, IMPASSABLE_BASE); // tile (1, 0)
+            CheckPixel(report, "tiles", raster, 2, 5, IMPASSABLE_BASE); // tile (1, 0)
+            CheckPixel(report, "tiles", raster, 0, 4, BASE);            // tile (0, 0)
+            CheckPixel(report, "tiles", raster, 3, 4, BASE);            // tile (2, 0)
+        }
+
+        /// A map of 4 x 2 tiles at 8 pixels (MapLoaderModule accepts maps that are not square). minimap.ts draws the tile
+        /// picture over the whole map rectangle (drawImage, line 220), so each axis has its own scale: 2 pixels per tile
+        /// across, 4 pixels per tile down. Rock at tile (0, 1), the top-left tile: columns 0-1, rows 0-3.
+        /// Pixel (1, 3) has its centre at world (0.75, (1 - 3.5 / 8) * 2 = 1.125): tile (0, 1), rock.
+        /// Pixel (0, 4) has its centre at world z = (1 - 4.5 / 8) * 2 = 0.875: tile (0, 0), grass.
+        /// Corners at world (4, 0) = pixel (8, 8): the outline covers pixel (7, 7) only.
+        private static void CheckMinimapWideMap(Report report)
+        {
+            MapRender map = FlatMap(4, 2);
+            SetBlend(map, 0, 1, 2);
+            MinimapRaster raster = new MinimapRaster(map, new ResourceNode[0], Types());
+            Snapshot empty = MakeSnapshot(new int[0][], new int[0]);
+            raster.Draw(SIDE, empty, SightFor(map, Types(), null, empty), Corners(4, 0));
+            CheckPixel(report, "wide", raster, 0, 0, ROCK_BASE);
+            CheckPixel(report, "wide", raster, 1, 3, ROCK_BASE);
+            CheckPixel(report, "wide", raster, 0, 4, BASE);
+            CheckPixel(report, "wide", raster, 2, 1, BASE);
+        }
+
+        /// Spectator, an 8 x 8 map at 40 pixels: 5 pixels per tile.
+        /// Node at tile (1, 1): side Max(4, 1.2 * 5 = 6) = 6, the size in tiles; centre (7.5, 32.5);
+        /// [4.5, 10.5) x [29.5, 35.5): columns 4-9, rows 29-34. Both edges lie on pixel centres.
+        /// Structure of player 0 with footprint 2 at tile (4, 5) (centre at fixed point 5120, 6144): from world (4, 7) =
+        /// pixel (20, 5) to world (6, 5) = pixel (30, 15): columns 20-29, rows 5-14, blue. It does not touch the map edge.
+        /// Structure of player 1 with footprint 1 at tile (1, 5) (centre at fixed point 1536, 5632): from pixel (5, 10)
+        /// to (10, 15): columns 5-9, rows 10-14, red. It gets no unit dot: a dot of side 1.6 * 5 = 8 at its centre
+        /// (7.5, 12.5) would cover columns 3-10 and rows 8-15.
+        /// Corners at world (8, 0) = pixel (40, 40): the outline covers pixel (39, 39) only.
+        private static void CheckMinimapShapes(Report report)
+        {
+            MapRender map = FlatMap(8, 8);
+            ResourceNode[] nodes = { new ResourceNode { tileX = 1, tileY = 1, amount = 50 } };
+            MinimapRaster raster = new MinimapRaster(map, nodes, TypesWithPost());
+            Snapshot snapshot = MakeSnapshot(new int[][] { new int[] { 1, 0, 5120, 6144 }, new int[] { 2, 1, 1536, 5632 } }, new int[] { 50 });
+            raster.Draw(40, snapshot, SightFor(map, TypesWithPost(), null, snapshot), Corners(8, 0));
+            CheckPixel(report, "shapes node", raster, 4, 29, GOLD);
+            CheckPixel(report, "shapes node", raster, 9, 34, GOLD);
+            CheckPixel(report, "shapes node", raster, 3, 32, BASE);
+            CheckPixel(report, "shapes node", raster, 10, 32, BASE);
+            CheckPixel(report, "shapes node", raster, 7, 28, BASE);
+            CheckPixel(report, "shapes node", raster, 7, 35, BASE);
+            CheckPixel(report, "shapes structure", raster, 20, 5, BLUE);
+            CheckPixel(report, "shapes structure", raster, 29, 14, BLUE);
+            CheckPixel(report, "shapes structure", raster, 19, 10, BASE);
+            CheckPixel(report, "shapes structure", raster, 30, 10, BASE);
+            CheckPixel(report, "shapes structure", raster, 25, 4, BASE);
+            CheckPixel(report, "shapes structure", raster, 25, 15, BASE);
+            CheckPixel(report, "shapes post", raster, 5, 10, RED);
+            CheckPixel(report, "shapes post", raster, 9, 14, RED);
+            CheckPixel(report, "shapes post", raster, 4, 12, BASE);
+            CheckPixel(report, "shapes post", raster, 10, 12, BASE);
+            CheckPixel(report, "shapes post", raster, 7, 9, BASE);
+            CheckPixel(report, "shapes post", raster, 7, 15, BASE);
+        }
+
+        /// Spectator, a 3 x 3 map at 9 pixels: 3 pixels per tile. Node at tile (1, 1): side Max(2 * 2, 1.2 * 3 = 3.6) = 4,
+        /// the floor in client units; centre (4.5, 4.5); [2.5, 6.5): columns and rows 2-5. Both edges lie on pixel
+        /// centres. Corners at world (3, 0) = pixel (9, 9): the outline covers pixel (8, 8) only.
+        private static void CheckMinimapNodeFloor(Report report)
+        {
+            MapRender map = FlatMap(3, 3);
+            ResourceNode[] nodes = { new ResourceNode { tileX = 1, tileY = 1, amount = 50 } };
+            MinimapRaster raster = new MinimapRaster(map, nodes, Types());
+            Snapshot snapshot = MakeSnapshot(new int[0][], new int[] { 50 });
+            raster.Draw(9, snapshot, SightFor(map, Types(), null, snapshot), Corners(3, 0));
+            CheckPixel(report, "node floor", raster, 2, 2, GOLD);
+            CheckPixel(report, "node floor", raster, 5, 5, GOLD);
+            CheckPixel(report, "node floor", raster, 1, 4, BASE);
+            CheckPixel(report, "node floor", raster, 6, 4, BASE);
+            CheckPixel(report, "node floor", raster, 4, 1, BASE);
+            CheckPixel(report, "node floor", raster, 4, 6, BASE);
+        }
+
+        /// Viewer 0 on the 4 x 4 map at 8 pixels. The unit of player 0 at world (0.5, 0.5) sees tiles (0, 0), (1, 0) and
+        /// (0, 1). The unit of player 1 at world (3.5, 3.5) stands on an unseen tile and attacks nobody: it is not drawn
+        /// (its dot would cover columns 5-7, rows 0-2). The node at tile (3, 2) lies on an explored tile, so it is
+        /// drawn: centre (7, 3), side 4, columns 5-7, rows 1-4. Pixel (6, 0) shows the unseen tile (3, 3): black.
+        /// Corners at world (0, 0) = pixel (0, 8): the outline covers pixel (0, 7) only.
+        private static void CheckMinimapHidden(Report report)
+        {
+            MapRender map = GrassMap();
+            ResourceNode[] nodes = { new ResourceNode { tileX = 3, tileY = 2, amount = 50 } };
+            MinimapRaster raster = new MinimapRaster(map, nodes, Types());
+            Snapshot snapshot = MakeSnapshot(new int[][] { new int[] { 0, 0, 512, 512 }, new int[] { 0, 1, 3584, 3584 } }, new int[] { 50 });
+            Sight sight = SightFor(map, Types(), 0, snapshot);
+            report.Check(sight.drawn[0] == 1 && sight.drawn[1] == 0, "hud-text minimap hidden: the sight hides the unit of player 1",
+                "drawn " + sight.drawn[0] + ", " + sight.drawn[1]);
+            sight.tiles[2 * 4 + 3] = (byte)TypesModule.VISION_EXPLORED;
+            raster.Draw(SIDE, snapshot, sight, Corners(0, 0));
+            CheckPixel(report, "hidden", raster, 6, 0, BLACK);
+            CheckPixel(report, "hidden", raster, 7, 0, BLACK);
+            CheckPixel(report, "hidden", raster, 6, 1, GOLD);
+            CheckPixel(report, "hidden", raster, 6, 3, GOLD);
+        }
+
+        /// Spectator, the 4 x 4 map. At 16 pixels (4 per tile) the corners (1, 1), (3, 1), (3, 3) and (1, 3) are the
+        /// pixels (4, 12), (12, 12), (12, 4) and (4, 4). Each edge is a row of squares of side 2.5 around the line: the
+        /// edge at x = 4 covers columns PixelStart(2.75) = 3 to PixelStart(5.25) - 1 = 4 and rows 3-12. The ring is
+        /// columns and rows 3-12 without the inside 5-10. The edge from the last corner back to the first is the left one.
+        /// A second draw with all corners at world (4, 0) = pixel (16, 16) covers pixel (15, 15) only: the ring is gone.
+        /// At 8 pixels, all corners at world (1.875, 1.875) = pixel (3.75, 4.25): the square [2.5, 5) x [3, 5.5) covers
+        /// columns 2-4 and rows 3-4. Its left edge and its lower edge lie on pixel centres, so a line width that differs
+        /// a little adds or drops a pixel.
+        private static void CheckMinimapOutline(Report report)
+        {
+            MinimapRaster raster = new MinimapRaster(GrassMap(), new ResourceNode[0], Types());
+            Snapshot empty = MakeSnapshot(new int[0][], new int[0]);
+            Sight sight = SightOf(null, empty);
+            GroundPoint[] ring = new GroundPoint[]
+            {
+                new GroundPoint { x = 1, z = 1 },
+                new GroundPoint { x = 3, z = 1 },
+                new GroundPoint { x = 3, z = 3 },
+                new GroundPoint { x = 1, z = 3 },
+            };
+            raster.Draw(16, empty, sight, ring);
+            CheckPixel(report, "outline ring", raster, 3, 8, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 4, 8, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 8, 4, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 8, 11, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 11, 8, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 12, 12, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline ring", raster, 2, 8, BASE);
+            CheckPixel(report, "outline ring", raster, 5, 8, BASE);
+            CheckPixel(report, "outline ring", raster, 8, 8, BASE);
+            CheckPixel(report, "outline ring", raster, 10, 10, BASE);
+            CheckPixel(report, "outline ring", raster, 8, 2, BASE);
+            CheckPixel(report, "outline ring", raster, 8, 13, BASE);
+            CheckPixel(report, "outline ring", raster, 13, 8, BASE);
+
+            raster.Draw(16, empty, sight, Corners(4, 0));
+            CheckPixel(report, "outline redraw", raster, 3, 8, BASE);
+            CheckPixel(report, "outline redraw", raster, 12, 8, BASE);
+            CheckPixel(report, "outline redraw", raster, 15, 15, OUTLINE_ON_BASE);
+
+            raster.Draw(SIDE, empty, sight, Corners(1.875, 1.875));
+            CheckPixel(report, "outline width", raster, 2, 3, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline width", raster, 4, 4, OUTLINE_ON_BASE);
+            CheckPixel(report, "outline width", raster, 1, 3, BASE);
+            CheckPixel(report, "outline width", raster, 5, 3, BASE);
+            CheckPixel(report, "outline width", raster, 2, 2, BASE);
+            CheckPixel(report, "outline width", raster, 2, 5, BASE);
         }
     }
 }

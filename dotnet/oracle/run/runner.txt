@@ -279,6 +279,14 @@ add 55.5 9.06 false => ok
 frameRate 60 => 20722525
 frameRate 1 => 18018018
 stats => p50=36600000 p95=91200000 max=95000000 cpuP95=19320000 samples=64 hidden=false
+times 1 => ok
+add 0 0 false => ok
+frameRate 1 => 0
+stats => p50=0 p95=0 max=0 cpuP95=0 samples=1 hidden=false
+add 20 3 true => ok
+add 25 4 false => ok
+frameRate 5 => 40000000
+stats => p50=25000000 p95=25000000 max=25000000 cpuP95=4000000 samples=1 hidden=false
 ## match-config
 config seed=1 map=spike-crossing watch=false speed=1 fog=default => seed=1 map=spike-crossing watch=false speed=1 fog=true viewer=0 sightViewer=0 speeds=1,2,4
 config seed=1 map=spike-crossing watch=false speed=2 fog=default => seed=1 map=spike-crossing watch=false speed=2 fog=true viewer=0 sightViewer=0 speeds=1,2,4
@@ -1880,3 +1888,13 @@ probe request=9 typeIndex=1 tileX=21 tileY=16 => -
 frame at=42800 => probe 9 defeated
 frame at=42900 => -
 replay => endTick=4982 finalHash=1931736018 commands=0 hashes=16
+## trace stale train
+start seed=4 human=0 speed=1 at=1000 step=0 => -
+frame at=1000 => snapshot tick=0 over=false count=6 credits=2500,2500
+release at=1017 => -
+intent train structure=0:2 typeIndex=3 => -
+probe request=7 typeIndex=1 tileX=21 tileY=16 => -
+frame at=1017 => probe 7 null
+intent train structure=0:1 typeIndex=3 => -
+probe request=8 typeIndex=1 tileX=21 tileY=16 => -
+frame at=1051 => snapshot tick=1 over=false count=6 credits=2000,2500 | probe 8 null

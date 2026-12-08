@@ -78,6 +78,11 @@ function maps() {
     // The rough ground of test/play-ground-geometry.test.ts on 6 x 6 tiles.
     rough: randomMap(rough, 6, 6, Array.from({ length: 36 }, (_, i) => (i * 97 + ((i * i) % 13) * 31) % 251), 60),
     random16: randomMap(random, 16, 16, Array.from({ length: 256 }, () => random.below(256)), 100),
+    // Tile 0 lies exactly at the water level and is impassable: it is dry, so it is full rock. Tile 2 is wet and
+    // impassable: its rock share comes from the slope.
+    shore: fixedMap(2, 2, [50, 50, 49, 51], [255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 255], [0, 1, 0, 0], 50),
+    // One step in the middle: the highest corner is 0.025, below HEIGHT_SCALE, so the lightness is 1 / HEIGHT_SCALE.
+    low: fixedMap(3, 3, [0, 0, 0, 0, 1, 0, 0, 0, 0], Array.from({ length: 36 }, (_, i) => (i % 4 === 1 || i % 4 === 3 ? 255 : 0)), [1, 1, 1, 1, 1, 1, 1, 1, 1], 0),
   };
 }
 
@@ -151,9 +156,9 @@ function coloursSection(t, scene, captured, mapName, all, form) {
   });
 }
 
-function waterSection(t, scene, captured, all) {
-  t.section('water');
-  for (const mapName of ['small', 'one', 'rough']) {
+function waterSection(t, scene, captured, all, sectionName, mapNames) {
+  t.section(sectionName);
+  for (const mapName of mapNames) {
     const map = defineMap(t, mapName, all);
     t.run(`water ${mapName}`, () => {
       const baked = bake(scene, captured, map, createHeightfield(map));
@@ -248,6 +253,20 @@ function fogSections(t, scene, fogCapture) {
   ]);
 }
 
+/** The sum restarts from 0 before the tiles are copied, so a step that throws still restarts it. */
+function fogReset(t, scene, fogCapture) {
+  t.section('fog reset before copy');
+  fogLines(t, scene, fogCapture, [
+    ['create', 3, 2, [1, 1, 1, 1, 1, 1]],
+    ['step', 100, [0, 3, 1, 1, 1, 1]],
+    // 99 ms after the restart: no upload, though tile 0 changed. Without the restart the sum would be 199.
+    ['step', 99, [2, 1, 1, 1, 1, 1]],
+    ['step', 1, [2, 1, 1, 1, 1, 1]],
+    // A step that is not a number makes the sum NaN, which is not below the interval: the tiles are copied.
+    ['step', Number.NaN, [0, 0, 0, 0, 0, 0]],
+  ]);
+}
+
 export function write() {
   const engine = new NullEngine();
   const scene = new Scene(engine);
@@ -277,8 +296,13 @@ export function write() {
     for (const mapName of ['small', 'one', 'row', 'column', 'rough']) coloursSection(t, scene, captured, mapName, all, 'list');
     for (const mapName of ['random16', SPIKE]) coloursSection(t, scene, captured, mapName, all, 'sha256');
     coloursErrors(t, scene, captured, all);
-    waterSection(t, scene, captured, all);
+    waterSection(t, scene, captured, all, 'water', ['small', 'one', 'rough']);
     fogSections(t, scene, fogCapture);
+    // Added cases: each reaches a branch or a value that the sections above leave open.
+    for (const mapName of ['shore', 'low']) coloursSection(t, scene, captured, mapName, all, 'list');
+    // Maps that are not square: the quad's x reaches the width and its z the height.
+    waterSection(t, scene, captured, all, 'water oblong', ['row', 'column']);
+    fogReset(t, scene, fogCapture);
     return t.toString();
   } finally {
     RawTexture.CreateRGBATexture = originalRgba;

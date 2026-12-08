@@ -283,6 +283,17 @@ function pngCases() {
   }));
   const onePixel = picture({ width: 1, height: 1, colorType: 0, pixels: Uint8Array.of(7) });
   accept('one-pixel', onePixel, standardFile(onePixel));
+  // The ties of paeth in row 1. Pixel (1, 1): left 6, up 12, upLeft 10 give pa = pc = 2 < pb = 4, so left wins.
+  // Pixel (3, 1): left 12, up 6, upLeft 10 give pb = pc = 2 < pa = 4, so up wins.
+  const paethTies = picture({ width: 4, height: 2, colorType: 0, filters: [4, 4], pixels: Uint8Array.of(10, 12, 10, 6, 6, 50, 12, 60) });
+  accept('paeth-ties', paethTies, standardFile(paethTies));
+  // The first letter of a chunk type: "a" (97) marks an ancillary chunk, "Z" (90) a critical one.
+  accept('ancillary-a', ancillary, standardFile(ancillary, { before: [chunk('aXYz', Uint8Array.of(1, 2, 3))] }));
+  // The largest side, 16384, in each direction.
+  const wide = picture({ width: 16384, height: 1, colorType: 0 });
+  accept('width-16384', wide, standardFile(wide));
+  const tall = picture({ width: 1, height: 16384, colorType: 0 });
+  accept('height-16384', tall, standardFile(tall));
 
   const badSignature = Uint8Array.from(greyNoneFile);
   badSignature[0] = 136;
@@ -313,6 +324,12 @@ function pngCases() {
   const rgb = picture({ width: 3, height: 2, colorType: 2 });
   refuse('plte-in-rgb', standardFile(rgb, { before: [chunk('PLTE', Uint8Array.of(0, 0, 0, 255, 255, 255))] }));
   refuse('critical-unknown', standardFile(greyNone, { before: [chunk('ABCD', Uint8Array.of(1, 2, 3))] }));
+  refuse('critical-z', standardFile(greyNone, { before: [chunk('ZXYz', Uint8Array.of(1, 2, 3))] }));
+  // Pictures one pixel too large, with the pixel data that their size needs.
+  const tooWide = picture({ width: 16385, height: 1, colorType: 0 });
+  refuse('width-16385-data', standardFile(tooWide));
+  const tooTall = picture({ width: 1, height: 16385, colorType: 0 });
+  refuse('height-16385-data', standardFile(tooTall));
   refuse('no-idat', pngFile([chunk('IHDR', headerData(3, 2, 0)), chunk('IEND', new Uint8Array(0))]));
   const zlibCase = (label, change) => refuse(label, standardFile(greyNone, { idat: [chunk('IDAT', withZlib(greyNone.zlib, change))] }));
   zlibCase('zlib-method-7', (z) => {
@@ -321,6 +338,11 @@ function pngCases() {
   });
   zlibCase('zlib-fcheck', (z) => {
     z[1] ^= 1;
+  });
+  // CINFO 8 asks for a window of 2^16 bytes: zlib allows at most 7 (2^15).
+  zlibCase('zlib-window-8', (z) => {
+    z[0] = 0x88;
+    z[1] = fixCheck(z[0], z[1]);
   });
   zlibCase('zlib-dictionary', (z) => {
     z[1] = fixCheck(z[0], z[1] | 0x20);
@@ -476,20 +498,34 @@ function applyLoadEdit(files, edit) {
   else throw new Error(`map oracle: unknown load edit "${edit}"`);
 }
 
-// ---------------------------------------------------------------- the small map
+// ---------------------------------------------------------------- the small maps
 
+const SMALL_SOURCES = { 'height.png': 'a'.repeat(64), 'blend.png': 'b'.repeat(64), 'entities.json': 'c'.repeat(64) };
+const PLAIN_BLEND_PIXEL = [255, 0, 0, 255];
+
+/** The small maps, 3 x 2 tiles each. Their passable tiles come from the passable rule, so each "none" case is accepted. */
+const SMALL_MAPS = [
+  {
+    name: 'small',
+    heights: [20, 22, 24, 18, 21, 9],
+    waterLevel: 15,
+    maxSlope: 5,
+    blend: [200, 30, 25, 255, 0, 0, 1, 255, 10, 200, 45, 255, 90, 90, 75, 255, 0, 255, 0, 255, 1, 0, 0, 255],
+  },
+  // Every tile at 255: each water level and each slope of [0, 255] leaves every tile passable, so readStep's bounds
+  // decide alone whether a case throws.
+  { name: 'top', heights: [255, 255, 255, 255, 255, 255], waterLevel: 0, maxSlope: 0, blend: new Array(6).fill(PLAIN_BLEND_PIXEL).flat() },
+  // Tile (0, 0) lies 10 steps above its neighbours. Tiles (1, 0) and (0, 1) are impassable only because the rule
+  // looks at their neighbours in column 0 and row 0.
+  { name: 'edge', heights: [30, 20, 20, 20, 20, 20], waterLevel: 0, maxSlope: 5, blend: new Array(6).fill(PLAIN_BLEND_PIXEL).flat() },
+];
 const SMALL_WIDTH = 3;
 const SMALL_HEIGHT = 2;
-const SMALL_HEIGHTS = [20, 22, 24, 18, 21, 9];
-const SMALL_WATER = 15;
-const SMALL_SLOPE = 5;
-const SMALL_BLEND = [200, 30, 25, 255, 0, 0, 1, 255, 10, 200, 45, 255, 90, 90, 75, 255, 0, 255, 0, 255, 1, 0, 0, 255];
-const SMALL_SOURCES = { 'height.png': 'a'.repeat(64), 'blend.png': 'b'.repeat(64), 'entities.json': 'c'.repeat(64) };
 
-function smallMapJson(passable) {
+function smallMapJson(name, passable) {
   return JSON.stringify({
     format: 1,
-    name: 'small',
+    name,
     width: SMALL_WIDTH,
     height: SMALL_HEIGHT,
     passable: b64(passable),
@@ -497,6 +533,30 @@ function smallMapJson(passable) {
     resources: [],
     sources: SMALL_SOURCES,
   });
+}
+
+/** Writes the definition lines of a small map. Returns its name, its passable tiles and a source of fresh inputs of buildMapRender. */
+function defineSmallMap(t, spec) {
+  const passable = passableOf(spec.heights, SMALL_WIDTH, SMALL_HEIGHT, spec.waterLevel, spec.maxSlope);
+  const heightImage = toRgba(Uint8Array.from(spec.heights), SMALL_WIDTH * SMALL_HEIGHT, 1);
+  const mapJson = smallMapJson(spec.name, passable);
+  const entitiesJson = JSON.stringify({ name: spec.name, waterLevel: spec.waterLevel, maxSlope: spec.maxSlope });
+  t.line(`mapjson ${spec.name} ${mapJson}`);
+  t.line(`entities ${spec.name} ${entitiesJson}`);
+  t.line(`hashes ${spec.name} ${MAP_SOURCE_FILES.map((file) => `${file}=${SMALL_SOURCES[file]}`).join(',')}`);
+  t.line(`image ${spec.name} height ${SMALL_WIDTH} ${SMALL_HEIGHT} ${list(heightImage)}`);
+  t.line(`image ${spec.name} blend ${SMALL_WIDTH} ${SMALL_HEIGHT} ${list(spec.blend)}`);
+  return {
+    name: spec.name,
+    passable,
+    set: () => ({
+      mapJson: JSON.parse(mapJson),
+      entitiesJson: JSON.parse(entitiesJson),
+      sourceHashes: { ...SMALL_SOURCES },
+      heightImage: { width: SMALL_WIDTH, height: SMALL_HEIGHT, data: Uint8Array.from(heightImage) },
+      blendImage: { width: SMALL_WIDTH, height: SMALL_HEIGHT, data: Uint8Array.from(spec.blend) },
+    }),
+  };
 }
 
 // ---------------------------------------------------------------- sections
@@ -608,31 +668,39 @@ function renderSection(t) {
     realCase(edit);
   }
 
-  const smallPassable = passableOf(SMALL_HEIGHTS, SMALL_WIDTH, SMALL_HEIGHT, SMALL_WATER, SMALL_SLOPE);
-  const smallHeightImage = toRgba(Uint8Array.from(SMALL_HEIGHTS), SMALL_WIDTH * SMALL_HEIGHT, 1);
-  const smallText = {
-    mapJson: smallMapJson(smallPassable),
-    entitiesJson: JSON.stringify({ name: 'small', waterLevel: SMALL_WATER, maxSlope: SMALL_SLOPE }),
-  };
-  t.line(`mapjson small ${smallText.mapJson}`);
-  t.line(`entities small ${smallText.entitiesJson}`);
-  t.line(`hashes small ${MAP_SOURCE_FILES.map((file) => `${file}=${SMALL_SOURCES[file]}`).join(',')}`);
-  t.line(`image small height ${SMALL_WIDTH} ${SMALL_HEIGHT} ${list(smallHeightImage)}`);
-  t.line(`image small blend ${SMALL_WIDTH} ${SMALL_HEIGHT} ${list(SMALL_BLEND)}`);
-  const smallSet = () => ({
-    mapJson: JSON.parse(smallText.mapJson),
-    entitiesJson: JSON.parse(smallText.entitiesJson),
-    sourceHashes: { ...SMALL_SOURCES },
-    heightImage: { width: SMALL_WIDTH, height: SMALL_HEIGHT, data: Uint8Array.from(smallHeightImage) },
-    blendImage: { width: SMALL_WIDTH, height: SMALL_HEIGHT, data: Uint8Array.from(SMALL_BLEND) },
-  });
-  const flipped = Uint8Array.from(smallPassable);
-  flipped[4] ^= 1;
-  for (const edit of ['none', `map.json:${smallMapJson(flipped)}`, 'blend-alpha:2=0', 'blend-rgb-zero:5', 'height:1=23', 'height:3=9']) {
-    const set = smallSet();
+  const smallCase = (map, edit) => {
+    const set = map.set();
     applyRenderEdit(set, edit);
-    t.run(`render small edit=${edit}`, () => renderText(buildMapRender(set)));
+    t.run(`render ${map.name} edit=${edit}`, () => renderText(buildMapRender(set)));
+  };
+  const [smallSpec, topSpec, edgeSpec] = SMALL_MAPS;
+  const small = defineSmallMap(t, smallSpec);
+  const flipped = Uint8Array.from(small.passable);
+  flipped[4] ^= 1;
+  for (const edit of ['none', `map.json:${smallMapJson('small', flipped)}`, 'blend-alpha:2=0', 'blend-rgb-zero:5', 'height:1=23', 'height:3=9']) {
+    smallCase(small, edit);
   }
+
+  // The bounds of readStep: 0 and 255 are accepted, -1, 256 and a fraction are not.
+  const top = defineSmallMap(t, topSpec);
+  const topEntities = (fields) => entities({ name: 'top', waterLevel: 0, maxSlope: 0, ...fields });
+  for (const edit of [
+    'none',
+    topEntities({ waterLevel: 255 }),
+    topEntities({ maxSlope: 255 }),
+    topEntities({ waterLevel: 255, maxSlope: 255 }),
+    topEntities({ waterLevel: 256 }),
+    topEntities({ maxSlope: 256 }),
+    topEntities({ maxSlope: -1 }),
+    'entities:{"name":"top","waterLevel":15.5,"maxSlope":0}',
+    'entities:{"name":"top","waterLevel":0,"maxSlope":2.5}',
+  ]) {
+    smallCase(top, edit);
+  }
+
+  // The neighbours in column 0 and row 0 count; a height 5 steps away is not steep, 6 steps away is.
+  const edge = defineSmallMap(t, edgeSpec);
+  for (const edit of ['none', 'height:0=25', 'height:0=26']) smallCase(edge, edit);
 }
 
 function loadSection(t) {

@@ -123,19 +123,17 @@ function unitBars(t) {
   });
   cameraLine(t, ctx);
   const unit = (id, typeIndex, owner, x, y, hp, extra = {}) => ({ id, typeIndex, owner, x: fixed(x), y: fixed(y), hp, ...extra });
-  const before = snapshotLine(t, 'before', {
-    tick: 10,
-    entities: [
-      unit(1, RIFLE, 0, 3.5, 4.5, 60, { state: STATE_ATTACKING, targetRow: 6 }),
-      unit(2, ROCKET, 0, 5.25, 4.5, 90),
-      unit(3, SCOUT, 0, 6, 8, 1),
-      unit(4, TANK, 0, 8, 6, 399, { facing: 300 }),
-      unit(5, HARVESTER, 0, 2, 10, 150),
-      { id: 6, typeIndex: BARRACKS, owner: 0, x: fixed(11.5), y: fixed(3.5), hp: 600 },
-      unit(7, TANK, 1, 21.5, 21.5, 200),
-      unit(9, RIFLE, 1, 7.5, 5.5, 50),
-    ],
-  });
+  const beforeEntities = [
+    unit(1, RIFLE, 0, 3.5, 4.5, 60, { state: STATE_ATTACKING, targetRow: 6 }),
+    unit(2, ROCKET, 0, 5.25, 4.5, 90),
+    unit(3, SCOUT, 0, 6, 8, 1),
+    unit(4, TANK, 0, 8, 6, 399, { facing: 300 }),
+    unit(5, HARVESTER, 0, 2, 10, 150),
+    { id: 6, typeIndex: BARRACKS, owner: 0, x: fixed(11.5), y: fixed(3.5), hp: 600 },
+    unit(7, TANK, 1, 21.5, 21.5, 200),
+    unit(9, RIFLE, 1, 7.5, 5.5, 50),
+  ];
+  const before = snapshotLine(t, 'before', { tick: 10, entities: beforeEntities });
   const after = snapshotLine(t, 'after', {
     tick: 11,
     entities: [
@@ -150,7 +148,25 @@ function unitBars(t) {
       unit(12, RIFLE, 0, 10, 3, 10),
     ],
   });
-  const snapshots = { before, after };
+  // The entities of "before" behind one more rifle that is gone from "after": it died, so each row of "after" has its
+  // previous position one row further down.
+  const earlier = snapshotLine(t, 'earlier', {
+    tick: 9,
+    entities: [
+      unit(0, RIFLE, 1, 15.5, 15.5, 20),
+      ...beforeEntities.map((entity) => (entity.targetRow === undefined ? entity : { ...entity, targetRow: entity.targetRow + 1 })),
+    ],
+  });
+  // A damaged rocket (its own bar size), and a rifle whose hit point byte is 255 x 30 / 100 = 76.5: JavaScript rounds
+  // it up to 77. Both stand at other rows than in "after".
+  const hurt = snapshotLine(t, 'hurt', {
+    tick: 12,
+    entities: [
+      unit(2, ROCKET, 0, 5.5, 4.875, 45),
+      unit(12, RIFLE, 0, 10.25, 3.5, 30),
+    ],
+  });
+  const snapshots = { before, after, earlier, hurt };
   const cases = [
     ['before', 'after', null, 0],
     ['before', 'after', null, 0.5],
@@ -159,6 +175,9 @@ function unitBars(t) {
     ['before', 'after', 1, 0.25],
     ['-', 'after', null, 1],
     ['-', 'before', 0, 0],
+    ['earlier', 'after', null, 0.5],
+    ['after', 'hurt', null, 0.5],
+    ['after', 'hurt', 0, 0],
   ];
   for (const [previousName, latestName, viewer, alpha] of cases) {
     t.run(`bars ${previousName} ${latestName} viewer=${viewer === null ? 'null' : viewer} alpha=${String(alpha)}`, () => {

@@ -372,13 +372,24 @@ namespace Rts.Port.Tests
             Throws(report, "look at NaN", () => camera.LookAt(double.NaN, 1));
             Throws(report, "zoom NaN", () => camera.Zoom(double.NaN));
             Throws(report, "ground at an infinite pixel", () => camera.GroundAt(double.PositiveInfinity, 0));
+            // Cast itself refuses a pixel that is not finite (pixel-ray.ts:36). GroundAt cannot show it: the ground
+            // picking also throws on a ray that is not finite.
+            Throws(report, "cast at an infinite client x", () => camera.Cast(double.PositiveInfinity, 540, new double[3], new double[3]));
+            Throws(report, "cast at a NaN client y", () => camera.Cast(960, double.NaN, new double[3], new double[3]));
+            Throws(report, "cast at an infinite client y", () => camera.Cast(960, double.NegativeInfinity, new double[3], new double[3]));
             Throws(report, "cast into arrays of 2", () => camera.Cast(960, 540, new double[2], new double[3]));
+            // Each array must have exactly 3 entries: a short direction, and a long origin or direction, are refused too.
+            Throws(report, "cast into a direction array of 2", () => camera.Cast(960, 540, new double[3], new double[2]));
+            Throws(report, "cast into an origin array of 4", () => camera.Cast(960, 540, new double[4], new double[3]));
+            Throws(report, "cast into a direction array of 4", () => camera.Cast(960, 540, new double[3], new double[4]));
             Throws(report, "radius 17.9", () => camera.SetRadius(17.9));
             Throws(report, "radius 95.1", () => camera.SetRadius(95.1));
             Throws(report, "radius NaN", () => camera.SetRadius(double.NaN));
             Throws(report, "update -1", () => camera.Update(-1));
             Throws(report, "update NaN", () => camera.Update(double.NaN));
             Throws(report, "viewport 0", () => camera.SetViewport(0));
+            // A negative width is refused, not only 0.
+            Throws(report, "viewport -1920", () => camera.SetViewport(-1920));
             Throws(report, "viewport NaN", () => camera.SetViewport(double.NaN));
             Throws(report, "viewport infinite", () => camera.SetViewport(double.PositiveInfinity));
             Throws(report, "a new camera with client width 0", () => new MatchCamera(flat, 0));
@@ -386,6 +397,20 @@ namespace Rts.Port.Tests
             Throws(report, "a map 7 tiles high", () => new MatchCamera(LevelGround(12, 7, 10), 1920));
             camera.SetRadius(95);
             Near(report, "radius 95 is allowed", camera.radius, 95, 0);
+
+            // A refused time step changes nothing. Without the check, both steps would still throw: the target z becomes
+            // NaN (0 * step), and the ground height refuses it. Before that throw, the wheel zooms and an infinite step
+            // moves the target x to the edge.
+            MatchCamera refused = new MatchCamera(flat, 1920);
+            refused.SetPan(1, 0);
+            refused.Zoom(100);
+            Throws(report, "update infinite", () => refused.Update(double.PositiveInfinity));
+            Throws(report, "update NaN with a pending wheel", () => refused.Update(double.NaN));
+            Near(report, "a refused update keeps the radius", refused.radius, 45, 0);
+            Near(report, "a refused update keeps the target", refused.target.x, 16, 0);
+            // The pending wheel counts at the next accepted update: 45 * (45 / 18)^(1 / 7), as above.
+            refused.Update(0);
+            Near(report, "a refused update keeps the pending wheel", refused.radius, 51.293352647141845, 1e-12);
 
             // The corners come in one reused array of four points.
             GroundPoint[] first = camera.ViewCorners();

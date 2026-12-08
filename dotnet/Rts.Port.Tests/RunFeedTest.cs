@@ -4,7 +4,8 @@
 //    line formats are described at the top of that file. A word "key=value" must be equal; a bare integer word is a
 //    real that went through Sin, Cos, Atan2 or Sqrt and may differ by 2 micro-units (the tolerant comparison).
 // 2. Hand checks with expected values worked out by hand: colours, crystal pieces, clip names, slot phases, the
-//    quaternion branches, the facing interpolation, the turret direction, the growth of the arrays, errors, Clear.
+//    quaternion branches, the type ids, the blend factor, the facing interpolation, the turret direction, the growth
+//    of the arrays and the values that it must keep, errors, Clear.
 // 3. The form of every frame of the watched sessions: finite values, unit quaternions, phases and bars in range.
 using System;
 using System.Collections.Generic;
@@ -695,6 +696,9 @@ namespace Rts.Port.Tests
             Hand(report, "constants", ConstantChecks);
             Hand(report, "slot phase", SlotPhaseChecks);
             Hand(report, "quaternions", QuaternionChecks);
+            Hand(report, "quaternion branches", BranchChecks);
+            Hand(report, "type ids and capacity", ShapeChecks);
+            Hand(report, "blend factor and target row", InputChecks);
             Hand(report, "facing interpolation", FacingChecks);
             Hand(report, "aim and turret", AimChecks);
             Hand(report, "structure and node", StructureChecks);
@@ -828,14 +832,7 @@ namespace Rts.Port.Tests
         /// Equal within EXACT up to the sign of the whole quaternion, and of length 1.
         private static void ExpectQuaternion(List<string> f, double[] q, double[] expected, string name)
         {
-            double same = 0;
-            double opposite = 0;
-            for (int k = 0; k < 4; k++)
-            {
-                same = Math.Max(same, Math.Abs(q[k] - expected[k]));
-                opposite = Math.Max(opposite, Math.Abs(q[k] + expected[k]));
-            }
-            Expect(f, Math.Min(same, opposite) <= EXACT, name + ": quaternion " + string.Join(",", q) + ", expected +-" + string.Join(",", expected));
+            Expect(f, SameTurn(q, expected), name + ": quaternion " + string.Join(",", q) + ", expected +-" + string.Join(",", expected));
             Near(f, Math.Sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]), 1, EXACT, name + ": length");
         }
 
@@ -843,6 +840,87 @@ namespace Rts.Port.Tests
         {
             Expect(f, Math.Abs(v[0] - x) <= EXACT && Math.Abs(v[1] - y) <= EXACT && Math.Abs(v[2] - z) <= EXACT,
                 name + ": got " + string.Join(",", v) + ", expected " + x + "," + y + "," + z);
+        }
+
+        /// One general rotation per branch of QuaternionOfBasis. Every entry of each basis is nonzero, so a wrong sign
+        /// or a wrong entry in any branch changes the result (the bases of QuaternionChecks have zeros there). A turn
+        /// by the angle a about the unit axis n has the quaternion (n sin(a / 2), cos(a / 2)) and the matrix
+        /// cos(a) I + sin(a) [n]x + (1 - cos(a)) n n^T (Rodrigues). Its trace is 1 + 2 cos(a): above 0 at 60 degrees,
+        /// below 0 at 150 and 170 degrees, where the largest diagonal entry belongs to the largest component of n.
+        private static void BranchChecks(List<string> f)
+        {
+            ExpectAxisTurn(f, 1, 2, 3, 60, "trace branch");
+            ExpectAxisTurn(f, 3, 1, 2, 150, "m00 branch");
+            ExpectAxisTurn(f, 1, 3, 2, 150, "m11 branch");
+            ExpectAxisTurn(f, -2, 3, -1, 170, "m11 branch, other signs");
+            ExpectAxisTurn(f, 1, 2, 3, 150, "m22 branch");
+        }
+
+        private static void ExpectAxisTurn(List<string> f, double ax, double ay, double az, double degrees, string name)
+        {
+            double length = Math.Sqrt(ax * ax + ay * ay + az * az);
+            double[] n = { ax / length, ay / length, az / length };
+            double angle = degrees * Math.PI / 180;
+            double c = Math.Cos(angle);
+            double s = Math.Sin(angle);
+            // cross[i, j] is the entry (i, j) of [n]x, the matrix of v -> n x v.
+            double[,] cross = { { 0, -n[2], n[1] }, { n[2], 0, -n[0] }, { -n[1], n[0], 0 } };
+            // basis[3 j + i] is the entry (i, j): column j is the image of the model axis j.
+            double[] basis = new double[9];
+            for (int j = 0; j < 3; j++)
+            {
+                for (int i = 0; i < 3; i++) basis[3 * j + i] = (i == j ? c : 0) + s * cross[i, j] + (1 - c) * n[i] * n[j];
+            }
+            double half = angle / 2;
+            ExpectBranch(f, basis, new double[] { n[0] * Math.Sin(half), n[1] * Math.Sin(half), n[2] * Math.Sin(half), Math.Cos(half) }, name);
+        }
+
+        /// The values that only the display driver reads.
+        private static void ShapeChecks(List<string> f)
+        {
+            Rig rig = new Rig(4, 0, null, new ResourceNode[] { new ResourceNode { tileX = 1, tileY = 1, amount = 100 } });
+            // EntityViews loads the prefab "Rts/Prefabs/<typeIds[typeIndex]>": the ids of the unit types, in their order.
+            string[] ids = rig.feed.typeIds;
+            bool same = ids.Length == Types.Length;
+            for (int i = 0; same && i < ids.Length; i++) same = ids[i] == Types[i].id;
+            Expect(f, same, "typeIds are the ids of MATCH_UNIT_TYPES in order, got " + string.Join(",", ids));
+            Expect(f, same && ids[TypeIndex("barracks")] == "barracks" && ids[TypeIndex("vehicle_tank")] == "vehicle_tank", "typeIds by type index");
+            // types.ts:18 (KIND_COUNT = 5) and play-page.ts:52 (FEED_CAPACITY = 192).
+            Expect(f, MatchFeed.KIND_COUNT == 5, "KIND_COUNT is 5, got " + MatchFeed.KIND_COUNT);
+            Expect(f, MatchFeed.INITIAL_CAPACITY == 192 && rig.feed.units.id.Length == 192 && rig.feed.structures.id.Length == 192,
+                "initial capacity 192, got " + rig.feed.units.id.Length + " and " + rig.feed.structures.id.Length);
+            // A node never shown: scale PILE_MIN_SCALE = 0.35 (resources.ts:27) and amount 0.
+            Expect(f, !rig.feed.resources.shown[0], "a node is hidden before the first Update");
+            Near(f, rig.feed.resources.scale[0], 0.35, 0, "scale of a node never shown");
+            Near(f, rig.feed.resources.amount[0], 0, 0, "amount of a node never shown");
+        }
+
+        private static void InputChecks(List<string> f)
+        {
+            // Update takes a blend factor in [0, 1]: below 0, minus infinity and NaN throw, also before the first snapshot.
+            foreach (double alpha in new double[] { -0.25, double.NegativeInfinity, double.NaN })
+            {
+                Rig rig = new Rig(4, 0, null, new ResourceNode[0]);
+                ExpectThrow(f, "a blend factor of " + alpha.ToString("R", CultureInfo.InvariantCulture), () => rig.feed.Update(alpha, 0));
+            }
+            // feed.ts:112-119 reads the target's row. With one row, target row 1 is outside the snapshot: a SimException.
+            // MatchView.PositionOf also throws a SimException for this row, so this check pins the type, not the guard.
+            Rig target = new Rig(10, 0, null, new ResourceNode[0]);
+            target.Push(0, "-", Entity(1, "vehicle_tank", 0, 2.5, 2.5, ConstantsModule.STATE_ATTACKING, 0, 400, 1, 0), 0);
+            ExpectThrow(f, "a target row equal to the row count", () => target.feed.Update(1, 0));
+        }
+
+        /// Equal within EXACT up to the sign of the whole quaternion.
+        private static bool SameTurn(double[] q, double[] expected)
+        {
+            double same = 0;
+            double opposite = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                same = Math.Max(same, Math.Abs(q[k] - expected[k]));
+                opposite = Math.Max(opposite, Math.Abs(q[k] + expected[k]));
+            }
+            return Math.Min(same, opposite) <= EXACT;
         }
 
         private static double[] RotationOf(FeedUnits units, int i)
@@ -949,20 +1027,27 @@ namespace Rts.Port.Tests
             rig.Push(1, "0", "7,1," + TypeIndex("barracks") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,0,0,0,-", 100);
             rig.feed.Update(1, 0);
             Expect(f, !r.shown[0], "an emptied node is not shown");
+            // A node no longer shown goes back to scale PILE_MIN_SCALE = 0.35 (resources.ts:27) and amount 0.
+            Near(f, r.scale[0], 0.35, 0, "scale of a node no longer shown");
+            Near(f, r.amount[0], 0, 0, "amount of a node no longer shown");
             Near(f, s.construction[0], MatchFeed.COMPLETE, 0, "complete");
             Near(f, s.grow[0], 1, 0, "complete: grow 1");
         }
 
         private static void GrowthChecks(List<string> f)
         {
-            // 300 riflemen (ids 0..299) and 200 barracks (ids 300..499): above INITIAL_CAPACITY in both lists.
+            // 200 barracks (ids 300..499) in rows 0..199, then 300 riflemen (ids 0..299) in rows 200..499: above
+            // INITIAL_CAPACITY in both lists. No row equals its id, so a mix-up of the id and row arrays shows.
             Rig rig = new Rig(40, 10, null, new ResourceNode[0]);
             StringBuilder entities = new StringBuilder();
-            for (int id = 0; id < 500; id++)
+            for (int j = 0; j < 200; j++)
             {
-                if (id > 0) entities.Append(';');
-                if (id < 300) entities.Append(Entity(id, "infantry_rifle", id % 2, 0.5 + id % 30, 0.5 + id / 30, ConstantsModule.STATE_IDLE, id % 1024, 100, -1, 0));
-                else entities.Append(Entity(id, "barracks", id % 2, 1.5 + (id - 300) % 20, 1.5 + (id - 300) / 20, ConstantsModule.STATE_IDLE, 0, 1200, -1, 0));
+                if (j > 0) entities.Append(';');
+                entities.Append(Entity(300 + j, "barracks", j % 2, 1.5 + j % 20, 1.5 + j / 20, ConstantsModule.STATE_IDLE, 0, 600 + j, -1, 0));
+            }
+            for (int i = 0; i < 300; i++)
+            {
+                entities.Append(';').Append(Entity(i, "infantry_rifle", i % 2, 0.5 + i % 30, 0.5 + i / 30, ConstantsModule.STATE_MOVING, i, 100, -1, 0));
             }
             rig.Push(0, "-", entities.ToString(), 0);
             rig.feed.Update(1, 0);
@@ -971,12 +1056,60 @@ namespace Rts.Port.Tests
             Expect(f, u.count == 300, "300 units, got " + u.count);
             Expect(f, s.count == 200, "200 structures, got " + s.count);
             bool inOrder = true;
-            for (int i = 0; i < u.count; i++) inOrder &= u.row[i] == i && u.id[i] == i;
-            for (int j = 0; j < s.count; j++) inOrder &= s.id[j] == 300 + j;
+            for (int i = 0; i < u.count; i++) inOrder &= u.row[i] == 200 + i && u.id[i] == i;
+            for (int j = 0; j < s.count; j++) inOrder &= s.row[j] == j && s.id[j] == 300 + j;
             Expect(f, inOrder, "entries in row order");
+            ExpectGrownValues(f, u, s);
             List<string> problems = new List<string>();
             CheckForm(rig.feed, "growth", problems);
             Expect(f, problems.Count == 0, string.Join("; ", problems));
+        }
+
+        /// Every entry of GrowthChecks keeps its own values when the arrays grow past INITIAL_CAPACITY: the entries
+        /// below 192 were written before the growth and must be copied. The expected values come from the entity list
+        /// of GrowthChecks on flat ground at height step 10 (1.0 world units), seen by a spectator. The list gives
+        /// most arrays values that no other array of the same type holds. On flat ground rotX, rotZ and
+        /// turretYawDegrees are all 0, so a mix-up of these three arrays does not show here.
+        private static void ExpectGrownValues(List<string> f, FeedUnits u, FeedStructures s)
+        {
+            int rifle = TypeIndex("infantry_rifle");
+            int barracks = TypeIndex("barracks");
+            uint[] team = { 0x2F6FE4FFu, 0xD8433AFFu };
+            List<int> wrongUnits = new List<int>();
+            for (int i = 0; i < u.count; i++)
+            {
+                // Rifleman i in row 200 + i: owner i % 2, at (0.5 + i % 30, 0.5 + i / 30), facing i steps, moving (kind 0,
+                // state 1, clip walk), 100 of 100 hit points, no target. Yaw -(i * 360) / 1024 (contract 7.2); aim =
+                // facing; turret 0; upright turn Euler(0, yaw, 0) = (0, sin(-a / 2), 0, cos(-a / 2)) for
+                // a = i * 2 PI / 1024; full health: no bar.
+                double facing = i * 2 * Math.PI / 1024;
+                bool ok = u.id[i] == i && u.serial[i] == 1 && u.key[i] == (long)i * 4294967296L + 1 && u.row[i] == 200 + i
+                    && u.typeIndex[i] == rifle && u.kind[i] == MatchFeed.KIND_INFANTRY_RIFLE && u.owner[i] == i % 2
+                    && u.state[i] == ConstantsModule.STATE_MOVING && u.clip[i] == MatchFeed.CLIP_WALK && u.colour[i] == team[i % 2]
+                    && Math.Abs(u.x[i] - (0.5 + i % 30)) <= EXACT && Math.Abs(u.z[i] - (0.5 + i / 30)) <= EXACT && Math.Abs(u.y[i] - 1) <= EXACT
+                    && Math.Abs(u.yawDegrees[i] + i * 360.0 / 1024) <= EXACT && Math.Abs(u.aimRadians[i] - facing) <= EXACT
+                    && u.turretYawDegrees[i] == 0 && u.clipPhase[i] == MatchFeed.SlotPhase(i) && u.health[i] == MatchFeed.NO_BAR
+                    && SameTurn(RotationOf(u, i), new double[] { 0, Math.Sin(-facing / 2), 0, Math.Cos(-facing / 2) });
+                if (!ok) wrongUnits.Add(i);
+            }
+            Expect(f, wrongUnits.Count == 0, "units with values lost in the growth: " + string.Join(",", wrongUnits));
+
+            List<int> wrongStructures = new List<int>();
+            for (int j = 0; j < s.count; j++)
+            {
+                // Barracks 300 + j in row j: owner j % 2, footprint 3 at tile (j % 20, j / 20), complete, 600 + j of 1200
+                // hit points. Centre tile + 1.5; floor 1 + SLAB_RISE 0.12 = 1.12; slab bottom 1 - 0.3 = 0.7, centre 0.91,
+                // height 0.42, side 3 + 2 * 0.1 = 3.2; grow 1; bar (600 + j) / 1200 (structures.ts:155); complete.
+                int id = 300 + j;
+                bool ok = s.id[j] == id && s.serial[j] == 1 && s.key[j] == (long)id * 4294967296L + 1 && s.row[j] == j
+                    && s.typeIndex[j] == barracks && s.owner[j] == j % 2 && s.current[j] && s.colour[j] == team[j % 2]
+                    && Math.Abs(s.x[j] - (j % 20 + 1.5)) <= EXACT && Math.Abs(s.z[j] - (j / 20 + 1.5)) <= EXACT && Math.Abs(s.y[j] - 1.12) <= EXACT
+                    && s.grow[j] == 1 && Math.Abs(s.slabCentreY[j] - 0.91) <= EXACT && Math.Abs(s.slabHeight[j] - 0.42) <= EXACT
+                    && Math.Abs(s.slabSide[j] - 3.2) <= EXACT && s.slabMaterial[j] == MatchMaterials.SLAB
+                    && Math.Abs(s.health[j] - (600 + j) / 1200.0) <= EXACT && s.construction[j] == MatchFeed.COMPLETE;
+                if (!ok) wrongStructures.Add(j);
+            }
+            Expect(f, wrongStructures.Count == 0, "structures with values lost in the growth: " + string.Join(",", wrongStructures));
         }
 
         private static void ErrorChecks(List<string> f)

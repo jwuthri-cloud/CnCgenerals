@@ -123,7 +123,9 @@ namespace Rts.Run
 
         /// From a Unity screen position (pixels, origin at the bottom left). Throws before SetScreen, or when a value
         /// is not finite. pointerX = px * CLIENT_HEIGHT / pixelHeight; pointerY = (pixelHeight - py) * CLIENT_HEIGHT /
-        /// pixelHeight; pointerInside = px and py inside [0, size). With a size of 0: 0, 0 and outside.
+        /// pixelHeight; pointerInside = px and py inside [0, size]. The far edges count as inside: Unity puts the
+        /// top-right corner of the window at (Screen.width, Screen.height). The top row then gives pointerY = 0, so
+        /// the edge pan up still fires. With a size of 0: 0, 0 and outside.
         public void SetPointerFromScreen(double px, double py)
         {
             if (!screenSet) throw new SimException("input: SetPointerFromScreen needs SetScreen first");
@@ -140,7 +142,7 @@ namespace Rts.Run
             }
             pointerX = px * CLIENT_HEIGHT / screenPixelHeight;
             pointerY = (screenPixelHeight - py) * CLIENT_HEIGHT / screenPixelHeight;
-            pointerInside = px >= 0 && px < screenPixelWidth && py >= 0 && py < screenPixelHeight;
+            pointerInside = px >= 0 && px <= screenPixelWidth && py >= 0 && py <= screenPixelHeight;
         }
 
         /// From the Input System's Mouse.scroll y of this frame (the default uniform range: 1 per notch, positive =

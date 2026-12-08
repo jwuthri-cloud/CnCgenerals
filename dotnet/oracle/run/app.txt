@@ -24,3 +24,9 @@ result => seed=4 ticks=6314 winner=1 reason=elimination finalHash=2581276989 pla
 tick => 6314
 over => true
 players => 250/0/0/true/0;350/18/1/false/0
+## controller person seed=4 speed=1 fog=on
+selection => 2/1/harvester/20500000/20500000;3/1/harvester/20500000/19500000
+selectionKind => units
+intentsSent => 1
+mode asked => place type=1 tile=17,20 refusal=pending
+mode answered => place type=1 tile=17,20 refusal=null

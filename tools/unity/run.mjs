@@ -837,6 +837,10 @@ export function classifyPath(relPath) {
   const p = relPath.replaceAll('\\', '/');
   if (p.startsWith('unity/Report/')) return 'report';
   if (p === 'unity/Assets/Rts/Generated.meta' || p.startsWith('unity/Assets/Rts/Generated/')) return 'generated';
+  // URP writes its global settings and its default volume profile to the root of Assets/ when they are missing.
+  // ProjectSettings/GraphicsSettings.asset refers to the global settings by id, so both files go with the settings.
+  // Exact names keep any other new file at the root of Assets/ out of the commit.
+  if (p === 'unity/Assets/UniversalRenderPipelineGlobalSettings.asset' || p === 'unity/Assets/DefaultVolumeProfile.asset') return 'commit';
   if (p.startsWith('unity/Assets/') && p.endsWith('.meta')) return 'commit';
   // The build list holds the path and the id of the generated match scene, which differ on each machine.
   // The step match writes it again on each machine.
@@ -1380,14 +1384,14 @@ function pushRound() {
 
   // 6. The current branch.
   if (toCommit.length === 0) {
-    console.log(`No .meta file, project setting or package lock changed: nothing to commit on ${branch}.`);
+    console.log(`No .meta file, pipeline setting, project setting or package lock changed: nothing to commit on ${branch}.`);
     return 0;
   }
   git(['add', '-A', '--pathspec-from-file=-', '--pathspec-file-nul'], { input: toCommit.join('\0') });
   const staged = git(['diff', '--cached', '--name-only', '-z']).stdout.split('\0').filter((p) => p !== '');
   const strays = staged.filter((p) => classifyPath(p) !== 'commit');
   if (strays.length > 0) throw new Error(`The index holds other files: ${strays.join(', ')}. Nothing was committed.`);
-  git(['commit', '-m', 'Unity: .meta files, project settings and package lock from a test round', '-m',
+  git(['commit', '-m', 'Unity: .meta files, pipeline settings, project settings and package lock from a test round', '-m',
     'Written by node tools/unity/run.mjs --push on a machine with Unity.']);
   const commit = git(['rev-parse', 'HEAD']).stdout.trim();
   console.log(`Committed ${staged.length} file(s) to ${branch}: commit ${commit.slice(0, 12)}.`);
@@ -1724,6 +1728,10 @@ function selfTest() {
     expect(classifyPath('unity/ProjectSettings/EditorBuildSettings.asset') === 'generated', 'build list');
     expect(classifyPath('unity/Assets/StreamingAssets/Maps/spike-crossing/map.json.meta') === 'commit', 'map meta');
     expect(classifyPath('unity/Assets/StreamingAssets/Maps/spike-crossing/map.json') === 'other', 'map file');
+    expect(classifyPath('unity/Assets/UniversalRenderPipelineGlobalSettings.asset') === 'commit', 'pipeline global settings');
+    expect(classifyPath('unity/Assets/DefaultVolumeProfile.asset') === 'commit', 'default volume profile');
+    expect(classifyPath('unity/Assets/DefaultVolumeProfile.asset.meta') === 'commit', 'default volume profile meta');
+    expect(classifyPath('unity/Assets/Other.asset') === 'other', 'other asset at the root');
     const status = parseStatus(' M unity/ProjectSettings/a.asset\0R  new.meta\0old.meta\0?? unity/Report/x\0');
     expect(status.length === 4 && status[1].path === 'new.meta' && status[2].path === 'old.meta', JSON.stringify(status));
   });

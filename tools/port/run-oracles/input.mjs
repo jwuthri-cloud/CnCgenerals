@@ -126,6 +126,9 @@ function doubleClickCases(t) {
   run({ timeMs: 0, x: 0, y: 0 }, { timeMs: 300, x: 3.6, y: 4.8 });
   run({ timeMs: 0, x: 0, y: 0 }, { timeMs: 300, x: -6, y: 0 });
   run({ timeMs: 0, x: 0, y: 0 }, { timeMs: 300.25, x: 0, y: 0 });
+  // Just beyond the space slop of 6 on each axis: a slop of 6.5 would call these double clicks.
+  run(first, { timeMs: 1100, x: 56.000001, y: 50 });
+  run(first, { timeMs: 1100, x: 50, y: 43.999999 });
 }
 
 function boxCases(t) {
@@ -228,6 +231,9 @@ function edgePanCases(t) {
   for (const y of [11.999, 12, 1067.999, 1068]) run(960, y, 1920, 1080);
   run(-30, 2000, 1920, 1080);
   run(1919.5, 1079.5, 1920, 1080);
+  // A screen narrower than two edge bands: the left and top tests come first.
+  run(10, 10, 20, 20);
+  run(15, 15, 20, 20);
 }
 
 function combinePanCases(t) {

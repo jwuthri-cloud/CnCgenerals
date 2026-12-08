@@ -152,6 +152,11 @@ function ghostSection(t, engine) {
     [3, 1, 4, 'pending'],
     [6, 6, 3, 'ok'],
     [-1, -1, 2, 'blocked'],
+    // tileX and tileY differ, and the footprint at (tileY, tileX) has another highest corner: a swapped pair of
+    // arguments in the call of footprintGround gives another height.
+    [5, 1, 2, 'ok'],
+    [1, 5, 2, 'pending'],
+    [4, 0, 1, 'blocked'],
     [2, 2, 0, 'ok'],
     [2, 2, -2, 'ok'],
     [2, 2, 2, 'maybe'],

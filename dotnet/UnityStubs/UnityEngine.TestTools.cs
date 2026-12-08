@@ -23,8 +23,9 @@ namespace UnityEngine.TestTools
     }
 
     // https://docs.unity3d.com/Packages/com.unity.test-framework@1.6/api/UnityEngine.TestTools.LogAssert.html
+    // ("public static class LogAssert"; "public static bool ignoreFailingMessages { get; set; }").
     public static class LogAssert
     {
-        public static void NoUnexpectedReceived() => throw null;
+        public static bool ignoreFailingMessages { get => throw null; set => throw null; }
     }
 }

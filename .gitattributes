@@ -1,0 +1,7 @@
+# The map loaders check the SHA-256 of the map source files byte for byte.
+# Git must never change the line endings of these files.
+# A clone made before this rule keeps its converted files until they are checked out again.
+maps/**/*.json text eol=lf
+unity/Assets/StreamingAssets/Maps/**/*.json text eol=lf
+maps/**/*.png binary
+unity/Assets/StreamingAssets/Maps/**/*.png binary

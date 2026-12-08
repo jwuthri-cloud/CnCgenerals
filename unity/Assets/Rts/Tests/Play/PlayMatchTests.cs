@@ -15,9 +15,10 @@
 //    point under it, and points 1 and 3 units above it, must land within half a pixel. The test also checks
 //    the ray of each point, the axes of the camera and its aspect.
 //
-// A logged error fails a test (the test framework's log check). MatchBoot logs every error of a part, so a
-// part that throws fails the test. The tests cannot make missing assets: the steps "models" and "match" of
-// the test round make them first.
+// A logged error fails a test. The test counts the logged errors itself and fails at its end, so that a part
+// error does not stop the match: the states file then shows every part that is off. MatchBoot logs every error
+// of a part, so a part that throws fails the test. The tests cannot make missing assets: the steps "models" and
+// "match" of the test round make them first.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -72,24 +73,40 @@ namespace Rts.Tests.Play
         private GameObject root;
         private MatchBoot boot;
         private RenderTexture target;
+        /// The run whose states file is not written yet.
+        private PlayRun current;
+        /// The error, exception and assert messages logged since the set-up, from any thread.
+        private int errorLogs;
 #if UNITY_EDITOR
         private bool previousAsync;
 #endif
 
-        /// Compiles every shader before it draws, so that no picture shows the placeholder shader.
+        /// Starts the count of logged errors. Compiles every shader before it draws, so that no picture shows the
+        /// placeholder shader.
         [SetUp]
-        public void SwitchOffAsyncShaders()
+        public void PrepareTest()
         {
+            current = null;
+            errorLogs = 0;
+            Application.logMessageReceivedThreaded += CountError;
 #if UNITY_EDITOR
             previousAsync = UnityEditor.ShaderUtil.allowAsyncCompilation;
             UnityEditor.ShaderUtil.allowAsyncCompilation = false;
 #endif
         }
 
-        /// Destroys the match, then the render target once the camera that draws into it is gone.
+        /// Writes the states file when the test framework stopped the test before its end. Then destroys the match,
+        /// and the render target once the camera that draws into it is gone.
         [UnityTearDown]
         public IEnumerator DestroyMatch()
         {
+            Application.logMessageReceivedThreaded -= CountError;
+            // The test framework never disposes a stopped test, so Drive cannot write the file in that case.
+            if (current != null)
+            {
+                current.Fail("the test framework stopped the test before its end, for example at its time limit; see the result file");
+                WriteStates();
+            }
             // The camera lets go of the target first, so that no camera holds the target when it is released.
             if (boot != null && boot.matchCamera != null) boot.matchCamera.targetTexture = null;
             if (root != null) UnityEngine.Object.Destroy(root);
@@ -179,7 +196,6 @@ namespace Rts.Tests.Play
                 if (!end.over) run.Fail("the runner reported the end, but the last snapshot is not over (tick " + end.tick + ")");
             }
             run.details.AddObject("expected", expected.Json());
-            AddHealth(run);
         }
 
         // ---- test 2
@@ -263,7 +279,6 @@ namespace Rts.Tests.Play
             run.details.AddText("step", script.step);
             run.details.AddTexts("log", script.log);
             run.details.AddObjects("shots", shots);
-            AddHealth(run);
         }
 
         // ---- test 3
@@ -284,7 +299,6 @@ namespace Rts.Tests.Play
             }
             if (boot.app != null) CheckProjection(run);
             Picture(run, "projection.png");
-            AddHealth(run);
         }
 
         /// Compares MatchCamera with the Unity camera after MatchBoot copied the pose of this frame.
@@ -406,11 +420,12 @@ namespace Rts.Tests.Play
 
         // ---- the parts every test shares
 
-        /// One test run: the prefix of its files, its fault (the first one wins), its pictures and the members
-        /// of its states file after "test", "ok", "fault" and "seconds".
+        /// One test run: the prefix of its files, its fault (the first one wins), its pictures, its time and the
+        /// members of its states file after "test", "ok", "fault" and "seconds".
         private sealed class PlayRun
         {
             public readonly string test;
+            public readonly System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
             public readonly ReportJson details = new ReportJson();
             public readonly List<string> pictures = new List<string>();
             public string fault;
@@ -463,49 +478,64 @@ namespace Rts.Tests.Play
             }
         }
 
-        /// Runs the steps of one test frame by frame. Writes the states file in every case: at the end, after a
-        /// fault, after an exception, and when the test framework stops the test at its time limit. Then fails the
-        /// test with the fault, and checks that nothing unexpected was logged.
+        /// Runs the steps of one test frame by frame. At the end, also after a fault or an exception, writes the
+        /// states file and fails the test with the fault. When the test framework stops the test before its end,
+        /// DestroyMatch writes the states file.
         private IEnumerator Drive(PlayRun run, Func<PlayRun, IEnumerator> body)
         {
-            string folder = PlayFolder();
-            DeleteOldFiles(folder, run.test);
-            System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+            // The framework's log check would stop the test at the first logged error. WriteStates counts the
+            // logged errors instead, so the match runs on and the states file shows every part that is off.
+            // The setting holds for the log scope of this test only.
+            LogAssert.ignoreFailingMessages = true;
+            current = run;
+            DeleteOldFiles(PlayFolder(), run.test);
             IEnumerator steps = body(run);
-            bool finished = false;
-            try
+            while (true)
             {
-                while (true)
+                bool more;
+                try
                 {
-                    bool more;
-                    try
-                    {
-                        more = steps.MoveNext();
-                    }
-                    catch (Exception error)
-                    {
-                        run.Fail("the test threw " + error);
-                        more = false;
-                    }
-                    if (!more) break;
-                    yield return steps.Current;
+                    more = steps.MoveNext();
                 }
-                finished = true;
+                catch (Exception error)
+                {
+                    run.Fail("the test threw " + error);
+                    more = false;
+                }
+                if (!more) break;
+                yield return steps.Current;
             }
-            finally
-            {
-                if (!finished) run.Fail("the test stopped before its end, for example at its time limit");
-                ReportJson states = new ReportJson();
-                states.AddText("test", run.test);
-                states.AddBool("ok", run.fault == null);
-                states.AddText("fault", run.fault);
-                states.AddNumber("seconds", watch.Elapsed.TotalSeconds);
-                states.AddAll(run.details);
-                states.AddTexts("pictures", run.pictures);
-                states.WriteTo(Path.Combine(folder, run.test + ".json"));
-            }
+            WriteStates();
             if (run.fault != null) Assert.Fail(run.test + ": " + run.fault);
-            LogAssert.NoUnexpectedReceived();
+        }
+
+        /// Writes the states file of the current run, once. Adds the health of the match and the count of logged
+        /// errors first: a logged error is a fault.
+        private void WriteStates()
+        {
+            PlayRun run = current;
+            current = null;
+            if (boot != null) AddHealth(run);
+            int logged = System.Threading.Volatile.Read(ref errorLogs);
+            run.details.AddNumber("errorLogs", logged);
+            if (logged > 0) run.Fail(logged + " error(s) were logged; see the log");
+            ReportJson states = new ReportJson();
+            states.AddText("test", run.test);
+            states.AddBool("ok", run.fault == null);
+            states.AddText("fault", run.fault);
+            states.AddNumber("seconds", run.watch.Elapsed.TotalSeconds);
+            states.AddAll(run.details);
+            states.AddTexts("pictures", run.pictures);
+            states.WriteTo(Path.Combine(PlayFolder(), run.test + ".json"));
+        }
+
+        /// Counts the error, exception and assert messages. Unity may call it on any thread.
+        private void CountError(string condition, string stackTrace, LogType type)
+        {
+            if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+            {
+                System.Threading.Interlocked.Increment(ref errorLogs);
+            }
         }
 
         /// Makes the render target and the MatchBoot with the test options.

@@ -283,14 +283,18 @@ namespace Rts.Port.Tests
             f.SetScreen(1000, 800);
             f.SetPointerFromScreen(500, 400);
             Expect(report, "frame 1000x800 at (500, 400)", PointerText(f), "675 540 true 1350 1080");
-            // Inside means px in [0, 1920) and py in [0, 1080).
+            // Inside means px in [0, 1920] and py in [0, 1080]. Unity puts the top-right corner at (width, height).
             f.SetScreen(1920, 1080);
             f.SetPointerFromScreen(-1, 500);
             Expect(report, "frame pointer px -1 is outside", Lines.B(f.pointerInside), "false");
             f.SetPointerFromScreen(1920, 500);
-            Expect(report, "frame pointer px 1920 is outside", Lines.B(f.pointerInside), "false");
+            Expect(report, "frame pointer px 1920 is inside", PointerText(f), "1920 580 true 1920 1080");
             f.SetPointerFromScreen(500, 1080);
-            Expect(report, "frame pointer py 1080 is outside", Lines.B(f.pointerInside), "false");
+            Expect(report, "frame pointer py 1080 is inside", PointerText(f), "500 0 true 1920 1080");
+            f.SetPointerFromScreen(1920.5, 500);
+            Expect(report, "frame pointer px 1920.5 is outside", PointerText(f), "1920.5 580 false 1920 1080");
+            f.SetPointerFromScreen(500, 1080.5);
+            Expect(report, "frame pointer py 1080.5 is outside", PointerText(f), "500 -0.5 false 1920 1080");
             f.SetPointerFromScreen(1919.5, 1079.5);
             Expect(report, "frame pointer (1919.5, 1079.5) is inside", PointerText(f), "1919.5 0.5 true 1920 1080");
             // A minimised window: no size, no pointer.
@@ -299,16 +303,31 @@ namespace Rts.Port.Tests
             Expect(report, "frame 0x0", PointerText(f), "0 0 false 0 0");
             f.SetScreen(1920, 0);
             Expect(report, "frame 1920x0 has no width", Num(f.clientWidth) + " " + Num(f.clientHeight), "0 0");
+            // A width of 0 with a height above 0 is a minimised window too: no size, no pointer, no throw.
+            f.SetScreen(0, 1080);
+            f.SetPointerFromScreen(5, 5);
+            Expect(report, "frame 0x1080", PointerText(f), "0 0 false 0 0");
+            // Below the bottom edge: py -1 gives pointerY (1080 + 1) * 1080 / 1080 = 1081, outside.
+            f.SetScreen(1920, 1080);
+            f.SetPointerFromScreen(500, -1);
+            Expect(report, "frame pointer py -1 is outside", PointerText(f), "500 1081 false 1920 1080");
 
             ExpectThrows(report, "frame pointer before SetScreen", () => new InputFrame().SetPointerFromScreen(1, 1));
             ExpectThrows(report, "frame SetScreen(NaN, 1)", () => new InputFrame().SetScreen(double.NaN, 1));
             ExpectThrows(report, "frame SetScreen(-1, 1)", () => new InputFrame().SetScreen(-1, 1));
             ExpectThrows(report, "frame SetScreen(1, Infinity)", () => new InputFrame().SetScreen(1, double.PositiveInfinity));
+            ExpectThrows(report, "frame SetScreen(1, -1)", () => new InputFrame().SetScreen(1, -1));
             ExpectThrows(report, "frame pointer NaN", () =>
             {
                 InputFrame g = new InputFrame();
                 g.SetScreen(1920, 1080);
                 g.SetPointerFromScreen(double.NaN, 0);
+            });
+            ExpectThrows(report, "frame pointer y NaN", () =>
+            {
+                InputFrame g = new InputFrame();
+                g.SetScreen(1920, 1080);
+                g.SetPointerFromScreen(0, double.NaN);
             });
             ExpectThrows(report, "frame pointer after Clear", () =>
             {
@@ -325,6 +344,8 @@ namespace Rts.Port.Tests
             ExpectThrows(report, "ClientWidthOf(0, 1080)", () => InputFrame.ClientWidthOf(0, 1080));
             ExpectThrows(report, "ClientWidthOf(1920, 0)", () => InputFrame.ClientWidthOf(1920, 0));
             ExpectThrows(report, "ClientWidthOf(NaN, 1080)", () => InputFrame.ClientWidthOf(double.NaN, 1080));
+            ExpectThrows(report, "ClientWidthOf(Infinity, 1080)", () => InputFrame.ClientWidthOf(double.PositiveInfinity, 1080));
+            ExpectThrows(report, "ClientWidthOf(1920, Infinity)", () => InputFrame.ClientWidthOf(1920, double.PositiveInfinity));
 
             // Wheel: -scrollY * 100; 0 and -0 give +0 (1 / +0 is +Infinity).
             double[] scrolls = { 1, -1, 0.25, 0, -0.0 };
@@ -446,6 +467,9 @@ namespace Rts.Port.Tests
         //   row 1: id 2, rifleman of player 0 at (10, 10): client (100, 100)
         //   row 2: id 3, rifleman of player 0 at (30, 30): client (300, 300)
         //   row 3: id 4, rifleman of player 1 at (50, 50): out of sight, so not drawn
+        // The wide world (Rig(person, true)) adds two own riflemen:
+        //   row 4: id 5, rifleman of player 0 at (150, 50): client (1500, 500), on the screen
+        //   row 5: id 6, rifleman of player 0 at (50, 150): client (500, 1500), below the screen
         // The HUD fake takes the pointer for clientX >= 1800. The screen is 1920 x 1080.
 
         private static void ClickChecks(Report report)
@@ -468,6 +492,51 @@ namespace Rts.Port.Tests
             late.Click(100, 100, 1000);
             late.Click(100, 100, 1301);
             Expect(report, "no double click at +301", late.Selection(), "2");
+
+            // A right click between two clicks forgets the first click (input.ts:56): the second click at +200 at
+            // the same point is a single click. The right click on the ground (400, 400) orders a move.
+            Rig right = new Rig(true);
+            right.Click(100, 100, 1000);
+            right.At(400, 400);
+            right.frame.right.pressed = true;
+            right.frame.right.released = true;
+            right.Step(1100);
+            right.Click(100, 100, 1200);
+            Expect(report, "a right click breaks a double click", right.Selection() + " " + right.Intents(), "2 move 40960 40960");
+
+            // Shift adds and removes a unit (controller selectClick): (100, 100) gives 2; shift on (300, 300) adds 3;
+            // shift on (300, 300) again removes 3. The clicks are 1000 ms apart, so none is a double click.
+            Rig shift = new Rig(true);
+            shift.Click(100, 100, 1000);
+            shift.ShiftClick(300, 300, 2000);
+            Expect(report, "shift click adds", shift.Selection(), "2,3");
+            shift.ShiftClick(300, 300, 3000);
+            Expect(report, "shift click removes", shift.Selection(), "2");
+
+            // In attack-move mode the press itself orders (input.ts:62-66): world (40, 40) = 40960 fixed point, back
+            // to idle, no drag. The release at (600, 600) does nothing. The press also forgets the click at 1000, so
+            // the click at 1200 at the same point is a single click.
+            Rig attack = new Rig(true);
+            attack.Click(100, 100, 1000);
+            attack.controller.StartAttackMove();
+            attack.At(400, 400);
+            attack.frame.left.pressed = true;
+            attack.frame.left.held = true;
+            attack.Step(1050);
+            Expect(report, "attack-move acts on the press", attack.Intents() + " " + attack.controller.mode.kind + " " + Lines.B(attack.input.dragging), "attackMove 40960 40960 idle false");
+            attack.At(600, 600);
+            attack.frame.left.released = true;
+            attack.Step(1100);
+            attack.Click(100, 100, 1200);
+            Expect(report, "attack-move press breaks a double click", attack.Selection() + " " + attack.Intents(), "2 attackMove 40960 40960");
+
+            // The double click takes the own units of the same type in the box (0, 0)-(1920, 1080), the whole screen.
+            // The wide world adds rifleman 5 at client (1500, 500), inside, and rifleman 6 at (500, 1500), below the
+            // screen. A box of (0, 0)-(1080, 1920) would give 2,3,6 instead.
+            Rig wide = new Rig(true, true);
+            wide.Click(100, 100, 1000);
+            wide.Click(100, 100, 1100);
+            Expect(report, "double click takes the screen box", wide.Selection(), "2,3,5");
         }
 
         private static void DragChecks(Report report)
@@ -522,6 +591,36 @@ namespace Rts.Port.Tests
             Expect(report, "drag of 5 is a box select", box.Selection(), "2");
             box.Click(103, 100, 1100);
             Expect(report, "drag of 5 then a click is a single click", box.Selection(), "2");
+
+            // A shift drag adds to the selection (controller boxSelect): a click selects 3, then a shift drag over
+            // (50, 50)-(150, 150) appends 2. Shift counts at the release.
+            Rig grow = new Rig(true);
+            grow.Click(300, 300, 1000);
+            grow.At(50, 50);
+            grow.frame.left.pressed = true;
+            grow.frame.left.held = true;
+            grow.Step(2000);
+            grow.At(150, 150);
+            grow.frame.shift = true;
+            grow.frame.left.released = true;
+            grow.Step(2016);
+            Expect(report, "shift drag adds", grow.Selection(), "3,2");
+
+            // A box with a different left and top, in the wide world: (1400, 400)-(1600, 600) holds rifleman 5 at
+            // (1500, 500). With x and y swapped it would hold rifleman 6 at (500, 1500).
+            Rig wide = new Rig(true, true);
+            wide.At(1400, 400);
+            wide.frame.left.pressed = true;
+            wide.frame.left.held = true;
+            wide.Step(1000);
+            wide.At(1600, 600);
+            wide.frame.left.held = true;
+            wide.Step(1016);
+            Expect(report, "drag box left and top", wide.hud.LastBox(), "box 1400 400 1600 600");
+            wide.At(1600, 600);
+            wide.frame.left.released = true;
+            wide.Step(1032);
+            Expect(report, "box select takes x across and y down", wide.Selection(), "5");
         }
 
         private static void RightButtonChecks(Report report)
@@ -550,6 +649,36 @@ namespace Rts.Port.Tests
             // The pointer is free again: a click on the rifleman at (300, 300) selects it.
             rig.Click(300, 300, 3000);
             Expect(report, "after the chord a click works", rig.Selection(), "3");
+
+            // Left and right pressed in one frame: the left button goes first (MatchInput.Update order), so it owns
+            // the pointer and starts a drag; the right press orders no move.
+            Rig both = new Rig(true);
+            both.Click(100, 100, 1000);
+            both.At(400, 400);
+            both.frame.left.pressed = true;
+            both.frame.left.held = true;
+            both.frame.right.pressed = true;
+            both.frame.right.held = true;
+            both.Step(2000);
+            Expect(report, "left and right in one frame: left owns", Lines.B(both.input.dragging) + " " + both.Intents(), "true -");
+
+            // The middle button acts on nothing in the world (input.ts:60) but owns the pointer until its release:
+            // no drag and no box from (50, 50) to (150, 150), and a left click under it is ignored.
+            Rig middle = new Rig(true);
+            middle.At(50, 50);
+            middle.frame.middle.pressed = true;
+            middle.frame.middle.held = true;
+            middle.Step(1000);
+            middle.At(100, 100);
+            middle.frame.middle.held = true;
+            middle.frame.left.pressed = true;
+            middle.frame.left.released = true;
+            middle.Step(1016);
+            Expect(report, "middle press: no drag, left ignored", Lines.B(middle.input.dragging) + " " + middle.hud.LastBox() + " " + middle.Selection(), "false hidden -");
+            middle.At(150, 150);
+            middle.frame.middle.released = true;
+            middle.Step(1032);
+            Expect(report, "middle release: no box select", middle.Selection() + " " + middle.Intents(), "- -");
         }
 
         private static void HudGestureChecks(Report report)
@@ -572,6 +701,35 @@ namespace Rts.Port.Tests
             rig.Step(1048);
             Expect(report, "hud gesture calls", rig.hud.Calls(), "down 0 1850 500|move 1860 510|move 900 500|up 0 900 500");
             Expect(report, "hud gesture: no controller call", rig.Selection() + " " + rig.controller.revision + " " + rig.Intents(), "- 0 -");
+
+            // A move along one axis only is a move: x alone, then y alone.
+            Rig axis = new Rig(true);
+            axis.At(1850, 500);
+            axis.frame.left.pressed = true;
+            axis.frame.left.held = true;
+            axis.Step(1000);
+            axis.At(1860, 500);
+            axis.frame.left.held = true;
+            axis.Step(1016);
+            axis.At(1860, 510);
+            axis.frame.left.held = true;
+            axis.Step(1032);
+            axis.At(1860, 510);
+            axis.frame.left.released = true;
+            axis.Step(1048);
+            Expect(report, "hud gesture: a move on one axis", axis.hud.Calls(), "down 0 1850 500|move 1860 500|move 1860 510|up 0 1860 510");
+
+            // The HUD gets the browser's button numbers (HudInput): 2 for the right button, 1 for the middle one.
+            Rig buttons = new Rig(true);
+            buttons.At(1850, 500);
+            buttons.frame.right.pressed = true;
+            buttons.frame.right.released = true;
+            buttons.Step(1000);
+            buttons.At(1850, 600);
+            buttons.frame.middle.pressed = true;
+            buttons.frame.middle.released = true;
+            buttons.Step(1100);
+            Expect(report, "hud gesture: right and middle button numbers", buttons.hud.Calls(), "down 2 1850 500|up 2 1850 500|down 1 1850 600|up 1 1850 600");
         }
 
         private static void KeyChecks(Report report)
@@ -613,6 +771,10 @@ namespace Rts.Port.Tests
             rig.PressKey("KeyH");
             rig.PressKey("Space");
             Expect(report, "H and Space centre on the base", string.Join("|", rig.camera.looks), "12 20|12 20");
+            // A type index equal to the number of types is unknown: the rule throws its own error, not an index error.
+            Snapshot unknown = Rig.World(false);
+            unknown.typeIndex[0] = (byte)MatchDataModule.MATCH_UNIT_TYPES.Length;
+            ExpectThrows(report, "FirstStructureCentre: type index = number of types", () => InputRulesModule.FirstStructureCentre(unknown, 0, MatchDataModule.MATCH_UNIT_TYPES));
 
             // Escape leaves attack-move mode and keeps the selection.
             rig.controller.StartAttackMove();
@@ -647,6 +809,41 @@ namespace Rts.Port.Tests
             ctrl.frame.AddKeyHeld("ArrowLeft");
             ctrl.Step(1016);
             Expect(report, "Ctrl+arrow does not pan", ctrl.camera.Pans(), "0 0|0 0");
+
+            // Alt and Cmd turn an arrow off as Ctrl does (input.ts:137).
+            Rig alt = new Rig(true);
+            alt.At(960, 540);
+            alt.frame.alt = true;
+            alt.frame.AddKeyPressed("ArrowLeft");
+            alt.frame.AddKeyHeld("ArrowLeft");
+            alt.Step(1000);
+            alt.At(960, 540);
+            alt.frame.meta = true;
+            alt.frame.AddKeyPressed("ArrowRight");
+            alt.frame.AddKeyHeld("ArrowRight");
+            alt.Step(1016);
+            Expect(report, "Alt+arrow and Cmd+arrow do not pan", alt.camera.Pans(), "0 0|0 0");
+
+            // ArrowUp and ArrowDown held over two frames each, then released: up is ahead +1, down is ahead -1.
+            // Each arrow stays held only while its own code is held.
+            Rig vertical = new Rig(true);
+            vertical.At(960, 540);
+            vertical.frame.AddKeyPressed("ArrowUp");
+            vertical.frame.AddKeyHeld("ArrowUp");
+            vertical.Step(1000);
+            vertical.At(960, 540);
+            vertical.frame.AddKeyHeld("ArrowUp");
+            vertical.Step(1016);
+            vertical.At(960, 540);
+            vertical.frame.AddKeyPressed("ArrowDown");
+            vertical.frame.AddKeyHeld("ArrowDown");
+            vertical.Step(1032);
+            vertical.At(960, 540);
+            vertical.frame.AddKeyHeld("ArrowDown");
+            vertical.Step(1048);
+            vertical.At(960, 540);
+            vertical.Step(1064);
+            Expect(report, "arrow up and down while held", vertical.camera.Pans(), "0 1|0 1|0 -1|0 -1|0 0");
 
             // Pressed and released in one frame: no pan.
             Rig quick = new Rig(true);
@@ -693,6 +890,10 @@ namespace Rts.Port.Tests
             rig.frame.wheelPixels = 250;
             rig.Step(1032);
             Expect(report, "wheel zooms when inside, also over the hud", string.Join("|", rig.camera.zooms), "-100|250");
+            // A frame with no wheel movement does not call Zoom.
+            rig.At(500, 500);
+            rig.Step(1048);
+            Expect(report, "no wheel movement, no zoom", string.Join("|", rig.camera.zooms), "-100|250");
         }
 
         private static void FocusChecks(Report report)
@@ -763,6 +964,27 @@ namespace Rts.Port.Tests
             rig.At(300, 200);
             rig.Step(1048);
             Expect(report, "placement: next tile", rig.Tile() + " " + rig.probes.Count, "29,19 2");
+
+            // A pointer inside the window over no ground (the mapper gives null at (-5, 200)): a "none" hit, so the
+            // tile and the probes stay (input.ts:247-249); nothing throws.
+            rig.At(-5, 200);
+            rig.Step(1064);
+            Expect(report, "placement: no ground keeps the tile", rig.Tile() + " " + rig.probes.Count, "29,19 2");
+
+            // A HUD gesture holds the pointer on a panel: while it lasts, the pointer over the world at (200, 200)
+            // moves no ghost. Its release ends the gesture, and the same frame moves the ghost to tile (19, 19).
+            rig.At(1850, 200);
+            rig.frame.left.pressed = true;
+            rig.frame.left.held = true;
+            rig.Step(1080);
+            rig.At(200, 200);
+            rig.frame.left.held = true;
+            rig.Step(1096);
+            Expect(report, "placement: no move during a hud gesture", rig.Tile() + " " + rig.probes.Count, "29,19 2");
+            rig.At(200, 200);
+            rig.frame.left.released = true;
+            rig.Step(1112);
+            Expect(report, "placement: move after the hud gesture", rig.Tile() + " " + rig.probes.Count + " " + rig.hud.Calls(), "19,19 3 down 0 1850 200|move 200 200|up 0 200 200");
         }
 
         private static void WatchChecks(Report report)
@@ -957,13 +1179,17 @@ namespace Rts.Port.Tests
             public int pauses;
             public int fullScreens;
 
-            public Rig(bool person)
+            public Rig(bool person) : this(person, false)
+            {
+            }
+
+            public Rig(bool person, bool wide)
             {
                 UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
                 MapSize size = new MapSize { width = MAP_SIDE, height = MAP_SIDE };
                 view = ViewModule.CreateMatchView(1);
                 sight = SightModule.CreateSight(size, types, 0);
-                Snapshot snapshot = World();
+                Snapshot snapshot = World(wide);
                 view.Push(snapshot, 0);
                 sight.Update(snapshot);
                 if (person)
@@ -999,28 +1225,63 @@ namespace Rts.Port.Tests
             }
 
             /// The snapshot of the comment above MatchInput's checks: 2 players with 5000 credits each.
-            private static Snapshot World()
+            /// `wide` adds rows 4 and 5.
+            public static Snapshot World(bool wide)
             {
-                byte hq = (byte)MatchDataModule.MatchTypeIndex("headquarters");
-                byte rifle = (byte)MatchDataModule.MatchTypeIndex("infantry_rifle");
-                const int count = 4;
+                int hq = MatchDataModule.MatchTypeIndex("headquarters");
+                int rifle = MatchDataModule.MatchTypeIndex("infantry_rifle");
+                // Each row: type index, owner, world x, world z. The id of row r is r + 1.
+                List<int[]> rows = new List<int[]>
+                {
+                    new[] { hq, 0, 12, 20 },
+                    new[] { rifle, 0, 10, 10 },
+                    new[] { rifle, 0, 30, 30 },
+                    new[] { rifle, 1, 50, 50 },
+                };
+                if (wide)
+                {
+                    rows.Add(new[] { rifle, 0, 150, 50 });
+                    rows.Add(new[] { rifle, 0, 50, 150 });
+                }
+                int count = rows.Count;
                 int one = ConstantsModule.FP_ONE;
                 byte idle = (byte)ConstantsModule.STATE_IDLE;
+                ushort[] id = new ushort[count];
+                uint[] serial = new uint[count];
+                byte[] typeIndex = new byte[count];
+                byte[] owner = new byte[count];
+                byte[] state = new byte[count];
+                int[] x = new int[count];
+                int[] y = new int[count];
+                int[] hp = new int[count];
+                int[] targetRow = new int[count];
+                for (int r = 0; r < count; r++)
+                {
+                    id[r] = (ushort)(r + 1);
+                    serial[r] = 1;
+                    typeIndex[r] = (byte)rows[r][0];
+                    owner[r] = (byte)rows[r][1];
+                    state[r] = idle;
+                    x[r] = rows[r][2] * one;
+                    y[r] = rows[r][3] * one;
+                    hp[r] = 100;
+                    targetRow[r] = -1;
+                }
                 return new Snapshot
                 {
                     tick = 0,
                     over = false,
                     count = count,
-                    id = new ushort[] { 1, 2, 3, 4 },
-                    serial = new uint[] { 1, 1, 1, 1 },
-                    typeIndex = new byte[] { hq, rifle, rifle, rifle },
-                    owner = new byte[] { 0, 0, 0, 1 },
-                    state = new byte[] { idle, idle, idle, idle },
-                    x = new int[] { 12 * one, 10 * one, 30 * one, 50 * one },
-                    y = new int[] { 20 * one, 10 * one, 30 * one, 50 * one },
+                    id = id,
+                    serial = serial,
+                    typeIndex = typeIndex,
+                    owner = owner,
+                    state = state,
+                    x = x,
+                    y = y,
                     facing = new ushort[count],
-                    hp = new int[] { 100, 100, 100, 100 },
-                    targetRow = new int[] { -1, -1, -1, -1 },
+                    hp = hp,
+                    targetRow = targetRow,
                     constructionLeft = new int[count],
                     cargo = new int[count],
                     queueLength = new byte[count],
@@ -1053,6 +1314,16 @@ namespace Rts.Port.Tests
             public void Click(double x, double y, double nowMs)
             {
                 At(x, y);
+                frame.left.pressed = true;
+                frame.left.released = true;
+                Step(nowMs);
+            }
+
+            /// One frame with a whole left click (press and release) at (x, y) while Shift is held.
+            public void ShiftClick(double x, double y, double nowMs)
+            {
+                At(x, y);
+                frame.shift = true;
                 frame.left.pressed = true;
                 frame.left.released = true;
                 Step(nowMs);

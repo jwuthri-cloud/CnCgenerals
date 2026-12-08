@@ -141,6 +141,24 @@ namespace UnityEngine
         public static string streamingAssetsPath => throw null;
         // .../unityengine/application/isfocused
         public static bool isFocused => throw null;
+        // .../unityengine/application/logmessagereceivedthreaded
+        // ("public static event Application.LogCallback logMessageReceivedThreaded")
+        public static event LogCallback logMessageReceivedThreaded { add => throw null; remove => throw null; }
+
+        // .../unityengine/application/logcallback
+        // ("public delegate void Application.LogCallback(string condition, string stackTrace, LogType type)")
+        public delegate void LogCallback(string condition, string stackTrace, LogType type);
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/logtype ("public enum LogType").
+    // The page lists Assert, Error, Exception, Log and Warning with no values. The code compares members by name only.
+    public enum LogType
+    {
+        Error,
+        Assert,
+        Warning,
+        Log,
+        Exception,
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/time ("public class Time")

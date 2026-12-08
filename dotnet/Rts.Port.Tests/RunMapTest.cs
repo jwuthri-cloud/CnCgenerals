@@ -2,7 +2,8 @@
 // 1. The sections of dotnet/oracle/run/map.txt, written by tools/port/run-oracles/map.mjs. That file describes every
 //    line format and every edit; this file writes the same lines from the C# code. Keep the two files in step.
 // 2. Checks of the hand-written code with expected values worked out by hand (the CRC-32 and Adler-32 check values of
-//    their standards, the SHA-256 of no bytes, a picture of one pixel built here byte by byte).
+//    their standards, the SHA-256 of no bytes, a picture of one pixel built here byte by byte, the UTF-8 rule of
+//    TextDecoder).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -534,6 +535,11 @@ namespace Rts.Port.Tests
             ExpectFault(report, name + ": a second byte order mark is not dropped",
                 () => MapFiles.ParseJson(new byte[] { 0xef, 0xbb, 0xbf, 0xef, 0xbb, 0xbf, 0x7b, 0x7d }, "test.json"), "loadMap: test.json is not valid JSON (", null);
             ExpectFault(report, name + ": a text that is not JSON", () => MapFiles.ParseJson(Ascii("{"), "test.json"), "loadMap: test.json is not valid JSON (", null);
+            // JSON.parse of an empty text throws, so no bytes give the same fault text (not an index fault).
+            ExpectFault(report, name + ": no bytes are not JSON", () => MapFiles.ParseJson(new byte[0], "test.json"), "loadMap: test.json is not valid JSON (", null);
+            // TextDecoder replaces a bad UTF-8 byte with U+FFFD and throws nothing: the bytes 22 FF 22 give a string of one U+FFFD.
+            JsonValue replaced = MapFiles.ParseJson(new byte[] { 0x22, 0xff, 0x22 }, "test.json");
+            report.Check(replaced.kind == JsonKind.String && replaced.stringValue == "\uFFFD", name + ": a bad UTF-8 byte becomes U+FFFD", replaced.kind.ToString());
 
             string path = MapFiles.RelativePath("spike-crossing", "map.json");
             report.Check(path == "Maps/spike-crossing/map.json", name + ": RelativePath", path);

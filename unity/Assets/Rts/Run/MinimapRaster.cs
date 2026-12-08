@@ -109,7 +109,10 @@ namespace Rts.Run
             double right = bottomRight[0];
             double bottom = bottomRight[1];
             if (!(right > left && bottom > top)) throw new SimException("minimap: the layout does not put +x right and +z up");
+            // The tile picture is stretched over the whole map rectangle (minimap.ts:220), so each axis has its own
+            // scale. The dots take their size from the horizontal one (minimap.ts:113).
             double pixelsPerTile = (right - left) / map.width;
+            double rowPixelsPerTile = (bottom - top) / map.height;
 
             int[] columns = new int[newSize];
             for (int c = 0; c < newSize; c++) columns[c] = -1;
@@ -123,7 +126,7 @@ namespace Rts.Run
             int rowEnd = PixelStart(bottom, newSize);
             for (int r = PixelStart(top, newSize); r < rowEnd; r++)
             {
-                rows[r] = (int)Min(Max(Floor((r + 0.5 - top) / pixelsPerTile), 0.0), map.height - 1.0);
+                rows[r] = (int)Min(Max(Floor((r + 0.5 - top) / rowPixelsPerTile), 0.0), map.height - 1.0);
             }
 
             byte[] picture = new byte[(int)bytes];

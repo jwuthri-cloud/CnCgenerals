@@ -61,6 +61,8 @@ isDoubleClick 1000,50,50 1100,53.6,54.8 => true
 isDoubleClick 0,0,0 300,3.6,4.8 => true
 isDoubleClick 0,0,0 300,-6,0 => true
 isDoubleClick 0,0,0 300.25,0,0 => false
+isDoubleClick 1000,50,50 1100,56.000001,50 => false
+isDoubleClick 1000,50,50 1100,50,43.999999 => false
 ## boxBetween
 boxBetween 30 40 10 90 => 10000000,40000000,30000000,90000000
 boxBetween 10 90 30 40 => 10000000,40000000,30000000,90000000
@@ -1352,6 +1354,8 @@ edgePan 960 1067.999 1920 1080 => 0,0
 edgePan 960 1068 1920 1080 => 0,-1000000
 edgePan -30 2000 1920 1080 => -1000000,-1000000
 edgePan 1919.5 1079.5 1920 1080 => 1000000,-1000000
+edgePan 10 10 20 20 => -1000000,1000000
+edgePan 15 15 20 20 => 1000000,-1000000
 ## combinePan
 combinePan held=- edge=0,0 => 0,0
 combinePan held=right+up edge=0,0 => 1000000,1000000

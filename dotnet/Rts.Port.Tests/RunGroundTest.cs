@@ -1,7 +1,7 @@
 // The test of the part "ground" (docs/unity/unity-layer.md, section 7.7). First the sections of
 // dotnet/oracle/run/ground.txt (written by tools/port/run-oracles/ground.mjs from the TypeScript code): the ground mesh,
 // the baked colours, the water quad and the fog mask. Then hand checks of the rules that have no TypeScript twin: the
-// winding for Unity, the fog mesh, the fog alphas and the revision count.
+// winding for Unity, the fog mesh and its lift, the fog alphas, the revision count and the fog size product.
 //
 // The line formats are described at the top of ground.mjs; this file writes the same text.
 using System;
@@ -279,6 +279,18 @@ namespace Rts.Port.Tests
                              CountNotClockwise(terrain.waterPositions, terrain.waterIndices) + " of 2 are not");
             });
 
+            Guard(report, "small fog lift", () =>
+            {
+                TerrainData terrain = TerrainData.Build(small, HeightfieldModule.CreateHeightfield(small));
+                // Worked out by hand from the rule (x, max(y, waterHeight) + 0.1, z), with the lift 0.1 of the design.
+                // Vertex 0, corner (0, 0): height 10 * 0.1 = 1, below the water at 2.45, so 2.45 + 0.1 = 2.55.
+                // Vertex 8, corner (2, 2): height 40 * 0.1 = 4, above the water, so 4 + 0.1 = 4.1.
+                float overWater = terrain.fogPositions[0 * 3 + 1];
+                float overGround = terrain.fogPositions[8 * 3 + 1];
+                report.Check(overWater == (float)2.55 && overGround == (float)4.1, HAND + "small fog lift: 2.55 over the water, 4.1 over the ground",
+                             Lines.R(overWater) + ", " + Lines.R(overGround));
+            });
+
             Guard(report, "rough colours", () =>
             {
                 TerrainData terrain = TerrainData.Build(rough, HeightfieldModule.CreateHeightfield(rough));
@@ -294,6 +306,23 @@ namespace Rts.Port.Tests
             Guard(report, "rough mesh", () => MeshChecks(report, "rough", rough));
             Guard(report, "spike-crossing mesh", () => MeshChecks(report, "spike-crossing", LoadMapFolder(root, "maps/spike-crossing")));
             Guard(report, "fog", () => FogChecks(report));
+            Guard(report, "fog size product", () =>
+            {
+                // 65536 x 65536 tiles = 2^32, which does not fit in an int. The sight has 6 tiles, so the sizes differ and
+                // the constructor must throw its own error, as fog-texture.ts does. An int product would throw an
+                // OverflowException instead (overflow checks are on).
+                Sight sight = SightModule.CreateSight(new MapSize { width = 6, height = 1 }, Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, null);
+                string outcome = "no error";
+                try
+                {
+                    new FogTexture(sight, 65536, 65536);
+                }
+                catch (SimException)
+                {
+                    outcome = "SimException";
+                }
+                report.Check(outcome == "SimException", HAND + "fog texture of 65536 x 65536 tiles throws SimException", outcome);
+            });
             Guard(report, "texel noise", () =>
             {
                 // texelNoise of map-terrain.ts worked out by hand: (h >>> 0) / 2^32 with h = 1899517741, 563391217, 4044669949.

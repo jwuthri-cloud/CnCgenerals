@@ -3,12 +3,14 @@
 //   W  a watched match of seed 4 at the highest speed to its end, then "Play again";
 //   P  the start hold, the pause key and a speed button of a person's match;
 //   R  a change of the client width;
-//   E  the error rule: a runner failure, and a display error of the driver;
+//   E  the error rule: a runner failure, and display errors of the driver with the status they give;
+//   S  the step of each frame and the frame times, with uneven gaps between frames;
+//   C  the controller's delegates: a selection, one intent and one placement probe in the start hold;
 //   U  the small rules: EndText, PartError.Text, the constants of MatchLook and MatchMaterials, the argument checks;
 //   F  the form of every FrameOutput of these runs.
-// The states after frame 0 and at the end of the watched match are compared with dotnet/oracle/run/app.txt
-// (tools/port/run-oracles/app.mjs). The expected values of the hand checks come from the TypeScript rules named at
-// each check (the pacer of src/play/pacer.ts, the colours of src/render), not from this C# code.
+// The states after frame 0, at the end of the watched match and of the controller run are compared with
+// dotnet/oracle/run/app.txt (tools/port/run-oracles/app.mjs). The expected values of the hand checks come from the
+// TypeScript rules or the decisions named at each check, not from this C# code.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,6 +38,11 @@ namespace Rts.Port.Tests
         // The watched match of seed 4 (the play layer's match oracle): its end tick, winner and final hash.
         private const int WATCH_END_TICK = 6314;
         private const uint WATCH_FINAL_HASH = 2581276989u;
+        // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
+        // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
+        private const double PLACE_X = 18.5;
+        private const double PLACE_Z = 21.5;
+        private const string PLACE_TYPE = "barracks";
 
         public static void Run(string root, Report report)
         {
@@ -48,11 +55,14 @@ namespace Rts.Port.Tests
             SectionOut startFog = produced.Section("start person seed=4 speed=1 fog=on");
             SectionOut startNoFog = produced.Section("start person seed=4 speed=1 fog=off");
             SectionOut endWatch = produced.Section("end watch seed=4 speed=max");
+            SectionOut controllerLines = produced.Section("controller person seed=4 speed=1 fog=on");
             Attempt(report, "app W watched match", () => CheckWatchedMatch(files, report, startWatch, endWatch));
             Attempt(report, "app P start hold, pause key and speed button", () => CheckPauseAndSpeed(files, report, startFog));
             Attempt(report, "app E display error (fog off)", () => CheckDisplayError(files, report, startNoFog));
             Attempt(report, "app R client width", () => CheckResize(files, report));
             Attempt(report, "app E runner failure", () => CheckRunnerFailure(files, report));
+            Attempt(report, "app S frame step and frame times", () => CheckFrameStep(files, report));
+            Attempt(report, "app C controller delegates", () => CheckController(files, report, controllerLines));
             if (oracle != null) RunTestTools.Compare(report, KEY, oracle, produced);
         }
 
@@ -112,6 +122,9 @@ namespace Rts.Port.Tests
                 report.Check(next.seed == SEED + 1 && next.watch && next.speed == ProtocolModule.SPEED_MAX && !next.fog && next.mapName == MAP,
                     "app W next match", "seed " + next.seed + ", watch " + next.watch + ", speed " + next.speed + ", fog " + next.fog + ", map " + next.mapName);
                 report.Check(match.app.State().partsOff.Length == 0, "app W no part is off", string.Join(",", match.app.State().partsOff));
+                // play-page.ts:280, :496-502: an error after the end replaces "DONE" in the status.
+                match.app.ReportDisplayError("view.units", "late");
+                report.Check(match.app.State().status == "ERROR: view.units: late", "app W an error after the end", match.app.State().status);
 
                 Driver nextDriver = new Driver(next, files, "watch next match", false, WATCH_FRAME_MS, WATCH_FRAME_MS, WATCH_MS_PER_READ);
                 FrameOutput first = nextDriver.Idle();
@@ -168,9 +181,30 @@ namespace Rts.Port.Tests
                 report.Check(speed == 2 && middle - before == 6 && after - middle == 6, "app P speed button",
                     "speed " + speed + ", ticks " + before + " " + middle + " " + after);
 
+                // The HUD's pause button calls setPaused(!paused()) (play-page.ts:343-346, :378). A click acts on the
+                // release frame, after its ticks; the resumed match runs 6 ticks per 100 ms at speed 2, as after the P key.
+                match.Click("pause");
+                bool pausedByButton = app.State().paused;
+                int heldTick = match.last.tick;
+                int stillTick = match.Idle().tick;
+                match.Click("pause");
+                bool resumedByButton = !app.State().paused;
+                int resumeTick = match.last.tick;
+                int movedTick = match.Idle().tick;
+                report.Check(pausedByButton && stillTick == heldTick && resumedByButton && resumeTick == heldTick && movedTick == heldTick + 6,
+                    "app P pause button", "paused " + pausedByButton + ", resumed " + resumedByButton + ", ticks " + heldTick + " " + stillTick + " "
+                    + resumeTick + " " + movedTick);
+
+                // play-page.ts:429: one sample per frame after the first, the interval nowMs - previousMs (100 ms
+                // here), the CPU time of the frame (0: the test clock stands still in a frame) and hidden false.
                 MatchState state = app.State();
-                report.Check(state.frameTime != null && state.frameTime.samples == match.frames - 1, "app P frame times",
-                    state.frameTime == null ? "no stats" : "samples " + state.frameTime.samples + " after " + match.frames + " frames");
+                report.Check(state.frameTime != null && state.frameTime.samples == match.frames - 1 && state.frameTime.p50Ms == PERSON_FRAME_MS
+                    && state.frameTime.maxMs == PERSON_FRAME_MS && state.frameTime.cpuP95Ms == 0 && !state.frameTime.hidden,
+                    "app P frame times",
+                    state.frameTime == null ? "no stats" : "samples " + state.frameTime.samples + " after " + match.frames + " frames, p50 "
+                    + state.frameTime.p50Ms + ", max " + state.frameTime.maxMs + ", cpu p95 " + state.frameTime.cpuP95Ms + ", hidden " + state.frameTime.hidden);
+                // MatchState.frame is the number of Frame calls done.
+                report.Check(state.frame == match.frames, "app P frame count", "state.frame " + state.frame + " after " + match.frames + " frames");
                 report.Check(state.partsOff.Length == 0 && state.errors.Count == 0 && state.status == "RUNNING", "app P no error",
                     state.status);
             }
@@ -207,6 +241,24 @@ namespace Rts.Port.Tests
                     "app E display error", "status " + output.status + ", errors " + state.errors.Count + ", tick " + tickBefore + " -> " + output.tick);
                 report.Check(Throws(() => app.ReportDisplayError("hud", "x")) && Throws(() => app.ReportDisplayError(MatchViewKey(), null)),
                     "app E display error arguments", "a key without \"view.\" or a null detail must throw");
+                // PartError.tick: the tick of the latest snapshot when the error happened.
+                report.Check(state.errors.Count == 1 && state.errors[0].tick == tickBefore, "app E display error tick",
+                    "tick " + (state.errors.Count == 0 ? "none" : state.errors[0].tick.ToString()) + ", expected " + tickBefore);
+
+                // The first error stays in the status (play-page.ts:496-502), and each later error adds one line to the
+                // HUD's status text (match-decisions.md, decision 36). A message is the first line of the detail,
+                // without its carriage return. A key is in partsOff once.
+                int tickNow = output.tick;
+                app.ReportDisplayError("view.terrain", "first line\r\nsecond line");
+                app.ReportDisplayError(MatchViewKey(), "\nlater");
+                output = match.Idle();
+                state = app.State();
+                const string STATUS_TEXT = "ERROR: view.hud: x\nERROR: view.terrain: first line\nERROR: view.hud: ";
+                bool later = state.errors.Count == 3 && state.errors[1].message == "first line" && state.errors[1].detail == "first line\r\nsecond line"
+                    && state.errors[1].frame == 3 && state.errors[1].tick == tickNow && state.errors[2].message == "" && state.errors[2].detail == "\nlater";
+                report.Check(later && output.status == "ERROR: view.hud: x" && state.status == output.status && state.partsOff.Length == 2
+                    && state.partsOff[0] == MatchViewKey() && state.partsOff[1] == "view.terrain" && HasText(output.hud, STATUS_TEXT),
+                    "app E later errors", "status " + output.status + ", errors " + state.errors.Count + ", parts off " + string.Join(",", state.partsOff));
             }
             finally
             {
@@ -242,13 +294,21 @@ namespace Rts.Port.Tests
                 int lastFrame = output.frame;
                 InputFrame notFinite = IdleFrame(WIDTH);
                 notFinite.clientWidth = double.NaN;
+                InputFrame negative = IdleFrame(WIDTH);
+                negative.clientWidth = -1;
                 bool rejected = Throws(() => app.Frame(null, match.NextTime()))
                     && Throws(() => app.Frame(IdleFrame(WIDTH), match.NextTime() - 2 * PERSON_FRAME_MS))
                     && Throws(() => app.Frame(IdleFrame(WIDTH), double.NaN))
-                    && Throws(() => app.Frame(notFinite, match.NextTime()));
+                    && Throws(() => app.Frame(notFinite, match.NextTime()))
+                    && Throws(() => app.Frame(negative, match.NextTime()));
                 output = match.Idle();
                 report.Check(rejected && output.frame == lastFrame + 1 && output.newErrors.Count == 0, "app R wrong frame arguments",
                     "rejected " + rejected + ", frame " + lastFrame + " -> " + output.frame);
+                // The F key (input.ts:162-175): the output of that frame asks for the full-screen switch, the next one does not.
+                bool fullScreenPressed = match.Next(KeyFrame(WIDTH, "KeyF")).toggleFullScreen;
+                bool fullScreenCleared = !match.Idle().toggleFullScreen;
+                report.Check(fullScreenPressed && fullScreenCleared, "app R full-screen key",
+                    "pressed " + fullScreenPressed + ", cleared " + fullScreenCleared);
                 report.Check(app.State().partsOff.Length == 0, "app R no part is off", string.Join(",", app.State().partsOff));
             }
             finally
@@ -291,6 +351,10 @@ namespace Rts.Port.Tests
                 report.Check(error != null && error.part == PartKeys.RUNNER && error.frame == 3 && output.status.StartsWith("ERROR: runner: ", StringComparison.Ordinal)
                     && output.tick == ahead.tick,
                     "app E runner failure", "errors " + output.newErrors.Count + ", status " + output.status);
+                // The error has the tick of the latest snapshot (the one far ahead), and the status is "ERROR: <part>:
+                // <message>" with the one-line message (play-page.ts:496-502).
+                report.Check(error != null && error.tick == ahead.tick && error.message.IndexOf('\n') < 0 && output.status == "ERROR: runner: " + error.message,
+                    "app E runner failure tick and status", error == null ? "no error" : "tick " + error.tick + ", message " + error.message);
                 int frozen = output.tick;
                 bool quiet = true;
                 for (int k = 0; k < 3; k++)
@@ -303,11 +367,139 @@ namespace Rts.Port.Tests
                     && output.status.StartsWith("ERROR: runner: ", StringComparison.Ordinal),
                     "app E other parts go on", "parts off " + string.Join(",", state.partsOff) + ", status " + output.status);
                 report.Check(Throws(() => app.Replay()), "app E no replay without the runner", "Replay() did not throw");
+
+                // The controller's send does nothing while the runner part is off: a stop of the person's units counts
+                // no intent.
+                int[] rows = new int[app.view.latest.count];
+                for (int row = 0; row < rows.Length; row++) rows[row] = row;
+                app.controller.BoxSelect(rows, false);
+                app.controller.Stop();
+                MatchState stopped = app.State();
+                report.Check(stopped.selectionKind == "units" && stopped.intentsSent == 0, "app E no intent without the runner",
+                    "selectionKind " + stopped.selectionKind + ", intentsSent " + stopped.intentsSent);
             }
             finally
             {
                 match.form.ReportTo(report);
             }
+        }
+
+        // ---------------------------------------------------------------- S
+
+        private static void CheckFrameStep(MapFileBytes files, Report report)
+        {
+            Driver match = new Driver(PersonConfig(null), files, "person frame step", true, PERSON_START_MS, PERSON_FRAME_MS, 0);
+            try
+            {
+                MatchApp app = match.app;
+                // play-page.ts:427: the step is 0 in the first frame, then min(MAX_STEP_MS, nowMs - previousMs). The
+                // feed's clock adds step / 1000 each frame (baked-clips.ts:54-61). The gaps 40, 250, 0 and 100 ms give
+                // the steps 40, 100, 0 and 100 ms. A gap of 0 is allowed: the time must only not go back.
+                double[] gaps = { 40, 250, 0, 100 };
+                double[] expected = { 0, 0.04, 0.14, 0.14, 0.24 };
+                double[] seconds = new double[expected.Length];
+                seconds[0] = match.Idle().animationSeconds;
+                for (int k = 0; k < gaps.Length; k++) seconds[k + 1] = match.After(gaps[k]).animationSeconds;
+                bool stepsOk = true;
+                for (int k = 0; k < expected.Length; k++) stepsOk = stepsOk && Math.Abs(seconds[k] - expected[k]) <= 1e-12;
+                report.Check(stepsOk, "app S frame step", "animation seconds " + string.Join(" ", seconds));
+
+                // play-page.ts:429: the sample is the whole gap, not the step: the 250 ms gap is the largest sample.
+                MatchState state = app.State();
+                FrameTimeStats times = state.frameTime;
+                report.Check(times != null && times.samples == gaps.Length && times.maxMs == 250 && times.cpuP95Ms == 0 && !times.hidden
+                    && state.frame == expected.Length,
+                    "app S frame times", times == null ? "no stats" : "samples " + times.samples + ", max " + times.maxMs + ", cpu p95 "
+                    + times.cpuP95Ms + ", hidden " + times.hidden + ", frame " + state.frame);
+
+                // play-page.ts:379 and top-bar.ts: the FPS value is round(frameRate(FRAME_RATE_FRAMES)). The HUD of the last
+                // frame refreshed before that frame's sample, over the gaps 40, 250 and 0: round(1000 * 3 / 290) = 10.
+                string fps = StatValue(match.last.hud, "FPS");
+                report.Check(fps == "10", "app S frames per second", "FPS " + (fps ?? "not shown"));
+            }
+            finally
+            {
+                match.form.ReportTo(report);
+            }
+        }
+
+        // ---------------------------------------------------------------- C
+
+        /// The controller's delegates in the start hold (tick 0): a box over every row selects the person's units, the
+        /// stop command sends one intent, a barracks at (PLACE_X, PLACE_Z) asks one probe, which the runner answers in
+        /// frame 1, and a click before the answer gives a notice. The lines are compared with the section "controller"
+        /// of app.mjs.
+        private static void CheckController(MapFileBytes files, Report report, SectionOut t)
+        {
+            Driver match = new Driver(PersonConfig(null), files, "person controller", true, PERSON_START_MS, PERSON_FRAME_MS, 0);
+            try
+            {
+                MatchApp app = match.app;
+                match.Idle();
+                int count = app.view.latest.count;
+                int[] rows = new int[count];
+                for (int row = 0; row < count; row++) rows[row] = row;
+                app.controller.BoxSelect(rows, false);
+                MatchState selected = app.State();
+                t.Case("selection", () => SelectionText(selected.selection));
+                t.Case("selectionKind", () => selected.selectionKind ?? "null");
+                app.controller.Stop();
+                t.Case("intentsSent", () => Lines.N(app.State().intentsSent));
+                app.controller.PointerMove(new Hit { kind = "ground", x = PLACE_X, z = PLACE_Z });
+                app.controller.StartPlacing(TypeIndexOf(app.unitTypes, PLACE_TYPE));
+                t.Case("mode asked", () => ModeText(app.State().mode));
+                // A click while the answer is pending notifies "cannot-place" (controller.ts:172-176); the HUD of the
+                // next frame shows its text (hud-text.ts:37).
+                app.controller.LeftClick(new Hit { kind = "ground", x = PLACE_X, z = PLACE_Z }, false);
+                FrameOutput answered = match.Idle();
+                t.Case("mode answered", () => ModeText(app.State().mode));
+                report.Check(HasText(answered.hud, "Cannot build here"), "app C notice", "the HUD shows no \"Cannot build here\"");
+
+                // A move order to a ground point (Controller.OrderTo, the minimap's order) sends a second intent and adds a
+                // move marker (markers.ts:58-65), which the overlay of the next frame draws: the overlay batch grows.
+                // Cancel first leaves the place mode, so that the ghost is gone from both frames.
+                app.controller.Cancel();
+                int quietVertices = match.Idle().overlay.vertexCount;
+                app.controller.OrderTo(30, 30);
+                int orderVertices = match.Idle().overlay.vertexCount;
+                int intents = app.State().intentsSent;
+                report.Check(intents == 2 && orderVertices > quietVertices, "app C move order",
+                    "intents " + intents + ", overlay vertices " + quietVertices + " -> " + orderVertices);
+                report.Check(app.State().partsOff.Length == 0, "app C no part is off", string.Join(",", app.State().partsOff));
+            }
+            finally
+            {
+                match.form.ReportTo(report);
+            }
+        }
+
+        private static int TypeIndexOf(UnitTypeDef[] unitTypes, string id)
+        {
+            for (int i = 0; i < unitTypes.Length; i++)
+            {
+                if (unitTypes[i].id == id) return i;
+            }
+            throw new InvalidOperationException("no unit type \"" + id + "\"");
+        }
+
+        /// <id>/<serial>/<type id>/<R(x)>/<R(z)> per selected entity, joined by ";"; "-" when empty (app.mjs).
+        private static string SelectionText(SelectedEntity[] selection)
+        {
+            if (selection.Length == 0) return "-";
+            List<string> items = new List<string>();
+            foreach (SelectedEntity entity in selection)
+            {
+                items.Add(Lines.N(entity.id) + "/" + Lines.N(entity.serial) + "/" + entity.type + "/" + Lines.R(entity.x) + "/" + Lines.R(entity.z));
+            }
+            return string.Join(";", items);
+        }
+
+        /// The kind, or for a place mode "place type=<index> tile=<x>,<y or null> refusal=<refusal or null>" (app.mjs).
+        private static string ModeText(Mode mode)
+        {
+            if (mode.kind != "place") return mode.kind;
+            string tile = mode.tile == null ? "null" : Lines.N(mode.tile.x) + "," + Lines.N(mode.tile.y);
+            return "place type=" + Lines.N(mode.typeIndex) + " tile=" + tile + " refusal=" + (mode.refusal ?? "null");
         }
 
         private static Snapshot CopyWithTick(Snapshot s, int tick)
@@ -427,6 +619,25 @@ namespace Rts.Port.Tests
                 faults.Add("ResourcePath outside [0, COUNT) does not throw");
             }
             report.Check(faults.Count == 0, "app U MatchMaterials", string.Join("; ", faults));
+
+            // match-decisions.md, decisions 54 and 55: the shader and the smoothness of each material, the white base of
+            // Ground, Fog and Overlay, and the names of the shaders and of the colour properties.
+            List<string> table = new List<string>();
+            bool[] spritesExpected = { false, false, true, true, false, false, false, false, false };
+            double[] smoothnessExpected = { 0, 0.58, -1, -1, 0, 0, 0.6, 0.6, 0.6 };
+            for (int k = 0; k < MatchMaterials.COUNT && k < MatchMaterials.SHADERS.Length && k < MatchMaterials.SMOOTHNESS.Length; k++)
+            {
+                if ((MatchMaterials.SHADERS[k] == MatchMaterials.SPRITES) != spritesExpected[k]) table.Add("shader " + k + " " + MatchMaterials.SHADERS[k]);
+                if (MatchMaterials.SMOOTHNESS[k] != smoothnessExpected[k]) table.Add("smoothness " + k + " " + MatchMaterials.SMOOTHNESS[k]);
+            }
+            foreach (int white in new[] { MatchMaterials.GROUND, MatchMaterials.FOG, MatchMaterials.OVERLAY })
+            {
+                if (MatchMaterials.BASE_COLOURS[white] != 0xFFFFFFFFu) table.Add("base colour " + white + " " + MatchMaterials.BASE_COLOURS[white].ToString("X8"));
+            }
+            report.Check(table.Count == 0 && MatchMaterials.LIT == "Universal Render Pipeline/Lit" && MatchMaterials.SPRITES == "Sprites/Default"
+                && MatchMaterials.LIT_BASE_COLOR == "_BaseColor" && MatchMaterials.LIT_SMOOTHNESS == "_Smoothness" && MatchMaterials.SPRITES_COLOR == "_Color",
+                "app U MatchMaterials values", string.Join("; ", table) + " | " + MatchMaterials.LIT + ", " + MatchMaterials.SPRITES + ", "
+                + MatchMaterials.LIT_BASE_COLOR + ", " + MatchMaterials.LIT_SMOOTHNESS + ", " + MatchMaterials.SPRITES_COLOR);
         }
 
         /// 0xRRGGBBAA of a colour in [0, 1], each channel round(255 * value) with halves up, alpha 255.
@@ -516,6 +727,28 @@ namespace Rts.Port.Tests
             return false;
         }
 
+        /// True when the HUD frame has a text item with exactly this text.
+        private static bool HasText(HudFrame hud, string text)
+        {
+            if (hud == null) return false;
+            for (int i = 0; i < hud.count; i++)
+            {
+                if (hud.items[i].kind == HudItemKind.Text && hud.items[i].text == text) return true;
+            }
+            return false;
+        }
+
+        /// The value text of a top-bar stat: the text item after the label item, or null when the label is not shown.
+        private static string StatValue(HudFrame hud, string label)
+        {
+            if (hud == null) return null;
+            for (int i = 0; i + 1 < hud.count; i++)
+            {
+                if (hud.items[i].kind == HudItemKind.Text && hud.items[i].text == label) return hud.items[i + 1].text;
+            }
+            return null;
+        }
+
         private static string MissingRegions(Hud hud, params string[] keys)
         {
             List<string> missing = new List<string>();
@@ -599,6 +832,7 @@ namespace Rts.Port.Tests
             private readonly TestClock clock;
             private readonly double firstMs;
             private readonly double frameMs;
+            private double lastMs;
 
             public Driver(MatchConfig config, MapFileBytes files, string run, bool fogExpected, double firstMs, double frameMs, double msPerRead)
             {
@@ -609,17 +843,29 @@ namespace Rts.Port.Tests
                 form = new FormCheck(run, fogExpected);
             }
 
-            /// The time of the next frame.
+            /// The time of the next frame: firstMs for the first, then the last frame's time + frameMs.
             public double NextTime()
             {
-                return firstMs + frames * frameMs;
+                return frames == 0 ? firstMs : lastMs + frameMs;
             }
 
             public FrameOutput Next(InputFrame input, int expectedErrors, bool nextMatchAllowed)
             {
-                double nowMs = NextTime();
+                return At(NextTime(), input, expectedErrors, nextMatchAllowed);
+            }
+
+            /// An idle frame gapMs after the last frame.
+            public FrameOutput After(double gapMs)
+            {
+                if (frames == 0) throw new InvalidOperationException("the first frame has no gap");
+                return At(lastMs + gapMs, IdleFrame(WIDTH), 0, false);
+            }
+
+            private FrameOutput At(double nowMs, InputFrame input, int expectedErrors, bool nextMatchAllowed)
+            {
                 clock.MoveTo(nowMs);
                 last = app.Frame(input, nowMs);
+                lastMs = nowMs;
                 frames++;
                 form.Check(last, app, expectedErrors, nextMatchAllowed);
                 return last;

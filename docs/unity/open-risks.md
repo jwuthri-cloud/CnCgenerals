@@ -113,9 +113,17 @@ Order: by how much of the match depends on the call. A fault high in the list hi
 
 27. **`Object.Destroy(Object)` with one argument.** The page shows only `Destroy(Object obj, float t)`; its examples call one argument. The stub declares `float t = 0f`. No compile risk: Unity compiles the one-argument call. `EntityViews.RemoveOld` relies on destruction after `Update` and before rendering; this review did not confirm that sentence on the page. If wrong: a removed unit shows for one more frame. No test sees it.
 
-28. **`[Timeout]` on `[UnityTest]` and the framework's default limit.** No page gives the default limit. If the default is lower and `Timeout` is not honoured, test 1 and 2 stop early: the states file says `the test stopped before its end, for example at its time limit`.
+28. **`[Timeout]` on `[UnityTest]` and the framework's default limit.** No page gives the default limit. If the default is lower and `Timeout` is not honoured, test 1 and 2 stop early: the states file says `the test framework stopped the test before its end, for example at its time limit; see the result file`.
 
 29. **`UnityEditor.ShaderUtil.allowAsyncCompilation = false`** (PT `[SetUp]`). If shaders still compile in the background in batch mode, the first picture of a test shows cyan placeholder shading. Compare `watch-start.png` with `watch-end.png`.
+
+30. **`LogAssert.ignoreFailingMessages = true` holds for the running test only** (PT, first statement of each test's drive). No page of the Test Framework 1.6 says how long the setting lasts. The tests need it so that a logged error of one part does not stop the match: they count the error logs themselves and fail at the end. If the framework ignores the setting there, the first error log stops the test; the tear-down still writes the states file with the fault.
+
+31. **`Application.logMessageReceivedThreaded` counts every error log of the editor while a test runs** (PT). An error log that does not come from the match (the editor, a package) fails the test with `N error(s) were logged`. The result file of the play-mode run names the log.
+
+32. **Shadows at every zoom** (`ProjectSetup`: the pipeline asset gets a shadow distance of 200 and 4 cascades). The page of the pipeline asset measures the distance from the camera. At the largest radius (95) the far corners of a 16:9 picture are about 194 away; a wider picture loses the shadows in its far corners. Look at the far edge of `watch-start.png`.
+
+33. **The packages** (`unity/Packages/manifest.json`). Checked on Unity's package registry on 2026-12-08: `com.unity.cloud.gltfast` 6.21.0 and `com.unity.inputsystem` 1.20.1 exist. The render pipeline 17.3.0, the UI package 2.0.0 and the test framework 1.6.0 are not on the registry: they come with the editor, and the editor decides their version. If the step `open` fails on a package, its error names the package and the version that the editor wants.
 
 ## Pages opened in this review (Unity 6.3 script reference unless named)
 

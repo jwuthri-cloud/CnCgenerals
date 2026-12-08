@@ -153,6 +153,8 @@ export function write() {
   ];
   entryCase('structure', 'place:3', BARRACKS_TRAIN, moreBuild);
   entryCase('none', 'idle', [], [...START_BUILD, button(7, 'vehicle_tank', 'Tank', 900, 20, 'V', false, null)]);
+  // The place mode names the type of a train button: only build buttons become active.
+  entryCase('structure', 'place:4', BARRACKS_TRAIN, START_BUILD);
 
   t.section('panel');
   const panelCase = (summary, queue) => {

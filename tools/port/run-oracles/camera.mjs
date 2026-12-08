@@ -255,6 +255,22 @@ function flatSection(t) {
   s.ground(NaN, 3);
   s.zoom(Infinity);
   s.corners();
+  // Each refused input on its own: the check of each value and each sign.
+  s.pan(-1.5, 0);
+  s.pan(0, 1.5);
+  s.pan(0, -1.5);
+  s.pan(0, NaN);
+  s.lookAt(3, NaN);
+  s.lookAt(Infinity, 3);
+  s.lookAt(3, -Infinity);
+  s.ground(3, NaN);
+  s.ground(3, Infinity);
+  // A refused pan keeps the last accepted one: the target moves by 0.5 of a step, not 1.5.
+  s.pan(0, 0.5);
+  s.pan(0, 1.5);
+  s.update(100);
+  // The smallest radius is allowed.
+  s.radius(18);
   s.end();
 }
 
@@ -295,6 +311,9 @@ function hillsSection(t) {
     s.corners();
     s.pose();
   }
+  // The height of the ground at a point and at its mirror (x and z swapped): the two differ on this map.
+  s.height(10.25, 40.5);
+  s.height(40.5, 10.25);
   s.end();
 }
 

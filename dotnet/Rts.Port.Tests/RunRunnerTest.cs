@@ -5,8 +5,9 @@
 //   build's own worker (src/web/play-worker.ts) under a fake timer and clock; this test plays the same lines through
 //   MatchRunner, with a "frame" line as one Pump.
 // - Hand checks of the rules that have no TypeScript twin: the start hold, the pull model of the events, the guard,
-//   and the makers of MatchConfig. One more check covers -0 in the sort of the timings, which an oracle input
-//   cannot write. Their expected values are worked out in the comments.
+//   the checks of the times and the clock, the header of the replay, and the makers of MatchConfig. One more check
+//   covers -0 in the sort of the timings, which an oracle input cannot write. Their expected values are worked out in
+//   the comments.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -385,6 +386,9 @@ namespace Rts.Port.Tests
             Guarded(report, "runner: probe while watching", () => ProbeWhileWatching(report, mapJson));
             Guarded(report, "runner: bad speed", () => BadSpeed(report, mapJson));
             Guarded(report, "runner: bad constructor arguments", () => BadConstructorArguments(report, mapJson));
+            Guarded(report, "runner: release at NaN", () => ReleaseNotFinite(report, mapJson));
+            Guarded(report, "runner: clock not finite", () => ClockNotFinite(report, mapJson));
+            Guarded(report, "runner: replay header", () => ReplayHeader(report, mapJson));
             Guarded(report, "match config: makers", () => ConfigMakers(report));
             Guarded(report, "match config: errors", () => ConfigErrors(report));
             Guarded(report, "timing stats: zeros", () => TimingZeros(report));
@@ -585,6 +589,55 @@ namespace Rts.Port.Tests
             ExpectThrows(report, "runner: map.json not a map", () => new MatchRunner(config, JsonValue.Parse("{}"), ClockNotRead, 0));
         }
 
+        private static void ReleaseNotFinite(Report report, JsonValue mapJson)
+        {
+            // The pacer does not check its times: only the runner's own check stops a release at NaN.
+            MatchRunner runner = PersonRunner(mapJson, 0);
+            runner.Pump(0);
+            runner.ReleaseHold(double.NaN);
+            report.Check(runner.stopped && runner.error.StartsWith("match runner: nowMs must be finite", StringComparison.Ordinal),
+                "runner: ReleaseHold(NaN) stops the runner", "error " + runner.error);
+            List<RunnerEvent> events = runner.Pump(100);
+            report.Check(events.Count == 1 && events[0].kind == "error", "runner: ReleaseHold(NaN): one error event", EventsText(events));
+        }
+
+        private static void ClockNotFinite(Report report, JsonValue mapJson)
+        {
+            // Speed max reads the clock in the budget loop. NaN < untilMs is false, so without the check the wake would
+            // run no tick and report nothing. The runner's design says that a clock read that is not finite stops it.
+            MatchRunner runner = new MatchRunner(MatchConfig.Create(4, MAP, true, ProtocolModule.SPEED_MAX, null), mapJson, () => double.NaN, 0);
+            runner.Pump(0);
+            runner.ReleaseHold(0);
+            List<RunnerEvent> events = runner.Pump(1);
+            report.Check(events.Count == 1 && events[0].kind == "error"
+                && events[0].message.StartsWith("match runner: the clock must give a finite time", StringComparison.Ordinal),
+                "runner: a clock that gives NaN stops the runner", EventsText(events) + ", error " + runner.error);
+        }
+
+        private static void ReplayHeader(Report report, JsonValue mapJson)
+        {
+            // The replay names the match: format 1, the config's seed, the map's name, the human player and the hashes
+            // of the map's source files as map.json lists them (MapFileModule.ReadMapSources, read here on its own).
+            Dictionary<string, string> sources = MapFileModule.ReadMapSources(mapJson);
+            MatchRunner person = PersonRunner(mapJson, 0);
+            report.Check(SameHeader(person.Replay(), 4, 0, sources), "runner: replay header of a person's match", "another header");
+            MatchRunner watched = new MatchRunner(MatchConfig.Create(9, MAP, true, 1, null), mapJson, ClockNotRead, 0);
+            report.Check(SameHeader(watched.Replay(), 9, null, sources), "runner: replay header of a watched match", "another header");
+        }
+
+        private static bool SameHeader(ReplayFile replay, long seed, int? humanPlayer, Dictionary<string, string> sources)
+        {
+            if (replay.format != ProtocolModule.REPLAY_FORMAT || replay.seed != seed || replay.mapName != MAP || replay.humanPlayer != humanPlayer) return false;
+            if (replay.mapSources == null || replay.mapSources.Count != MapFileModule.MAP_SOURCE_FILES.Length) return false;
+            // A Dictionary has no order: look up each file of MAP_SOURCE_FILES.
+            foreach (string file in MapFileModule.MAP_SOURCE_FILES)
+            {
+                string hash;
+                if (!replay.mapSources.TryGetValue(file, out hash) || hash != sources[file]) return false;
+            }
+            return true;
+        }
+
         private static void ExpectThrows(Report report, string name, Func<MatchRunner> make)
         {
             Exception thrown = null;
@@ -612,6 +665,9 @@ namespace Rts.Port.Tests
             // Without watch the fog value is copied: off stays off, so the sight shows everything.
             Expect(report, "match config: NextMatch keeps fog off", ConfigText(MatchConfig.Create(7, MAP, false, 2, false).NextMatch()),
                 "seed=8 map=spike-crossing watch=false speed=2 fog=false viewer=0 sightViewer=null speeds=1,2,4");
+            // Every value but the seed is copied: a map that is not the default, speed 4 and fog on stay as they are.
+            Expect(report, "match config: NextMatch keeps the map and fog on", ConfigText(MatchConfig.Create(9, "other-map-2", false, 4, true).NextMatch()),
+                "seed=10 map=other-map-2 watch=false speed=4 fog=true viewer=0 sightViewer=0 speeds=1,2,4");
         }
 
         private static void ConfigErrors(Report report)
