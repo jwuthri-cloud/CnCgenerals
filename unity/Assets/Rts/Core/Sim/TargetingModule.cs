@@ -1,0 +1,120 @@
+// Port of src/sim/targeting.ts (docs/unity/port-conventions.md).
+// Target acquisition (tick step 6).
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.IntmathModule;
+using static Rts.Sim.SpatialModule;
+using static Rts.Sim.WorldModule;
+
+namespace Rts.Sim
+{
+    public static class TargetingModule
+    {
+        /// Squared reach of `distance` (sight or weapon range) toward entity `target`. For a structure
+        /// the reach is measured to its edge: the distance between centres may be larger by its radius.
+        public static long ReachSq(WorldState state, int distance, int target)
+        {
+            // distance <= MAX_MAP_SIDE << 10 and edgeRadius <= MAX_FOOTPRINT * 512: reach fits an int.
+            int reach = distance + state.types.edgeRadius[state.typeIndex[target]];
+            // reach * reach passes 2^31: long product.
+            return (long)reach * reach;
+        }
+
+        /// Armed entities not on a move order drop a target that left their sight, forget an ignored
+        /// target that left their sight, and search on their staggered tick when they have no
+        /// target. Dead targets were already cleared in the death step. A structure under
+        /// construction does nothing.
+        public static void AcquireTargets(WorldState state)
+        {
+            byte[] alive = state.alive;
+            ushort[] typeIndex = state.typeIndex;
+            byte[] order = state.order;
+            int[] target = state.target;
+            int[] ignoredTarget = state.ignoredTarget;
+            int[] constructionLeft = state.constructionLeft;
+            int[] x = state.x;
+            int[] y = state.y;
+            UnitTypeTable types = state.types;
+            int tick = state.tick;
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (alive[i] != 1 || order[i] == ORDER_MOVE || constructionLeft[i] > 0) continue;
+                int type = typeIndex[i];
+                if (types.hasWeapon[type] != 1) continue;
+                int sight = types.sight[type];
+                int ignored = ignoredTarget[i];
+                if (ignored != NO_ENTITY && DistSq(x[i], y[i], x[ignored], y[ignored]) > ReachSq(state, sight, ignored))
+                {
+                    ignoredTarget[i] = NO_ENTITY;
+                }
+                int current = target[i];
+                if (current != NO_ENTITY)
+                {
+                    if (DistSq(x[i], y[i], x[current], y[current]) <= ReachSq(state, sight, current)) continue;
+                    SetTarget(state, i, NO_ENTITY);
+                }
+                // Both sides of % are >= 0, so C# % equals JS %.
+                if ((i + tick) % ACQUIRE_INTERVAL == 0) SetTarget(state, i, NearestEnemy(state, i));
+            }
+        }
+
+        /// The nearest live enemy of `i` (centre distance) within sight, measured to the edge of a
+        /// structure; ties go to the lower index. The target the unit gave up chasing is skipped
+        /// unless it is inside weapon range. Scans only the layers of other teams in the acquisition
+        /// grid, far enough to see the edge of the largest structure.
+        private static int NearestEnemy(WorldState state, int i)
+        {
+            SpatialGrid grid = state.acquisitionGrid;
+            byte[] owner = state.owner;
+            int[] x = state.x;
+            int[] y = state.y;
+            UnitTypeTable types = state.types;
+            ushort[] typeIndex = state.typeIndex;
+            int[] bucketStart = grid.bucketStart;
+            int[] entities = grid.entities;
+            int columns = grid.columns;
+            int cells = grid.cells;
+            int layers = grid.layers;
+            byte[] layerOf = grid.layerOf;
+            int type = typeIndex[i];
+            int sight = types.sight[type];
+            int range = types.range[type];
+            int ignored = state.ignoredTarget[i];
+            int ownLayer = layerOf[owner[i]];
+            int px = x[i];
+            int py = y[i];
+            int best = NO_ENTITY;
+            // Squared distances pass 2^31: long.
+            long bestDistSq = 0L;
+            int searchReach = sight + types.maxEdgeRadius;
+            int col0 = FirstColumn(grid, px, searchReach);
+            int col1 = LastColumn(grid, px, searchReach);
+            int row0 = FirstRow(grid, py, searchReach);
+            int row1 = LastRow(grid, py, searchReach);
+            for (int layer = 0; layer < layers; layer++)
+            {
+                if (layer == ownLayer) continue;
+                for (int row = row0; row <= row1; row++)
+                {
+                    for (int col = col0; col <= col1; col++)
+                    {
+                        int bucket = layer * cells + row * columns + col;
+                        for (int k = bucketStart[bucket]; k < bucketStart[bucket + 1]; k++)
+                        {
+                            int j = entities[k];
+                            long d = DistSq(px, py, x[j], y[j]);
+                            if (best != NO_ENTITY && (d > bestDistSq || (d == bestDistSq && j > best))) continue;
+                            if (d > ReachSq(state, sight, j)) continue;
+                            if (j == ignored && d > ReachSq(state, range, j)) continue;
+                            best = j;
+                            bestDistSq = d;
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+    }
+}

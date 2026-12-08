@@ -182,3 +182,39 @@ Nobody compiles C# on a developer machine. The branch `unity` is pushed, and a C
 | `match` | The output for 20 matches has the same bytes as `dotnet/oracle/engine-match-hashes.jsonl` |
 
 On the first hash that differs, the test writes the state of the C# world around that tick to `dotnet/out/` (an artifact of the run). `node tools/port/dump-state.mjs` writes the state of the TypeScript world at the same tick in the same text format. The first line that differs names the tick, the entity and the field.
+
+## 10. Decisions for names that cross modules
+
+These decisions settle the places where two groups of files meet. They win over a design note that says otherwise.
+
+1. **The computer player types exist once,** in `Match/MatchModule.cs` (`Rts.Matches`). The TypeScript declares the same shape in `src/match/match.ts` and in `src/ai/index.ts`; C# needs one type.
+
+```csharp
+public sealed class AiPlayer
+{
+    public int player;
+    public Action<WorldState> Think; // TS: think(world)
+}
+
+public sealed class AiOptions
+{
+    public int player;
+    public uint seed;
+}
+
+public delegate AiPlayer AiFactory(AiOptions options);
+```
+
+   The files of `Rts.Ai` use these types (`using Rts.Matches;`) and declare no `AiPlayer` and no `AiOptions`. `Rts.Ai.IndexModule.CreateAiPlayer(AiOptions options)` returns `new AiPlayer { player = ..., Think = world => ... }`, so that it can be passed where an `AiFactory` is wanted. `CreateAiBrain` takes the same `AiOptions`.
+2. **Seeds.** `SimConfig.seed`, `ScenarioOptions.seed` and `MatchOptions.seed` are `long`, so that the range check of the TypeScript ([0, 2^32 - 1]) keeps its meaning. A seed that has passed its check may be a `uint` (`AiSeed`, `AiOptions.seed`, `SetupMatchWorld`). A `uint` converts to a `long` parameter without a cast; the other way needs `(uint)` after the check. Random states and hashes are `uint` (`WorldState.random`, `AiRandom.state`, `HashWorld`, `MatchResult.finalHash`).
+3. **`Command.seq` is an `int`.** The TypeScript accepts values up to 2^32 - 1; every producer in the project counts up from 0. The check in `commands.ts` becomes [0, INT32_MAX].
+4. **Shared signatures of `src/sim/`:** `int RequireInt(int value, long min, long max, string label)` and `long RequireInt(long value, long min, long max, string label)`; `int Isqrt(long n)`; `int IsqrtSmall(int n)`; `long DivTrunc(long a, long b)`; `long DistSq(int ax, int ay, int bx, int by)`; `int AngleOf(long dx, long dy)`; `uint SeedRandom(long seed)`; `uint NextRandom(ref uint random)`; `uint HashWorld(WorldState world)`; `List<uint> CollectHashes(WorldState world, int ticks)`.
+5. **Config arrays:** `SimConfig.unitTypes` is `UnitTypeDef[]`, `armorTable` is `int[][]`, `playerTeams` is `int[]`, `resources` is `ResourceNode[]` (`null` when absent); `maxEntities`, `startCredits` and `maxUnitsPerPlayer` are `int?`.
+6. **The type `Random` of `src/scenario/random.ts` is `ScenarioRandom`** in C#, with the methods `NextUint32()` and `NextInt(int bound)`. The name `Random` would clash with `System.Random`.
+7. **Raw data.** `Rts.Data.RawDataGenerated.RAW_UNIT_DATA_JSON` and `RAW_MATCH_DATA_JSON` are generated constants (`tools/port/write-raw-data.mjs`); do not edit that file. `Rts.Data.IndexModule.RAW_UNIT_DATA` is `JsonValue.Parse(RawDataGenerated.RAW_UNIT_DATA_JSON)`, and `Rts.Data.MatchDataModule.RAW_MATCH_DATA` is the parse of the other text. The helper `combatUnit` of `match-data.ts` is not ported: its result is inside the generated text.
+8. **`MatchData` is its own sealed class** with the fields of `UnitData` and `start`. It does not inherit.
+9. **JSON values.** A JSON `null` is a `JsonValue` of kind `Null`. A missing key gives the C# `null` from `Get`. So `value === undefined` becomes `value == null`; `value === null` becomes `value != null && value.kind == JsonKind.Null`; "is a record" (`typeof value === 'object' && value !== null && !Array.isArray(value)`) becomes `value != null && value.kind == JsonKind.Object`; `Number.isInteger(value)` on a JSON value becomes `value.kind == JsonKind.Number && value.isInteger`.
+10. **No regular expressions.** Check the characters of a name by hand.
+11. **Visibility.** A constant or a function that the TypeScript does not export is `private`; it is `internal` only when another file of the port needs it. A type that is not exported is `internal`, unless a public field or signature uses it (then `public`).
+12. **`using static`** only for a module that has a static class. `TypesModule.cs` has none: its types are visible through the namespace.
+13. **A method, a delegate or a type with the name of an imported function hides it.** Call the function with its class name: `CommandsModule.IssueCommand(world, command)`, `StepModule.Step(world)`.

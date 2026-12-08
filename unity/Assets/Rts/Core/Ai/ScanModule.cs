@@ -1,0 +1,227 @@
+// Port of src/ai/scan.ts (docs/unity/port-conventions.md).
+// One pass over the entity arrays per think. The result is reused by every rule of that think.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using Rts.Sim;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.ProductionModule;
+
+namespace Rts.Ai
+{
+    public static class ScanModule
+    {
+        private const int NONE = -1;
+
+        // A moving harvester that stays within STUCK_DISTANCE on both axes for STUCK_THINKS thinks in
+        // a row is stuck: two harvesters that meet exactly head-on push each other back for good.
+        private const int STUCK_DISTANCE = FP_ONE >> 2;
+        private const int STUCK_THINKS = 20;
+
+        public static WorldScan CreateScan(int capacity, int typeCount)
+        {
+            return new WorldScan
+            {
+                combat = new int[capacity],
+                combatCount = 0,
+                idle = new int[capacity],
+                idleCount = 0,
+                armySumX = 0,
+                armySumY = 0,
+                units = 0,
+                harvesters = 0,
+                cargo = 0,
+                queued = 0,
+                queuedHarvesters = 0,
+                structures = new int[capacity],
+                structureCount = 0,
+                queueLength = new int[capacity],
+                liveOfType = new int[typeCount],
+                completeOfType = new int[typeCount],
+                anchor = NONE,
+                enemyStructures = new int[capacity],
+                enemyStructureCount = 0,
+                enemyStructureHp = 0,
+                enemyCombat = new int[capacity],
+                enemyCombatCount = 0,
+                resourcesLeft = 0,
+                stuck = new int[capacity],
+                stuckCount = 0,
+                watchX = new int[capacity],
+                watchY = new int[capacity],
+                watchTick = Filled(capacity, NONE),
+                stillThinks = new int[capacity],
+                previousTick = NONE,
+            };
+        }
+
+        public static void ScanWorld(WorldState world, int player, Roles roles, WorldScan scan)
+        {
+            ResetScan(scan);
+            int[] teams = world.config.playerTeams;
+            int myTeam = teams[player];
+            byte[] alive = world.alive;
+            byte[] owner = world.owner;
+            ushort[] typeIndex = world.typeIndex;
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (alive[i] != 1) continue;
+                int type = typeIndex[i];
+                if (owner[i] == player) AddOwn(world, roles, scan, i, type);
+                else if (teams[owner[i]] != myTeam) AddEnemy(world, roles, scan, i, type);
+            }
+            // Up to MAX_RESOURCE_NODES * MAX_RESOURCE_AMOUNT (~4.1e12): long.
+            long resourcesLeft = 0;
+            for (int n = 0; n < world.resourceCount; n++) resourcesLeft += world.resourceAmount[n];
+            scan.resourcesLeft = resourcesLeft;
+            scan.previousTick = world.tick;
+        }
+
+        private static void ResetScan(WorldScan scan)
+        {
+            scan.combatCount = 0;
+            scan.idleCount = 0;
+            scan.armySumX = 0;
+            scan.armySumY = 0;
+            scan.units = 0;
+            scan.harvesters = 0;
+            scan.cargo = 0;
+            scan.queued = 0;
+            scan.queuedHarvesters = 0;
+            scan.structureCount = 0;
+            Array.Clear(scan.liveOfType, 0, scan.liveOfType.Length);
+            Array.Clear(scan.completeOfType, 0, scan.completeOfType.Length);
+            scan.anchor = NONE;
+            scan.enemyStructureCount = 0;
+            scan.enemyStructureHp = 0;
+            scan.enemyCombatCount = 0;
+            scan.stuckCount = 0;
+        }
+
+        private static void AddOwn(WorldState world, Roles roles, WorldScan scan, int i, int type)
+        {
+            if (roles.isStructure[type] == 1)
+            {
+                AddOwnStructure(world, roles, scan, i, type);
+                return;
+            }
+            scan.units += 1;
+            if (type == roles.harvesterType)
+            {
+                scan.harvesters += 1;
+                scan.cargo += world.cargo[i]; // long: a sum of up to 1e9 per harvester
+                WatchHarvester(world, scan, i);
+            }
+            else if (roles.isCombat[type] == 1)
+            {
+                scan.combat[scan.combatCount++] = i;
+                scan.armySumX += world.x[i]; // long: up to 65535 positions below 2^22
+                scan.armySumY += world.y[i];
+                if (world.state[i] == STATE_IDLE) scan.idle[scan.idleCount++] = i;
+            }
+        }
+
+        private static void AddOwnStructure(WorldState world, Roles roles, WorldScan scan, int i, int type)
+        {
+            scan.structures[scan.structureCount++] = i;
+            scan.liveOfType[type] += 1;
+            int length = ProductionQueueLength(world, i);
+            scan.queueLength[i] = length;
+            scan.queued += length;
+            if (roles.trainsHarvester[type] == 1) scan.queuedHarvesters += length;
+            if (world.constructionLeft[i] != 0) return;
+            scan.completeOfType[type] += 1;
+            bool isHeadquarters = type == roles.headquartersType;
+            if (scan.anchor == NONE || (isHeadquarters && world.typeIndex[scan.anchor] != roles.headquartersType))
+            {
+                scan.anchor = i;
+            }
+        }
+
+        private static void AddEnemy(WorldState world, Roles roles, WorldScan scan, int i, int type)
+        {
+            if (roles.isStructure[type] == 1)
+            {
+                scan.enemyStructures[scan.enemyStructureCount++] = i;
+                scan.enemyStructureHp += world.hp[i]; // long: hp up to INT32_MAX each
+            }
+            else if (roles.isCombat[type] == 1)
+            {
+                scan.enemyCombat[scan.enemyCombatCount++] = i;
+            }
+        }
+
+        /// Counts the thinks in a row in which moving harvester `i` stayed in place. A harvester
+        /// that was not seen moving at the previous think starts again from 0, so a reused entity
+        /// index never inherits a count.
+        private static void WatchHarvester(WorldState world, WorldScan scan, int i)
+        {
+            int[] watchX = scan.watchX;
+            int[] watchY = scan.watchY;
+            int[] watchTick = scan.watchTick;
+            int[] stillThinks = scan.stillThinks;
+            if (world.state[i] != STATE_MOVING)
+            {
+                watchTick[i] = NONE;
+                return;
+            }
+            bool seenBefore = watchTick[i] == scan.previousTick && scan.previousTick != NONE;
+            bool still = seenBefore && Abs(world.x[i] - watchX[i]) <= STUCK_DISTANCE && Abs(world.y[i] - watchY[i]) <= STUCK_DISTANCE;
+            watchTick[i] = world.tick;
+            if (!still)
+            {
+                watchX[i] = world.x[i];
+                watchY[i] = world.y[i];
+                stillThinks[i] = 0;
+                return;
+            }
+            stillThinks[i] += 1;
+            if (stillThinks[i] < STUCK_THINKS) return;
+            stillThinks[i] = 0;
+            scan.stuck[scan.stuckCount++] = i;
+        }
+    }
+
+    public sealed class WorldScan
+    {
+        /// Own combat units by ascending index, and the idle ones among them.
+        public int[] combat;
+        public int combatCount;
+        public int[] idle;
+        public int idleCount;
+        public long armySumX; // sum of up to 65535 positions < 2^22: up to 2^38
+        public long armySumY;
+        /// Own live units that are not structures, harvesters included.
+        public int units;
+        public int harvesters;
+        public long cargo; // sum of per-harvester cargo (each up to 1e9): can pass 2^31
+        /// Entries in all own production queues, and those of structures that train harvesters.
+        public int queued;
+        public int queuedHarvesters;
+        /// Own live structures (complete or not) by ascending index, with their queue lengths.
+        public int[] structures;
+        public int structureCount;
+        public int[] queueLength; // per entity, valid for own structures
+        public int[] liveOfType; // per type
+        public int[] completeOfType; // per type
+        /// The first complete own headquarters, else the first complete own structure, else NONE.
+        public int anchor;
+        public int[] enemyStructures;
+        public int enemyStructureCount;
+        public long enemyStructureHp; // sum of hp (each up to INT32_MAX): can pass 2^31
+        public int[] enemyCombat;
+        public int enemyCombatCount;
+        /// Credits left in all resource nodes of the map.
+        public long resourcesLeft; // up to 4096 nodes * 1e9
+        /// Own harvesters found stuck by this think.
+        public int[] stuck;
+        public int stuckCount;
+        /// Per entity, kept across thinks: where a moving own harvester was last seen, at which think, for how many thinks.
+        public int[] watchX;
+        public int[] watchY;
+        public int[] watchTick;
+        public int[] stillThinks;
+        /// The tick of the previous scan; NONE before the first.
+        public int previousTick;
+    }
+}

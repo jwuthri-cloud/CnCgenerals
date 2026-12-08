@@ -1,0 +1,148 @@
+// Port of src/sim/hash.ts (docs/unity/port-conventions.md).
+// World hash: FNV-1a (32-bit) over the bytes of every value that can change future ticks.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.CommandsModule;
+using static Rts.Sim.WorldModule;
+
+namespace Rts.Sim
+{
+    public static class HashModule
+    {
+        private const uint FNV_OFFSET_BASIS = 0x811c9dc5; // > int.MaxValue: must be uint
+        private const uint FNV_PRIME = 0x01000193;
+
+        /// Mixes the four bytes of a 32-bit integer (low byte first) into the hash.
+        /// `value` is a long so that a negative int (-1), the uint random state and any command
+        /// seq pass without a cast; Js.ToUint32 gives the bits of JS ToInt32 / ToUint32 for any
+        /// value in [-2^31, 2^32). JS: Math.imul on the FNV state; uint * uint wraps the same way.
+        private static uint MixWord(uint hash, long value)
+        {
+            uint v = Js.ToUint32(value);
+            uint h = unchecked((hash ^ (v & 0xffu)) * FNV_PRIME);
+            h = unchecked((h ^ ((v >> 8) & 0xffu)) * FNV_PRIME);
+            h = unchecked((h ^ ((v >> 16) & 0xffu)) * FNV_PRIME);
+            return unchecked((h ^ (v >> 24)) * FNV_PRIME);
+        }
+
+        /// Covers the tick, the random state, the entity allocator (high-water mark and free stack),
+        /// the pending commands, and for each live entity by ascending index: index, type, owner,
+        /// position, facing, hit points, state, order, goal, arrival radius, flow field goal tile,
+        /// target, cooldown, chase progress and ignored target. The flow cache content is not hashed: a field is a pure function of
+        /// the blocked tiles and its goal tile.
+        ///
+        /// In a world that uses a match feature (section 4.10), the match state follows: per player
+        /// the credits, defeat, has-owned-a-structure and rejected counters; the node amounts; and per
+        /// live entity the construction time left, cargo, harvester state, timer, node and drop-off,
+        /// and the production queue with its timer. A world without match features hashes as before.
+        public static uint HashWorld(WorldState world)
+        {
+            WorldState state = ToState(world);
+            uint h = FNV_OFFSET_BASIS;
+            h = MixWord(h, state.tick);
+            h = MixWord(h, state.random);
+            h = MixWord(h, state.highWater);
+            h = MixWord(h, state.freeCount);
+            for (int k = 0; k < state.freeCount; k++) h = MixWord(h, state.freeStack[k]);
+            h = MixPending(h, state);
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.alive[i] == 1) h = MixEntity(h, state, i);
+            }
+            if (state.matchRules) h = MixMatchState(h, state);
+            // JS: h >>> 0; h is already a uint.
+            return h;
+        }
+
+        private static uint MixMatchState(uint hash, WorldState state)
+        {
+            uint h = hash;
+            for (int p = 0; p < state.playerCount; p++)
+            {
+                h = MixWord(h, state.credits[p]);
+                h = MixWord(h, state.defeated[p]);
+                h = MixWord(h, state.ownedStructure[p]);
+                h = MixWord(h, state.rejected[p]);
+            }
+            for (int n = 0; n < state.resourceCount; n++) h = MixWord(h, state.resourceAmount[n]);
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.alive[i] == 1) h = MixEntityMatchState(h, state, i);
+            }
+            return h;
+        }
+
+        private static uint MixEntityMatchState(uint hash, WorldState state, int i)
+        {
+            uint h = MixWord(hash, i);
+            h = MixWord(h, state.constructionLeft[i]);
+            h = MixWord(h, state.cargo[i]);
+            h = MixWord(h, state.harvestState[i]);
+            h = MixWord(h, state.harvestTimer[i]);
+            h = MixWord(h, state.harvestNode[i]);
+            h = MixWord(h, state.harvestDock[i]);
+            int length = state.queueLength[i];
+            h = MixWord(h, length);
+            h = MixWord(h, state.queueTimer[i]);
+            // i <= 65534: i * QUEUE_LIMIT + k <= 327,674 fits an int.
+            for (int k = 0; k < length; k++) h = MixWord(h, state.queueType[i * QUEUE_LIMIT + k]);
+            return h;
+        }
+
+        private static uint MixPending(uint hash, WorldState state)
+        {
+            uint h = MixWord(hash, state.pending.Count);
+            foreach (Command command in state.pending)
+            {
+                h = MixWord(h, command.tick);
+                h = MixWord(h, command.player);
+                h = MixWord(h, command.seq);
+                h = MixWord(h, CommandTypeCode(command.type));
+                if (command.type == "build")
+                {
+                    h = MixWord(h, command.typeIndex);
+                    h = MixWord(h, command.tileX);
+                    h = MixWord(h, command.tileY);
+                }
+                else if (command.type == "train")
+                {
+                    h = MixWord(h, command.structure);
+                    h = MixWord(h, command.typeIndex);
+                }
+                else
+                {
+                    h = MixWord(h, command.x);
+                    h = MixWord(h, command.y);
+                    h = MixWord(h, command.units.Length);
+                    foreach (int unit in command.units) h = MixWord(h, unit);
+                }
+            }
+            return h;
+        }
+
+        private static uint MixEntity(uint hash, WorldState state, int i)
+        {
+            int slot = state.fieldSlot[i];
+            uint h = MixWord(hash, i);
+            h = MixWord(h, state.typeIndex[i]);
+            h = MixWord(h, state.owner[i]);
+            h = MixWord(h, state.x[i]);
+            h = MixWord(h, state.y[i]);
+            h = MixWord(h, state.facing[i]);
+            h = MixWord(h, state.hp[i]);
+            h = MixWord(h, state.state[i]);
+            h = MixWord(h, state.order[i]);
+            h = MixWord(h, state.goalX[i]);
+            h = MixWord(h, state.goalY[i]);
+            h = MixWord(h, state.arriveRadius[i]);
+            h = MixWord(h, slot == NO_FIELD ? NO_FIELD : state.flow.goalTiles[slot]);
+            h = MixWord(h, state.target[i]);
+            h = MixWord(h, state.cooldown[i]);
+            h = MixWord(h, state.chaseBest[i]);
+            h = MixWord(h, state.chaseStall[i]);
+            return MixWord(h, state.ignoredTarget[i]);
+        }
+    }
+}

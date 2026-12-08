@@ -1,0 +1,715 @@
+// Port of src/ai/brain.ts (docs/unity/port-conventions.md).
+// The scripted computer player (match contract, section 7). It reads the whole world and
+// acts only through the command sink it is given. All state is integers and arrays indexed
+// by entity or type, so two brains with the same seed and the same world history issue the
+// same commands.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Ai.PlacementModule;
+using static Rts.Ai.RandomModule;
+using static Rts.Ai.RolesModule;
+using static Rts.Ai.ScanModule;
+using Rts.Sim;
+using Rts.Matches; // AiOptions (conventions section 10.1)
+
+namespace Rts.Ai
+{
+    public static class BrainModule
+    {
+        public const int THINK_INTERVAL = 15;
+
+        private const int HARVESTER_BASE_TARGET = 4;
+        private const int HARVESTER_EXTRA_CHOICES = 3; // seeded 0 to 2 more
+        // Harvesters are trained only while the map holds this many times their cost in credits.
+        private const int HARVESTER_PAYBACK_FACTOR = 2;
+        // Section 4.5 queue limit; the economy may fill a queue, the army keeps it short.
+        private const int HARVESTER_QUEUE_LIMIT = 5;
+        private const int ARMY_QUEUE_TARGET = 2;
+
+        private const int FIRST_ATTACK_MIN = 8;
+        private const int FIRST_ATTACK_CHOICES = 7; // seeded 8 to 14
+        private const int ATTACK_SIZE_STEP = 4;
+        private const int ATTACK_SIZE_LIMIT = 40;
+        // An attack ends when the army is below 1/ATTACK_RETREAT_DIVISOR of its size at launch.
+        private const int ATTACK_RETREAT_DIVISOR = 3;
+
+        private const int DEFENCE_RADIUS = 12 * FP_ONE; // 12288
+        // Staging point: this percentage of the way from the base to the centre of the map.
+        private const int STAGING_PERCENT = 30;
+        // Idle combat units farther than this from the staging point are sent back to it.
+        private const int STAGING_RADIUS = 6 * FP_ONE; // 6144
+
+        // An army at least SUPERIORITY_FACTOR times the enemy's combat units, and at least
+        // SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+        // beaten enemy time to rebuild.
+        private const int SUPERIORITY_FACTOR = 3;
+        private const int SUPERIORITY_MIN_ARMY = 4;
+        // Without army growth for this long, the player attacks with what it has: it is broke,
+        // capped or has lost its production, and waiting would never end the match.
+        private const int ARMY_STALL_TICKS = 1800;
+        // An attack that has not damaged an enemy structure for this long switches to the next
+        // nearest one: its target may be out of reach, or the army may idle outside the base.
+        private const int ATTACK_STALL_TICKS = 1800;
+
+        private const int NONE = -1;
+
+        // A stuck harvester steps this far to its side (a quarter turn from its facing); when that
+        // move ends, the simulation sends it back to work by itself (section 4.7).
+        private const int SIDESTEP = 2 * FP_ONE;
+        // Unit steps of the 8 directions of an angle (0 = +x, 256 = +y, 1024 a full turn).
+        private static readonly int[] DIRECTION_DX = { 1, 1, 0, -1, -1, -1, 0, 1 };
+        private static readonly int[] DIRECTION_DY = { 0, 1, 1, 1, 0, -1, -1, -1 };
+        private const int ANGLE_PER_DIRECTION_SHIFT = 7;
+        private const int QUARTER_TURN_DIRECTIONS = 2;
+
+        // TS: Doctrine = 'infantry' | 'vehicles' | 'mixed' (a string in C#)
+        private static readonly string[] DOCTRINES = { "infantry", "vehicles", "mixed" };
+        private const int FAVOURED_WEIGHT = 3;
+        private const int PLAIN_WEIGHT = 1;
+        private const int MIXED_WEIGHT = 2;
+
+        public static AiBrain CreateAiBrain(AiOptions options)
+        {
+            int player = options.player;
+            uint seed = options.seed;
+            // TS also refuses a player that is not an integer; an int always is.
+            if (player < 0)
+            {
+                throw new SimException("computer player: player must be a non-negative integer, got " + player);
+            }
+            AiRandom random = CreateAiRandom(seed);
+            // The three draws run in this order: doctrine, harvester target, first attack size.
+            string doctrine = DOCTRINES[RandomBelow(random, DOCTRINES.Length)];
+            int harvesterTarget = HARVESTER_BASE_TARGET + RandomBelow(random, HARVESTER_EXTRA_CHOICES);
+            int firstAttackSize = FIRST_ATTACK_MIN + RandomBelow(random, FIRST_ATTACK_CHOICES);
+            AiProfile profile = new AiProfile
+            {
+                doctrine = doctrine,
+                harvesterTarget = harvesterTarget,
+                firstAttackSize = firstAttackSize,
+            };
+            BrainState state = new BrainState
+            {
+                player = player,
+                profile = profile,
+                random = random,
+                seq = 0,
+                lastThinkTick = NONE,
+                bound = null,
+                attackSize = profile.firstAttackSize,
+                attacking = false,
+                launchSize = 0,
+                targetSkip = 0,
+                lastProgressTick = 0,
+                lastEnemyStructureHp = 0,
+                defending = false,
+                lastArmyCount = 0,
+                lastGrowthTick = 0,
+                pendingPick = NONE,
+            };
+            return new AiBrain(player, profile, (world, issue) => Think(state, world, issue));
+        }
+
+        private static void Think(BrainState state, WorldState world, IssueCommand issue)
+        {
+            // Binds before the tick filter, as the TS does: the first call binds (and may throw) on any tick.
+            BoundWorld bound = BindWorld(state, world);
+            int tick = world.tick;
+            if (tick < state.player || (tick - state.player) % THINK_INTERVAL != 0) return;
+            if (tick == state.lastThinkTick)
+            {
+                throw new SimException("computer player " + state.player + ": think called twice at tick " + tick);
+            }
+            state.lastThinkTick = tick;
+            if (world.defeated[state.player] == 1) return;
+
+            WorldScan scan = bound.scan;
+            ScanWorld(world, state.player, bound.roles, scan);
+            Turn turn = new Turn
+            {
+                world = world,
+                bound = bound,
+                issue = issue,
+                budget = world.credits[state.player],
+                units = scan.units + scan.queued,
+            };
+            BuildStructures(state, turn);
+            TrainHarvesters(state, turn);
+            TrainArmy(state, turn);
+            CommandArmy(state, turn);
+            FreeStuckHarvesters(state, turn);
+        }
+
+        /// The first think binds the brain to its world; a later think with another world is an error.
+        private static BoundWorld BindWorld(BrainState state, WorldState world)
+        {
+            if (state.bound != null)
+            {
+                if (!object.ReferenceEquals(state.bound.world, world))
+                {
+                    throw new SimException("computer player " + state.player + ": think called with a different world");
+                }
+                return state.bound;
+            }
+            SimConfig config = world.config;
+            if (state.player >= config.playerTeams.Length)
+            {
+                throw new SimException(
+                    "computer player: player " + state.player + " is not in a world of " + config.playerTeams.Length + " players");
+            }
+            Roles roles = FindRoles(config.unitTypes);
+            int width = config.map.width;
+            int height = config.map.height;
+            HomePoint home = HomeTile(world, state.player, roles);
+            int centreX = (width * FP_ONE) >> 1;
+            int centreY = (height * FP_ONE) >> 1;
+            // JS: Math.trunc of a quotient that can be negative; C# int '/' cuts toward zero.
+            // |(centre - home) * 30| < 2^22 * 30 < 2^27: int.
+            state.bound = new BoundWorld
+            {
+                world = world,
+                roles = roles,
+                typeWeight = DoctrineWeights(state.profile.doctrine, roles),
+                scan = CreateScan(world.capacity, roles.typeCount),
+                blocked = new byte[width * height],
+                stagingX = home.x + ((centreX - home.x) * STAGING_PERCENT) / 100,
+                stagingY = home.y + ((centreY - home.y) * STAGING_PERCENT) / 100,
+            };
+            return state.bound;
+        }
+
+        /// Centre of the player's first structure at the time of binding: its home for staging.
+        private static HomePoint HomeTile(WorldState world, int player, Roles roles)
+        {
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] == 1 && world.owner[i] == player && roles.isStructure[world.typeIndex[i]] == 1)
+                {
+                    return new HomePoint { x = world.x[i], y = world.y[i] };
+                }
+            }
+            throw new SimException("computer player " + player + ": owns no structure when it first thinks");
+        }
+
+        private static int[] DoctrineWeights(string doctrine, Roles roles)
+        {
+            int[] weights = new int[roles.typeCount];
+            int last = roles.buildOrder.Length - 1;
+            for (int t = 0; t < roles.typeCount; t++)
+            {
+                int category = roles.category[t];
+                if (category == NONE) continue;
+                if (doctrine == "mixed") weights[t] = MIXED_WEIGHT;
+                else if (doctrine == "infantry") weights[t] = category == 0 ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+                else weights[t] = category == last ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+            }
+            return weights;
+        }
+
+        private static void Send(BrainState state, Turn turn, Command command)
+        {
+            turn.issue(turn.world, command);
+            state.seq += 1;
+        }
+
+        private static void AttackMove(BrainState state, Turn turn, int[] units, int count, int x, int y)
+        {
+            if (count == 0) return;
+            int[] list = new int[count];
+            for (int k = 0; k < count; k++) list[k] = units[k];
+            Send(state, turn, new Command
+            {
+                tick = turn.world.tick,
+                player = state.player,
+                seq = state.seq,
+                type = "attackMove",
+                units = list,
+                x = x,
+                y = y,
+            });
+        }
+
+        /// Squared distance from entity i to the fixed-point point (x, y); below 2^53 on any valid map.
+        /// long: |dx|, |dy| < 2^23, so the sum of squares can reach about 2^47.
+        private static long DistSq(WorldState world, int i, int x, int y)
+        {
+            int dx = world.x[i] - x;
+            int dy = world.y[i] - y;
+            return (long)dx * dx + (long)dy * dy;
+        }
+
+        private static bool RequirementsMet(Roles roles, WorldScan scan, int typeIndex)
+        {
+            foreach (int r in roles.requires[typeIndex])
+            {
+                if (scan.completeOfType[r] == 0) return false;
+            }
+            return true;
+        }
+
+        private static bool UnderUnitCap(Turn turn)
+        {
+            int? cap = turn.world.config.maxUnitsPerPlayer;
+            return cap == null || turn.units < cap.Value;
+        }
+
+        // ---- Rule 2: build order ----
+
+        /// The first structure of the build order that the player does not have; NONE when it has them all.
+        private static int NextInBuildOrder(Roles roles, WorldScan scan)
+        {
+            foreach (int t in roles.buildOrder)
+            {
+                if (scan.liveOfType[t] == 0) return t;
+            }
+            return NONE;
+        }
+
+        /// At most one build per think: a lost headquarters first, then the next structure of the build order.
+        private static void BuildStructures(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            if (scan.anchor == NONE) return;
+            if (scan.liveOfType[roles.headquartersType] == 0 && TryBuild(state, turn, roles.headquartersType)) return;
+            int next = NextInBuildOrder(roles, scan);
+            if (next != NONE) TryBuild(state, turn, next);
+        }
+
+        private static bool TryBuild(BrainState state, Turn turn, int typeIndex)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            byte[] blocked = turn.bound.blocked;
+            int cost = roles.cost[typeIndex];
+            if (turn.budget < cost || !RequirementsMet(roles, scan, typeIndex)) return false;
+            int site = FindSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
+            if (site == NO_SITE) return false;
+            int width = turn.world.config.map.width;
+            // JS: Math.floor(site / width); both sides are non-negative here, so C# '/' gives the same.
+            Send(state, turn, new Command
+            {
+                tick = turn.world.tick,
+                player = state.player,
+                seq = state.seq,
+                type = "build",
+                typeIndex = typeIndex,
+                tileX = site % width,
+                tileY = site / width,
+            });
+            turn.budget -= cost;
+            return true;
+        }
+
+        // ---- Rule 1: economy ----
+
+        private static void TrainHarvesters(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int type = roles.harvesterType;
+            int cost = roles.cost[type];
+            // resourcesLeft is a long (up to ~4.1e12); cost * 2 <= 2e6 is an int.
+            if (scan.resourcesLeft < cost * HARVESTER_PAYBACK_FACTOR) return;
+            int count = scan.harvesters + scan.queuedHarvesters;
+            while (count < state.profile.harvesterTarget && turn.budget >= cost && UnderUnitCap(turn))
+            {
+                int producer = ShortestQueue(turn, structureType => roles.trainsHarvester[structureType] == 1, HARVESTER_QUEUE_LIMIT);
+                if (producer == NONE) return;
+                Train(state, turn, producer, type);
+                count += 1;
+            }
+        }
+
+        /// The own complete structure accepted by `accepts` with the shortest queue below `limit`; ties to the lower index.
+        private static int ShortestQueue(Turn turn, Func<int, bool> accepts, int limit)
+        {
+            WorldState world = turn.world;
+            WorldScan scan = turn.bound.scan;
+            int best = NONE;
+            for (int k = 0; k < scan.structureCount; k++)
+            {
+                int s = scan.structures[k];
+                if (world.constructionLeft[s] != 0 || !accepts(world.typeIndex[s]) || scan.queueLength[s] >= limit) continue;
+                if (best == NONE || scan.queueLength[s] < scan.queueLength[best]) best = s;
+            }
+            return best;
+        }
+
+        private static void Train(BrainState state, Turn turn, int structure, int typeIndex)
+        {
+            Send(state, turn, new Command
+            {
+                tick = turn.world.tick,
+                player = state.player,
+                seq = state.seq,
+                type = "train",
+                structure = structure,
+                typeIndex = typeIndex,
+            });
+            turn.budget -= turn.bound.roles.cost[typeIndex];
+            turn.units += 1;
+            turn.bound.scan.queueLength[structure] += 1;
+        }
+
+        // ---- Rule 3: army production ----
+
+        /// While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
+        /// unit picked by the doctrine weights, keeping back the cost of the next structure of the
+        /// build order. A pick that cannot be paid yet is kept for the next think, so cheap units do
+        /// not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
+        /// player spends what it has left on what it can afford.
+        private static void TrainArmy(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            bool broke = scan.resourcesLeft == 0 && scan.cargo == 0;
+            int next = NextInBuildOrder(roles, scan);
+            int reserve = next == NONE || broke ? 0 : roles.cost[next];
+            List<int> candidates = new List<int>();
+            while (UnderUnitCap(turn))
+            {
+                TrainableCombatTypes(turn, candidates);
+                if (candidates.Count == 0) return;
+                if (!candidates.Contains(state.pendingPick)) state.pendingPick = WeightedPick(state, turn, candidates);
+                int pick = state.pendingPick;
+                if (turn.budget - reserve < roles.cost[pick])
+                {
+                    if (!broke) return;
+                    // TS: candidates.filter(...), in the same order.
+                    List<int> affordable = new List<int>();
+                    foreach (int t in candidates)
+                    {
+                        if (roles.cost[t] <= turn.budget) affordable.Add(t);
+                    }
+                    if (affordable.Count == 0) return;
+                    pick = WeightedPick(state, turn, affordable);
+                }
+                // The producer is never NONE: pick comes from candidates, which pass the same filter.
+                int producer = ShortestQueue(turn, structureType => Js.Includes(roles.trainsCombat[structureType], pick), ARMY_QUEUE_TARGET);
+                Train(state, turn, producer, pick);
+                state.pendingPick = NONE;
+            }
+        }
+
+        /// Combat types that a complete own structure with a short queue can train now, ascending.
+        /// The TS parameter `out` is `out_` here: `out` is a C# keyword.
+        private static void TrainableCombatTypes(Turn turn, List<int> out_)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            out_.Clear();
+            for (int k = 0; k < scan.structureCount; k++)
+            {
+                int s = scan.structures[k];
+                if (world.constructionLeft[s] != 0 || scan.queueLength[s] >= ARMY_QUEUE_TARGET) continue;
+                foreach (int t in roles.trainsCombat[world.typeIndex[s]])
+                {
+                    if (!out_.Contains(t) && RequirementsMet(roles, scan, t)) out_.Add(t);
+                }
+            }
+            Js.StableSort(out_, (a, b) => Js.Compare(a, b));
+        }
+
+        private static int WeightedPick(BrainState state, Turn turn, List<int> candidates)
+        {
+            int[] weights = turn.bound.typeWeight;
+            int total = 0;
+            foreach (int t in candidates) total += weights[t];
+            int roll = RandomBelow(state.random, total);
+            foreach (int t in candidates)
+            {
+                roll -= weights[t];
+                if (roll < 0) return t;
+            }
+            throw new SimException("weightedPick: the roll is outside the total weight");
+        }
+
+        // ---- Rules 4 to 6: staging, attack, defence ----
+
+        private static void CommandArmy(BrainState state, Turn turn)
+        {
+            WorldScan scan = turn.bound.scan;
+            int tick = turn.world.tick;
+            if (scan.combatCount > state.lastArmyCount) state.lastGrowthTick = tick;
+            state.lastArmyCount = scan.combatCount;
+
+            if (state.attacking)
+            {
+                if (scan.combatCount * ATTACK_RETREAT_DIVISOR < state.launchSize) EndAttack(state, turn);
+                else ContinueAttack(state, turn);
+                return;
+            }
+            int threat = NearestThreat(turn);
+            if (threat != NONE)
+            {
+                Defend(state, turn, threat);
+                return;
+            }
+            state.defending = false;
+            int army = scan.combatCount;
+            bool stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
+            bool superior = army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatCount;
+            if (scan.enemyStructureCount > 0 && (army >= state.attackSize || stalled || superior)) LaunchAttack(state, turn);
+            else SendIdleToStaging(state, turn);
+        }
+
+        private static void LaunchAttack(BrainState state, Turn turn)
+        {
+            WorldScan scan = turn.bound.scan;
+            state.attacking = true;
+            state.defending = false;
+            state.launchSize = scan.combatCount;
+            state.targetSkip = 0;
+            state.lastProgressTick = turn.world.tick;
+            state.lastEnemyStructureHp = scan.enemyStructureHp;
+            SendToTarget(state, turn, scan.combat, scan.combatCount);
+        }
+
+        /// Every think of an attack sends the idle units to the target again, so the army hunts
+        /// until no enemy structure is left. Without damage to any enemy structure for
+        /// ATTACK_STALL_TICKS, the whole army moves on to the next nearest structure.
+        private static void ContinueAttack(BrainState state, Turn turn)
+        {
+            WorldScan scan = turn.bound.scan;
+            int tick = turn.world.tick;
+            if (scan.enemyStructureHp < state.lastEnemyStructureHp) state.lastProgressTick = tick;
+            state.lastEnemyStructureHp = scan.enemyStructureHp;
+            if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS)
+            {
+                state.targetSkip += 1;
+                state.lastProgressTick = tick;
+                SendToTarget(state, turn, scan.combat, scan.combatCount);
+                return;
+            }
+            SendToTarget(state, turn, scan.idle, scan.idleCount);
+        }
+
+        private static void EndAttack(BrainState state, Turn turn)
+        {
+            WorldScan scan = turn.bound.scan;
+            int stagingX = turn.bound.stagingX;
+            int stagingY = turn.bound.stagingY;
+            state.attacking = false;
+            state.attackSize = Js.Min(ATTACK_SIZE_LIMIT, state.attackSize + ATTACK_SIZE_STEP);
+            state.lastGrowthTick = turn.world.tick;
+            AttackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
+        }
+
+        /// Attack-moves `units` to the enemy structure that is the (targetSkip mod n)-th nearest to
+        /// the mean position of the whole army (rounded toward the map centre), by centre distance;
+        /// ties go to the lower index.
+        private static void SendToTarget(BrainState state, Turn turn, int[] units, int count)
+        {
+            WorldState world = turn.world;
+            WorldScan scan = turn.bound.scan;
+            if (count == 0 || scan.combatCount == 0 || scan.enemyStructureCount == 0) return;
+            int width = world.config.map.width;
+            int height = world.config.map.height;
+            int meanX = SymmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
+            int meanY = SymmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
+            int rank = state.targetSkip % scan.enemyStructureCount;
+            int target = RankedNearest(world, scan.enemyStructures, scan.enemyStructureCount, meanX, meanY, rank);
+            AttackMove(state, turn, units, count, world.x[target], world.y[target]);
+        }
+
+        /// The mean of `count` positions whose sum is `sum`, rounded toward the map centre `centre`, so
+        /// the mean of half-turned positions is the half-turned mean (Math.floor rounds down on both
+        /// halves of the map).
+        private static int SymmetricMean(long sum, int count, int centre)
+        {
+            // JS: Math.trunc of a quotient that can be negative; C# long '/' cuts toward zero.
+            // The quotient is a mean of in-map positions minus the centre: it fits an int.
+            long numerator = sum - (long)count * centre;
+            return centre + (int)(numerator / count);
+        }
+
+        /// The entity of `list` at position `rank` when ordered by squared distance to (x, y), then index.
+        private static int RankedNearest(WorldState world, int[] list, int count, int x, int y, int rank)
+        {
+            int[] order = new int[count];
+            for (int k = 0; k < count; k++) order[k] = list[k];
+            // JS: distSq(a) - distSq(b) || a - b; Js.Compare keeps the sign of the long difference.
+            Js.StableSort(order, (a, b) =>
+            {
+                int c = Js.Compare(DistSq(world, a, x, y), DistSq(world, b, x, y));
+                return c != 0 ? c : Js.Compare(a, b);
+            });
+            return order[rank];
+        }
+
+        /// The enemy combat unit nearest to one of the player's structures, within DEFENCE_RADIUS of
+        /// that structure's edge; ties go to the lower index. NONE when there is none.
+        private static int NearestThreat(Turn turn)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int best = NONE;
+            long bestDistSq = 0;
+            for (int k = 0; k < scan.enemyCombatCount; k++)
+            {
+                int e = scan.enemyCombat[k];
+                for (int m = 0; m < scan.structureCount; m++)
+                {
+                    int s = scan.structures[m];
+                    // reach <= 12288 + 4096 (MAX_FOOTPRINT 8): int.
+                    int reach = DEFENCE_RADIUS + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1);
+                    long d = DistSq(world, e, world.x[s], world.y[s]);
+                    if (d > (long)reach * reach) continue;
+                    if (best == NONE || d < bestDistSq)
+                    {
+                        best = e;
+                        bestDistSq = d;
+                    }
+                }
+            }
+            return best;
+        }
+
+        /// The whole army answers a new threat; while it lasts, idle units join it.
+        private static void Defend(BrainState state, Turn turn, int threat)
+        {
+            WorldScan scan = turn.bound.scan;
+            int[] x = turn.world.x;
+            int[] y = turn.world.y;
+            if (state.defending) AttackMove(state, turn, scan.idle, scan.idleCount, x[threat], y[threat]);
+            else AttackMove(state, turn, scan.combat, scan.combatCount, x[threat], y[threat]);
+            state.defending = true;
+        }
+
+        /// New units, and units back from a fight, gather at the staging point.
+        private static void SendIdleToStaging(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            WorldScan scan = turn.bound.scan;
+            int stagingX = turn.bound.stagingX;
+            int stagingY = turn.bound.stagingY;
+            List<int> far = new List<int>();
+            for (int k = 0; k < scan.idleCount; k++)
+            {
+                int i = scan.idle[k];
+                // STAGING_RADIUS * STAGING_RADIUS = 37,748,736: an int constant, compared with a long.
+                if (DistSq(world, i, stagingX, stagingY) > STAGING_RADIUS * STAGING_RADIUS) far.Add(i);
+            }
+            AttackMove(state, turn, far.ToArray(), far.Count, stagingX, stagingY);
+        }
+
+        // ---- Harvesters that block each other ----
+
+        /// Two harvesters that meet exactly head-on stay stuck: each steps aside to its own right, so
+        /// the two move apart.
+        private static void FreeStuckHarvesters(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            WorldScan scan = turn.bound.scan;
+            // Clamped to [1, side - 1] on each axis: a range that a half turn maps onto itself.
+            int maxX = world.config.map.width * FP_ONE - 1;
+            int maxY = world.config.map.height * FP_ONE - 1;
+            for (int k = 0; k < scan.stuckCount; k++)
+            {
+                int i = scan.stuck[k];
+                int facingDirection = ((world.facing[i] + (1 << (ANGLE_PER_DIRECTION_SHIFT - 1))) >> ANGLE_PER_DIRECTION_SHIFT) & 7;
+                int side = (facingDirection + QUARTER_TURN_DIRECTIONS) & 7;
+                int x = Js.Min(maxX, Js.Max(1, world.x[i] + DIRECTION_DX[side] * SIDESTEP));
+                int y = Js.Min(maxY, Js.Max(1, world.y[i] + DIRECTION_DY[side] * SIDESTEP));
+                Send(state, turn, new Command
+                {
+                    tick = world.tick,
+                    player = state.player,
+                    seq = state.seq,
+                    type = "move",
+                    units = new int[] { i },
+                    x = x,
+                    y = y,
+                });
+            }
+        }
+    }
+
+    /// Which production structures the army favours: the first of the build order, the last, or all alike.
+    /// TS: Doctrine = "infantry" | "vehicles" | "mixed"; it stays a string.
+    public sealed class AiProfile
+    {
+        public string doctrine; // "infantry", "vehicles" or "mixed"
+        public int harvesterTarget;
+        public int firstAttackSize;
+    }
+
+    /// TS: IssueCommand = (world: World, command: AnyCommand) => void
+    public delegate void IssueCommand(WorldState world, Command command);
+
+    /// TS: AiBrain = { player; profile; think(world, issue) }. The think closure becomes a stored delegate.
+    public sealed class AiBrain
+    {
+        public int player;
+        public AiProfile profile;
+        private readonly Action<WorldState, IssueCommand> think;
+
+        public AiBrain(int player, AiProfile profile, Action<WorldState, IssueCommand> think)
+        {
+            this.player = player;
+            this.profile = profile;
+            this.think = think;
+        }
+
+        /// Thinks when world.tick is player + k * THINK_INTERVAL; passes every command to `issue`.
+        public void Think(WorldState world, IssueCommand issue)
+        {
+            think(world, issue);
+        }
+    }
+
+    /// Everything the brain keeps from one think to the next.
+    internal sealed class BrainState
+    {
+        public int player;
+        public AiProfile profile;
+        public AiRandom random;
+        public int seq;
+        public int lastThinkTick;
+        public BoundWorld bound; // null until the first think
+        public int attackSize;
+        public bool attacking;
+        public int launchSize;
+        public int targetSkip;
+        public int lastProgressTick;
+        public long lastEnemyStructureHp; // copy of WorldScan.enemyStructureHp (a sum of hp, can pass 2^31)
+        public bool defending;
+        public int lastArmyCount;
+        public int lastGrowthTick;
+        public int pendingPick;
+    }
+
+    /// The world the brain plays in, with the buffers sized for it.
+    internal sealed class BoundWorld
+    {
+        public WorldState world;
+        public Roles roles;
+        public int[] typeWeight; // TS Int32Array
+        public WorldScan scan;
+        public byte[] blocked; // TS Uint8Array, width * height
+        public int stagingX;
+        public int stagingY;
+    }
+
+    /// Per-think working values.
+    internal sealed class Turn
+    {
+        public WorldState world;
+        public BoundWorld bound;
+        public IssueCommand issue;
+        public int budget;
+        public int units; // own units plus queued entries, for the unit cap
+    }
+
+    /// TS: the anonymous return type { x: number; y: number } of homeTile. The name HomePoint is new in the port.
+    internal sealed class HomePoint
+    {
+        public int x;
+        public int y;
+    }
+}

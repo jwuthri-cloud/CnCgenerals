@@ -1,0 +1,104 @@
+// Port of src/sim/constants.ts (docs/unity/port-conventions.md).
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+
+namespace Rts.Sim
+{
+    public static class ConstantsModule
+    {
+        // Units of measure (contract section 3).
+        public const int TICKS_PER_SECOND = 30;
+        public const int FP_SHIFT = 10;
+        public const int FP_ONE = 1024;
+
+        // Public unit states.
+        public const int STATE_IDLE = 0;
+        public const int STATE_MOVING = 1;
+        public const int STATE_ATTACKING = 2;
+
+        // Private order kinds, stored per entity.
+        public const int ORDER_NONE = 0;
+        public const int ORDER_MOVE = 1;
+        public const int ORDER_ATTACK_MOVE = 2;
+
+        public const int NO_ENTITY = -1;
+        public const int NO_FIELD = -1;
+
+        public const int DEFAULT_MAX_ENTITIES = 8192;
+        public const int MAX_ENTITIES_LIMIT = 65535;
+        public const int MAX_MAP_SIDE = 4096;
+        public const int MAX_PLAYERS = 255;
+
+        // A unit searches for a target on ticks where (index + tick) % ACQUIRE_INTERVAL == 0.
+        public const int ACQUIRE_INTERVAL = 8;
+
+        // Speed plus the separation cap stays below one tile, so one movement step crosses at most
+        // one tile border per axis; the slide test relies on it.
+        public const int MAX_SPEED = FP_ONE >> 1; // 512
+
+        // Body radius cap: keeps the arrival-radius products far below 2^52.
+        public const int MAX_RADIUS = FP_ONE * 16; // 16384
+
+        // Separation: each unit of an overlapping pair moves away by a quarter of the overlap,
+        // and the summed push of one unit is capped per axis and per tick.
+        public const int SEPARATION_SHIFT = 2;
+        public const int SEPARATION_MAX_PUSH = 96;
+
+        // Separation grid cell: 2 tiles, which covers the reach of two bodies of typical radius.
+        public const int SEPARATION_CELL_TILES_SHIFT = 1;
+        // Target acquisition grid cell: 8 tiles, close to the sight of the spike's unit types.
+        public const int ACQUISITION_CELL_TILES_SHIFT = 3;
+
+        public const int FLOW_CACHE_SIZE = 64;
+
+        // Per-tick engagement of a unit with its target, decided in combat and used by movement.
+        public const int ENGAGE_NONE = 0;
+        public const int ENGAGE_HOLD = 1; // target in weapon range: stand and fire
+        public const int ENGAGE_CHASE = 2; // target in sight, out of range: move toward it
+
+        // A chasing unit gives up its target after this many ticks without getting closer to it,
+        // for example when terrain blocks the way. It then ignores that target until the target
+        // leaves its sight, dies or comes into weapon range, or the unit gets a new command.
+        public const int CHASE_PATIENCE_TICKS = 2 * TICKS_PER_SECOND; // 60
+        // chaseBest value while a unit is not chasing.
+        public const int NO_CHASE = 2147483647;
+
+        // Match rules (docs/spike/match-spec.md, section 4).
+        public const int INT32_MAX = 2147483647;
+        public const int QUEUE_LIMIT = 5;
+        public const int BUILD_RANGE = 14 * FP_ONE; // 14336
+        // Tiles around a footprint searched for an exit tile: Chebyshev distance 1, then 2, then 3.
+        public const int EXIT_RING_LIMIT = 3;
+        // A harvester that waits (no node, no drop-off, no free dock tile) tries again on ticks where
+        // (index + tick) % HARVEST_RETRY_INTERVAL == 0.
+        public const int HARVEST_RETRY_INTERVAL = 30;
+        // Arrival radius of the moves a harvester orders itself.
+        public const int HARVEST_ARRIVE_RADIUS = FP_ONE;
+        // Reach that counts as "at the node" and as "at the drop-off" (added to the structure radius).
+        public const int HARVEST_REACH = FP_ONE + (FP_ONE >> 1); // 1536
+
+        // Harvester states. A harvester without a harvester block keeps HARVEST_NONE.
+        public const int HARVEST_NONE = 0;
+        public const int HARVEST_SEEK = 1; // look for a node now
+        public const int HARVEST_SEEK_WAIT = 2; // no node with credits: look again on the retry tick
+        public const int HARVEST_TO_NODE = 3;
+        public const int HARVEST_GATHER = 4;
+        public const int HARVEST_RETURN_WAIT = 5; // no drop-off or dock tile: look again on the retry tick
+        public const int HARVEST_TO_DOCK = 6;
+        public const int HARVEST_COMMANDED = 7; // follows a player's command; seeks again when it ends
+
+        public const int NO_NODE = -1;
+        public const int NO_TILE = -1;
+
+        // Validation bounds of the match data (section 4.11).
+        public const int MAX_FOOTPRINT = 8;
+        public const int MAX_BUILD_COST = 1000000;
+        public const int MAX_BUILD_TICKS = 100000;
+        public const int MAX_RESOURCE_NODES = 4096;
+        public const int MAX_RESOURCE_AMOUNT = 1000000000;
+        public const int MAX_START_CREDITS = 1000000000;
+        public const int MAX_HARVEST_CAPACITY = 1000000000;
+        public const int MAX_GATHER_TICKS = 100000;
+    }
+}

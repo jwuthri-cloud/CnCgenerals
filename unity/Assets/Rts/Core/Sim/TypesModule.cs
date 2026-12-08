@@ -1,0 +1,108 @@
+// Port of src/sim/types.ts (docs/unity/port-conventions.md).
+// Public data types of the simulation (contract section 4).
+// No static class: types.ts has no function and no constant.
+// TS `World` is not declared here: it is `WorldState` in Sim/WorldModule.cs (conventions 4.1).
+// TS string unions (no C# type, they stay `string` with the same texts):
+//   CommandType  = "move" | "attackMove" | "stop"
+//   BuildRefusal = "defeated" | "not-buildable" | "requires" | "credits" | "placement"
+//     (why a build command would fail now: the first failed check of match-spec section 4.4, in that order)
+//   TrainRefusal = "defeated" | "structure" | "not-produced" | "requires" | "credits" | "queue-full" | "unit-cap"
+//     (why a train command would fail now: the first failed check of match-spec section 4.5, in that order)
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+
+namespace Rts.Sim
+{
+    public sealed class MapData
+    {
+        public int width; // tiles
+        public int height; // tiles
+        public byte[] passable; // length width*height, row-major, 1 = ground units may enter
+    }
+
+    public sealed class WeaponDef
+    {
+        public int damage; // hit points per shot before armor
+        public int damageType; // row index into armorTable
+        public int range; // fixed point
+        public int cooldownTicks; // ticks between shots, at least 1
+    }
+
+    /// Present on a type that is a structure (match contract, docs/spike/match-spec.md, section 4).
+    public sealed class StructureDef
+    {
+        public int footprint; // side of the square footprint, in tiles
+        public bool dropOff; // harvesters unload here
+        public int[] produces; // type indices this structure can train
+    }
+
+    /// Present on a type that gathers resources.
+    public sealed class HarvesterDef
+    {
+        public int capacity; // credits carried per trip
+        public int gatherTicks; // ticks to fill up at a resource node
+    }
+
+    /// Present on a type that a player can build (structure) or train (unit).
+    public sealed class BuildDef
+    {
+        public int cost; // credits, paid when the command runs
+        public int ticks; // construction or training time
+        public int[] requires; // type indices of structures the player must own, complete
+    }
+
+    public sealed class UnitTypeDef
+    {
+        public string id; // unique name, for tools only
+        public int armorClass; // column index into armorTable
+        public int maxHp;
+        public int radius; // fixed point, body radius for separation; for a structure: half the footprint side
+        public int speed; // fixed point per tick; 0 for a structure
+        public int sight; // fixed point, also the acquire range
+        public WeaponDef weapon; // TS: WeaponDef | null
+        public StructureDef structure; // TS optional: null = undefined
+        public HarvesterDef harvester; // TS optional: null = undefined
+        public BuildDef build; // TS optional: null = undefined
+    }
+
+    /// A resource node: a tile that harvesters gather credits from. It is not an entity and blocks nothing.
+    public sealed class ResourceNode
+    {
+        public int tileX;
+        public int tileY;
+        public int amount; // credits left
+    }
+
+    public sealed class SimConfig
+    {
+        public long seed; // unsigned 32-bit; long so that validateConfig can check [0, 4294967295] (conventions 10.2)
+        public MapData map;
+        public UnitTypeDef[] unitTypes;
+        public int[][] armorTable; // [damageType][armorClass] -> percent
+        public int[] playerTeams; // team id per player; same team = allies
+        public int? maxEntities; // default 8192
+        public ResourceNode[] resources; // default: none; TS optional: null = undefined
+        public int? startCredits; // credits of every player at tick 0; default 0
+        public int? maxUnitsPerPlayer; // cap on live plus queued non-structure entities per player; default: no cap
+    }
+
+    /// TS: AnyCommand = Command | BuildCommand | TrainCommand. `type` says which fields are used.
+    /// Command: an order for units. BuildCommand: places a structure; (tileX, tileY) is the top-left
+    /// tile of its footprint. TrainCommand: adds one unit of `typeIndex` to the production queue of
+    /// `structure` (an entity index).
+    public sealed class Command
+    {
+        public int tick; // tick at which the command runs; must be >= world.tick
+        public int player;
+        public int seq; // per-player sequence number, for a total order
+        public string type; // "move", "attackMove", "stop", "build", "train"
+        public int[] units; // move, attackMove, stop: entity indices; dead or foreign units are ignored; null for build and train
+        public int x; // move, attackMove: fixed point goal (ignored for "stop"); 0 for stop
+        public int y;
+        public int typeIndex; // build, train
+        public int tileX; // build: top-left tile of the footprint
+        public int tileY;
+        public int structure; // train: entity index of the producing structure
+    }
+}

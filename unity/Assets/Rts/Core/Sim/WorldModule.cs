@@ -1,0 +1,614 @@
+// Port of src/sim/world.ts (docs/unity/port-conventions.md).
+// World state: public structure-of-arrays fields plus the private fields of the simulation.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.FlowfieldModule;
+using static Rts.Sim.RandomModule;
+using static Rts.Sim.SpatialModule;
+using static Rts.Sim.SymmetryModule;
+using static Rts.Sim.ValidateModule;
+
+namespace Rts.Sim
+{
+    public static class WorldModule
+    {
+        // WORLD_BRAND (unique symbol): no C# twin (conventions 4.1). ToState only checks for null.
+        // NO_TYPES: one shared empty list, used for every type without a build or structure block.
+        private static readonly int[] NO_TYPES = new int[0];
+
+        /// Validates the config and builds a world on a copy of it, so that later changes to
+        /// the caller's objects cannot reach the simulation.
+        public static WorldState CreateWorld(SimConfig config)
+        {
+            ValidateConfig(config);
+            SimConfig own = CopyConfig(config);
+            int capacity = own.maxEntities ?? DEFAULT_MAX_ENTITIES;
+            MapData map = CopyMap(own.map);
+            MapData ground = CopyMap(own.map);
+            int players = own.playerTeams.Length;
+            UnitTypeTable types = BuildTypeTable(own.unitTypes);
+            ResourceNode[] resources = own.resources ?? new ResourceNode[0];
+            int startCredits = own.startCredits ?? 0;
+            // TS: Int32Array.from(resources, (node) => node.tileX) and its twins, and
+            // Int32Array.from(own.armorTable.flat()). They are written here, before the object
+            // initializer, because C# has no loop inside an initializer; they are pure copies that
+            // cannot throw, so the order of side effects does not change.
+            int[] resourceTileX = new int[resources.Length];
+            for (int n = 0; n < resources.Length; n++) resourceTileX[n] = resources[n].tileX;
+            int[] resourceTileY = new int[resources.Length];
+            for (int n = 0; n < resources.Length; n++) resourceTileY[n] = resources[n].tileY;
+            int[] resourceAmount = new int[resources.Length];
+            for (int n = 0; n < resources.Length; n++) resourceAmount[n] = resources[n].amount;
+            int armorCells = 0;
+            for (int row = 0; row < own.armorTable.Length; row++) armorCells += own.armorTable[row].Length;
+            int[] armorPercent = new int[armorCells];
+            int cell = 0;
+            for (int row = 0; row < own.armorTable.Length; row++)
+            {
+                int[] values = own.armorTable[row];
+                for (int col = 0; col < values.Length; col++)
+                {
+                    armorPercent[cell] = values[col];
+                    cell += 1;
+                }
+            }
+            // C# evaluates the members of an object initializer in textual order, like the TS literal.
+            WorldState state = new WorldState
+            {
+                config = own,
+                tick = 0,
+                capacity = capacity,
+                highWater = 0,
+                alive = new byte[capacity],
+                typeIndex = new ushort[capacity],
+                owner = new byte[capacity],
+                x = new int[capacity],
+                y = new int[capacity],
+                facing = new ushort[capacity],
+                hp = new int[capacity],
+                state = new byte[capacity],
+                credits = Js.Filled(players, startCredits),
+                defeated = new byte[players],
+                rejected = new int[players],
+                constructionLeft = new int[capacity],
+                cargo = new int[capacity],
+                resourceCount = resources.Length,
+                resourceTileX = resourceTileX,
+                resourceTileY = resourceTileY,
+                resourceAmount = resourceAmount,
+                map = map,
+                ground = ground,
+                groundChanged = false,
+                types = types,
+                armorPercent = armorPercent,
+                armorClasses = own.armorTable[0].Length,
+                playerCount = players,
+                matchRules = types.anyStructure || types.anyHarvester || resources.Length > 0 || startCredits > 0,
+                order = new byte[capacity],
+                goalX = new int[capacity],
+                goalY = new int[capacity],
+                arriveRadius = new int[capacity],
+                fieldSlot = Js.Filled(capacity, NO_FIELD),
+                target = Js.Filled(capacity, NO_ENTITY),
+                cooldown = new int[capacity],
+                chaseBest = Js.Filled(capacity, NO_CHASE),
+                chaseStall = new int[capacity],
+                ignoredTarget = Js.Filled(capacity, NO_ENTITY),
+                // capacity <= 65535, so capacity * QUEUE_LIMIT <= 327,675: int.
+                queueType = new ushort[capacity * QUEUE_LIMIT],
+                queueLength = new byte[capacity],
+                queueTimer = new int[capacity],
+                harvestState = new byte[capacity],
+                harvestTimer = new int[capacity],
+                harvestNode = Js.Filled(capacity, NO_NODE),
+                harvestDock = Js.Filled(capacity, NO_ENTITY),
+                ownedStructure = new byte[players],
+                liveStructures = new int[players],
+                nodeAtTile = NodeTileIndex(map, resources),
+                freeStack = new int[capacity],
+                freeCount = 0,
+                random = SeedRandom(own.seed),
+                pending = new List<Command>(),
+                // skipType of the separation grid is the same array object as types.isStructure.
+                grid = CreateGrid(map.width, map.height, SEPARATION_CELL_TILES_SHIFT, new byte[players], types.isStructure, capacity),
+                acquisitionGrid = CreateGrid(
+                    map.width,
+                    map.height,
+                    ACQUISITION_CELL_TILES_SHIFT,
+                    TeamLayers(own.playerTeams),
+                    new byte[own.unitTypes.Length],
+                    capacity),
+                flow = CreateFlowCache(ground),
+                engagement = new byte[capacity],
+                deltaX = new int[capacity],
+                deltaY = new int[capacity],
+                pushX = new int[capacity],
+                pushY = new int[capacity],
+                commandMark = new byte[capacity],
+            };
+            return state;
+        }
+
+        /// A deep copy of a validated config; the map gets its own passable array.
+        /// TS freezes the copy; C# has no twin of Object.freeze (conventions 4.1).
+        private static SimConfig CopyConfig(SimConfig config)
+        {
+            // The copies are made in the order of the TS literal: map, unit types, armor table, teams.
+            MapData mapCopy = CopyMap(config.map);
+            UnitTypeDef[] unitTypes = new UnitTypeDef[config.unitTypes.Length];
+            for (int t = 0; t < config.unitTypes.Length; t++) unitTypes[t] = CopyUnitType(config.unitTypes[t]);
+            int[][] armorTable = new int[config.armorTable.Length][];
+            for (int row = 0; row < config.armorTable.Length; row++) armorTable[row] = Js.Copy(config.armorTable[row]);
+            SimConfig copy = new SimConfig
+            {
+                seed = config.seed,
+                map = mapCopy,
+                unitTypes = unitTypes,
+                armorTable = armorTable,
+                playerTeams = Js.Copy(config.playerTeams),
+            };
+            if (config.maxEntities != null) copy.maxEntities = config.maxEntities;
+            if (config.resources != null)
+            {
+                ResourceNode[] resources = new ResourceNode[config.resources.Length];
+                for (int n = 0; n < config.resources.Length; n++) resources[n] = CopyResourceNode(config.resources[n]);
+                copy.resources = resources;
+            }
+            if (config.startCredits != null) copy.startCredits = config.startCredits;
+            if (config.maxUnitsPerPlayer != null) copy.maxUnitsPerPlayer = config.maxUnitsPerPlayer;
+            return copy;
+        }
+
+        /// A map object with its own passable array.
+        private static MapData CopyMap(MapData map)
+        {
+            return new MapData { width = map.width, height = map.height, passable = Js.Copy(map.passable) };
+        }
+
+        private static UnitTypeDef CopyUnitType(UnitTypeDef def)
+        {
+            WeaponDef weapon = def.weapon;
+            WeaponDef weaponCopy =
+                weapon == null
+                    ? null
+                    : new WeaponDef
+                    {
+                        damage = weapon.damage,
+                        damageType = weapon.damageType,
+                        range = weapon.range,
+                        cooldownTicks = weapon.cooldownTicks,
+                    };
+            UnitTypeDef copy = new UnitTypeDef
+            {
+                id = def.id,
+                armorClass = def.armorClass,
+                maxHp = def.maxHp,
+                radius = def.radius,
+                speed = def.speed,
+                sight = def.sight,
+                weapon = weaponCopy,
+            };
+            if (def.structure != null) copy.structure = CopyStructure(def.structure);
+            if (def.harvester != null) copy.harvester = CopyHarvester(def.harvester);
+            if (def.build != null) copy.build = CopyBuild(def.build);
+            return copy;
+        }
+
+        private static StructureDef CopyStructure(StructureDef def)
+        {
+            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces) };
+        }
+
+        private static HarvesterDef CopyHarvester(HarvesterDef def)
+        {
+            return new HarvesterDef { capacity = def.capacity, gatherTicks = def.gatherTicks };
+        }
+
+        private static BuildDef CopyBuild(BuildDef def)
+        {
+            return new BuildDef { cost = def.cost, ticks = def.ticks, requires = Js.Copy(def.requires) };
+        }
+
+        private static ResourceNode CopyResourceNode(ResourceNode node)
+        {
+            return new ResourceNode { tileX = node.tileX, tileY = node.tileY, amount = node.amount };
+        }
+
+        private static int[] NodeTileIndex(MapData map, ResourceNode[] resources)
+        {
+            // width, height <= MAX_MAP_SIDE 4096: the product <= 16,777,216 fits an int.
+            int[] index = Js.Filled(map.width * map.height, NO_NODE);
+            for (int n = 0; n < resources.Length; n++)
+            {
+                ResourceNode node = resources[n];
+                index[node.tileY * map.width + node.tileX] = n;
+            }
+            return index;
+        }
+
+        /// Layer per player for the acquisition grid: the rank of the player's team id among all team ids.
+        private static byte[] TeamLayers(int[] playerTeams)
+        {
+            // JS comparator a - b: Js.Compare.
+            List<int> sorted = Js.Sorted<int>(playerTeams, (a, b) => Js.Compare(a, b));
+            List<int> teamIds = new List<int>();
+            for (int k = 0; k < sorted.Count; k++)
+            {
+                if (k == 0 || sorted[k] != sorted[k - 1]) teamIds.Add(sorted[k]);
+            }
+            byte[] layers = new byte[playerTeams.Length];
+            // The rank is 0..254 and never -1: every team id of playerTeams is in teamIds.
+            for (int p = 0; p < playerTeams.Length; p++) layers[p] = (byte)Js.IndexOf(teamIds, playerTeams[p]);
+            return layers;
+        }
+
+        private static UnitTypeTable BuildTypeTable(UnitTypeDef[] types)
+        {
+            int count = types.Length;
+            UnitTypeTable table = new UnitTypeTable
+            {
+                armorClass = new int[count],
+                maxHp = new int[count],
+                radius = new int[count],
+                speed = new int[count],
+                sight = new int[count],
+                hasWeapon = new byte[count],
+                damage = new int[count],
+                damageType = new int[count],
+                range = new int[count],
+                cooldownTicks = new int[count],
+                isStructure = new byte[count],
+                footprint = new int[count],
+                isDropOff = new byte[count],
+                edgeRadius = new int[count],
+                isHarvester = new byte[count],
+                harvestCapacity = new int[count],
+                gatherTicks = new int[count],
+                buildable = new byte[count],
+                buildCost = new int[count],
+                buildTicks = new int[count],
+            };
+            int maxRadius = 0;
+            int maxEdgeRadius = 0;
+            for (int t = 0; t < count; t++)
+            {
+                UnitTypeDef def = types[t];
+                table.armorClass[t] = def.armorClass;
+                table.maxHp[t] = def.maxHp;
+                table.radius[t] = def.radius;
+                table.speed[t] = def.speed;
+                table.sight[t] = def.sight;
+                if (def.weapon != null)
+                {
+                    table.hasWeapon[t] = 1;
+                    table.damage[t] = def.weapon.damage;
+                    table.damageType[t] = def.weapon.damageType;
+                    table.range[t] = def.weapon.range;
+                    table.cooldownTicks[t] = def.weapon.cooldownTicks;
+                }
+                if (def.structure != null)
+                {
+                    table.isStructure[t] = 1;
+                    table.footprint[t] = def.structure.footprint;
+                    table.isDropOff[t] = (byte)(def.structure.dropOff ? 1 : 0);
+                    table.edgeRadius[t] = def.radius;
+                    maxEdgeRadius = Js.Max(maxEdgeRadius, def.radius);
+                }
+                else
+                {
+                    maxRadius = Js.Max(maxRadius, def.radius);
+                }
+                if (def.harvester != null)
+                {
+                    table.isHarvester[t] = 1;
+                    table.harvestCapacity[t] = def.harvester.capacity;
+                    table.gatherTicks[t] = def.harvester.gatherTicks;
+                }
+                if (def.build != null)
+                {
+                    table.buildable[t] = 1;
+                    table.buildCost[t] = def.build.cost;
+                    table.buildTicks[t] = def.build.ticks;
+                }
+            }
+            // TS: { ...table, maxRadius, ... } makes a new object with the same arrays; C# fills the same object.
+            table.maxRadius = maxRadius;
+            table.maxEdgeRadius = maxEdgeRadius;
+            int[][] requires = new int[count][];
+            for (int t = 0; t < count; t++) requires[t] = types[t].build?.requires ?? NO_TYPES;
+            table.requires = requires;
+            int[][] produces = new int[count][];
+            for (int t = 0; t < count; t++) produces[t] = types[t].structure?.produces ?? NO_TYPES;
+            table.produces = produces;
+            table.anyStructure = Js.Includes(table.isStructure, 1);
+            table.anyHarvester = Js.Includes(table.isHarvester, 1);
+            return table;
+        }
+
+        /// The private state behind a World. Throws if there is no world.
+        /// TS also checks the brand symbol; it has no C# twin (conventions 4.1).
+        public static WorldState ToState(WorldState world)
+        {
+            if (world == null)
+            {
+                throw new SimException("world must be created by createWorld");
+            }
+            return world;
+        }
+
+        /// The tile that holds the point (x, y); a point on a tile boundary is resolved by axisTile.
+        public static int TileOf(WorldState state, int x, int y)
+        {
+            int width = state.map.width;
+            int height = state.map.height;
+            // Row <= 4095 times width <= 4096: below 2^24.
+            return AxisTile(y, height, x, width) * width + AxisTile(x, width, y, height);
+        }
+
+        public static int SpawnUnit(WorldState world, int typeIndex, int owner, int x, int y)
+        {
+            WorldState state = ToState(world);
+            UnitTypeDef[] unitTypes = state.config.unitTypes;
+            int[] playerTeams = state.config.playerTeams;
+            MapData map = state.map;
+            RequireInt(typeIndex, 0, unitTypes.Length - 1, "spawnUnit typeIndex");
+            RequireInt(owner, 0, playerTeams.Length - 1, "spawnUnit owner");
+            // width, height <= 4096: (side << FP_SHIFT) - 1 <= 4,194,303.
+            RequireInt(x, 0, (map.width << FP_SHIFT) - 1, "spawnUnit x");
+            RequireInt(y, 0, (map.height << FP_SHIFT) - 1, "spawnUnit y");
+            if (state.types.isStructure[typeIndex] == 1)
+            {
+                throw new SimException("spawnUnit: type " + typeIndex + " (" + unitTypes[typeIndex].id + ") is a structure; use spawnStructure");
+            }
+            if (state.ground.passable[TileOf(state, x, y)] != 1)
+            {
+                throw new SimException("spawnUnit: tile at (" + x + ", " + y + ") is blocked");
+            }
+            RequireFreeIndex(state, "spawnUnit");
+            return AddEntity(state, typeIndex, owner, x, y);
+        }
+
+        public static void RequireFreeIndex(WorldState state, string label)
+        {
+            if (!HasFreeIndex(state)) throw new SimException(label + ": world is full (capacity " + state.capacity + ")");
+        }
+
+        /// Creates an entity on a free index with every field reset; the caller has checked the input and the free index.
+        public static int AddEntity(WorldState state, int typeIndex, int owner, int x, int y)
+        {
+            int index = TakeFreeIndex(state);
+            state.alive[index] = 1;
+            // typeIndex 0..65534 and owner 0..254 are checked by the callers: no wrap.
+            state.typeIndex[index] = (ushort)typeIndex;
+            state.owner[index] = (byte)owner;
+            state.x[index] = x;
+            state.y[index] = y;
+            state.facing[index] = 0;
+            state.hp[index] = state.types.maxHp[typeIndex];
+            state.state[index] = (byte)STATE_IDLE;
+            state.order[index] = (byte)ORDER_NONE;
+            state.goalX[index] = 0;
+            state.goalY[index] = 0;
+            state.arriveRadius[index] = 0;
+            state.fieldSlot[index] = NO_FIELD;
+            state.target[index] = NO_ENTITY;
+            state.cooldown[index] = 0;
+            state.chaseBest[index] = NO_CHASE;
+            state.chaseStall[index] = 0;
+            state.ignoredTarget[index] = NO_ENTITY;
+            state.constructionLeft[index] = 0;
+            state.cargo[index] = 0;
+            state.queueLength[index] = 0;
+            state.queueTimer[index] = 0;
+            state.harvestState[index] = (byte)(state.types.isHarvester[typeIndex] == 1 ? HARVEST_SEEK : HARVEST_NONE);
+            state.harvestTimer[index] = 0;
+            state.harvestNode[index] = NO_NODE;
+            state.harvestDock[index] = NO_ENTITY;
+            return index;
+        }
+
+        /// An entity index is free for addEntity.
+        public static bool HasFreeIndex(WorldState state)
+        {
+            return state.freeCount > 0 || state.highWater < state.capacity;
+        }
+
+        private static int TakeFreeIndex(WorldState state)
+        {
+            if (state.freeCount > 0)
+            {
+                state.freeCount -= 1;
+                return state.freeStack[state.freeCount];
+            }
+            RequireFreeIndex(state, "addEntity");
+            state.highWater += 1;
+            return state.highWater - 1;
+        }
+
+        public static int CountAlive(WorldState world, int owner)
+        {
+            WorldState state = ToState(world);
+            RequireInt(owner, 0, state.config.playerTeams.Length - 1, "countAlive owner");
+            int count = 0;
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.alive[i] == 1 && state.owner[i] == owner) count += 1;
+            }
+            return count;
+        }
+
+        /// The entity is alive and of a structure type.
+        public static bool IsStructure(WorldState state, int i)
+        {
+            return state.alive[i] == 1 && state.types.isStructure[state.typeIndex[i]] == 1;
+        }
+
+        /// Replaces the order of entity `i` with one that follows the flow field in `slot`.
+        public static void SetOrder(WorldState state, int i, int order, int slot, int goalX, int goalY, int arriveRadius)
+        {
+            ClearOrder(state, i);
+            AddFieldRef(state.flow, slot);
+            // order is ORDER_MOVE or ORDER_ATTACK_MOVE: no wrap.
+            state.order[i] = (byte)order;
+            state.fieldSlot[i] = slot;
+            state.goalX[i] = goalX;
+            state.goalY[i] = goalY;
+            state.arriveRadius[i] = arriveRadius;
+        }
+
+        public static void ClearOrder(WorldState state, int i)
+        {
+            if (state.fieldSlot[i] != NO_FIELD) ReleaseFieldRef(state.flow, state.fieldSlot[i]);
+            state.order[i] = (byte)ORDER_NONE;
+            state.fieldSlot[i] = NO_FIELD;
+            state.goalX[i] = 0;
+            state.goalY[i] = 0;
+            state.arriveRadius[i] = 0;
+        }
+
+        /// Sets the target of entity `i` and restarts the chase bookkeeping when the target changes.
+        public static void SetTarget(WorldState state, int i, int target)
+        {
+            if (state.target[i] == target) return;
+            state.target[i] = target;
+            state.chaseBest[i] = NO_CHASE;
+            state.chaseStall[i] = 0;
+        }
+    }
+
+    /// Unit type properties unpacked into typed arrays, index = type index.
+    /// TS: private type UnitTypeTable; public in C# because WorldState.types is public.
+    public sealed class UnitTypeTable
+    {
+        public int[] armorClass;
+        public int[] maxHp;
+        public int[] radius;
+        public int[] speed;
+        public int[] sight;
+        public byte[] hasWeapon;
+        public int[] damage;
+        public int[] damageType;
+        public int[] range;
+        public int[] cooldownTicks;
+        /// Largest radius of a type that is not a structure: the reach of separation.
+        public int maxRadius;
+        public byte[] isStructure;
+        public int[] footprint; // tiles; 0 for a type that is not a structure
+        public byte[] isDropOff;
+        /// Added to range and sight when the type is the target: its radius for a structure, else 0.
+        public int[] edgeRadius;
+        public int maxEdgeRadius;
+        public byte[] isHarvester;
+        public int[] harvestCapacity;
+        public int[] gatherTicks;
+        public byte[] buildable; // the type has a build block
+        public int[] buildCost;
+        public int[] buildTicks;
+        public int[][] requires;
+        public int[][] produces;
+        public bool anyStructure;
+        public bool anyHarvester;
+    }
+
+    /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
+    /// The brand symbol has no twin. Fields are plain public fields (no readonly) so that
+    /// CreateWorld can use an object initializer in the order of the TypeScript literal.
+    public sealed class WorldState
+    {
+        // ---- World (types.ts) ----
+        public SimConfig config;
+        public int tick;
+        public int capacity;
+        public int highWater; // indices >= highWater were never used
+        // structure of arrays, index = entity index
+        public byte[] alive;
+        public ushort[] typeIndex;
+        public byte[] owner;
+        public int[] x;
+        public int[] y;
+        public ushort[] facing;
+        public int[] hp;
+        public byte[] state; // one of the STATE_* constants
+        // Match state (docs/spike/match-spec.md, section 3).
+        public int[] credits; // per player
+        public byte[] defeated; // per player; 1 = defeated
+        public int[] rejected; // per player; build and train commands that failed their checks
+        public int[] constructionLeft; // per entity; ticks until a structure is complete, 0 = complete or not a structure
+        public int[] cargo; // per entity; credits a harvester carries
+        public int resourceCount;
+        public int[] resourceTileX; // per resource node
+        public int[] resourceTileY;
+        public int[] resourceAmount; // credits left; 0 = empty
+        // ---- private part (world.ts) ----
+        /// A private copy of config.map. config.map.passable can still be written from outside;
+        /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
+        /// simulation can reach.
+        public MapData map;
+        /// The map with the blocked tiles of section 4.1: passable[t] is 1 when the map tile is
+        /// passable and no live structure covers it. Movement, spawning, goal tiles and flow fields read it.
+        public MapData ground;
+        /// The blocked tiles changed since flow fields and orders were last updated (section 4.1).
+        public bool groundChanged;
+        public UnitTypeTable types;
+        /// Armor table percent of damage type d against armor class a at d * armorClasses + a.
+        public int[] armorPercent;
+        public int armorClasses;
+        public int playerCount;
+        /// The world uses a match feature (section 4.10): a structure or harvester type, resources,
+        /// start credits, or a build or train command. Only then is the match state hashed.
+        public bool matchRules;
+        // Private per-entity fields.
+        public byte[] order; // ORDER_*
+        public int[] goalX;
+        public int[] goalY;
+        /// Distance to the goal at which the order counts as done.
+        public int[] arriveRadius;
+        /// Flow cache slot of the order, or NO_FIELD.
+        public int[] fieldSlot;
+        public int[] target; // entity index or NO_ENTITY
+        public int[] cooldown; // ticks until the weapon may fire
+        /// While chasing: the smallest distance to the target so far; NO_CHASE otherwise.
+        public int[] chaseBest;
+        /// While chasing: ticks since chaseBest last fell.
+        public int[] chaseStall;
+        /// A target the unit gave up chasing (see CHASE_PATIENCE_TICKS), or NO_ENTITY.
+        public int[] ignoredTarget;
+        /// Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..].
+        public ushort[] queueType;
+        public byte[] queueLength;
+        /// Ticks left for the first queue entry; 0 while it waits for a free exit tile.
+        public int[] queueTimer;
+        public byte[] harvestState; // HARVEST_*
+        public int[] harvestTimer; // gather ticks left
+        public int[] harvestNode; // node of the trip, or NO_NODE
+        public int[] harvestDock; // drop-off structure of the trip, or NO_ENTITY
+        // Private per-player fields.
+        /// 1 once the player has owned a structure (section 4.8).
+        public byte[] ownedStructure;
+        /// Live structures, complete or under construction.
+        public int[] liveStructures;
+        /// Per tile: the resource node on it, or NO_NODE.
+        public int[] nodeAtTile;
+        // Free entity indices; spawning pops the most recently freed one.
+        public int[] freeStack;
+        public int freeCount;
+        public uint random; // random state, unsigned 32-bit (random.ts: >>> 0)
+        /// Commands not yet run, sorted by (tick, player, seq) descending: the next one is last.
+        public List<Command> pending;
+        /// Grid of live entities that are not structures, for separation.
+        public SpatialGrid grid;
+        /// Grid with one layer per team, so that target acquisition reads only enemies.
+        public SpatialGrid acquisitionGrid;
+        public FlowCache flow;
+        // Per-tick scratch, fully rewritten every tick before it is read.
+        public byte[] engagement; // ENGAGE_*
+        public int[] deltaX;
+        public int[] deltaY;
+        public int[] pushX;
+        public int[] pushY;
+        /// Scratch for duplicate checks in issueCommand; all zero between calls.
+        public byte[] commandMark;
+    }
+}

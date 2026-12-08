@@ -1,0 +1,195 @@
+// Port of src/sim/production.ts (docs/unity/port-conventions.md).
+// The build and train commands (match contract, sections 4.4 and 4.5) and the per-tick
+// construction and production step.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.StructuresModule;
+using static Rts.Sim.ValidateModule;
+using static Rts.Sim.WorldModule;
+
+namespace Rts.Sim
+{
+    // BuildCommand and TrainCommand are the one class Command (TypesModule.cs, conventions 4.4).
+    // BuildRefusal and TrainRefusal are a string, or null when every check passes.
+    public static class ProductionModule
+    {
+        public static int ProductionQueueLength(WorldState world, int structure)
+        {
+            WorldState state = ToState(world);
+            RequireInt(structure, 0, state.capacity - 1, "productionQueueLength structure");
+            return state.queueLength[structure];
+        }
+
+        /// Runs a build command; a failed check drops it and counts it in `rejected`.
+        public static void ExecuteBuild(WorldState state, Command command)
+        {
+            if (!TryBuild(state, command)) state.rejected[command.player] += 1;
+        }
+
+        /// Runs a train command; a failed check drops it and counts it in `rejected`.
+        public static void ExecuteTrain(WorldState state, Command command)
+        {
+            if (!TryTrain(state, command)) state.rejected[command.player] += 1;
+        }
+
+        /// The first failed check of section 4.4, in its order, or null when all pass. Shared by the
+        /// build command and buildRefusal, so that the answer and the command cannot differ.
+        public static string BuildCheck(WorldState state, int player, int typeIndex, int tileX, int tileY)
+        {
+            UnitTypeTable types = state.types;
+            if (state.defeated[player] == 1) return "defeated";
+            if (types.isStructure[typeIndex] != 1 || types.buildable[typeIndex] != 1) return "not-buildable";
+            if (!OwnsRequirements(state, player, typeIndex)) return "requires";
+            if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
+            if (!IsPlaceable(state, player, typeIndex, tileX, tileY)) return "placement";
+            return null;
+        }
+
+        /// The first failed check of section 4.5, in its order, or null when all pass. Shared by the
+        /// train command and trainRefusal, so that the answer and the command cannot differ.
+        public static string TrainCheck(WorldState state, int player, int structure, int typeIndex)
+        {
+            UnitTypeTable types = state.types;
+            if (state.defeated[player] == 1) return "defeated";
+            if (!IsCompleteStructure(state, structure) || state.owner[structure] != player) return "structure";
+            if (!Includes(types.produces[state.typeIndex[structure]], typeIndex) || types.buildable[typeIndex] != 1) return "not-produced";
+            if (!OwnsRequirements(state, player, typeIndex)) return "requires";
+            if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
+            if (state.queueLength[structure] >= QUEUE_LIMIT) return "queue-full";
+            int? cap = state.config.maxUnitsPerPlayer;
+            if (cap != null && UnitsAndQueuedEntries(state, player) >= cap.Value) return "unit-cap";
+            return null;
+        }
+
+        /// The checks of section 4.4; on success the cost is paid and construction starts.
+        private static bool TryBuild(WorldState state, Command command)
+        {
+            int player = command.player;
+            int typeIndex = command.typeIndex;
+            int tileX = command.tileX;
+            int tileY = command.tileY;
+            if (BuildCheck(state, player, typeIndex, tileX, tileY) != null) return false;
+            // Not a check of section 4.4: the structure must appear at once, so a full world rejects it.
+            if (!HasFreeIndex(state)) return false;
+            state.credits[player] -= state.types.buildCost[typeIndex];
+            PlaceStructure(state, typeIndex, player, tileX, tileY, state.types.buildTicks[typeIndex]);
+            return true;
+        }
+
+        /// The checks of section 4.5; on success the cost is paid and the entry joins the queue.
+        private static bool TryTrain(WorldState state, Command command)
+        {
+            int player = command.player;
+            int structure = command.structure;
+            int typeIndex = command.typeIndex;
+            if (TrainCheck(state, player, structure, typeIndex) != null) return false;
+            UnitTypeTable types = state.types;
+            state.credits[player] -= types.buildCost[typeIndex];
+            int length = state.queueLength[structure];
+            // typeIndex <= 65534 (validated by the command), so the ushort store never wraps.
+            state.queueType[structure * QUEUE_LIMIT + length] = (ushort)typeIndex;
+            // length + 1 <= QUEUE_LIMIT.
+            state.queueLength[structure] = (byte)(length + 1);
+            if (length == 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
+            return true;
+        }
+
+        /// The player owns a complete structure of every type in build.requires of `typeIndex`.
+        private static bool OwnsRequirements(WorldState state, int player, int typeIndex)
+        {
+            int[] required = state.types.requires[typeIndex];
+            for (int k = 0; k < required.Length; k++)
+            {
+                if (!OwnsCompleteStructureOfType(state, player, required[k])) return false;
+            }
+            return true;
+        }
+
+        private static bool OwnsCompleteStructureOfType(WorldState state, int player, int typeIndex)
+        {
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.typeIndex[i] == typeIndex && state.owner[i] == player && IsCompleteStructure(state, i)) return true;
+            }
+            return false;
+        }
+
+        /// Live entities of the player that are not structures, plus the entries in all its queues.
+        private static int UnitsAndQueuedEntries(WorldState state, int player)
+        {
+            byte[] alive = state.alive;
+            byte[] owner = state.owner;
+            ushort[] typeIndex = state.typeIndex;
+            UnitTypeTable types = state.types;
+            byte[] queueLength = state.queueLength;
+            int count = 0;
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (alive[i] != 1 || owner[i] != player) continue;
+                count += types.isStructure[typeIndex[i]] == 1 ? queueLength[i] : 1;
+            }
+            return count;
+        }
+
+        /// Tick step 2: construction and production, by ascending entity index.
+        public static void AdvanceStructures(WorldState state)
+        {
+            if (!state.types.anyStructure) return;
+            byte[] alive = state.alive;
+            ushort[] typeIndex = state.typeIndex;
+            UnitTypeTable types = state.types;
+            int[] constructionLeft = state.constructionLeft;
+            byte[] queueLength = state.queueLength;
+            // state.highWater is read on every pass: AdvanceQueue -> AddEntity can raise it.
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (alive[i] != 1 || types.isStructure[typeIndex[i]] != 1) continue;
+                if (constructionLeft[i] > 0) AdvanceConstruction(state, i);
+                else if (queueLength[i] > 0) AdvanceQueue(state, i);
+            }
+        }
+
+        /// The first entry counts down; at 0 its unit appears, idle, on the exit tile and the next entry
+        /// starts. With no free exit tile, or no free entity index (a full world, which section 4.5
+        /// does not define), the entry waits at 0 and tries again on the next tick.
+        private static void AdvanceQueue(WorldState state, int s)
+        {
+            ushort[] queueType = state.queueType;
+            int[] queueTimer = state.queueTimer;
+            if (queueTimer[s] > 0) queueTimer[s] -= 1;
+            if (queueTimer[s] > 0 || !HasFreeIndex(state)) return;
+            int tile = ExitTile(state, s);
+            if (tile == NO_TILE) return;
+            int first = s * QUEUE_LIMIT;
+            int width = state.ground.width;
+            int half = FP_ONE >> 1;
+            // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
+            AddEntity(state, queueType[first], state.owner[s], ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+            int length = state.queueLength[s] - 1;
+            // JS: queueType.copyWithin(first, first + 1, first + 1 + length), a copy to the left.
+            // The slot first + length keeps its stale value, as in the TypeScript.
+            for (int k = 0; k < length; k++)
+            {
+                queueType[first + k] = queueType[first + 1 + k];
+            }
+            state.queueLength[s] = (byte)length; // length is in [0, 4]
+            queueTimer[s] = length > 0 ? state.types.buildTicks[queueType[first]] : 0;
+        }
+
+        /// Of the free tiles at Chebyshev distance 1 from the footprint, the one nearest to the centre
+        /// of the map; then distance 2, then 3. NO_TILE when all three rings are blocked.
+        public static int ExitTile(WorldState state, int s)
+        {
+            int centreX = (state.ground.width << FP_SHIFT) >> 1;
+            int centreY = (state.ground.height << FP_SHIFT) >> 1;
+            for (int ring = 1; ring <= EXIT_RING_LIMIT; ring++)
+            {
+                int tile = NearestRingTile(state, s, ring, centreX, centreY);
+                if (tile != NO_TILE) return tile;
+            }
+            return NO_TILE;
+        }
+    }
+}
