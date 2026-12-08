@@ -1,0 +1,593 @@
+## selection click
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=1
+leftClick entity:3 false => ok - | sel=3:1 kind=units mode=idle rev=2
+leftClick entity:3 false => ok - | sel=3:1 kind=units mode=idle rev=2
+leftClick entity:2 true => ok - | sel=3:1,2:1 kind=units mode=idle rev=3
+leftClick entity:4 true => ok - | sel=3:1,2:1,4:1 kind=units mode=idle rev=4
+leftClick entity:2 true => ok - | sel=3:1,4:1 kind=units mode=idle rev=5
+leftClick entity:4 true => ok - | sel=3:1 kind=units mode=idle rev=6
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=7
+leftClick entity:1 true => ok - | sel=1:1 kind=structure mode=idle rev=8
+leftClick entity:3 true => ok - | sel=3:1 kind=units mode=idle rev=9
+leftClick entity:7 false => ok - | sel=7:1 kind=structure mode=idle rev=10
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=11
+leftClick entity:5 true => ok - | sel=2:1 kind=units mode=idle rev=11
+leftClick entity:5 false => ok - | sel=- kind=none mode=idle rev=12
+leftClick entity:5 false => ok - | sel=- kind=none mode=idle rev=12
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=13
+leftClick entity:6 true => ok - | sel=2:1 kind=units mode=idle rev=13
+leftClick entity:6 false => ok - | sel=- kind=none mode=idle rev=14
+leftClick entity:6 false => ok - | sel=- kind=none mode=idle rev=14
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=15
+leftClick ground:30:30 true => ok - | sel=2:1 kind=units mode=idle rev=15
+leftClick ground:30:30 false => ok - | sel=- kind=none mode=idle rev=16
+leftClick ground:30:30 false => ok - | sel=- kind=none mode=idle rev=16
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=17
+leftClick none true => ok - | sel=2:1 kind=units mode=idle rev=17
+leftClick none false => ok - | sel=- kind=none mode=idle rev=18
+leftClick none false => ok - | sel=- kind=none mode=idle rev=18
+leftClick entity:8 false => throws - | sel=- kind=none mode=idle rev=18
+leftClick entity:-1 false => throws - | sel=- kind=none mode=idle rev=18
+## selection box and double click
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,4,0,30720,30720,0,0,100,-1,0,0,0,-;9,1,4,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,4,0,61440,61440,0,0,100,-1,0,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+boxSelect 0,2,5,4,2 false => ok - | sel=2:1,4:1 kind=units mode=idle rev=1
+boxSelect 3 false => ok - | sel=3:1 kind=units mode=idle rev=2
+boxSelect 5,1 false => ok - | sel=- kind=none mode=idle rev=3
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=4
+boxSelect 2,4 true => ok - | sel=2:1,4:1 kind=units mode=idle rev=5
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=6
+boxSelect 5 true => ok - | sel=1:1 kind=structure mode=idle rev=6
+boxSelect 3,5 true => ok - | sel=3:1 kind=units mode=idle rev=7
+boxSelect - true => ok - | sel=3:1 kind=units mode=idle rev=7
+doubleClick entity:2 2,3,4,8,9 => ok - | sel=2:1,3:1,8:1 kind=units mode=idle rev=8
+doubleClick entity:5 4 => ok - | sel=2:1,3:1,8:1 kind=units mode=idle rev=8
+doubleClick entity:0 4 => ok - | sel=2:1,3:1,8:1 kind=units mode=idle rev=8
+doubleClick ground:1:1 4 => ok - | sel=2:1,3:1,8:1 kind=units mode=idle rev=8
+doubleClick none 4 => ok - | sel=2:1,3:1,8:1 kind=units mode=idle rev=8
+doubleClick entity:3 - => ok - | sel=3:1 kind=units mode=idle rev=9
+doubleClick entity:8 2,4 => ok - | sel=2:1,8:1 kind=units mode=idle rev=10
+doubleClick entity:10 10,8,2,2 => ok - | sel=2:1,8:1,10:1 kind=units mode=idle rev=11
+boxSelect -1 false => throws - | sel=2:1,8:1,10:1 kind=units mode=idle rev=11
+doubleClick entity:2 99 => throws - | sel=2:1,8:1,10:1 kind=units mode=idle rev=11
+## groups
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+boxSelect 2,3 false => ok - | sel=2:1,3:1 kind=units mode=idle rev=1
+assignGroup 1 => ok - | sel=2:1,3:1 kind=units mode=idle rev=1
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=2
+assignGroup 9 => ok - | sel=1:1 kind=structure mode=idle rev=2
+leftClick entity:4 false => ok - | sel=4:1 kind=units mode=idle rev=3
+recallGroup 1 => ok - | sel=2:1,3:1 kind=units mode=idle rev=4
+recallGroup 9 => ok - | sel=1:1 kind=structure mode=idle rev=5
+snapshot p2 tick=2 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=1:1 kind=structure mode=idle rev=5
+recallGroup 1 => ok - | sel=3:1 kind=units mode=idle rev=6
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=7
+assignGroup 2 => ok - | sel=1:1 kind=structure mode=idle rev=7
+recallGroup 3 => ok - | sel=1:1 kind=structure mode=idle rev=7
+assignGroup 0 => throws - | sel=1:1 kind=structure mode=idle rev=7
+recallGroup 0 => throws - | sel=1:1 kind=structure mode=idle rev=7
+assignGroup 10 => throws - | sel=1:1 kind=structure mode=idle rev=7
+recallGroup 10 => throws - | sel=1:1 kind=structure mode=idle rev=7
+assignGroup -1 => throws - | sel=1:1 kind=structure mode=idle rev=7
+recallGroup -1 => throws - | sel=1:1 kind=structure mode=idle rev=7
+## snapshots drop entities
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+boxSelect 2,3,4 false => ok - | sel=2:1,3:1,4:1 kind=units mode=idle rev=1
+snapshot p2 tick=2 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=2:1,3:1,4:1 kind=units mode=idle rev=1
+snapshot p3 tick=3 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;4,1,7,1,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p3 99 => ok - | sel=2:1 kind=units mode=idle rev=2
+snapshot p4 tick=4 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,2,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p4 132 => ok - | sel=- kind=none mode=idle rev=3
+## orders
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+rightClick ground:5:5 => ok - | sel=- kind=none mode=idle rev=0
+stop => ok - | sel=- kind=none mode=idle rev=0
+orderTo 5 5 => ok - | sel=- kind=none mode=idle rev=0
+startAttackMove => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=1
+rightClick ground:5:5 => ok - | sel=1:1 kind=structure mode=idle rev=1
+stop => ok - | sel=1:1 kind=structure mode=idle rev=1
+orderTo 5 5 => ok - | sel=1:1 kind=structure mode=idle rev=1
+startAttackMove => ok - | sel=1:1 kind=structure mode=idle rev=1
+boxSelect 2,3 false => ok - | sel=2:1,3:1 kind=units mode=idle rev=2
+rightClick entity:5 => ok send attackMove 2:1,3:1 20992 20992; marker 20500000 20500000 attack | sel=2:1,3:1 kind=units mode=idle rev=2
+rightClick entity:4 => ok send move 2:1,3:1 9728 12800; marker 9500000 12500000 move | sel=2:1,3:1 kind=units mode=idle rev=2
+rightClick entity:6 => ok send attackMove 2:1,3:1 43008 43008; marker 42000000 42000000 attack | sel=2:1,3:1 kind=units mode=idle rev=2
+rightClick ground:12.25:3.5 => ok send move 2:1,3:1 12544 3584; marker 12250000 3500000 move | sel=2:1,3:1 kind=units mode=idle rev=2
+rightClick none => ok - | sel=2:1,3:1 kind=units mode=idle rev=2
+leftClick entity:4 false => ok - | sel=4:1 kind=units mode=idle rev=3
+orderTo -3 64.2 => ok send move 4:1 0 65535; marker -3000000 64200000 move | sel=4:1 kind=units mode=idle rev=3
+orderTo 1.00049 2.9999 => ok send move 4:1 1024 3071; marker 1000490 2999900 move | sel=4:1 kind=units mode=idle rev=3
+orderTo 63.9999999 0.0009765625 => ok send move 4:1 65535 1; marker 64000000 977 move | sel=4:1 kind=units mode=idle rev=3
+orderTo NaN 1 => throws - | sel=4:1 kind=units mode=idle rev=3
+## attack-move mode
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:4 false => ok - | sel=4:1 kind=units mode=idle rev=1
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=2
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=2
+leftClick none false => ok - | sel=4:1 kind=units mode=attackMove rev=2
+leftClick ground:30:31 false => ok send attackMove 4:1 30720 31744; marker 30000000 31000000 attack | sel=4:1 kind=units mode=idle rev=3
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=4
+leftClick entity:2 false => ok send attackMove 4:1 5632 12800; marker 5500000 12500000 attack | sel=4:1 kind=units mode=idle rev=5
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=6
+rightClick entity:5 => ok - | sel=4:1 kind=units mode=idle rev=7
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=8
+cancel => ok - | sel=4:1 kind=units mode=idle rev=9
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=10
+snapshot p2 tick=2 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=- kind=none mode=idle rev=12
+leftClick ground:3:3 false => ok - | sel=- kind=none mode=idle rev=12
+boxSelect 2,4 false => ok - | sel=2:1 kind=units mode=idle rev=13
+stop => ok send stop 2:1 | sel=2:1 kind=units mode=idle rev=13
+orderTo 8 9 => ok send move 2:1 8192 9216; marker 8000000 9000000 move | sel=2:1 kind=units mode=idle rev=13
+startAttackMove => ok - | sel=2:1 kind=units mode=attackMove rev=14
+orderTo 10 11 => ok send attackMove 2:1 10240 11264; marker 10000000 11000000 attack | sel=2:1 kind=units mode=idle rev=15
+startAttackMove => ok - | sel=2:1 kind=units mode=attackMove rev=16
+leftClick entity:1 false => ok send attackMove 2:1 11776 5632; marker 11500000 5500000 attack | sel=2:1 kind=units mode=idle rev=17
+## placing
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:4 false => ok - | sel=4:1 kind=units mode=idle rev=1
+startAttackMove => ok - | sel=4:1 kind=units mode=attackMove rev=2
+startPlacing 1 => ok - | sel=4:1 kind=units mode=place:1:3:null:pending rev=3
+cancel => ok - | sel=4:1 kind=units mode=idle rev=4
+startPlacing 4 => ok - | sel=4:1 kind=units mode=idle rev=4
+startPlacing 99 => throws - | sel=4:1 kind=units mode=idle rev=4
+startPlacing -1 => throws - | sel=4:1 kind=units mode=idle rev=4
+cancel => ok - | sel=- kind=none mode=idle rev=5
+pointerMove ground:10.2:7.9 => ok - | sel=- kind=none mode=idle rev=5
+startPlacing 1 => ok probe 1 1 9 6 | sel=- kind=none mode=place:1:3:9,6:pending rev=6
+cancel => ok - | sel=- kind=none mode=idle rev=7
+pointerMove none => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=8
+pointerMove ground:21.5:21.5 => ok probe 2 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=9
+cancel => ok - | sel=- kind=none mode=idle rev=10
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=11
+cancel => ok - | sel=- kind=none mode=idle rev=12
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=13
+pointerMove ground:21.5:21.5 => ok probe 3 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=14
+startAttackMove => ok - | sel=- kind=none mode=place:1:3:20,20:pending rev=14
+cancel => ok - | sel=- kind=none mode=idle rev=15
+startPlacing 2 => ok - | sel=- kind=none mode=place:2:3:null:pending rev=16
+cancel => ok - | sel=- kind=none mode=idle rev=17
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=18
+pointerMove ground:10.2:7.9 => ok probe 4 1 9 6 | sel=- kind=none mode=place:1:3:9,6:pending rev=19
+pointerMove ground:10.4:7.6 => ok - | sel=- kind=none mode=place:1:3:9,6:pending rev=19
+pointerMove none => ok - | sel=- kind=none mode=place:1:3:9,6:pending rev=19
+pointerMove ground:0.3:63.9 => ok probe 5 1 0 61 | sel=- kind=none mode=place:1:3:0,61:pending rev=20
+pointerMove entity:5 => ok probe 6 1 19 19 | sel=- kind=none mode=place:1:3:19,19:pending rev=21
+pointerMove ground:2.5:2.5 => ok probe 7 1 1 1 | sel=- kind=none mode=place:1:3:1,1:pending rev=22
+pointerMove ground:2.4999:63.5 => ok probe 8 1 1 61 | sel=- kind=none mode=place:1:3:1,61:pending rev=23
+pointerMove ground:63.99:0 => ok probe 9 1 61 0 | sel=- kind=none mode=place:1:3:61,0:pending rev=24
+pointerMove entity:99 => throws - | sel=- kind=none mode=place:1:3:61,0:pending rev=24
+## placing poor
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=100,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 1 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 2 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 0 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p2 tick=2 over=false credits=600,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=1
+startPlacing 2 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=1
+## probes
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=1
+pointerMove ground:21.5:21.5 => ok probe 1 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=2
+onProbe 1 placement => ok - | sel=- kind=none mode=place:1:3:20,20:placement rev=3
+pointerMove ground:30.5:30.5 => ok probe 2 1 29 29 | sel=- kind=none mode=place:1:3:29,29:pending rev=4
+onProbe 1 null => ok - | sel=- kind=none mode=place:1:3:29,29:pending rev=4
+onProbe 2 null => ok - | sel=- kind=none mode=place:1:3:29,29:null rev=5
+onProbe 2 null => ok - | sel=- kind=none mode=place:1:3:29,29:null rev=5
+onProbe 2 credits => ok - | sel=- kind=none mode=place:1:3:29,29:credits rev=6
+cancel => ok - | sel=- kind=none mode=idle rev=7
+onProbe 2 credits => ok - | sel=- kind=none mode=idle rev=7
+onProbe 2 nonsense => throws - | sel=- kind=none mode=idle rev=7
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=8
+pointerMove ground:21.5:21.5 => ok probe 3 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=9
+onProbe 3 null => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=10
+snapshot p7 tick=7 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p7 231 => ok probe 4 1 20 20 | sel=- kind=none mode=place:1:3:20,20:null rev=10
+onProbe 4 null => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=10
+onProbe 4 credits => ok - | sel=- kind=none mode=place:1:3:20,20:credits rev=11
+onProbe 4 requires => ok - | sel=- kind=none mode=place:1:3:20,20:requires rev=12
+onProbe 4 defeated => ok - | sel=- kind=none mode=place:1:3:20,20:defeated rev=13
+onProbe 4 not-buildable => ok - | sel=- kind=none mode=place:1:3:20,20:not-buildable rev=14
+## build clicks
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=1
+pointerMove ground:21.5:21.5 => ok probe 1 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=2
+onProbe 1 null => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=3
+leftClick ground:21.5:21.5 true => ok send build 1 20 20; probe 2 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=4
+onProbe 2 null => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=5
+leftClick ground:21.5:21.5 false => ok send build 1 20 20 | sel=- kind=none mode=idle rev=6
+leftClick entity:4 false => ok - | sel=4:1 kind=units mode=idle rev=7
+startPlacing 1 => ok - | sel=4:1 kind=units mode=place:1:3:null:pending rev=8
+leftClick ground:5:5 false => ok notify cannot-place | sel=4:1 kind=units mode=place:1:3:null:pending rev=8
+startPlacing 1 => ok - | sel=4:1 kind=units mode=place:1:3:null:pending rev=9
+pointerMove ground:21.5:21.5 => ok probe 3 1 20 20 | sel=4:1 kind=units mode=place:1:3:20,20:pending rev=10
+leftClick ground:21.5:21.5 false => ok notify cannot-place | sel=4:1 kind=units mode=place:1:3:20,20:pending rev=10
+onProbe 4 placement => ok - | sel=4:1 kind=units mode=place:1:3:20,20:pending rev=10
+leftClick ground:21.5:21.5 false => ok notify cannot-place | sel=4:1 kind=units mode=place:1:3:20,20:pending rev=10
+rightClick ground:3:3 => ok - | sel=4:1 kind=units mode=idle rev=11
+startPlacing 1 => ok - | sel=4:1 kind=units mode=place:1:3:null:pending rev=12
+pointerMove ground:21.5:21.5 => ok probe 4 1 20 20 | sel=4:1 kind=units mode=place:1:3:20,20:pending rev=13
+cancel => ok - | sel=4:1 kind=units mode=idle rev=14
+cancel => ok - | sel=- kind=none mode=idle rev=15
+## probe refresh
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=1
+pointerMove ground:21.5:21.5 => ok probe 1 1 20 20 | sel=- kind=none mode=place:1:3:20,20:pending rev=2
+onProbe 1 null => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=3
+snapshot p6 tick=6 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p6 198 => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=3
+snapshot p7 tick=7 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p7 231 => ok probe 2 1 20 20 | sel=- kind=none mode=place:1:3:20,20:null rev=3
+snapshot p10 tick=10 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p10 330 => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=3
+onProbe 1 credits => ok - | sel=- kind=none mode=place:1:3:20,20:null rev=3
+snapshot p16 tick=16 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p16 528 => ok probe 3 1 20 20 | sel=- kind=none mode=place:1:3:20,20:null rev=3
+cancel => ok - | sel=- kind=none mode=idle rev=4
+snapshot p26 tick=26 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p26 858 => ok - | sel=- kind=none mode=idle rev=4
+startPlacing 1 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=5
+snapshot p36 tick=36 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p36 1188 => ok - | sel=- kind=none mode=place:1:3:null:pending rev=5
+## train
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=1
+train 5 => ok send train 1:1 5 | sel=1:1 kind=structure mode=idle rev=1
+train 4 => ok send train 1:1 4 | sel=1:1 kind=structure mode=idle rev=1
+train 7 => ok - | sel=1:1 kind=structure mode=idle rev=1
+train -1 => throws - | sel=1:1 kind=structure mode=idle rev=1
+train 8 => throws - | sel=1:1 kind=structure mode=idle rev=1
+leftClick entity:2 false => ok - | sel=2:1 kind=units mode=idle rev=2
+train 4 => ok - | sel=2:1 kind=units mode=idle rev=2
+leftClick entity:7 false => ok - | sel=7:1 kind=structure mode=idle rev=3
+train 4 => ok - | sel=7:1 kind=structure mode=idle rev=3
+leftClick entity:0 false => ok - | sel=0:1 kind=structure mode=idle rev=4
+train 3 => ok send train 0:1 3 | sel=0:1 kind=structure mode=idle rev=4
+snapshot p2 tick=2 over=false credits=50,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=0:1 kind=structure mode=idle rev=4
+train 3 => ok - | sel=0:1 kind=structure mode=idle rev=4
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=5
+train 4 => ok - | sel=1:1 kind=structure mode=idle rev=5
+snapshot p3 tick=3 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,4/4/4/4/4;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p3 99 => ok - | sel=1:1 kind=structure mode=idle rev=5
+train 4 => ok - | sel=1:1 kind=structure mode=idle rev=5
+cancel => ok - | sel=- kind=none mode=idle rev=6
+## train at the unit cap
+controller viewer=0 map=64x64 max=4
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=1
+train 4 => ok send train 1:1 4 | sel=1:1 kind=structure mode=idle rev=1
+snapshot p2 tick=2 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=1:1 kind=structure mode=idle rev=1
+train 4 => ok send train 1:1 4 | sel=1:1 kind=structure mode=idle rev=1
+## rejected
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p2 tick=2 over=false credits=5000,5000 rejected=2,5 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p2 66 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p3 tick=3 over=false credits=5000,5000 rejected=3,5 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p3 99 => ok notify rejected | sel=- kind=none mode=idle rev=0
+snapshot p4 tick=4 over=false credits=5000,5000 rejected=3,5 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p4 132 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p5 tick=5 over=false credits=5000,5000 rejected=1,5 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p5 165 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p6 tick=6 over=false credits=5000,5000 rejected=9,9 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-
+push p6 198 => ok notify rejected | sel=- kind=none mode=idle rev=0
+## sampled calls
+controller viewer=0 map=64x64 max=80
+snapshot p1 tick=1 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,30976,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p1 33 => ok - | sel=- kind=none mode=idle rev=0
+startPlacing 4 => ok - | sel=- kind=none mode=idle rev=0
+snapshot p8 tick=8 over=false credits=5000,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,58368,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p8 264 => ok notify rejected | sel=- kind=none mode=idle rev=0
+rightClick entity:10 => ok - | sel=- kind=none mode=idle rev=0
+recallGroup 2 => ok - | sel=- kind=none mode=idle rev=0
+pointerMove entity:0 => ok - | sel=- kind=none mode=idle rev=0
+leftClick entity:5 true => ok - | sel=- kind=none mode=idle rev=0
+pointerMove ground:53.6:10.4 => ok - | sel=- kind=none mode=idle rev=0
+rightClick ground:25.2:1.5 => ok - | sel=- kind=none mode=idle rev=0
+startAttackMove => ok - | sel=- kind=none mode=idle rev=0
+pointerMove ground:22.3:63.900000000000006 => ok - | sel=- kind=none mode=idle rev=0
+assignGroup 8 => ok - | sel=- kind=none mode=idle rev=0
+startAttackMove => ok - | sel=- kind=none mode=idle rev=0
+boxSelect 2 false => ok - | sel=2:1 kind=units mode=idle rev=1
+startAttackMove => ok - | sel=2:1 kind=units mode=attackMove rev=2
+snapshot p11 tick=11 over=false credits=600,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;8,1,5,0,3072,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p11 363 => ok - | sel=- kind=none mode=idle rev=4
+recallGroup 8 => ok - | sel=- kind=none mode=idle rev=4
+rightClick none => ok - | sel=- kind=none mode=idle rev=4
+snapshot p12 tick=12 over=false credits=600,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;8,1,5,0,60416,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p12 396 => ok notify rejected | sel=- kind=none mode=idle rev=4
+leftClick entity:4 false => ok - | sel=- kind=none mode=idle rev=4
+rightClick ground:0.10000000000000009:60.2 => ok - | sel=- kind=none mode=idle rev=4
+snapshot p15 tick=15 over=false credits=600,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,23552,31488,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p15 495 => ok - | sel=- kind=none mode=idle rev=4
+stop => ok - | sel=- kind=none mode=idle rev=4
+pointerMove ground:21:4 => ok - | sel=- kind=none mode=idle rev=4
+leftClick entity:5 false => ok - | sel=- kind=none mode=idle rev=4
+rightClick ground:33.8:1.6 => ok - | sel=- kind=none mode=idle rev=4
+train 5 => ok - | sel=- kind=none mode=idle rev=4
+leftClick entity:6 false => ok - | sel=7:1 kind=structure mode=idle rev=5
+leftClick entity:1 false => ok - | sel=2:1 kind=units mode=idle rev=6
+pointerMove entity:3 => ok - | sel=2:1 kind=units mode=idle rev=6
+cancel => ok - | sel=- kind=none mode=idle rev=7
+stop => ok - | sel=- kind=none mode=idle rev=7
+leftClick ground:61.4:62.599999999999994 true => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 6 => ok - | sel=- kind=none mode=idle rev=7
+pointerMove ground:34.3:16 => ok - | sel=- kind=none mode=idle rev=7
+boxSelect - false => ok - | sel=- kind=none mode=idle rev=7
+pointerMove ground:18.1:25.4 => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 2 => ok - | sel=- kind=none mode=idle rev=7
+snapshot p20 tick=20 over=false credits=50,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p20 660 => ok - | sel=- kind=none mode=idle rev=7
+boxSelect - false => ok - | sel=- kind=none mode=idle rev=7
+rightClick ground:63.400000000000006:26.4 => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 0 => ok - | sel=- kind=none mode=idle rev=7
+startAttackMove => ok - | sel=- kind=none mode=idle rev=7
+assignGroup 1 => ok - | sel=- kind=none mode=idle rev=7
+startAttackMove => ok - | sel=- kind=none mode=idle rev=7
+stop => ok - | sel=- kind=none mode=idle rev=7
+cancel => ok - | sel=- kind=none mode=idle rev=7
+pointerMove ground:18.4:34 => ok - | sel=- kind=none mode=idle rev=7
+pointerMove ground:26.6:13.7 => ok - | sel=- kind=none mode=idle rev=7
+pointerMove ground:50.1:7.300000000000001 => ok - | sel=- kind=none mode=idle rev=7
+orderTo 35.5 53.4 => ok - | sel=- kind=none mode=idle rev=7
+onProbe 0 requires => ok - | sel=- kind=none mode=idle rev=7
+snapshot p25 tick=25 over=false credits=1300,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,36864,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p25 825 => ok notify rejected | sel=- kind=none mode=idle rev=7
+snapshot p27 tick=27 over=false credits=50,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,1024,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p27 891 => ok notify rejected | sel=- kind=none mode=idle rev=7
+snapshot p32 tick=32 over=false credits=1300,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,5120,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p32 1056 => ok - | sel=- kind=none mode=idle rev=7
+startAttackMove => ok - | sel=- kind=none mode=idle rev=7
+onProbe 0 defeated => ok - | sel=- kind=none mode=idle rev=7
+cancel => ok - | sel=- kind=none mode=idle rev=7
+startAttackMove => ok - | sel=- kind=none mode=idle rev=7
+doubleClick none 4,4,5 => ok - | sel=- kind=none mode=idle rev=7
+onProbe 0 requires => ok - | sel=- kind=none mode=idle rev=7
+stop => ok - | sel=- kind=none mode=idle rev=7
+boxSelect 4,0 false => ok - | sel=- kind=none mode=idle rev=7
+rightClick ground:1:53.5 => ok - | sel=- kind=none mode=idle rev=7
+leftClick ground:59:-1.5 false => ok - | sel=- kind=none mode=idle rev=7
+leftClick entity:3 false => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 6 => ok - | sel=- kind=none mode=idle rev=7
+boxSelect 2 true => ok - | sel=- kind=none mode=idle rev=7
+startPlacing 4 => ok - | sel=- kind=none mode=idle rev=7
+stop => ok - | sel=- kind=none mode=idle rev=7
+leftClick none false => ok - | sel=- kind=none mode=idle rev=7
+pointerMove entity:6 => ok - | sel=- kind=none mode=idle rev=7
+startAttackMove => ok - | sel=- kind=none mode=idle rev=7
+leftClick entity:5 false => ok - | sel=8:1 kind=units mode=idle rev=8
+startPlacing 3 => ok - | sel=8:1 kind=units mode=idle rev=8
+snapshot p35 tick=35 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,56320,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p35 1155 => ok - | sel=8:1 kind=units mode=idle rev=8
+onProbe 0 placement => ok - | sel=8:1 kind=units mode=idle rev=8
+startPlacing 5 => ok - | sel=8:1 kind=units mode=idle rev=8
+doubleClick entity:8 8,2,1,8 => ok - | sel=8:1 kind=units mode=idle rev=8
+startPlacing 4 => ok - | sel=8:1 kind=units mode=idle rev=8
+pointerMove ground:41.9:57.1 => ok - | sel=8:1 kind=units mode=idle rev=8
+assignGroup 6 => ok - | sel=8:1 kind=units mode=idle rev=8
+rightClick entity:8 => ok send attackMove 8:1 31744 31744; marker 31000000 31000000 attack | sel=8:1 kind=units mode=idle rev=8
+rightClick ground:22.6:13.8 => ok send move 8:1 23142 14131; marker 22600000 13800000 move | sel=8:1 kind=units mode=idle rev=8
+rightClick ground:62.099999999999994:53.3 => ok send move 8:1 63590 54579; marker 62100000 53300000 move | sel=8:1 kind=units mode=idle rev=8
+leftClick ground:9.7:7.800000000000001 false => ok - | sel=- kind=none mode=idle rev=9
+startAttackMove => ok - | sel=- kind=none mode=idle rev=9
+train 3 => ok - | sel=- kind=none mode=idle rev=9
+doubleClick entity:7 7 => ok - | sel=8:1 kind=units mode=idle rev=10
+onProbe 0 credits => ok - | sel=8:1 kind=units mode=idle rev=10
+leftClick ground:46.5:65.5 false => ok - | sel=- kind=none mode=idle rev=11
+snapshot p37 tick=37 over=false credits=5000,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,58368,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p37 1221 => ok notify rejected | sel=- kind=none mode=idle rev=11
+orderTo 26.3 40.6 => ok - | sel=- kind=none mode=idle rev=11
+assignGroup 3 => ok - | sel=- kind=none mode=idle rev=11
+pointerMove entity:7 => ok - | sel=- kind=none mode=idle rev=11
+recallGroup 9 => ok - | sel=- kind=none mode=idle rev=11
+rightClick ground:18:61 => ok - | sel=- kind=none mode=idle rev=11
+snapshot p38 tick=38 over=false credits=50,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,21504,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p38 1254 => ok - | sel=- kind=none mode=idle rev=11
+startPlacing 3 => ok - | sel=- kind=none mode=idle rev=11
+leftClick entity:4 false => ok - | sel=7:1 kind=structure mode=idle rev=12
+snapshot p44 tick=44 over=false credits=600,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p44 1452 => ok notify rejected | sel=7:1 kind=structure mode=idle rev=12
+assignGroup 9 => ok - | sel=7:1 kind=structure mode=idle rev=12
+pointerMove ground:36.2:-0.7 => ok - | sel=7:1 kind=structure mode=idle rev=12
+recallGroup 6 => ok - | sel=7:1 kind=structure mode=idle rev=12
+leftClick ground:1.2000000000000002:49.1 false => ok - | sel=- kind=none mode=idle rev=13
+snapshot p51 tick=51 over=false credits=50,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p51 1683 => ok - | sel=- kind=none mode=idle rev=13
+leftClick entity:0 false => ok - | sel=0:1 kind=structure mode=idle rev=14
+pointerMove entity:5 => ok - | sel=0:1 kind=structure mode=idle rev=14
+snapshot p57 tick=57 over=false credits=600,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,3072,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p57 1881 => ok notify rejected | sel=0:1 kind=structure mode=idle rev=14
+stop => ok - | sel=0:1 kind=structure mode=idle rev=14
+onProbe 0 requires => ok - | sel=0:1 kind=structure mode=idle rev=14
+boxSelect 7,2 true => ok - | sel=8:1,2:1 kind=units mode=idle rev=15
+rightClick ground:56.4:26.4 => ok send move 8:1,2:1 57753 27033; marker 56400000 26400000 move | sel=8:1,2:1 kind=units mode=idle rev=15
+cancel => ok - | sel=- kind=none mode=idle rev=16
+rightClick entity:2 => ok - | sel=- kind=none mode=idle rev=16
+startPlacing 7 => ok - | sel=- kind=none mode=idle rev=16
+doubleClick ground:34.1:44.7 7,1,0 => ok - | sel=- kind=none mode=idle rev=16
+cancel => ok - | sel=- kind=none mode=idle rev=16
+orderTo 0.8999999999999999 27.6 => ok - | sel=- kind=none mode=idle rev=16
+onProbe 0 defeated => ok - | sel=- kind=none mode=idle rev=16
+snapshot p61 tick=61 over=false credits=50,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,11264,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p61 2013 => ok - | sel=- kind=none mode=idle rev=16
+stop => ok - | sel=- kind=none mode=idle rev=16
+rightClick ground:44:28.2 => ok - | sel=- kind=none mode=idle rev=16
+startAttackMove => ok - | sel=- kind=none mode=idle rev=16
+onProbe 0 credits => ok - | sel=- kind=none mode=idle rev=16
+recallGroup 7 => ok - | sel=- kind=none mode=idle rev=16
+orderTo 11.9 43.6 => ok - | sel=- kind=none mode=idle rev=16
+leftClick entity:7 false => ok - | sel=- kind=none mode=idle rev=16
+startPlacing 7 => ok - | sel=- kind=none mode=idle rev=16
+assignGroup 3 => ok - | sel=- kind=none mode=idle rev=16
+startPlacing 0 => ok - | sel=- kind=none mode=idle rev=16
+startPlacing 2 => ok - | sel=- kind=none mode=idle rev=16
+snapshot p63 tick=63 over=false credits=50,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,4096,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-
+push p63 2079 => ok notify rejected | sel=- kind=none mode=idle rev=16
+snapshot p70 tick=70 over=false credits=50,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,32768,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p70 2310 => ok - | sel=- kind=none mode=idle rev=16
+assignGroup 9 => ok - | sel=- kind=none mode=idle rev=16
+orderTo 46.8 27.5 => ok - | sel=- kind=none mode=idle rev=16
+startAttackMove => ok - | sel=- kind=none mode=idle rev=16
+recallGroup 8 => ok - | sel=- kind=none mode=idle rev=16
+startPlacing 3 => ok - | sel=- kind=none mode=idle rev=16
+leftClick entity:5 false => ok - | sel=7:1 kind=structure mode=idle rev=17
+pointerMove none => ok - | sel=7:1 kind=structure mode=idle rev=17
+rightClick ground:7.699999999999999:25.3 => ok - | sel=7:1 kind=structure mode=idle rev=17
+doubleClick ground:38.8:2.8 1,1,0 => ok - | sel=7:1 kind=structure mode=idle rev=17
+snapshot p77 tick=77 over=false credits=1300,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,37888,31488,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p77 2541 => ok notify rejected | sel=7:1 kind=structure mode=idle rev=17
+cancel => ok - | sel=- kind=none mode=idle rev=18
+snapshot p80 tick=80 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-
+push p80 2640 => ok - | sel=- kind=none mode=idle rev=18
+rightClick entity:5 => ok - | sel=- kind=none mode=idle rev=18
+pointerMove entity:2 => ok - | sel=- kind=none mode=idle rev=18
+pointerMove entity:6 => ok - | sel=- kind=none mode=idle rev=18
+stop => ok - | sel=- kind=none mode=idle rev=18
+snapshot p81 tick=81 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,31744,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p81 2673 => ok - | sel=- kind=none mode=idle rev=18
+recallGroup 1 => ok - | sel=- kind=none mode=idle rev=18
+rightClick entity:2 => ok - | sel=- kind=none mode=idle rev=18
+train 1 => ok - | sel=- kind=none mode=idle rev=18
+assignGroup 4 => ok - | sel=- kind=none mode=idle rev=18
+cancel => ok - | sel=- kind=none mode=idle rev=18
+cancel => ok - | sel=- kind=none mode=idle rev=18
+startAttackMove => ok - | sel=- kind=none mode=idle rev=18
+startAttackMove => ok - | sel=- kind=none mode=idle rev=18
+startAttackMove => ok - | sel=- kind=none mode=idle rev=18
+pointerMove entity:4 => ok - | sel=- kind=none mode=idle rev=18
+startAttackMove => ok - | sel=- kind=none mode=idle rev=18
+cancel => ok - | sel=- kind=none mode=idle rev=18
+leftClick entity:3 false => ok - | sel=4:1 kind=units mode=idle rev=19
+boxSelect - false => ok - | sel=- kind=none mode=idle rev=20
+doubleClick entity:0 - => ok - | sel=- kind=none mode=idle rev=20
+orderTo 23 28 => ok - | sel=- kind=none mode=idle rev=20
+cancel => ok - | sel=- kind=none mode=idle rev=20
+train 7 => ok - | sel=- kind=none mode=idle rev=20
+snapshot p82 tick=82 over=false credits=600,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,12288,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p82 2706 => ok notify rejected | sel=- kind=none mode=idle rev=20
+doubleClick entity:8 - => ok - | sel=8:1 kind=units mode=idle rev=21
+doubleClick entity:10 10,6,0 => ok - | sel=10:1 kind=units mode=idle rev=22
+train 4 => ok - | sel=10:1 kind=units mode=idle rev=22
+assignGroup 9 => ok - | sel=10:1 kind=units mode=idle rev=22
+onProbe 0 placement => ok - | sel=10:1 kind=units mode=idle rev=22
+train 6 => ok - | sel=10:1 kind=units mode=idle rev=22
+orderTo 45.8 27.2 => ok send move 10:1 46899 27852; marker 45800000 27200000 move | sel=10:1 kind=units mode=idle rev=22
+pointerMove entity:4 => ok - | sel=10:1 kind=units mode=idle rev=22
+recallGroup 7 => ok - | sel=10:1 kind=units mode=idle rev=22
+startPlacing 1 => ok probe 1 1 8 11 | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+snapshot p89 tick=89 over=false credits=1300,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,31744,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p89 2937 => ok probe 2 1 8 11 | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+startPlacing 0 => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+recallGroup 2 => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+onProbe 1 placement => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+stop => ok send stop 10:1 | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+leftClick entity:6 false => ok notify cannot-place | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+boxSelect - true => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+leftClick entity:9 false => ok notify cannot-place | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+leftClick entity:9 false => ok notify cannot-place | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+onProbe 1 not-buildable => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+recallGroup 4 => ok - | sel=10:1 kind=units mode=place:1:3:8,11:pending rev=23
+onProbe 2 defeated => ok - | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+snapshot p96 tick=96 over=false credits=600,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,58368,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p96 3168 => ok probe 3 1 8 11 | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+orderTo 4.5 63.8 => ok send move 10:1 4608 65331; marker 4500000 63800000 move | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+startPlacing 3 => ok - | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+leftClick entity:3 false => ok notify cannot-place | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+stop => ok send stop 10:1 | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+doubleClick entity:9 1,7,4 => ok - | sel=10:1 kind=units mode=place:1:3:8,11:defeated rev=24
+rightClick ground:7.5:57.4 => ok - | sel=10:1 kind=units mode=idle rev=25
+pointerMove ground:1.2999999999999998:2 => ok - | sel=10:1 kind=units mode=idle rev=25
+doubleClick entity:0 5 => ok - | sel=10:1 kind=units mode=idle rev=25
+recallGroup 8 => ok - | sel=10:1 kind=units mode=idle rev=25
+boxSelect 2,9 true => ok - | sel=10:1,3:1 kind=units mode=idle rev=26
+boxSelect 7,4,3,8 true => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=idle rev=27
+startAttackMove => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+pointerMove ground:16.1:56.1 => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+onProbe 3 null => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+recallGroup 6 => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+boxSelect 2 true => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+snapshot p97 tick=97 over=false credits=5000,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,15360,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p97 3201 => ok notify rejected | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=28
+startPlacing 1 => ok probe 4 1 15 55 | sel=10:1,3:1,8:1,4:1 kind=units mode=place:1:3:15,55:pending rev=29
+snapshot p100 tick=100 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,58368,31488,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p100 3300 => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=place:1:3:15,55:pending rev=29
+pointerMove entity:4 => ok probe 5 1 8 11 | sel=10:1,3:1,8:1,4:1 kind=units mode=place:1:3:8,11:pending rev=30
+pointerMove ground:64.3:27.5 => ok probe 6 1 61 26 | sel=10:1,3:1,8:1,4:1 kind=units mode=place:1:3:61,26:pending rev=31
+startAttackMove => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=32
+leftClick entity:1 false => ok send attackMove 10:1,3:1,8:1,4:1 11776 5632; marker 11500000 5500000 attack | sel=10:1,3:1,8:1,4:1 kind=units mode=idle rev=33
+startAttackMove => ok - | sel=10:1,3:1,8:1,4:1 kind=units mode=attackMove rev=34
+recallGroup 9 => ok - | sel=10:1 kind=units mode=attackMove rev=35
+startPlacing 4 => ok - | sel=10:1 kind=units mode=attackMove rev=35
+cancel => ok - | sel=10:1 kind=units mode=idle rev=36
+snapshot p107 tick=107 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,24576,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p107 3531 => ok - | sel=10:1 kind=units mode=idle rev=36
+snapshot p110 tick=110 over=false credits=600,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,55296,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-
+push p110 3630 => ok - | sel=- kind=none mode=idle rev=37
+pointerMove entity:2 => ok - | sel=- kind=none mode=idle rev=37
+snapshot p112 tick=112 over=false credits=50,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,11264,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p112 3696 => ok notify rejected | sel=- kind=none mode=idle rev=37
+doubleClick ground:52:25.7 - => ok - | sel=- kind=none mode=idle rev=37
+snapshot p116 tick=116 over=false credits=600,5000 rejected=1,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,50176,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p116 3828 => ok - | sel=- kind=none mode=idle rev=37
+stop => ok - | sel=- kind=none mode=idle rev=37
+startAttackMove => ok - | sel=- kind=none mode=idle rev=37
+snapshot p123 tick=123 over=false credits=1300,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p123 4059 => ok - | sel=- kind=none mode=idle rev=37
+startPlacing 7 => ok - | sel=- kind=none mode=idle rev=37
+train 3 => ok - | sel=- kind=none mode=idle rev=37
+doubleClick entity:1 0,8,1,2 => ok - | sel=- kind=none mode=idle rev=37
+pointerMove ground:46.6:60.2 => ok - | sel=- kind=none mode=idle rev=37
+stop => ok - | sel=- kind=none mode=idle rev=37
+boxSelect 1,1 false => ok - | sel=- kind=none mode=idle rev=37
+leftClick entity:1 false => ok - | sel=1:1 kind=structure mode=idle rev=38
+rightClick none => ok - | sel=1:1 kind=structure mode=idle rev=38
+rightClick entity:2 => ok - | sel=1:1 kind=structure mode=idle rev=38
+recallGroup 1 => ok - | sel=1:1 kind=structure mode=idle rev=38
+rightClick ground:26.9:63.3 => ok - | sel=1:1 kind=structure mode=idle rev=38
+rightClick entity:5 => ok - | sel=1:1 kind=structure mode=idle rev=38
+train 6 => ok - | sel=1:1 kind=structure mode=idle rev=38
+stop => ok - | sel=1:1 kind=structure mode=idle rev=38
+snapshot p125 tick=125 over=false credits=50,5000 rejected=2,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;8,1,5,0,4096,31488,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p125 4125 => ok notify rejected | sel=1:1 kind=structure mode=idle rev=38
+snapshot p126 tick=126 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;4,1,7,0,9728,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;7,1,1,0,17920,5632,0,0,100,-1,100,0,0,-;8,1,5,0,2048,31488,0,0,100,-1,0,0,0,-;9,1,7,1,31744,31744,0,0,100,-1,0,0,0,-
+push p126 4158 => ok - | sel=1:1 kind=structure mode=idle rev=38
+assignGroup 4 => ok - | sel=1:1 kind=structure mode=idle rev=38
+assignGroup 9 => ok - | sel=1:1 kind=structure mode=idle rev=38
+cancel => ok - | sel=- kind=none mode=idle rev=39
+orderTo 20.4 18.4 => ok - | sel=- kind=none mode=idle rev=39
+snapshot p133 tick=133 over=false credits=1300,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,6144,6144,0,0,100,-1,0,0,0,-;2,1,4,0,5632,12800,0,0,100,-1,0,0,0,-;3,1,4,0,7680,12800,0,0,100,-1,0,0,0,-;5,1,4,1,20992,20992,0,0,100,-1,0,0,0,-;6,1,0,1,43008,43008,0,0,100,-1,0,0,0,-;8,1,5,0,47104,31488,0,0,100,-1,0,0,0,-;10,1,3,0,61440,61440,0,0,100,-1,0,0,0,-
+push p133 4389 => ok - | sel=- kind=none mode=idle rev=39
+startAttackMove => ok - | sel=- kind=none mode=idle rev=39

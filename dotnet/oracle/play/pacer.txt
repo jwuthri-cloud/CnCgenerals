@@ -1,0 +1,573 @@
+## speed 1
+pacer 1 1000 => ok
+wake 1000 => ticks 0
+wake 1033 => ticks 0
+wake 1034 => ticks 1
+wake 1066 => ticks 0
+wake 1067 => ticks 1
+wake 1100 => ticks 1
+state => speed=1 paused=false delay=4
+## every speed over many wakes
+pacer 1 0 => ok
+total speed=1 60
+pacer 2 0 => ok
+total speed=2 120
+pacer 4 0 => ok
+total speed=4 240
+pacer 8 0 => ok
+total speed=8 480
+## backlog
+pacer 2 0 => ok
+wake 1000 => ticks 8
+wake 1016 => ticks 0
+wake 1017 => ticks 1
+pacer 1 0 => ok
+wake 134 => ticks 4
+wake 167 => ticks 1
+## pause
+pacer 1 0 => ok
+wake 100 => ticks 3
+pause true 100 => ok
+state => speed=1 paused=true delay=4
+wake 5000 => ticks 0
+pause false 5000 => ok
+wake 5000 => ticks 0
+wake 5034 => ticks 1
+pause false 5040 => ok
+wake 5067 => ticks 1
+pacer 1 0 => ok
+wake 30 => ticks 0
+pause true 40 => ok
+wake 44 => ticks 0
+pause false 1000 => ok
+wake 1000 => ticks 1
+## speed change
+pacer 1 0 => ok
+wake 30 => ticks 0
+setSpeed 4 => ok
+state => speed=1 paused=false delay=4
+wake 32 => ticks 0
+state => speed=4 paused=false delay=4
+wake 41 => ticks 1
+setSpeed 4 => ok
+wake 48 => ticks 0
+wake 50 => ticks 1
+## max
+pacer max 0 => ok
+wake 500 => budget 512000000
+state => speed=max paused=false delay=0
+pause true 510 => ok
+wake 520 => ticks 0
+state => speed=max paused=true delay=4
+pause false 530 => ok
+setSpeed 1 => ok
+state => speed=max paused=false delay=4
+wake 540 => ticks 0
+wake 574 => ticks 1
+pacer 3 0 => throws
+pacer 1 0 => ok
+setSpeed 0 => throws
+setSpeed 16 => throws
+state => speed=1 paused=false delay=4
+## sampled
+pacer 1 12.5 => ok
+wake 37.07 => ticks 0
+pause false 66.36 => ok
+wake 78.61 => ticks 1
+wake 81.63 => ticks 1
+setSpeed 1 => ok
+wake 105.41999999999999 => ticks 0
+wake 135.39999999999998 => ticks 1
+setSpeed 1 => ok
+wake 194.14999999999998 => ticks 2
+setSpeed 1 => ok
+wake 237.70999999999998 => ticks 1
+wake 233.78714285714284 => ticks 0
+wake 242.95999999999998 => ticks 0
+wake 303.76 => ticks 2
+wake 341.96999999999997 => ticks 1
+wake 378.78999999999996 => ticks 1
+wake 415.44999999999993 => ticks 2
+setSpeed 4 => ok
+wake 472.2699999999999 => ticks 0
+wake 505.5199999999999 => ticks 3
+pause true 542.3 => ok
+wake 548.2199999999999 => ticks 0
+wake 586.3199999999999 => ticks 0
+wake 604.29 => ticks 0
+wake 619.75 => ticks 0
+pause true 647.34 => ok
+wake 678.5600000000001 => ticks 0
+wake 708.5500000000001 => ticks 0
+wake 736.6400000000001 => ticks 0
+wake 739.4800000000001 => ticks 0
+wake 759.6800000000002 => ticks 0
+pause true 784.3700000000002 => ok
+wake 806.6000000000003 => ticks 0
+wake 824.6900000000003 => ticks 0
+wake 835.0000000000002 => ticks 0
+setSpeed 2 => ok
+wake 899.2000000000002 => ticks 0
+wake 920.2300000000001 => ticks 0
+state => speed=2 paused=true delay=4
+wake 949.8842857142859 => ticks 0
+pause false 975.6700000000002 => ok
+pause false 992.7000000000002 => ok
+setSpeed 2 => ok
+setSpeed max => ok
+wake 1074.2300000000002 => budget 1086230000
+wake 1093.2100000000003 => budget 1105210000
+state => speed=max paused=false delay=0
+wake 1149.1700000000003 => budget 1161170000
+wake 1154.7900000000002 => budget 1166790000
+wake 1185.65 => budget 1197650000
+wake 1194.5 => budget 1206500000
+wake 1210.68 => budget 1222680000
+wake 1226 => budget 1238000000
+wake 1265.8 => budget 1277800000
+wake 1290.23 => budget 1302230000
+wake 1299.38 => budget 1311380000
+wake 1324.7800000000002 => budget 1336780000
+wake 1362.2500000000002 => budget 1374250000
+wake 1401.1000000000001 => budget 1413100000
+wake 1414.5700000000002 => budget 1426570000
+wake 1442.69 => budget 1454690000
+wake 1474.8 => budget 1486800000
+wake 1502.6699999999998 => budget 1514670000
+wake 1515.8899999999999 => budget 1527890000
+wake 1544.06 => budget 1556060000
+wake 1576.6399999999999 => budget 1588640000
+wake 1589.4599999999998 => budget 1601460000
+pause false 1625.5099999999998 => ok
+wake 1639.8599999999997 => budget 1651860000
+wake 1664.5799999999997 => budget 1676580000
+pause true 1683.9799999999998 => ok
+wake 1684.0999999999997 => ticks 0
+wake 1692.0299999999997 => ticks 0
+wake 1692.8899999999996 => ticks 0
+wake 1726.0899999999997 => ticks 0
+pause false 1727.3399999999997 => ok
+wake 1755.8699999999997 => budget 1767870000
+wake 1768.295714285714 => budget 1780295714
+pause true 1807.0699999999997 => ok
+setSpeed 8 => ok
+wake 1869.3499999999997 => ticks 0
+wake 1884.3799999999997 => ticks 0
+wake 1876.9185714285709 => ticks 0
+wake 1907.9099999999996 => ticks 0
+wake 1921.9899999999996 => ticks 0
+wake 1961.7999999999995 => ticks 0
+wake 1961.9599999999996 => ticks 0
+wake 1969.5699999999995 => ticks 0
+wake 2002.0299999999995 => ticks 0
+wake 2006.5099999999995 => ticks 0
+wake 1997.6785714285709 => ticks 0
+wake 2075.0999999999995 => ticks 0
+wake 2099.4099999999994 => ticks 0
+wake 2126.109999999999 => ticks 0
+wake 2119.0957142857133 => ticks 0
+wake 2165.679999999999 => ticks 0
+wake 2182.809999999999 => ticks 0
+wake 2222.269999999999 => ticks 0
+state => speed=8 paused=true delay=4
+wake 2260.249999999999 => ticks 0
+wake 2268.0699999999993 => ticks 0
+wake 2298.1599999999994 => ticks 0
+wake 2309.1899999999996 => ticks 0
+setSpeed 2 => ok
+pause false 2329.87 => ok
+wake 2357.48 => ticks 0
+wake 2393.89 => ticks 2
+pause true 2427.2999999999997 => ok
+wake 2449.3799999999997 => ticks 0
+wake 2485.93 => ticks 0
+wake 2487.94 => ticks 0
+setSpeed 4 => ok
+wake 2520.62 => ticks 0
+state => speed=4 paused=true delay=4
+wake 2570.95 => ticks 0
+pause true 2571.87 => ok
+wake 2599.83 => ticks 0
+wake 2596.5471428571427 => ticks 0
+wake 2639.2400000000002 => ticks 0
+wake 2643.36 => ticks 0
+wake 2671.88 => ticks 0
+wake 2676.4100000000003 => ticks 0
+pause true 2715.8500000000004 => ok
+setSpeed 4 => ok
+wake 2729.69 => ticks 0
+wake 2766.7000000000003 => ticks 0
+wake 2788.61 => ticks 0
+wake 2810.73 => ticks 0
+setSpeed 1 => ok
+wake 2832.9100000000003 => ticks 0
+wake 2867.57 => ticks 0
+wake 2870.5714285714284 => ticks 0
+wake 2902.11 => ticks 0
+wake 2911.53 => ticks 0
+wake 2874.617142857143 => ticks 0
+wake 2921.4500000000003 => ticks 0
+wake 2941.4500000000003 => ticks 0
+state => speed=1 paused=true delay=4
+setSpeed 8 => ok
+wake 3028.4900000000002 => ticks 0
+wake 3047.2700000000004 => ticks 0
+wake 3079.4400000000005 => ticks 0
+wake 3081.1600000000003 => ticks 0
+wake 3107.1900000000005 => ticks 0
+wake 3118.1300000000006 => ticks 0
+state => speed=8 paused=true delay=4
+state => speed=8 paused=true delay=4
+pause true 3179.7200000000007 => ok
+setSpeed 1 => ok
+wake 3214.0100000000007 => ticks 0
+setSpeed 1 => ok
+pause false 3263.920000000001 => ok
+wake 3267.360000000001 => ticks 0
+wake 3300.100000000001 => ticks 1
+state => speed=1 paused=false delay=4
+wake 3303.960000000001 => ticks 0
+state => speed=1 paused=false delay=4
+wake 3337.7371428571437 => ticks 1
+wake 3387.030000000001 => ticks 1
+wake 3423.7900000000013 => ticks 1
+setSpeed 2 => ok
+wake 3463.300000000001 => ticks 0
+wake 3467.910000000001 => ticks 0
+wake 3488.930000000001 => ticks 1
+wake 3517.5200000000013 => ticks 2
+wake 3526.950000000001 => ticks 0
+wake 3540.280000000001 => ticks 1
+pause false 3556.780000000001 => ok
+wake 3586.590000000001 => ticks 3
+wake 3616.300000000001 => ticks 2
+wake 3603.805714285715 => ticks -1
+wake 3635.340000000001 => ticks 2
+wake 3640.110000000001 => ticks 0
+wake 3654.290000000001 => ticks 1
+wake 3667.0100000000007 => ticks 1
+wake 3681.060000000001 => ticks 1
+wake 3692.8000000000006 => ticks 0
+wake 3713.4471428571433 => ticks 2
+wake 3748.9700000000007 => ticks 2
+wake 3738.020000000001 => ticks -1
+wake 3794.000000000001 => ticks 3
+setSpeed 8 => ok
+wake 3839.370000000001 => ticks 0
+wake 3849.210000000001 => ticks 2
+wake 3867.290000000001 => ticks 4
+wake 3883.4700000000007 => ticks 4
+wake 3914.212857142858 => ticks 7
+pause true 3956.080000000001 => ok
+wake 3985.7200000000007 => ticks 0
+state => speed=8 paused=true delay=4
+state => speed=8 paused=true delay=4
+wake 4038.370000000001 => ticks 0
+wake 4051.1800000000007 => ticks 0
+wake 4053.000000000001 => ticks 0
+wake 4070.570000000001 => ticks 0
+setSpeed 8 => ok
+wake 4101.340000000001 => ticks 0
+pause true 4127.840000000001 => ok
+wake 4160.740000000001 => ticks 0
+wake 4182.370000000001 => ticks 0
+wake 4213.330000000001 => ticks 0
+wake 4247.890000000001 => ticks 0
+wake 4244.0985714285725 => ticks 0
+wake 4267.980000000001 => ticks 0
+wake 4302.960000000001 => ticks 0
+setSpeed 2 => ok
+wake 4343.8600000000015 => ticks 0
+wake 4368.450000000002 => ticks 0
+wake 4386.850000000001 => ticks 0
+pause true 4416.660000000002 => ok
+setSpeed 4 => ok
+pause false 4456.9000000000015 => ok
+wake 4489.180000000001 => ticks 0
+pause true 4526.120000000001 => ok
+wake 4532.400000000001 => ticks 0
+wake 4552.280000000001 => ticks 0
+wake 4578.4400000000005 => ticks 0
+wake 4613.490000000001 => ticks 0
+state => speed=4 paused=true delay=4
+wake 4679.46 => ticks 0
+wake 4710.66 => ticks 0
+wake 4737.28 => ticks 0
+wake 4767.63 => ticks 0
+wake 4757.027142857143 => ticks 0
+wake 4803.52 => ticks 0
+state => speed=4 paused=true delay=4
+setSpeed 8 => ok
+state => speed=4 paused=true delay=4
+wake 4874.45 => ticks 0
+setSpeed max => ok
+wake 4909.87 => ticks 0
+pause false 4921.62 => ok
+wake 4933.95 => budget 4945950000
+wake 4933.648571428572 => budget 4945648571
+state => speed=max paused=false delay=0
+wake 4993.66 => budget 5005660000
+state => speed=max paused=false delay=0
+wake 5036.46 => budget 5048460000
+wake 5041.95 => budget 5053950000
+wake 5026.7585714285715 => budget 5038758571
+wake 5073.1 => budget 5085100000
+wake 5082.410000000001 => budget 5094410000
+wake 5100.210000000001 => budget 5112210000
+wake 5112.310000000001 => budget 5124310000
+wake 5150.6100000000015 => budget 5162610000
+pause false 5183.760000000001 => ok
+wake 5188.190000000001 => budget 5200190000
+state => speed=max paused=false delay=0
+wake 5224.030000000001 => budget 5236030000
+wake 5260.330000000001 => budget 5272330000
+wake 5265.1900000000005 => budget 5277190000
+wake 5292.830000000001 => budget 5304830000
+state => speed=max paused=false delay=0
+setSpeed 2 => ok
+wake 5365.320000000001 => ticks 0
+wake 5385.01 => ticks 1
+wake 5394.900000000001 => ticks 0
+wake 5424.660000000001 => ticks 2
+setSpeed max => ok
+wake 5449.780000000001 => budget 5461780000
+pause true 5474.1900000000005 => ok
+pause true 5493.210000000001 => ok
+wake 5503.120000000001 => ticks 0
+wake 5520.130000000001 => ticks 0
+wake 5525.350000000001 => ticks 0
+wake 5561.010000000001 => ticks 0
+wake 5595.6500000000015 => ticks 0
+wake 5603.960000000002 => ticks 0
+pause true 5624.520000000002 => ok
+wake 5649.670000000002 => ticks 0
+wake 5677.740000000002 => ticks 0
+wake 5704.370000000002 => ticks 0
+setSpeed max => ok
+wake 5724.2800000000025 => ticks 0
+wake 5734.980000000002 => ticks 0
+state => speed=max paused=true delay=4
+wake 5788.140000000002 => ticks 0
+wake 5798.300000000002 => ticks 0
+wake 5814.870000000002 => ticks 0
+wake 5823.140000000002 => ticks 0
+wake 5835.330000000002 => ticks 0
+wake 5845.770000000001 => ticks 0
+wake 5878.500000000001 => ticks 0
+wake 5892.800000000001 => ticks 0
+state => speed=max paused=true delay=4
+setSpeed 2 => ok
+wake 5907.68 => ticks 0
+wake 5934.54 => ticks 0
+wake 5941.54 => ticks 0
+wake 5981.13 => ticks 0
+wake 5996.34 => ticks 0
+pause true 6032.76 => ok
+wake 6057.84 => ticks 0
+wake 6082.32 => ticks 0
+wake 6101.83 => ticks 0
+wake 6124.65 => ticks 0
+wake 6135.2 => ticks 0
+wake 6148.87 => ticks 0
+pause true 6160.349999999999 => ok
+wake 6154.864285714285 => ticks 0
+wake 6200.96 => ticks 0
+wake 6235.32 => ticks 0
+pause false 6248.929999999999 => ok
+setSpeed 2 => ok
+wake 6284.469999999999 => ticks 2
+wake 6297.5599999999995 => ticks 0
+wake 6311.929999999999 => ticks 1
+wake 6317.9 => ticks 1
+pause true 6331.91 => ok
+setSpeed 4 => ok
+state => speed=2 paused=true delay=4
+pause false 6410.99 => ok
+setSpeed 4 => ok
+wake 6469.419999999999 => ticks 0
+state => speed=4 paused=false delay=4
+setSpeed 1 => ok
+wake 6529.399999999999 => ticks 0
+wake 6548.979999999999 => ticks 0
+wake 6551.659999999999 => ticks 0
+setSpeed 4 => ok
+wake 6589.659999999999 => ticks 0
+wake 6593.479999999999 => ticks 0
+wake 6598.1399999999985 => ticks 1
+wake 6600.279999999999 => ticks 0
+wake 6628.499999999999 => ticks 3
+state => speed=4 paused=false delay=4
+wake 6658.259999999998 => ticks 4
+wake 6667.979999999999 => ticks 1
+wake 6687.619999999999 => ticks 2
+wake 6692.119999999999 => ticks 1
+wake 6725.569999999999 => ticks 4
+state => speed=4 paused=false delay=4
+setSpeed 1 => ok
+wake 6751.709999999998 => ticks 0
+wake 6781.559999999999 => ticks 0
+wake 6768.102857142855 => ticks 0
+wake 6838.239999999998 => ticks 2
+wake 6860.139999999998 => ticks 1
+wake 6876.199999999998 => ticks 0
+wake 6922.879999999998 => ticks 2
+wake 6919.247142857142 => ticks 0
+pause true 6973.779999999999 => ok
+pause false 7004.569999999999 => ok
+wake 7007.209999999999 => ticks 1
+wake 7043.98 => ticks 1
+wake 7071 => ticks 1
+setSpeed 1 => ok
+wake 7128.36 => ticks 2
+wake 7167.78 => ticks 1
+wake 7186.719999999999 => ticks 1
+state => speed=1 paused=false delay=4
+wake 7228.33 => ticks 1
+setSpeed 4 => ok
+wake 7247.32 => ticks 0
+wake 7274.41 => ticks 3
+pause true 7313.58 => ok
+wake 7343.66 => ticks 0
+wake 7348.36 => ticks 0
+wake 7363.139999999999 => ticks 0
+wake 7392.919999999999 => ticks 0
+state => speed=4 paused=true delay=4
+wake 7430.599999999999 => ticks 0
+wake 7434.865714285714 => ticks 0
+wake 7471.099999999999 => ticks 0
+wake 7476.249999999999 => ticks 0
+state => speed=4 paused=true delay=4
+state => speed=4 paused=true delay=4
+wake 7548.404285714284 => ticks 0
+wake 7587.4299999999985 => ticks 0
+wake 7602.149999999999 => ticks 0
+setSpeed 8 => ok
+state => speed=4 paused=true delay=4
+wake 7624.1799999999985 => ticks 0
+wake 7657.709999999998 => ticks 0
+wake 7673.199999999998 => ticks 0
+state => speed=8 paused=true delay=4
+wake 7693.334285714283 => ticks 0
+state => speed=8 paused=true delay=4
+wake 7716.689999999998 => ticks 0
+wake 7717.019999999998 => ticks 0
+wake 7726.209999999997 => ticks 0
+wake 7733.529999999997 => ticks 0
+wake 7740.949999999997 => ticks 0
+wake 7776.519999999997 => ticks 0
+state => speed=8 paused=true delay=4
+state => speed=8 paused=true delay=4
+wake 7848.2999999999965 => ticks 0
+pause true 7868.319999999997 => ok
+wake 7903.999999999997 => ticks 0
+pause false 7909.2599999999975 => ok
+setSpeed 2 => ok
+wake 7975.5099999999975 => ticks 0
+wake 7981.4699999999975 => ticks 0
+pause true 8001.739999999998 => ok
+wake 8005.939999999998 => ticks 0
+setSpeed max => ok
+wake 8027.297142857141 => ticks 0
+state => speed=max paused=true delay=4
+wake 8081.819999999998 => ticks 0
+wake 8117.449999999998 => ticks 0
+wake 8134.979999999998 => ticks 0
+wake 8164.959999999997 => ticks 0
+wake 8200.839999999997 => ticks 0
+wake 8218.529999999997 => ticks 0
+wake 8214.501428571426 => ticks 0
+wake 8247.539999999997 => ticks 0
+setSpeed 8 => ok
+wake 8309.469999999998 => ticks 0
+state => speed=8 paused=true delay=4
+wake 8347.859999999997 => ticks 0
+wake 8361.219999999998 => ticks 0
+state => speed=8 paused=true delay=4
+setSpeed 8 => ok
+wake 8389.809999999996 => ticks 0
+wake 8402.959999999995 => ticks 0
+setSpeed max => ok
+pause true 8433.939999999997 => ok
+wake 8447.669999999996 => ticks 0
+wake 8462.199999999997 => ticks 0
+wake 8481.459999999997 => ticks 0
+wake 8489.839999999997 => ticks 0
+wake 8516.679999999997 => ticks 0
+wake 8522.419999999996 => ticks 0
+wake 8535.509999999997 => ticks 0
+wake 8550.509999999997 => ticks 0
+wake 8575.869999999997 => ticks 0
+wake 8576.869999999997 => ticks 0
+wake 8593.599999999997 => ticks 0
+wake 8613.269999999997 => ticks 0
+state => speed=max paused=true delay=4
+wake 8674.709999999995 => ticks 0
+wake 8713.019999999995 => ticks 0
+wake 8716.129999999996 => ticks 0
+wake 8746.969999999996 => ticks 0
+state => speed=max paused=true delay=4
+wake 8783.599999999997 => ticks 0
+pause false 8810.259999999997 => ok
+wake 8843.239999999996 => budget 8855240000
+wake 8854.199999999995 => budget 8866200000
+wake 8868.749999999995 => budget 8880750000
+wake 8906.659999999994 => budget 8918660000
+state => speed=max paused=false delay=0
+state => speed=max paused=false delay=0
+wake 8992.299999999994 => budget 9004300000
+wake 9004.719999999994 => budget 9016720000
+wake 9013.109999999993 => budget 9025110000
+pause true 9014.589999999993 => ok
+wake 9037.219999999992 => ticks 0
+wake 9038.439999999991 => ticks 0
+wake 9061.949999999992 => ticks 0
+wake 9098.129999999992 => ticks 0
+wake 9119.229999999992 => ticks 0
+wake 9119.489999999993 => ticks 0
+setSpeed 4 => ok
+wake 9126.045714285705 => ticks 0
+wake 9181.599999999991 => ticks 0
+wake 9200.24999999999 => ticks 0
+wake 9222.74999999999 => ticks 0
+wake 9235.439999999991 => ticks 0
+wake 9260.439999999991 => ticks 0
+wake 9278.439999999991 => ticks 0
+pause true 9293.059999999992 => ok
+wake 9288.614285714279 => ticks 0
+wake 9333.689999999993 => ticks 0
+wake 9348.719999999994 => ticks 0
+state => speed=4 paused=true delay=4
+wake 9406.749999999995 => ticks 0
+wake 9440.109999999995 => ticks 0
+wake 9453.979999999996 => ticks 0
+wake 9456.789999999995 => ticks 0
+setSpeed 1 => ok
+wake 9526.039999999995 => ticks 0
+wake 9534.999999999995 => ticks 0
+wake 9547.229999999994 => ticks 0
+wake 9550.549999999994 => ticks 0
+pause false 9584.199999999993 => ok
+wake 9608.899999999994 => ticks 0
+setSpeed 2 => ok
+setSpeed 8 => ok
+setSpeed 4 => ok
+wake 9695.699999999993 => ticks 0
+wake 9713.449999999993 => ticks 2
+wake 9737.279999999993 => ticks 2
+wake 9768.829999999993 => ticks 4
+wake 9779.469999999992 => ticks 2
+wake 9811.559999999992 => ticks 3
+wake 9814.009999999993 => ticks 1
+wake 9831.619999999994 => ticks 2
+state => speed=4 paused=false delay=4
+wake 9867.069999999994 => ticks 4
+wake 9858.715714285709 => ticks -1
+wake 9890.949999999995 => ticks 4
+pause true 9922.019999999995 => ok
+setSpeed max => ok
+wake 9959.578571428565 => ticks 0
+wake 10015.779999999993 => ticks 0
+setSpeed 1 => ok
+wake 10046.669999999993 => ticks 0
+wake 10054.649999999992 => ticks 0
+setSpeed 2 => ok

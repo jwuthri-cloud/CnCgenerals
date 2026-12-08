@@ -2,7 +2,7 @@
 //
 //   dotnet run --project dotnet/Rts.Port.Tests -c Release -- --root <repository folder> [group ...]
 //
-// Groups: purity, json, unit, scenario, match. With no group, all of them run. The exit code is 0 when no check failed.
+// Groups: purity, json, unit, scenario, match, play. With no group, all of them run. The exit code is 0 when no check failed.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,7 +11,7 @@ namespace Rts.Port.Tests
 {
     public static class Program
     {
-        private static readonly string[] ALL_GROUPS = { "purity", "json", "unit", "scenario", "match" };
+        private static readonly string[] ALL_GROUPS = { "purity", "json", "unit", "scenario", "match", "play" };
 
         public static int Main(string[] args)
         {
@@ -43,6 +43,7 @@ namespace Rts.Port.Tests
                     else if (group == "unit") UnitCasesTest.Run(root, report);
                     else if (group == "scenario") ScenarioTest.Run(root, report);
                     else if (group == "match") MatchTest.Run(root, report);
+                    else if (group == "play") PlayTest.Run(root, report);
                     else report.Fail(group, "unknown group");
                 }
                 catch (Exception error)

@@ -1,0 +1,355 @@
+// Port of src/play/hud-model.ts (docs/unity/port-conventions.md).
+// What the command bar and the top bar show, as pure functions of a snapshot (play-spec section 10).
+// The button checks repeat checks of the simulation for display only; the simulation decides.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using static Rts.Sim.Js;
+using static Rts.Play.JsNumber;
+using Rts.Sim;
+using static Rts.Sim.ConstantsModule;
+
+namespace Rts.Play
+{
+    public static class HudModelModule
+    {
+        // TS: Object.freeze'd Record<string, string>. Lookups only (TryGetValue); never iterated.
+        public static readonly IReadOnlyDictionary<string, string> TYPE_LABELS = new Dictionary<string, string>
+        {
+            { "headquarters", "Headquarters" },
+            { "barracks", "Barracks" },
+            { "factory", "Factory" },
+            { "harvester", "Harvester" },
+            { "infantry_rifle", "Rifleman" },
+            { "infantry_rocket", "Rocket soldier" },
+            { "vehicle_scout", "Scout car" },
+            { "vehicle_tank", "Tank" },
+        };
+
+        /// Hotkeys of the buttons by their position in a list.
+        private static readonly string[] HOTKEYS = { "Z", "X", "C", "V", "B", "N" };
+        /// Ring diameter as a multiple of the unit's body radius.
+        private const double RING_SCALE = 2.6;
+
+        public static string LabelOf(UnitTypeDef unitType)
+        {
+            // TS: TYPE_LABELS[unitType.id] === undefined. A null id has no label (a Dictionary throws on a null key).
+            if (unitType.id == null) throw new SimException("hud: no label for type id undefined");
+            string label;
+            if (!TYPE_LABELS.TryGetValue(unitType.id, out label))
+            {
+                throw new SimException("hud: no label for type id \"" + unitType.id + "\"");
+            }
+            return label;
+        }
+
+        /// "Rifleman" -> "Riflemen", "Tank" -> "Tanks".
+        private static string PluralOf(string label)
+        {
+            return label.EndsWith("man", StringComparison.Ordinal) ? label.Substring(0, label.Length - 3) + "men" : label + "s";
+        }
+
+        private static UnitTypeDef TypeAt(UnitTypeDef[] unitTypes, int typeIndex)
+        {
+            // TS: unitTypes[typeIndex] === undefined: out of range, or a hole (null in C#).
+            if (typeIndex < 0 || typeIndex >= unitTypes.Length || unitTypes[typeIndex] == null)
+            {
+                throw new SimException("hud: unknown type index " + typeIndex);
+            }
+            return unitTypes[typeIndex];
+        }
+
+        private static BuildDef BuildOf(UnitTypeDef[] unitTypes, int typeIndex)
+        {
+            BuildDef build = TypeAt(unitTypes, typeIndex).build;
+            if (build == null) throw new SimException("hud: type " + unitTypes[typeIndex].id + " has no build block");
+            return build;
+        }
+
+        private static void CheckPlayer(Snapshot snapshot, int player)
+        {
+            // JS: Number.isInteger is always true for an int; only the range check is left.
+            if (player < 0 || player >= snapshot.credits.Length)
+            {
+                throw new SimException("hud: player " + player + " is not a player of the snapshot");
+            }
+        }
+
+        private static void CheckRow(Snapshot snapshot, int row)
+        {
+            // JS: Number.isInteger is always true for an int; only the range check is left.
+            if (row < 0 || row >= snapshot.count)
+            {
+                throw new SimException("hud: row " + row + " is outside the snapshot (" + snapshot.count + " rows)");
+            }
+        }
+
+        private static bool IsStructureRow(Snapshot snapshot, int row, UnitTypeDef[] unitTypes)
+        {
+            return TypeAt(unitTypes, snapshot.typeIndex[row]).structure != null;
+        }
+
+        /// Type indices of the complete structures the player owns. TS: Set<number>; used only with Contains.
+        private static HashSet<int> CompleteStructureTypes(Snapshot snapshot, int player, UnitTypeDef[] unitTypes)
+        {
+            HashSet<int> owned = new HashSet<int>();
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] == player && snapshot.constructionLeft[row] == 0 && IsStructureRow(snapshot, row, unitTypes))
+                {
+                    owned.Add(snapshot.typeIndex[row]);
+                }
+            }
+            return owned;
+        }
+
+        /// Live units that are not structures plus every queue entry of the player: what the unit cap counts.
+        public static int UnitsTowardCap(Snapshot snapshot, int player, UnitTypeDef[] unitTypes)
+        {
+            int total = 0;
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] != player) continue;
+                total += IsStructureRow(snapshot, row, unitTypes) ? snapshot.queueLength[row] : 1;
+            }
+            return total;
+        }
+
+        private static string HotkeyAt(int position)
+        {
+            // TS: HOTKEYS[position] === undefined
+            if (position < 0 || position >= HOTKEYS.Length)
+            {
+                throw new SimException("hud: no hotkey for button " + (position + 1) + "; at most " + HOTKEYS.Length + " buttons fit");
+            }
+            return HOTKEYS[position];
+        }
+
+        /// `reason`: a ButtonReason text or null.
+        private static ButtonState Button(UnitTypeDef[] unitTypes, int typeIndex, int position, string reason, string[] missing)
+        {
+            UnitTypeDef unitType = TypeAt(unitTypes, typeIndex);
+            BuildDef build = BuildOf(unitTypes, typeIndex);
+            // Initializer in the order of the TS literal: LabelOf may throw before HotkeyAt.
+            // Seconds: Math.ceil of a real division (451 ticks give 16).
+            return new ButtonState
+            {
+                typeIndex = typeIndex,
+                id = unitType.id,
+                label = LabelOf(unitType),
+                cost = build.cost,
+                seconds = (int)JsNumber.Ceil((double)build.ticks / TICKS_PER_SECOND),
+                hotkey = HotkeyAt(position),
+                enabled = reason == null,
+                reason = reason,
+                missing = missing,
+            };
+        }
+
+        private static string[] MissingLabels(BuildDef build, HashSet<int> owned, UnitTypeDef[] unitTypes)
+        {
+            // TS: build.requires.filter((required) => !owned.has(required)).map(...). The filter has no side
+            // effect, so one loop keeps the order of the calls that can throw.
+            List<string> labels = new List<string>();
+            int[] requires = build.requires;
+            for (int i = 0; i < requires.Length; i++)
+            {
+                int required = requires[i];
+                if (!owned.Contains(required)) labels.Add(LabelOf(TypeAt(unitTypes, required)));
+            }
+            return labels.ToArray();
+        }
+
+        /// Checks 3 and 4 of match-spec 4.4, in that order.
+        public static List<ButtonState> BuildButtons(Snapshot snapshot, int player, UnitTypeDef[] unitTypes)
+        {
+            CheckPlayer(snapshot, player);
+            HashSet<int> owned = CompleteStructureTypes(snapshot, player, unitTypes);
+            int credits = snapshot.credits[player];
+            List<ButtonState> buttons = new List<ButtonState>();
+            // TS: unitTypes.forEach((unitType, typeIndex) => { ... return; ... })
+            for (int typeIndex = 0; typeIndex < unitTypes.Length; typeIndex++)
+            {
+                UnitTypeDef unitType = unitTypes[typeIndex];
+                if (unitType.structure == null || unitType.build == null) continue;
+                string[] missing = MissingLabels(unitType.build, owned, unitTypes);
+                string reason = missing.Length > 0 ? "requires" : credits < unitType.build.cost ? "credits" : null;
+                buttons.Add(Button(unitTypes, typeIndex, buttons.Count, reason, missing));
+            }
+            return buttons;
+        }
+
+        /// Checks 4 to 7 of match-spec 4.5, in that order. Empty for a row that is not a complete structure of the player.
+        public static List<ButtonState> TrainButtons(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, int maxUnitsPerPlayer, int structureRow)
+        {
+            CheckPlayer(snapshot, player);
+            CheckRow(snapshot, structureRow);
+            StructureDef structure = TypeAt(unitTypes, snapshot.typeIndex[structureRow]).structure;
+            if (structure == null || snapshot.owner[structureRow] != player || snapshot.constructionLeft[structureRow] != 0)
+            {
+                return new List<ButtonState>();
+            }
+            HashSet<int> owned = CompleteStructureTypes(snapshot, player, unitTypes);
+            int credits = snapshot.credits[player];
+            bool queueFull = snapshot.queueLength[structureRow] >= QUEUE_LIMIT;
+            bool atCap = UnitsTowardCap(snapshot, player, unitTypes) >= maxUnitsPerPlayer;
+            // TS: structure.produces.map((typeIndex, position) => ...)
+            int[] produces = structure.produces;
+            List<ButtonState> buttons = new List<ButtonState>();
+            for (int position = 0; position < produces.Length; position++)
+            {
+                int typeIndex = produces[position];
+                BuildDef build = BuildOf(unitTypes, typeIndex);
+                string[] missing = MissingLabels(build, owned, unitTypes);
+                string reason = null;
+                if (missing.Length > 0) reason = "requires";
+                else if (credits < build.cost) reason = "credits";
+                else if (queueFull) reason = "queue-full";
+                else if (atCap) reason = "unit-cap";
+                buttons.Add(Button(unitTypes, typeIndex, position, reason, missing));
+            }
+            return buttons;
+        }
+
+        public static QueueView QueueOf(Snapshot snapshot, int structureRow, UnitTypeDef[] unitTypes)
+        {
+            CheckRow(snapshot, structureRow);
+            int length = snapshot.queueLength[structureRow];
+            List<QueueEntry> entries = new List<QueueEntry>();
+            for (int slot = 0; slot < length; slot++)
+            {
+                int typeIndex = snapshot.queueTypes[structureRow * QUEUE_LIMIT + slot];
+                entries.Add(new QueueEntry { typeIndex = typeIndex, label = LabelOf(TypeAt(unitTypes, typeIndex)) });
+            }
+            if (entries.Count == 0) return new QueueView { entries = entries, progress = 0, waiting = false };
+            int ticksLeft = snapshot.queueTicksLeft[structureRow];
+            return new QueueView
+            {
+                entries = entries,
+                // Real division: 1 - 63 / 210 is 0.7.
+                progress = 1 - (double)ticksLeft / BuildOf(unitTypes, entries[0].typeIndex).ticks,
+                waiting = ticksLeft == 0,
+            };
+        }
+
+        private static string SummaryTitle(List<SelectionGroup> groups)
+        {
+            if (groups.Count == 0) return "";
+            if (groups.Count > 1)
+            {
+                // TS: groups.reduce((sum, group) => sum + group.count, 0)
+                int sum = 0;
+                for (int i = 0; i < groups.Count; i++) sum = sum + groups[i].count;
+                return sum.ToString(CultureInfo.InvariantCulture) + " units";
+            }
+            SelectionGroup group = groups[0];
+            return group.count == 1 ? group.label : group.count.ToString(CultureInfo.InvariantCulture) + " " + PluralOf(group.label);
+        }
+
+        private static SelectionSingle SingleDetails(Snapshot snapshot, int row, UnitTypeDef[] unitTypes)
+        {
+            UnitTypeDef unitType = TypeAt(unitTypes, snapshot.typeIndex[row]);
+            int constructionLeft = snapshot.constructionLeft[row];
+            return new SelectionSingle
+            {
+                hp = snapshot.hp[row],
+                maxHp = unitType.maxHp,
+                cargo = unitType.harvester == null ? null : new SelectionCargo { carried = snapshot.cargo[row], capacity = unitType.harvester.capacity },
+                // Real division; BuildOf only for a structure under construction.
+                construction = constructionLeft > 0 ? 1 - (double)constructionLeft / BuildOf(unitTypes, snapshot.typeIndex[row]).ticks : (double?)null,
+            };
+        }
+
+        public static SelectionSummary Summarize(Snapshot snapshot, int[] rows, UnitTypeDef[] unitTypes)
+        {
+            // TS: Map<number, group>, read back in insertion order. C#: a Dictionary for the lookups and a List
+            // in insertion order (the same group objects); the Dictionary is never iterated.
+            Dictionary<int, SelectionGroup> byType = new Dictionary<int, SelectionGroup>();
+            List<SelectionGroup> groups = new List<SelectionGroup>();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int row = rows[i];
+                CheckRow(snapshot, row);
+                int typeIndex = snapshot.typeIndex[row];
+                UnitTypeDef unitType = TypeAt(unitTypes, typeIndex);
+                SelectionGroup group;
+                if (!byType.TryGetValue(typeIndex, out group))
+                {
+                    group = new SelectionGroup { typeIndex = typeIndex, label = LabelOf(unitType), count = 0, hp = 0, maxHp = 0 };
+                    byType.Add(typeIndex, group);
+                    groups.Add(group);
+                }
+                group.count += 1;
+                group.hp += snapshot.hp[row];
+                group.maxHp += unitType.maxHp;
+            }
+            // TS: [...byType.values()].sort((a, b) => a.typeIndex - b.typeIndex)
+            Js.StableSort(groups, (a, b) => Js.Compare(a.typeIndex, b.typeIndex));
+            return new SelectionSummary
+            {
+                title = SummaryTitle(groups),
+                groups = groups,
+                single = rows.Length == 1 ? SingleDetails(snapshot, rows[0], unitTypes) : null,
+            };
+        }
+
+        /// `units` counts live units that are not structures; `unitCap` is the match's cap.
+        /// TS: playerStats; the name clashes with the type PlayerStats.
+        public static PlayerStats PlayerStats_(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, int maxUnitsPerPlayer)
+        {
+            CheckPlayer(snapshot, player);
+            int units = 0;
+            int structures = 0;
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] != player) continue;
+                if (IsStructureRow(snapshot, row, unitTypes)) structures++;
+                else units++;
+            }
+            return new PlayerStats
+            {
+                credits = snapshot.credits[player],
+                units = units,
+                unitCap = maxUnitsPerPlayer,
+                structures = structures,
+                defeated = snapshot.defeated[player] == 1,
+            };
+        }
+
+        /// Game time as "m:ss".
+        public static string FormatClock(int tick)
+        {
+            // JS: Number.isInteger is always true for an int; only the range check is left.
+            if (tick < 0) throw new SimException("hud: tick must be a non-negative integer, got " + tick);
+            // Math.floor of a division of two values that are never negative: integer division.
+            int seconds = tick / TICKS_PER_SECOND;
+            return (seconds / 60).ToString(CultureInfo.InvariantCulture) + ":" + (seconds % 60).ToString(CultureInfo.InvariantCulture).PadLeft(2, '0');
+        }
+
+        // TS: module-level scratch point that view.positionOf writes into; shared by every call, as in the TypeScript.
+        private static readonly GroundPoint ringPosition = new GroundPoint { x = 0, z = 0 };
+
+        /// A ring per selected unit at its interpolated position; a square per selected structure. Gone entities are skipped.
+        public static List<RingItem> SelectionRings(MatchView view, EntityRef[] selection, UnitTypeDef[] unitTypes, double alpha)
+        {
+            Snapshot snapshot = view.latest;
+            if (snapshot == null) return new List<RingItem>();
+            List<RingItem> rings = new List<RingItem>();
+            foreach (EntityRef ref_ in selection) // ref_: TS `ref` (C# keyword)
+            {
+                int row = view.RowOf(ref_);
+                if (row < 0) continue;
+                UnitTypeDef unitType = TypeAt(unitTypes, snapshot.typeIndex[row]);
+                view.PositionOf(row, alpha, ringPosition);
+                // TS: unitType.structure?.footprint === undefined
+                StructureDef structure = unitType.structure;
+                rings.Add(
+                    structure == null
+                        // Multiply, then divide, as the TS (the tank gives 1.4625000000000001).
+                        ? new RingItem { x = ringPosition.x, z = ringPosition.z, size = (RING_SCALE * unitType.radius) / FP_ONE, square = false }
+                        : new RingItem { x = ringPosition.x, z = ringPosition.z, size = structure.footprint, square = true });
+            }
+            return rings;
+        }
+    }
+}

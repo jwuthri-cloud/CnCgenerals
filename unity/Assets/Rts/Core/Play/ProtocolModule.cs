@@ -1,0 +1,145 @@
+// Port of src/play/protocol.ts (docs/unity/port-conventions.md).
+// Messages between the match page and its worker, the snapshot the worker sends after a tick,
+// and the replay file (contract: docs/spike/play-spec.md, sections 6 and 7).
+// Types and constants only: this file runs nothing.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using Rts.Sim;
+using Rts.Matches;
+
+namespace Rts.Play
+{
+    public static class ProtocolModule
+    {
+        /// The replay stores a world hash after every HASH_INTERVAL_TICKS ticks.
+        public const int HASH_INTERVAL_TICKS = 300;
+        /// Tick limit of a match on the page: 2 hours of game time.
+        public const int PLAY_MAX_TICKS = 216000;
+        public const int REPLAY_FORMAT = 1;
+
+        /// C# only (no TS constant): TS Speed = 1 | 2 | 4 | 8 | 'max' is an int in C#, and 'max' is SPEED_MAX.
+        /// -1 is no numeric speed, so it cannot be mistaken for one, and 0 stays an invalid speed
+        /// (the TS test `view.speed = 0` must throw "unknown speed"). `speed === 'max'` becomes `speed == SPEED_MAX`.
+        /// Never do arithmetic on SPEED_MAX: every TS use tests for 'max' first.
+        public const int SPEED_MAX = -1;
+        /// Game speed as a multiple of 30 ticks per second; SPEED_MAX runs as fast as the worker can.
+        /// TS: readonly Speed[]; callers must not write it.
+        public static readonly int[] SPEEDS = { 1, 2, 4, 8, SPEED_MAX };
+    }
+
+    // TS Speed (1 | 2 | 4 | 8 | 'max') has no C# type: it is an int, one of SPEEDS (see SPEED_MAX). `Speed | null` is int?.
+
+    /// An entity across slot reuse. `id` is the entity index of the simulation; `serial` counts the
+    /// entities that have used that index (the first one has serial 1).
+    public sealed class EntityRef
+    {
+        public int id; // entity index in [0, capacity - 1], capacity <= 65535
+        public uint serial; // Uint32 of Snapshot.serial / Session.serial; >= 1 for a live entity
+    }
+
+    /// TS: PlayerIntent = move | attackMove | stop | build | train. `type` says which fields are used.
+    /// What the human player asks for. The session turns it into a Command of the simulation.
+    public sealed class PlayerIntent
+    {
+        public string type; // "move", "attackMove", "stop", "build", "train"
+        public EntityRef[] units; // move, attackMove, stop; null for build and train
+        public int x; // move, attackMove: fixed point in [0, width * 1024 - 1]; 0 otherwise
+        public int y; // move, attackMove: fixed point in [0, height * 1024 - 1]; 0 otherwise
+        public int typeIndex; // build, train
+        public int tileX; // build: top-left tile of the footprint
+        public int tileY; // build
+        public EntityRef structure; // train: the producing structure; null otherwise
+    }
+
+    /// The world after a tick, for the page. Row r of every per-entity array describes one live
+    /// entity; rows are in ascending entity index. Positions are fixed point (1 tile = 1024).
+    /// All values are integers. Typed arrays become plain arrays (conventions 12.4).
+    public sealed class Snapshot
+    {
+        public int tick; // world.tick: the number of ticks done
+        public bool over; // the match is over; no later snapshot follows
+        public int count; // live entities = length of every per-entity array
+        public ushort[] id; // Uint16Array: entity index
+        public uint[] serial; // Uint32Array
+        public byte[] typeIndex; // Uint8Array (WorldState.typeIndex is ushort[]: stored with (byte); the session checks <= 255 types)
+        public byte[] owner; // Uint8Array
+        public byte[] state; // Uint8Array: STATE_IDLE, STATE_MOVING or STATE_ATTACKING of Rts.Sim.ConstantsModule
+        public int[] x; // Int32Array, fixed point
+        public int[] y; // Int32Array, fixed point
+        public ushort[] facing; // Uint16Array: 0..1023; 0 points to +x, 256 to +y
+        public int[] hp; // Int32Array
+        public int[] targetRow; // Int32Array: row of the entity's target in this snapshot, or -1
+        public int[] constructionLeft; // Int32Array: ticks until a structure is complete; 0 = complete or not a structure
+        public int[] cargo; // Int32Array: credits a harvester carries
+        public byte[] queueLength; // Uint8Array: entries in the production queue of a structure
+        /// Uint8Array: QUEUE_LIMIT type indices per row (QUEUE_LIMIT of Rts.Sim.ConstantsModule), first entry first;
+        /// length count * QUEUE_LIMIT; entry (row, slot) at row * QUEUE_LIMIT + slot; entries past queueLength are 0.
+        public byte[] queueTypes;
+        public int[] queueTicksLeft; // Int32Array: ticks left of the first queue entry; 0 with a non-empty queue = waits for a free exit tile
+        public int[] credits; // Int32Array, per player
+        public int[] rejected; // Int32Array, per player
+        public byte[] defeated; // Uint8Array, per player; 1 = defeated
+        public int[] resourceAmount; // Int32Array: credits left per resource node, in the order of the map file
+    }
+
+    /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:
+    ///   "start": seed, mapJson, humanPlayer, speed
+    ///   "intent": intent
+    ///   "speed": speed
+    ///   "pause": paused
+    ///   "probe": request, typeIndex, tileX, tileY (would a build of this type at this tile pass its checks now?
+    ///            Answered by a "probe" PlayEvent with the same request number). TS ProbeRequest = this class with kind "probe".
+    ///   "saveReplay": no field (asks for the replay up to now; answered by a "replay" PlayEvent)
+    public sealed class PlayRequest
+    {
+        public string kind; // "start", "intent", "speed", "pause", "probe", "saveReplay"
+        public long seed; // start: CreateMatch checks [0, UINT32_MAX]; long as MatchOptions.seed (conventions 10.2)
+        public JsonValue mapJson; // start: the parsed map.json (TS unknown)
+        public int? humanPlayer; // start: player index, null = spectator
+        public int speed; // start, speed: 1, 2, 4, 8 or SPEED_MAX
+        public PlayerIntent intent; // intent
+        public bool paused; // pause
+        public int request; // probe: request number (the controller counts up from 1)
+        public int typeIndex; // probe
+        public int tileX; // probe
+        public int tileY; // probe
+    }
+
+    /// TS: PlayEvent (worker to page), union on `kind`. Fields per variant:
+    ///   "snapshot": snapshot
+    ///   "probe": request, refusal
+    ///   "replay": replay
+    ///   "ended": result (sent once, after the last snapshot and before the final "replay" event)
+    ///   "error": message (the worker stopped)
+    public sealed class PlayEvent
+    {
+        public string kind; // "snapshot", "probe", "replay", "ended", "error"
+        public Snapshot snapshot; // snapshot
+        public int request; // probe: the number of the PlayRequest
+        public string refusal; // probe: BuildRefusal text ("defeated", "not-buildable", "requires", "credits", "placement") or null = would pass
+        public ReplayFile replay; // replay
+        public MatchResult result; // ended (Rts.Matches.MatchResult)
+        public string message; // error
+    }
+
+    /// Everything needed to run a match again: the seed, the map's identity and the human player's
+    /// commands. The hashes let a second run prove that it is the same match.
+    public sealed class ReplayFile
+    {
+        public int format; // TS: typeof REPLAY_FORMAT; always REPLAY_FORMAT
+        public long seed; // in [0, UINT32_MAX]; long as MatchOptions.seed (conventions 10.2)
+        public string mapName;
+        /// SHA-256 of the map's source files, copied from map.json: the replay runs only on that map.
+        /// TS Record<string, string>. A Dictionary has no JS key order: for ordered output go through
+        /// Rts.Matches.MapFileModule.MAP_SOURCE_FILES (conventions section 11).
+        public Dictionary<string, string> mapSources;
+        public int? humanPlayer; // player index or null
+        /// The human player's commands as scheduled, in the order they were submitted; seq = position in this list.
+        public Command[] commands; // Rts.Sim.Command (TS AnyCommand[]); each one a copy, never shared with the world
+        public int endTick; // world.tick when the replay was taken, [0, PLAY_MAX_TICKS]
+        public uint[] hashes; // HashWorld at ticks 300, 600, ... up to endTick; length endTick / HASH_INTERVAL_TICKS
+        public uint finalHash; // HashWorld at endTick, without the commands that wait for endTick
+        public MatchResult result; // the result when the match was over at endTick, else null
+    }
+}

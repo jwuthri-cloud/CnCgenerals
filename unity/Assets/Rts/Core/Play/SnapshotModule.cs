@@ -1,0 +1,100 @@
+// Port of src/play/snapshot.ts (docs/unity/port-conventions.md).
+// The world after a tick, as the page sees it (play-spec section 7): one row per live entity,
+// in ascending entity index, in new typed arrays that can be transferred to the page.
+// C#: the typed arrays are plain arrays (conventions 12.4), new ones for every snapshot.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using Rts.Sim;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.InspectModule;
+using static Rts.Sim.ProductionModule;
+
+namespace Rts.Play
+{
+    public static class SnapshotModule
+    {
+        private const int NO_ROW = -1;
+
+        public static Snapshot TakeSnapshot(Session session)
+        {
+            WorldState world = session.world;
+            int[] rowOf = Js.Filled(world.highWater, NO_ROW);
+            int count = 0;
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] == 1) rowOf[i] = count++;
+            }
+            Snapshot snapshot = new Snapshot
+            {
+                tick = world.tick,
+                over = session.over,
+                count = count,
+                id = new ushort[count],
+                serial = new uint[count],
+                typeIndex = new byte[count],
+                owner = new byte[count],
+                state = new byte[count],
+                x = new int[count],
+                y = new int[count],
+                facing = new ushort[count],
+                hp = new int[count],
+                targetRow = new int[count],
+                constructionLeft = new int[count],
+                cargo = new int[count],
+                queueLength = new byte[count],
+                queueTypes = new byte[count * QUEUE_LIMIT], // count <= 65535 (the session checks the capacity): int
+                queueTicksLeft = new int[count],
+                credits = Js.Copy(world.credits),
+                rejected = Js.Copy(world.rejected),
+                defeated = Js.Copy(world.defeated),
+                resourceAmount = Js.Copy(world.resourceAmount),
+            };
+            for (int i = 0; i < world.highWater; i++)
+            {
+                int row = rowOf[i];
+                if (row != NO_ROW) WriteRow(snapshot, session, i, row, rowOf);
+            }
+            return snapshot;
+        }
+
+        /// The narrowing stores are plain checked casts (play decision 26): the session refuses a world
+        /// with more than 65535 entity indices and match data with more than 255 types; a queue holds at
+        /// most QUEUE_LIMIT entries of a type index.
+        private static void WriteRow(Snapshot snapshot, Session session, int i, int row, int[] rowOf)
+        {
+            WorldState world = session.world;
+            snapshot.id[row] = (ushort)i;
+            snapshot.serial[row] = session.serial[i];
+            snapshot.typeIndex[row] = (byte)world.typeIndex[i];
+            snapshot.owner[row] = world.owner[i];
+            snapshot.state[row] = world.state[i];
+            snapshot.x[row] = world.x[i];
+            snapshot.y[row] = world.y[i];
+            snapshot.facing[row] = world.facing[i];
+            snapshot.hp[row] = world.hp[i];
+            snapshot.targetRow[row] = TargetRowOf(world.tick, i, EntityTarget(world, i), rowOf);
+            snapshot.constructionLeft[row] = world.constructionLeft[i];
+            snapshot.cargo[row] = world.cargo[i];
+            int length = ProductionQueueLength(world, i);
+            snapshot.queueLength[row] = (byte)length;
+            for (int slot = 0; slot < length; slot++)
+            {
+                snapshot.queueTypes[row * QUEUE_LIMIT + slot] = (byte)ProductionQueueEntry(world, i, slot);
+            }
+            snapshot.queueTicksLeft[row] = ProductionTicksLeft(world, i);
+        }
+
+        /// The simulation clears every target that points at a freed index, so a target is always a live row.
+        private static int TargetRowOf(int tick, int entity, int target, int[] rowOf)
+        {
+            if (target == NO_ROW) return NO_ROW;
+            int row = target < rowOf.Length ? rowOf[target] : NO_ROW;
+            if (row == NO_ROW) throw new SimException("snapshot at tick " + tick + ": entity " + entity + " targets entity " + target + ", which is not alive");
+            return row;
+        }
+
+        // TS snapshotBuffers(snapshot): the buffers of a snapshot, for the transfer list of postMessage.
+        // Not ported (conventions 12.4): C# arrays have no transferable buffers, and no other thread takes them.
+    }
+}

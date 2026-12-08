@@ -177,9 +177,11 @@ Nobody compiles C# on a developer machine. The branch `unity` is pushed, and a C
 | Test | Passes when |
 |---|---|
 | `purity` | No source file of `Rts.Core` has a banned word of section 4.3 |
+| `json` | `JsonValue.Parse` reads and refuses the texts of a fixed list as `JSON.parse` does for the game's files |
 | `unit` | The helpers and the small pure functions give the values of `dotnet/oracle/unit/` (written by Node) |
 | `scenario` | The output for 20 seeds (335 hashes each) has the same bytes as `dotnet/oracle/engine-hashes.jsonl` |
 | `match` | The output for 20 matches has the same bytes as `dotnet/oracle/engine-match-hashes.jsonl` |
+| `play` | Every section of the 14 files of `dotnet/oracle/play/` (written by `node tools/port/write-play-oracles.mjs`) comes out the same: a watched match and a scripted match of a person through the session, and cases for each module of the play layer. `picking.txt` allows 2 millionths per number; the other files are compared byte for byte |
 
 On the first hash that differs, the test writes the state of the C# world around that tick to `dotnet/out/` (an artifact of the run). `node tools/port/dump-state.mjs` writes the state of the TypeScript world at the same tick in the same text format. The first line that differs names the tick, the entity and the field.
 
@@ -241,9 +243,10 @@ The port gives the same bytes as the TypeScript code for every input that the te
 
 1. **Real numbers.** The game logic has only integers; the play layer also has real numbers: world coordinates in tiles, heights, pixels, milliseconds, a blend factor. A TypeScript `number` that can hold a fraction is a `double` in C#, never a `float`: a `double` has the arithmetic of JavaScript, so `+`, `-`, `*`, `/` and the square root give the same bits. A number that is always an integer stays an `int` (or `long`, `uint`) by section 4.3.
 2. **`Float32Array` is `float[]`,** and a store into it is `(float)value`. This is the only use of `float`.
-3. **`System.Math` is allowed in `Rts.Play` only through `Rts.Play.JsNumber`** (`Play/JsNumber.cs`, written by hand; read it before you port). It has the functions of JavaScript's `Math` for `double` with JavaScript's rules where .NET differs: `Round` (halves go up, `Math.round(-2.5)` is `-2`), `Floor`, `Ceil`, `Trunc`, `Abs`, `Min`, `Max` (`NaN` rules), `Sqrt`, `Hypot`, `Sign`, `Sin`, `Cos`, `Atan2`, `Pow`, `IsInteger`, `IsFinite`, `ToInt32` (the wrap of `x | 0` for a `double`) and `Clamp` helpers. `Sin`, `Cos`, `Atan2` and `Pow` may differ from JavaScript in the last bits; a test compares their results with a tolerance.
+3. **`System.Math` is allowed in `Rts.Play` only through `Rts.Play.JsNumber`** (`Play/JsNumber.cs`, written by hand; read it before you port). It has the functions of JavaScript's `Math` for `double` with JavaScript's rules where .NET differs: `Round` (halves go up, `Math.round(-2.5)` is `-2`), `Floor`, `Ceil`, `Trunc`, `Abs`, `Min`, `Max` (`NaN` rules), `Sqrt`, `Hypot`, `Sign`, `Sin`, `Cos`, `Atan2`, `Pow`, `IsInteger`, `IsFinite`, `ToInt32` and `ToUint32` (the wraps of `x | 0` and `x >>> 0` for a `double`). It has no clamp: write `Min(Max(...))` as the TypeScript does. `Sin`, `Cos`, `Atan2`, `Pow` and `Hypot` may differ from JavaScript in the last bits; a test compares their results with a tolerance.
 4. **Typed-array views and buffers.** A snapshot holds typed arrays; in C# they are plain arrays (`int[]`, `byte[]`, `ushort[]`, `float[]`). `snapshotBuffers` (the list of buffers to hand to another thread) has no C# twin: say so in a comment and do not port it.
 5. **Messages** (`PlayRequest`, `PlayEvent`, `PlayerIntent`, `Hit`, `Mode`, `WakePlan`): a union of object types with a `kind` or `type` text becomes one sealed class with that text field and every field of the variants, as `Command` in section 4.4. Say in a comment which fields each variant uses.
 6. **Callbacks and objects with methods** (`Session`, `Controller`, `Sight`, `Heightfield`, `HitTester`, `Pacer`, `ProbeGate`, the `deps` objects): a sealed class with the methods in PascalCase and the captured state as private fields; a `deps` object of functions becomes a class with delegate fields of the same names.
 7. **Time.** No clock is read in `Rts.Play`: where the TypeScript takes the time as a parameter (`nowMs`), the C# does the same.
 8. **The purity test** allows `double`, `float[]` and `Rts.Play.JsNumber` under `Play/`. Everything else of section 4.3 holds there too.
+9. **The decisions for names and types that cross the files of the play layer** are in [play-layer-decisions.md](play-layer-decisions.md). They win over this section where the two differ.
