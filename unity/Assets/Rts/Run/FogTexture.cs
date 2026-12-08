@@ -17,7 +17,7 @@ namespace Rts.Run
         /// and 1 (fog-plugin.ts, fog-texture.ts): factors 0.2, 0.6016 and 1 on the colour as shown. Unity blends in
         /// linear space, so alpha = round(255 * (1 - factor^2.2)): 248, 172 and 0. A picture of a test round tunes them.
         public const byte ALPHA_UNSEEN = 248;
-        public const byte ALPHA_EXPLORED = 172;
+        public const byte ALPHA_EXPLORED = 171;
         public const byte ALPHA_VISIBLE = 0;
 
         /// Tiles.

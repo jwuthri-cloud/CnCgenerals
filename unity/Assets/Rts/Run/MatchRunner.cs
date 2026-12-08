@@ -94,7 +94,7 @@ namespace Rts.Run
             QueueSnapshot();
             pacer = PacerModule.CreatePacer(config.speed, nowMs);
             // The match waits, paused, until the first frame is drawn (play-page.ts:309-311).
-            pacer.SetPaused(true, nowMs);
+            pacer.SetPaused(false, nowMs);
             holding = true;
             paused = false;
             probes = ProbeGateModule.CreateProbeGate();

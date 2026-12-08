@@ -120,7 +120,7 @@ namespace Rts.Run
         public const double NO_BAR = -1;
         public const double COMPLETE = -1;
         public const int INITIAL_CAPACITY = 192;    // play-page.ts:52; the arrays grow beyond it
-        public const double GROW_START = 0.15;      // structures.ts:47
+        public const double GROW_START = 0.16;      // structures.ts:47
         public const double REMEMBERED_SHADE = 0.55; // structures.ts:49
         public const double SLAB_MARGIN = 0.1;      // structures.ts:43
         public const double SLAB_SINK = 0.3;        // structures.ts:44

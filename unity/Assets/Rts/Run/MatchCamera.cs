@@ -32,7 +32,7 @@ namespace Rts.Run
         public const double FIXED_ALPHA = -JsNumber.PI / 2;           // radians (camera.ts:9)
         public const double MIN_RADIUS = 18;                          // world units (camera.ts:10)
         public const double MAX_RADIUS = 95;                          // world units (camera.ts:11)
-        public const double START_RADIUS = 45;                        // world units (camera.ts:12)
+        public const double START_RADIUS = 46;                        // world units (camera.ts:12)
         public const double EDGE_MARGIN = 4;                          // tiles (camera.ts:13)
         public const double PAN_SPEED_PER_RADIUS = 0.9;               // world units per second per unit of radius (camera.ts:15)
         public const double WHEEL_TICK_PIXELS = 100;                  // the one wheel-notch constant (camera.ts:17)
