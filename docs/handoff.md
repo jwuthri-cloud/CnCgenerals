@@ -4,6 +4,37 @@ Date: 2026-12-07. Code state: the code of commit `d4686fb` on `main`, the first 
 
 This file is for an AI coding agent that starts with no memory of the earlier work, and for the developer. Everything that the next session needs is in this repository.
 
+## 0. On the branch `unity`: the Unity build
+
+The branch `unity` adds a second build of the game, for Unity 6.3 LTS, in the folder `unity/`. The browser build is unchanged on it (same source hash). On 2026-12-07 the developer asked for the whole game in Unity. The code is written without a Unity editor at hand: CI builds and tests everything that needs no engine, and a test round on a machine with Unity checks the rest. The developer runs that round by hand; no coding agent is needed on that machine.
+
+| Point | State on 2026-12-08 (commit `77bef27`) |
+|---|---|
+| The logic and the play layer in C# (`unity/Assets/Rts/Core/`) | CI compares them with the TypeScript code: the same bytes for 20 scenario seeds and 20 matches, and 130 of 130 sections of the play layer. A negative control fails as it must |
+| The game without an engine (`unity/Assets/Rts/Run/`) | CI builds and runs it: 685 checks in 12 test classes, among them whole matches without a screen and a scripted person who selects, orders, builds and trains. A negative control fails in 11 of the 12 classes; the minimap's unit dot size is not covered yet |
+| The Unity code (`unity/Assets/Rts/Game/`, `Editor/`, `Tests/`) | CI compiles it against hand-written declarations of the Unity API (`dotnet/UnityStubs/`). **No line of it has run in Unity** |
+| Next step | The first test round on a machine with Unity: [unity/README.md](unity/README.md). Its report comes back through git on the branch `unity-report`. [unity/open-risks.md](unity/open-risks.md) says what each fault will look like |
+
+What to read, in this order: [unity/README.md](unity/README.md) (how to run and play), [unity/unity-layer.md](unity/unity-layer.md) (the contract; section 7 is the match), [unity/port-conventions.md](unity/port-conventions.md) (how TypeScript becomes C#), [unity/play-layer-decisions.md](unity/play-layer-decisions.md) and [unity/match-decisions.md](unity/match-decisions.md) (why things are as they are), [unity/open-risks.md](unity/open-risks.md).
+
+How the work goes on this branch:
+
+- The TypeScript code stays the source of the game's rules. A change of a rule is made there first, then in the C# port, and the oracle files are written again: `node tools/port/write-oracles.mjs`, `node tools/port/write-play-oracles.mjs`, `node tools/port/write-run-oracles.mjs` (each has `--check`).
+- No C# compiler is needed where the code is written. A push to `unity` starts the CI run (`.github/workflows/csharp-port.yml`): it builds the C#, runs `dotnet/Rts.Port.Tests` and compiles the Unity code against the declarations. On a failed test the run keeps state dumps as an artifact.
+- A test round (`node tools/unity/run.mjs`, then `node tools/unity/run.mjs --push`) is the only check of the Unity code. Read its report on the branch `unity-report` (`unity/Report/report.md` and the pictures), fix the faults, push, and ask the developer for the next round.
+- The engine trial ([spike/engine-trial-spec.md](spike/engine-trial-spec.md)) was planned before this: its gate P (the port of the logic gives the same bytes) is met in CI. Its gates G1 and G2 assume a coding agent on the machine with Unity and need a new text before they are used. Its gates G3 (frame time) and G4 (look) can be run on this build once a match plays.
+
+Checks of this branch that need no Unity (all pass at commit `77bef27`):
+
+| Check | Command | Expected |
+|---|---|---|
+| Oracle files of the logic | `node tools/port/write-oracles.mjs --check` | Every line starts with `same` |
+| Oracle files of the play layer | `node tools/port/write-play-oracles.mjs --check` | 14 lines that start with `same` |
+| Oracle files of the game without an engine | `node tools/port/write-run-oracles.mjs --check` | 10 lines that start with `same` |
+| The test round's own tool | `node tools/unity/run.mjs --self-test` | `self-test: pass (21 cases)` |
+| Copies of models and maps | `node tools/unity/sync-assets.mjs --check` | `12 file(s) up to date` |
+| CI | The latest run of `csharp-port` on the branch `unity` | Both jobs pass; the log ends with `== total: 5248 passed, 0 failed` |
+
 ## 1. Start prompt
 
 Paste this into a new agent session whose working folder is the clone of this repository:
@@ -119,6 +150,9 @@ node bench/engine-match-hashes.mjs | shasum -a 256
 | `docs/research/` | The stack decision and the study of the reference game, each with its evidence | |
 | `docs/spike/` | The five contracts of the browser build, the contract of the engine trial, the spike log, and evidence (pictures and measurement records) | |
 | `docs/assets/` | The model shortlist and its evidence | |
+| `unity/` (branch `unity`) | The Unity project: `Assets/Rts/Core/` (ported logic), `Run/` (the game without an engine), `Game/` (display driver), `Editor/`, `Tests/`, `Models/` (model files and the two lists that say which model draws which type), `Assets/StreamingAssets/Maps/` | [unity/unity-layer.md](unity/unity-layer.md) |
+| `dotnet/` (branch `unity`) | What CI builds outside Unity: `Rts.Core`, `Rts.Run`, the test program `Rts.Port.Tests`, the oracle files under `oracle/`, the declarations of the Unity API (`UnityStubs`) and the compile check (`Rts.Unity.Check`) | [unity/port-conventions.md](unity/port-conventions.md) section 9, unity-layer section 7.7 |
+| `tools/port/`, `tools/unity/` (branch `unity`) | The writers of the oracle files; the test round (`run.mjs`) and the copy of models and maps (`sync-assets.mjs`) | The header comment of each file; [unity/README.md](unity/README.md) |
 
 Older lines in the contracts and in the spike log describe the state at their date. Where they differ from this file, this file and the latest dated note of the spike log are right. Known stale lines:
 
@@ -188,6 +222,8 @@ The contracts list more: asset-spec sections 10.9, 12.10 and 13.5, play-spec sec
 Every performance number in the documents comes from one machine (Apple M4 Max, 36 GB, a 120 Hz display). Do not compare numbers across machines. When the developer asks for performance work on a new machine, measure again and add the hardware to the spike log.
 
 ## 9. Open work
+
+**On the branch `unity`: the first test round of the Unity build** (section 0). Then: fix what the round shows, strengthen the tests of the game without an engine where the negative control was blind, and run the frame-time and look gates of the engine trial on the Unity build.
 
 **Chosen next (2026-12-07): the engine trial.** The developer decided to test Unity 6.3 LTS on a second laptop before more drawing and page code is written: [spike/engine-trial-spec.md](spike/engine-trial-spec.md). The trial starts with stage 0 of that file, when the developer says so. Until the trial ends, two things wait unless the developer says otherwise. First, the browser build gets no new drawing or page work except what the contract names (the trial kit and the look pass). Second, nothing changes under `src/sim/`, `src/ai/`, `src/data/`, `src/match/`, `src/scenario/` or `maps/`, and the 8 models of a match stay as they are: the draw files, the five views and gate P of the trial depend on them (contract, section 9, rule 7). Design work on paper does not wait. The state of the trial is in `docs/spike/engine-trial-log.md` on the branch `engine-trial`; if that branch is not on the remote, ask the developer if the trial still runs.
 

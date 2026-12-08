@@ -7,7 +7,7 @@ The game has two builds. The browser build is the reference. The Unity build liv
 - The C# logic is checked in CI against the TypeScript code on every push ([port-conventions.md](port-conventions.md), section 9).
 - The game without an engine (`unity/Assets/Rts/Run/`) also runs in CI: whole matches without a screen ([unity-layer.md](unity-layer.md), section 7.7).
 - The Unity code (`Game/`, `Editor/`, `Tests/`) was written on a machine without Unity. CI compiles it against hand-written declarations of the Unity API, but no line of it has run in Unity yet.
-- So the first real check is the test round below, on a machine with Unity. The contract of the Unity side is [unity-layer.md](unity-layer.md).
+- So the first real check is the test round below, on a machine with Unity. The contract of the Unity side is [unity-layer.md](unity-layer.md). [open-risks.md](open-risks.md) lists the Unity calls that no documentation page confirms, and what the round shows when one of them is wrong.
 
 ## What to install on the machine with Unity
 
