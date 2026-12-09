@@ -24,8 +24,6 @@ Keep the Hub's default folder for editors. Then the round finds the editor by it
 
 ## The first round
 
-Close the project in the Unity editor first: batch mode cannot open a project that an editor has open.
-
 Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. `<repository>` is the address of this repository at the git host (its HTTPS address, unless you use SSH), and `<folder>` is the folder that the clone makes.
 
 ```bash
@@ -43,7 +41,7 @@ git config user.name "$(git log -1 --format=%an)"
 git config user.email "$(git log -1 --format=%ae)"
 ```
 
-On a Mac, keep the lid open and the power plugged in (section "The systems"). Then the round:
+Close the project in the Unity editor, if it is open there: batch mode cannot open a project that an editor has open. On a Mac, keep the lid open and the power plugged in (section "The systems"). Then the round:
 
 ```bash
 node tools/unity/run.mjs
@@ -55,7 +53,7 @@ The round writes `unity/Report/report.md`. Read it before the next command, most
 node tools/unity/run.mjs --push
 ```
 
-The round and the push are two blocks on purpose. Two lines that you paste together run one after the other, also when the first one fails: the push would start before you can read the report.
+The round and the push are two blocks on purpose. Two lines that you paste together run one after the other, also when the first one fails: the push would start before you can read the report. Without the right to push to the repository, leave the push out: the report stays on the machine, in `unity/Report/`.
 
 - `node tools/unity/run.mjs` runs seven steps. Each is its own start of the editor in batch mode, with a time limit:
 
