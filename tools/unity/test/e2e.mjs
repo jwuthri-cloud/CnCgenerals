@@ -388,7 +388,6 @@ function testPush(temp, seed, editors) {
 
   // No address set in the clone: nothing goes out, because the commits are public. An identity of the machine
   // (git's settings for every repository) or of the shell does not count.
-  const [, address] = IDENTITY.find(([key]) => key === 'user.email');
   const machineConfig = path.join(temp, 'machine.gitconfig');
   // The settings of the machine also ask for a signature on every commit, with a signing program that fails, and
   // for a push of the tags: the commits of --push must be made without a signature, and no tag may go out.
@@ -405,7 +404,39 @@ function testPush(temp, seed, editors) {
   check(scope, 'no address in the clone: the push ends with 2 and says how to set it', push.code === 2 && push.out.includes('git config user.email') && push.out.includes('Nothing was committed or pushed'), push.out);
   check(scope, `no address in the clone: origin has no branch ${REPORT_BRANCH}`, git(bare, ['rev-parse', '--verify', '--quiet', `refs/heads/${REPORT_BRANCH}`], { allowFail: true }) === '');
   check(scope, `no address in the clone: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
-  git(clone, ['config', 'user.email', address]);
+
+  // The placeholders of the documents, set as they are: they must not become the identity of public commits.
+  git(clone, ['config', 'user.name', '<name>']);
+  git(clone, ['config', 'user.email', '<address>']);
+  push = runPush(clone, bare);
+  check(scope, 'placeholders as the identity: the push ends with 2 and names both', push.code === 2 && push.out.includes('user.name is "<name>"') && push.out.includes('user.email is "<address>"') && push.out.includes('Nothing was committed or pushed'), push.out);
+  check(scope, `placeholders as the identity: origin has no branch ${REPORT_BRANCH}`, git(bare, ['rev-parse', '--verify', '--quiet', `refs/heads/${REPORT_BRANCH}`], { allowFail: true }) === '');
+  check(scope, `placeholders as the identity: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
+
+  // The two lines of the message that take the identity from the last commit, run by a shell as the message has them.
+  const lastCommitLines = push.out.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('git config user.') && line.includes('$(git log'));
+  check(scope, 'the message has two lines that take the identity from the last commit', lastCommitLines.length === 2, push.out);
+  for (const line of lastCommitLines) spawnSync('/bin/sh', ['-c', line], { cwd: clone, encoding: 'utf8' });
+  const fromLastCommit = `${git(clone, ['config', '--local', '--get', 'user.name'])} <${git(clone, ['config', '--local', '--get', 'user.email'])}>`;
+  check(scope, 'those two lines set the name and the address of the last commit', fromLastCommit === git(clone, ['log', '-1', '--format=%an <%ae>']), fromLastCommit);
+  for (const [key, value] of IDENTITY) git(clone, ['config', key, value]);
+
+  // The same two lines in a repository whose last commit has an author who is not its committer, with a name that
+  // holds spaces, quotes and commands: the lines must take the author, keep the name whole, and run nothing of it.
+  const hostile = path.join(temp, 'hostile-author');
+  fs.mkdirSync(hostile);
+  git(hostile, ['init', '--quiet']);
+  const hostileName = 'Sam "Q" $(touch ran-by-the-name) `touch ran-too` Doe';
+  const hostileCommit = spawnSync('git', ['-c', 'commit.gpgSign=false', 'commit', '--quiet', '--allow-empty', '-m', 'x'], {
+    cwd: hostile,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_AUTHOR_NAME: hostileName, GIT_AUTHOR_EMAIL: 'author@example.invalid', GIT_COMMITTER_NAME: 'Other Person', GIT_COMMITTER_EMAIL: 'committer@example.invalid' },
+  });
+  for (const line of lastCommitLines) spawnSync('/bin/sh', ['-c', line], { cwd: hostile, encoding: 'utf8' });
+  const hostileIdentity = `${git(hostile, ['config', '--local', '--get', 'user.name'], { allowFail: true })} <${git(hostile, ['config', '--local', '--get', 'user.email'], { allowFail: true })}>`;
+  check(scope, 'those two lines take the author and not the committer, and keep a name with spaces and quotes whole', hostileCommit.status === 0 && hostileIdentity === `${hostileName} <author@example.invalid>`, `${hostileCommit.stderr}${hostileIdentity}`);
+  const madeByTheName = fs.readdirSync(hostile).filter((name) => name !== '.git');
+  check(scope, 'those two lines run no command that the name of the author holds', madeByTheName.length === 0, madeByTheName.join(', '));
 
   // A file that the round may not commit: the report still goes out, and the current branch gets no commit.
   // The shell names another person: the commits must still carry the identity of the clone. This push makes the

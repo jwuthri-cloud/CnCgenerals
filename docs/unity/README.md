@@ -17,8 +17,8 @@ The developer installs and signs in. The agent never does.
 2. In the Hub: sign in and add a licence that Unity's terms allow.
 3. In the Hub: the editor **Unity 6.3 LTS** (a version `6000.3.x`), the newest patch. Add no module and no code editor. On a Mac with Apple silicon, take the Apple silicon build.
 4. Node 25 or later.
-5. Git, with the right to push to the repository. GitHub does not take the password of the account for a push over HTTPS: use a personal access token, the sign-in of its command-line tool, or SSH.
-6. In the clone (you make it in the next section), the name and the address of the commits: `git config user.name "<name>"` and `git config user.email "<address>"`, with your own values. `--push` makes public commits with them. It reads them only from the clone: a setting for every repository of the machine does not count, and `--push` stops when one of the two is missing. A "noreply" address of the git host keeps a real address out of the commits. The next section has two lines that take both values from the last commit of the branch.
+5. Git, with the right to push to the repository. GitHub does not take the password of the account for a push over HTTPS. Give a personal access token when git asks for the password, or sign in once with GitHub's command-line tool (`gh auth login`, and let it set git up), or use SSH.
+6. The name and the address of the commits, set in the clone itself. The next section has the two commands, after the clone. `--push` makes public commits with the two values. It reads them only from the clone: a setting for every repository of the machine does not count. It stops when one of the two is missing or is not a value of yours (item 1 of the list about `--push` below). A "noreply" address of the git host keeps a real address out of the commits.
 
 Keep the Hub's default folder for editors. Then the round finds the editor by itself. With another folder, give the editor program with `--unity <path>` or the environment variable `UNITY_EDITOR`.
 
@@ -26,7 +26,7 @@ Keep the Hub's default folder for editors. Then the round finds the editor by it
 
 Close the project in the Unity editor first: batch mode cannot open a project that an editor has open.
 
-Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. `<repository>` is the address of this repository at the git host, and `<folder>` is the folder that the clone makes.
+Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. `<repository>` is the address of this repository at the git host (its HTTPS address, unless you use SSH), and `<folder>` is the folder that the clone makes.
 
 ```bash
 git clone <repository>
@@ -34,21 +34,28 @@ cd <folder>
 git switch unity
 ```
 
-In a clone that you have, `git switch unity` and then `git pull` take the place of these three lines.
+In a clone that you have: go into its folder, then `git switch unity`, then `git pull`.
 
-Then set the name and the address of the commits (item 6 of the install list), once in each new clone. When the last commit of the branch is yours, these two lines take both values from it. Else put your own values in place of the two `$(...)` parts.
+Then set the name and the address of the commits (item 6 of the install list), once in each new clone. When the last commit of the branch is yours, these two lines take both values from it. Else put your own values in place of the two `$(...)` parts, between the quotes.
 
 ```bash
 git config user.name "$(git log -1 --format=%an)"
 git config user.email "$(git log -1 --format=%ae)"
 ```
 
-Then the round, and the push of its result:
+On a Mac, keep the lid open and the power plugged in (section "The systems"). Then the round:
 
 ```bash
 node tools/unity/run.mjs
+```
+
+The round writes `unity/Report/report.md`. Read it before the next command, most of all its section "Log lines of the failed steps" when a step failed: the next command makes the report public, and the tool cannot know every private text of an editor log (section "What the report says"). Then the push of the result:
+
+```bash
 node tools/unity/run.mjs --push
 ```
+
+The round and the push are two blocks on purpose. Two lines that you paste together run one after the other, also when the first one fails: the push would start before you can read the report.
 
 - `node tools/unity/run.mjs` runs seven steps. Each is its own start of the editor in batch mode, with a time limit:
 
@@ -68,7 +75,7 @@ node tools/unity/run.mjs --push
 - The time limits in minutes: `open` 60, `setup` 20, `tests` 30, `models` 30, `shot` 20, `match` 20, `playtests` 60.
 - Options: `--steps match,playtests` runs only some steps, always in the order of the table. `--timeout 90` sets the time limit of each step in minutes. `--unity <path>` names the editor program. `--help` prints all of them.
 - `node tools/unity/run.mjs --push` sends the result back through git:
-  1. It reads the name and the address of the commits from the clone (item 6 of the install list), prints them, and stops when one is missing. It gives both to git itself, so a name from the shell cannot take their place. Its commits have no signature, give their time in UTC, and take no tag with them.
+  1. It reads the name and the address of the commits from the clone (item 6 of the install list), prints them, and stops when one is missing or empty. It also stops when one is not a value of yours: a value between `<` and `>`, or a `$(...)` that the shell did not run. And it stops, with nothing pushed, when there is no report yet, or when the report holds one of the four private texts that stop a report (section "What the report says"). It gives the name and the address to git itself, so a name from the shell cannot take their place. Its commits have no signature, give their time in UTC, and take no tag with them.
   2. It looks for what stands in the way of a commit to the current branch: a changed file that the round may not commit, a private text or an id of a cloud project in a file of the round, local commits that are not on `origin`, or a branch that `origin` does not have and that holds commits of its own. This is the first contact with `origin`: git may ask you to sign in here. If the contact fails, nothing is pushed.
   3. It commits the report and its pictures to the branch `unity-report` and pushes it, whatever step 2 found. Your checkout stays on its branch. Nothing in the work tree can hold the report back.
   4. If step 2 found something, it lists it, commits nothing to the current branch and ends with the exit code 2. The message of the report's commit, which is public, says so too: it names the paths under `unity/` and only counts the other paths.
@@ -90,7 +97,7 @@ On a Mac:
 
 On Windows and Linux two things differ:
 
-- On Windows, `cmd.exe` does not know `$(...)`. Use PowerShell for the two `git config` lines of the first round, or give the two values yourself.
+- On Windows, `cmd.exe` does not know `$(...)`. Use PowerShell for the two `git config` lines of the first round, or give the two values yourself. PowerShell may garble a letter outside ASCII in the name: check the name and the address that `--push` prints first.
 - The round never passes `-nographics`, so the editor starts its graphics device in each step. On Linux, start the round in a desktop session with a display, not over a plain SSH login.
 
 ## What the report says

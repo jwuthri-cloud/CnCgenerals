@@ -85,8 +85,9 @@ const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, sect
   node tools/unity/run.mjs                  runs every step and writes unity/Report/report.md and report.json
   node tools/unity/run.mjs --push           commits the report to the branch ${REPORT_BRANCH} and pushes it, then
                                             commits the .meta files, unity/ProjectSettings/ (not the build list
-                                            EditorBuildSettings.asset) and unity/Packages/packages-lock.json to the
-                                            current branch and pushes it
+                                            EditorBuildSettings.asset), unity/Packages/manifest.json and
+                                            packages-lock.json and the two settings files of the render pipeline
+                                            to the current branch and pushes it
                                             (its commits are public: set git config user.name and user.email
                                             in this clone first)
   node tools/unity/run.mjs --self-test      checks the parts that need no Unity
@@ -1479,15 +1480,41 @@ function commitIdentity() {
   const read = (key) => git(['config', '--local', '--get', key], { allowFail: true }).stdout.trim();
   const name = read('user.name');
   const address = read('user.email');
-  if (name === '' || address === '') {
+  const faults = identityFaults(name, address);
+  if (faults.length > 0) {
     throw new Error([
-      'The commits of --push are public and carry a name and an address. Set both for this clone first:',
+      'The commits of --push are public and carry a name and an address. Both must be set for this clone:',
+      ...faults.map((fault) => `  ${fault}`),
+      'Set them with your own values, without the < and the >:',
       '  git config user.name "<name>"',
       '  git config user.email "<address>"',
+      'When the last commit of this branch is yours, these two lines take both values from it. They need a shell',
+      'that knows $(...), so not cmd.exe:',
+      '  git config user.name "$(git log -1 --format=%an)"',
+      '  git config user.email "$(git log -1 --format=%ae)"',
       'Nothing was committed or pushed.',
     ].join('\n'));
   }
   return { name, address };
+}
+
+/**
+ * What is wrong with the name and the address of the commits, one line for each. A value can be a text that nobody
+ * replaced: a placeholder between "<" and ">", as the documents and the message above write it, or a "$(...)" that
+ * the shell did not run (cmd.exe does not know it). git would put such a value into the public commits.
+ */
+function identityFaults(name, address) {
+  const faults = [];
+  for (const [key, value] of [['user.name', name], ['user.email', address]]) {
+    if (value === '') {
+      faults.push(`${key} is not set in this clone, or is empty`);
+    } else if (/^<.*>$/.test(value)) {
+      faults.push(`${key} is ${JSON.stringify(value)}: a value between < and > is a placeholder. Set the value itself, without the < and the >`);
+    } else if (value.includes('$(')) {
+      faults.push(`${key} is ${JSON.stringify(value)}: the shell did not run the $(...). Set the value itself`);
+    }
+  }
+  return faults;
 }
 
 function remoteHasBranch(branch) {
@@ -2060,6 +2087,22 @@ function selfTest() {
     expect(classifyPath('unity/Assets/Other.asset') === 'other', 'other asset at the root');
     const status = parseStatus(' M unity/ProjectSettings/a.asset\0R  new.meta\0old.meta\0?? unity/Report/x\0');
     expect(status.length === 4 && status[1].path === 'new.meta' && status[2].path === 'old.meta', JSON.stringify(status));
+  });
+
+  check('push: the name and the address of the commits', () => {
+    expect(identityFaults('Sam Doe', '1234+sam@users.noreply.example.invalid').length === 0, 'a set identity');
+    expect(identityFaults('Sam <the first> Doe', 'sam@example.invalid').length === 0, 'angle brackets inside a name');
+    expect(identityFaults('', 'sam@example.invalid').join('|') === 'user.name is not set in this clone, or is empty', 'no name');
+    expect(identityFaults('Sam Doe', '').join('|') === 'user.email is not set in this clone, or is empty', 'no address');
+    const placeholders = identityFaults('<name>', '<address>');
+    expect(placeholders.length === 2 && placeholders[0].startsWith('user.name is "<name>": a value between < and >')
+      && placeholders[1].startsWith('user.email is "<address>": a value between < and >'), JSON.stringify(placeholders));
+    // A real address between < and >, as git prints it: refused too, and the line says what to take away.
+    const wrapped = identityFaults('Sam Doe', '<sam@example.invalid>');
+    expect(wrapped.length === 1 && wrapped[0].endsWith('without the < and the >'), JSON.stringify(wrapped));
+    const notRun = identityFaults('$(git log -1 --format=%an)', '$(git log -1 --format=%ae)');
+    expect(notRun.length === 2 && notRun[0].startsWith('user.name is "$(git log -1 --format=%an)": the shell did not run')
+      && notRun[1].startsWith('user.email is "$(git log -1 --format=%ae)": the shell did not run'), JSON.stringify(notRun));
   });
 
   check('push: cloud project id and organisation id', () => {
