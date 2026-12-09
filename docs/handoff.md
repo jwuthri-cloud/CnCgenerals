@@ -1,5 +1,7 @@
 # Handoff: continue this project on another machine
 
+**Newer work is on the branch `unity`.** That branch holds a second build of the game, for Unity 6.3 LTS, and a newer copy of this file. For any work on the Unity build, read section 0 of that copy first: `git show origin/unity:docs/handoff.md` prints it and changes nothing in the work folder. Sections 1, 2 and 9 of this copy still name a short trial of Unity as the next step. The Unity build on that branch took its place, and section 0 of that copy says which gates of the trial still apply. The steps for a machine with Unity are in `docs/unity/README.md` on that branch. The source files of the browser build, which this copy describes, are the same on both branches.
+
 Date: 2026-12-07. Code state: the code of commit `d4686fb` on `main`, the first commit. A later commit that changes only documents, such as the one that adds this file, keeps the build's source hash `d3edc408c7b3`. Check the source hash, not the commit id.
 
 This file is for an AI coding agent that starts with no memory of the earlier work, and for the developer. Everything that the next session needs is in this repository.
