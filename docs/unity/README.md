@@ -18,7 +18,7 @@ The developer installs and signs in. The agent never does.
 3. In the Hub: the editor **Unity 6.3 LTS** (a version `6000.3.x`), the newest patch. Add no module and no code editor. On a Mac with Apple silicon, take the Apple silicon build.
 4. Node 25 or later.
 5. Git, with the right to push to the repository. GitHub does not take the password of the account for a push over HTTPS: use a personal access token, the sign-in of its command-line tool, or SSH.
-6. In the clone (you make it in the next section), the name and the address of the commits: `git config user.name "<name>"` and `git config user.email "<address>"`, with your own values. `--push` makes public commits with them. It reads them only from the clone: a setting for every repository of the machine does not count, and `--push` stops when one of the two is missing. A "noreply" address of the git host keeps a real address out of the commits.
+6. In the clone (you make it in the next section), the name and the address of the commits: `git config user.name "<name>"` and `git config user.email "<address>"`, with your own values. `--push` makes public commits with them. It reads them only from the clone: a setting for every repository of the machine does not count, and `--push` stops when one of the two is missing. A "noreply" address of the git host keeps a real address out of the commits. The next section has two lines that take both values from the last commit of the branch.
 
 Keep the Hub's default folder for editors. Then the round finds the editor by itself. With another folder, give the editor program with `--unity <path>` or the environment variable `UNITY_EDITOR`.
 
@@ -26,10 +26,26 @@ Keep the Hub's default folder for editors. Then the round finds the editor by it
 
 Close the project in the Unity editor first: batch mode cannot open a project that an editor has open.
 
-Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. After the clone, and before `--push`, do item 6 of the install list in it.
+Clone into a folder that no cloud service syncs. On a Mac, do not clone under Desktop or Documents when iCloud Drive keeps them. `<repository>` is the address of this repository at the git host, and `<folder>` is the folder that the clone makes.
 
 ```bash
-git clone <repository> && cd <folder> && git switch unity   # or, in a clone you have: git switch unity && git pull
+git clone <repository>
+cd <folder>
+git switch unity
+```
+
+In a clone that you have, `git switch unity` and then `git pull` take the place of these three lines.
+
+Then set the name and the address of the commits (item 6 of the install list), once in each new clone. When the last commit of the branch is yours, these two lines take both values from it. Else put your own values in place of the two `$(...)` parts.
+
+```bash
+git config user.name "$(git log -1 --format=%an)"
+git config user.email "$(git log -1 --format=%ae)"
+```
+
+Then the round, and the push of its result:
+
+```bash
 node tools/unity/run.mjs
 node tools/unity/run.mjs --push
 ```
@@ -70,10 +86,11 @@ On a Mac:
 
 - The round asks macOS to stay awake until it ends (`caffeinate`, a part of macOS). The display may still sleep, and a closed lid can still sleep the machine: keep the lid open and the power plugged in.
 - On a new Mac, the first `git` command can offer to install Apple's command line developer tools, which hold git.
+- The command blocks of the first round have one command per line and no comment after a command. The shell of macOS (zsh) does not read `#` as the start of a comment in a line that you type or paste, unless it is set up to: the words of the comment go to the command.
 
 On Windows and Linux two things differ:
 
-- Windows PowerShell 5.1 does not know `&&`. Run the commands of the first round one by one, or use PowerShell 7.
+- On Windows, `cmd.exe` does not know `$(...)`. Use PowerShell for the two `git config` lines of the first round, or give the two values yourself.
 - The round never passes `-nographics`, so the editor starts its graphics device in each step. On Linux, start the round in a desktop session with a display, not over a plain SSH login.
 
 ## What the report says
