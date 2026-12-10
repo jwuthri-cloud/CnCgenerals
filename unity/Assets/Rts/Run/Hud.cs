@@ -59,6 +59,7 @@ namespace Rts.Run
         private const int FONT_TINY = 8;
         private const double PANEL_BAR_HEIGHT = 8;
         private const double INFO_MAX_WIDTH = 560;
+        private const double UNIT_CELL = 46, UNIT_CELL_GAP = 4;
         private const uint EMPTY_SLOT = 0x0D1B2CFF, EMPTY_SLOT_LINE = 0x46C8FF30;
         /// MatchApp's status while the match runs: the line shows only for the end or an error.
         private const string STATUS_ERROR = "ERROR";
@@ -124,6 +125,9 @@ namespace Rts.Run
         private PanelContent panel = HudTextModule.EMPTY_PANEL;
         private string hint = "";
         private List<GridEntry> shownEntries = new List<GridEntry>();
+        // The selected units of the last refresh, for the grid of the selection panel: type index and health share.
+        private readonly List<int> selectedTypes = new List<int>();
+        private readonly List<double> selectedHealth = new List<double>();
 
         // Places of the last Build that the pointer rules need.
         private double minimapX;
@@ -471,6 +475,14 @@ namespace Rts.Run
             shownRevision = revision;
             shownTick = snapshot.tick;
             int[] rows = SelectedRows(controller);
+            selectedTypes.Clear();
+            selectedHealth.Clear();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                int type = snapshot.typeIndex[rows[i]];
+                selectedTypes.Add(type);
+                selectedHealth.Add(Max(0, Min(1, snapshot.hp[rows[i]] / (double)Js.Max(1, deps.unitTypes[type].maxHp))));
+            }
             int structureRow = controller.selectionKind == "structure" && rows.Length == 1 ? rows[0] : -1;
             panel = rows.Length == 0 ? HudTextModule.EMPTY_PANEL : PanelOf(snapshot, rows, structureRow);
             hint = ModeHint(controller.mode);
@@ -778,6 +790,11 @@ namespace Rts.Run
             AddText(ix, ly, innerWidth, 28, TEXT_BRIGHT, panel.title, FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
             ly += 28 + 10;
             List<PanelLine> lines = panel.lines;
+            if (selectedTypes.Count > 1)
+            {
+                SelectionGrid(ix, ly, Max(0, sx + sw - SELECTION_TEXT_PAD - ix), sy + sh - 12 - ly, lines);
+                lines = NO_LINES;
+            }
             for (int i = 0; i < lines.Count; i++)
             {
                 PanelLine line = lines[i];
@@ -840,6 +857,48 @@ namespace Rts.Run
                 Stat(cx + 16, cy + 50, "CREDITS", CREDITS_LABEL + 20, creditsText[p], CREDITS_VALUE + 20, GOLD);
                 Stat(cx + 16, cy + 76, "UNITS", CREDITS_LABEL + 20, unitsText[p], CREDITS_VALUE + 20, TEXT_BRIGHT);
                 Stat(cx + 16, cy + 102, "STRUCTURES", CREDITS_LABEL + 20, structuresText[p], CREDITS_VALUE + 20, TEXT_BRIGHT);
+            }
+        }
+
+        private static readonly List<PanelLine> NO_LINES = new List<PanelLine>();
+
+        /// Several units selected: one tab per type (the group lines, "3 x Rifleman"), then one small picture per unit,
+        /// framed and underlined in the colour of its health. Past three rows, a "+N" cell.
+        private void SelectionGrid(double x, double y, double width, double height, List<PanelLine> groupLines)
+        {
+            double tabX = x;
+            for (int i = 0; i < groupLines.Count; i++)
+            {
+                double tabWidth = 18 + 6.5 * groupLines[i].label.Length;
+                if (tabX + tabWidth > x + width) break;
+                AddSkin(tabX, y, tabWidth, 22, i == 0 ? 0x1F5A9CFFu : BUTTON_BG, HudSkin.Button);
+                AddSkin(tabX, y, tabWidth, 22, i == 0 ? BLUE : PANEL_LINE, HudSkin.Frame);
+                AddText(tabX, y, tabWidth, 22, i == 0 ? WHITE : TEXT, groupLines[i].label, FONT_HUD, true, HudAlign.MiddleCenter, false);
+                tabX += tabWidth + 6;
+            }
+            double gridTop = y + 30;
+            int columns = (int)Max(1, Floor((width + UNIT_CELL_GAP) / (UNIT_CELL + UNIT_CELL_GAP)));
+            int rows = (int)Max(1, Floor((height - 30 + UNIT_CELL_GAP) / (UNIT_CELL + UNIT_CELL_GAP)));
+            int room = columns * rows;
+            int count = selectedTypes.Count;
+            int shown = count <= room ? count : room - 1;
+            for (int i = 0; i < shown; i++)
+            {
+                double cx = x + (i % columns) * (UNIT_CELL + UNIT_CELL_GAP);
+                double cy = gridTop + (i / columns) * (UNIT_CELL + UNIT_CELL_GAP);
+                double health = selectedHealth[i];
+                uint healthColor = health > 0.6 ? GREEN : health > 0.3 ? GOLD : RED;
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, BUTTON_BG, HudSkin.Button);
+                AddImage(cx + 2, cy + 2, UNIT_CELL - 4, UNIT_CELL - 4, ICON_PREFIX + deps.unitTypes[selectedTypes[i]].id, WHITE);
+                AddRect(cx + 3, cy + UNIT_CELL - 6, (UNIT_CELL - 6) * health, 3, healthColor);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, Fade(healthColor, 75), HudSkin.Frame);
+            }
+            if (shown < count)
+            {
+                double cx = x + (shown % columns) * (UNIT_CELL + UNIT_CELL_GAP);
+                double cy = gridTop + (shown / columns) * (UNIT_CELL + UNIT_CELL_GAP);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, EMPTY_SLOT, HudSkin.Button);
+                AddText(cx, cy, UNIT_CELL, UNIT_CELL, TEXT_BRIGHT, "+" + (count - shown).ToString(CultureInfo.InvariantCulture), FONT_VALUE, true, HudAlign.MiddleCenter, false);
             }
         }
 

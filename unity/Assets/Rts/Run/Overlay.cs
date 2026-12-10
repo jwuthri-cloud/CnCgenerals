@@ -35,6 +35,7 @@ namespace Rts.Run
         private readonly Heightfield ground;
         private readonly HealthBars healthBars;
         private readonly BattleEffects effects;
+        private readonly MarkList hiddenMarks = new MarkList(INITIAL_MARKS);
         private readonly OrderMarkers orderMarkers;
 
         /// modelHeights from OverlayStyle.StructureModelHeight for structure types, 0 for units. Bounds: x in
@@ -70,6 +71,10 @@ namespace Rts.Run
             orderMarkers.Add(x, z, kind);
         }
 
+        /// False: the billboards of BattleEffects are not drawn (the display driver draws its own effects). The deaths
+        /// are still recorded.
+        public bool drawEffects = true;
+
         /// BattleEffects.deaths: every death that the viewer saw, oldest first.
         public List<DeathEvent> deaths { get { return effects.deaths; } }
 
@@ -103,9 +108,10 @@ namespace Rts.Run
                 SelectionMarks.Rings(rings, ground, marks);
             }
             orderMarkers.Update(input.stepMs, ground, marks);
-            effects.Update(input.stepMs, input.view, input.sight, ground, marks);
+            effects.Update(input.stepMs, input.view, input.sight, ground, drawEffects ? marks : hiddenMarks);
+            hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks);
-            healthBars.Units(input.view, input.sight, input.alpha, ground, marks);
+            healthBars.Units(input.view, input.sight, input.alpha, ground, marks, controller != null ? controller.selection : null);
             OverlayGeometry.Append(batch, marks, ground, input.camera);
         }
     }

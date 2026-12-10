@@ -8,11 +8,11 @@ The repository is public. Write no name of a person, no path outside the project
 
 Write this section again before you start a change, after each round, and after `--push`. Between the commit of the log and `--push`, change no file: `--push` stops on a changed log ([agent-start.md](agent-start.md), "The order of a push"). Keep each line short. Do not write here that the developer allowed a push: each push needs a new yes.
 
-- Rounds so far: 14. Round 14 passed with every step, with the HUD and the other session's model swap (not yet committed by that session).
-- Report of the last round: round 14, pass, not pushed.
+- Rounds so far: 16. Round 16 passed with every step (look pass 2 and the textured ground).
+- Report of the last round: round 16, pass, not pushed.
 - Fixed: the flat colours of the model row picture. New look (pass 1): a closer camera, post-processing, ground detail, animated water, props, battle effects.
 - Open fault: none in the round. Open: `dotnet/Rts.Port.Tests/RunHudTest.cs` still expects the old HUD layout. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
-- Work in progress: none.
+- Work in progress: none of this session. Another session's model swap is still not committed.
 - Next: the developer looks at the pictures and plays a match. Then the HUD, then better unit models (CC0 or CC-BY downloads, each with the developer's yes). No push until the developer says so.
 
 ## Rounds
@@ -111,3 +111,20 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 ### Round 14, 2026-12-10 UTC
 
 - Round 14: `node tools/unity/run.mjs`, pass with every step. It ran commit 2c3be2b plus the other session's uncommitted model swap and its updated `ModelTests` table (25 edit-mode tests: 23 pass, 2 explicit skipped). Watched match equal to the oracle (winner 1, 6314 ticks, hash 2581276989).
+
+### Round 15, 2026-12-10 UTC
+
+- Round 15: `node tools/unity/run.mjs`, fail: `open` ended with exit code 1 at once, after `Successfully changed project path`. The project was open in the Unity editor at the time (the developer's editor). Next: run the round again when the editor is closed.
+
+### Round 16, 2026-12-10 UTC (look pass 2)
+
+- Commit at the start: 382d1b4, with look pass 2 not committed, and another session's uncommitted model swap.
+- Command: `node tools/unity/run.mjs`, started when the developer's editor had closed.
+- Result: pass with every step. Edit-mode 25 (23 pass, 2 explicit skipped), play-mode 3 of 3, 7 pictures. Watched match equal to the oracle (winner 1, 6314 ticks, hash 2581276989).
+- Changes:
+  - The ground: the shader `Assets/Rts/Shaders/GroundSplat.shader` mixes four CC0 texture sets (grass, dirt, gravel, rock) by the map's blend weights, with rock on steep slopes and URP main-light lighting and shadows. `Editor/LookAssets.cs` builds its material (and the effect and prop materials) under `Generated/Resources/Rts/Materials/Look/` in the step `match`, and sets the import of the textures. `Game/TerrainView.cs` uses it when it exists, else the detail grain.
+  - The four texture sets (ambientCG, CC0 1.0, downloaded with the developer's yes; 26.9 MB of archives, 9.2 MB kept): Grass001 (10710313 bytes), Ground078 (5482645), Ground081 (5739942), Rock063 (4979523), from `https://ambientcg.com/get?file=<set>_1K-JPG.zip`. Names, sources and sizes are in `unity/Assets/Rts/Textures/Ground/README.md`.
+  - Fog at about 70 % at most (`Game/FogView.cs`), so unexplored ground shows dark, not black. A muted ground tint, less saturation and more bloom (`LookPost.cs`). Camera radius 27 for a person.
+  - Selection rings in the team blue (`Run/OverlayStyle.cs`). A bar over every selected unit, also at full health (`Run/HealthBars.cs`, `Overlay.cs`). The overlay's own shot and death billboards are off in Unity (`MatchApp.ShowOverlayEffects`); `FxView` draws the effects.
+  - A selection of several units shows a tab per type and one small picture per unit, framed and underlined in the colour of its health (`Run/Hud.cs`).
+- Not checked: menu play by hand; the multi-unit grid (no test picture selects several units); CI (`RunHudTest`, stubs).

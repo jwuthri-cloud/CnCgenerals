@@ -57,6 +57,7 @@ namespace Rts.Editor
             AssetFolders.Ensure(MatchResources.SCENES_FOLDER);
             for (int m = 0; m < Rts.Run.MatchMaterials.COUNT; m++) BuildMaterial(m, result);
             AssetDatabase.SaveAssets();
+            result.problems.AddRange(LookAssets.Build());
 
             BuildPrefabs(result);
             BuildScene(result);

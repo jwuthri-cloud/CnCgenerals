@@ -42,7 +42,7 @@ namespace Rts.Game
         public const string VIEW_FX = "view.fx";
 
         /// The look: the camera starts closer than the browser build's radius (45 for a person, 95 for a spectator).
-        public const double LOOK_START_RADIUS = 30;
+        public const double LOOK_START_RADIUS = 27;
         public const double LOOK_WATCH_RADIUS = 65;
 
         private const string ROOT_NAME = "Match";
@@ -262,6 +262,7 @@ namespace Rts.Game
         {
             double clientWidth = InputFrame.ClientWidthOf(PixelWidth(), PixelHeight());
             app = new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
+            app.ShowOverlayEffects(false); // FxView draws the effects
             // MatchApp placed the camera; the look brings it closer. A camera part that is off keeps its radius.
             try
             {
@@ -354,7 +355,7 @@ namespace Rts.Game
         /// The terrain is built once; its view is made in the first frame that has it and never changes.
         private void ApplyTerrain(FrameOutput output)
         {
-            if (terrainView == null && output.terrain != null) terrainView = new TerrainView(root.transform, output.terrain);
+            if (terrainView == null && output.terrain != null) terrainView = new TerrainView(root.transform, output.terrain, app.map);
             if (terrainView != null) terrainView.Animate(clock() / MILLISECONDS_PER_SECOND);
         }
 

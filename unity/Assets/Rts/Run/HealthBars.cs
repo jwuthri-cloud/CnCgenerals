@@ -27,6 +27,17 @@ namespace Rts.Run
         private Heightfield heightAtGround;
         private Func<double, double, double> heightAt;
 
+        /// True when the entity of `row` is one of `always` (null: none).
+        private static bool Always(Snapshot latest, int row, EntityRef[] always)
+        {
+            if (always == null) return false;
+            for (int i = 0; i < always.Length; i++)
+            {
+                if (always[i].id == latest.id[row] && always[i].serial == latest.serial[row]) return true;
+            }
+            return false;
+        }
+
         /// Throws for a unit type (structure == null) whose id has no bar size, and when modelHeights.Length !=
         /// unitTypes.Length or a structure type has modelHeights[t] <= 0 or not finite.
         /// modelHeights: per type index, the top of the drawn model above its base at full size, world units; 0 for a unit type.
@@ -84,7 +95,7 @@ namespace Rts.Run
 
         /// Bars of the drawn, damaged units of view.latest, in row order. Nothing when view.latest is null.
         /// alpha: the blend factor of the frame (MatchView.Alpha), in [0, 1].
-        public void Units(MatchView view, Sight sight, double alpha, Heightfield ground, MarkList out_)
+        public void Units(MatchView view, Sight sight, double alpha, Heightfield ground, MarkList out_, EntityRef[] always = null)
         {
             if (view == null || sight == null || ground == null || out_ == null) throw new SimException("health bars: Units needs a view, a sight, a ground and a mark list");
             Snapshot latest = view.latest;
@@ -100,8 +111,8 @@ namespace Rts.Run
                 int typeIndex = TypeIndexOf(latest, row);
                 if (unitTypes[typeIndex].structure != null || sight.drawn[row] != 1) continue;
                 int hpByte = HpByte(latest.hp[row], unitTypes[typeIndex].maxHp);
-                // health-bars.ts:60-62 hasHealthBar(hp, false): the match never sets `always`.
-                if (!(hpByte > 0 && hpByte < OverlayStyle.FULL_HP)) continue;
+                // health-bars.ts:60-62 hasHealthBar(hp, always): a damaged unit, or one of `always` (the selection).
+                if (!(hpByte > 0 && (hpByte < OverlayStyle.FULL_HP || Always(latest, row, always)))) continue;
                 double x = FeedCoordinate(latest.x[row]);
                 double z = FeedCoordinate(latest.y[row]);
                 int previousRow = view.PreviousRow(row);

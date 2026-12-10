@@ -33,6 +33,13 @@ namespace Rts.Run
         public Controller controller { get; }   // null in watch mode
         public Hud hud { get; }
         public MatchFeed feed { get; }          // null when the feed failed at start
+
+        /// Whether the overlay draws its own shot and death billboards (true by default). A display driver with its
+        /// own effects turns them off.
+        public void ShowOverlayEffects(bool shown)
+        {
+            if (overlay != null) overlay.drawEffects = shown;
+        }
         public UnitTypeDef[] unitTypes { get; } // MatchDataModule.MATCH_UNIT_TYPES
 
         private readonly Func<double> clock;

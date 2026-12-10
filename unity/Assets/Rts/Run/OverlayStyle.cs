@@ -23,7 +23,7 @@ namespace Rts.Run
 
         // rings.ts
         public const int MAX_SELECTION_MARKS = 256; // rings.ts:16
-        public static readonly double[] SELECTION_COLOR = { 0.35, 1, 0.45 }; // rings.ts:18
+        public static readonly double[] SELECTION_COLOR = { 0.35, 0.82, 1 }; // the team blue of the console (the browser: 0.35, 1, 0.45)
         public const double RING_THICKNESS = 0.07; // rings.ts:19 (share of the diameter)
         public const double RING_LIFT = 0.08; // rings.ts:21
         public const double SQUARE_LINE = 0.05; // rings.ts:23 (share of the side)

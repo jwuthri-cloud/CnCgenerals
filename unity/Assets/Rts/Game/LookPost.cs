@@ -21,7 +21,7 @@ namespace Rts.Game
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
             Bloom bloom = profile.Add<Bloom>(true);
             bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.9f);
+            bloom.intensity.Override(1.3f);
             bloom.scatter.Override(0.72f);
 
             Tonemapping tonemapping = profile.Add<Tonemapping>(true);
@@ -30,7 +30,7 @@ namespace Rts.Game
             ColorAdjustments colour = profile.Add<ColorAdjustments>(true);
             colour.postExposure.Override(0.85f);
             colour.contrast.Override(14f);
-            colour.saturation.Override(12f);
+            colour.saturation.Override(4f);
             colour.colorFilter.Override(new Color(1f, 0.97f, 0.92f));
 
             Vignette vignette = profile.Add<Vignette>(true);

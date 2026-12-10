@@ -29,6 +29,8 @@ namespace Rts.Game
             try
             {
                 material = MatchResources.CopyMaterial(MatchMaterials.FOG);
+                // Unexplored ground stays visible, dark: the fog covers at most about 70 % (the sim's texels go to 97 %).
+                material.SetColor("_Color", new Color(1f, 1f, 1f, 0.72f));
 
                 // No mipmaps; linear data, because the texels are a mask and not a colour. Apply(false, false)
                 // keeps the texture readable, so that later uploads work.
