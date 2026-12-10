@@ -5,7 +5,7 @@ Skirmish: one person against a computer player. The game logic is deterministic:
 | Build | Where | Start with |
 |---|---|---|
 | Browser (TypeScript, Babylon.js). The Unity build is checked against it | The branches `main` and `unity` | [docs/handoff.md, section 3](docs/handoff.md#3-set-up-on-a-new-machine) |
-| Unity 6.3 LTS (C#). It has not run in Unity yet: its first test round is the first check | Only the branch `unity`: the project in `unity/`, with its tools and documents | [docs/unity/README.md on that branch](../unity/docs/unity/README.md) |
+| Unity 6.3 LTS (C#). Its test rounds run on a machine with Unity: `docs/unity/round-log.md` on that branch gives the state | Only the branch `unity`: the project in `unity/`, with its tools and documents | [docs/unity/README.md on that branch](../unity/docs/unity/README.md) |
 
 ## The Unity build
 

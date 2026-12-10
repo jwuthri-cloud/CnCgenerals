@@ -69,6 +69,10 @@ namespace Rts.Editor
                 UnityEditor.ShaderUtil.allowAsyncCompilation = false;
                 camera.aspect = (float)width / height;
                 request.destination = target;
+                // Measured in round 3: with shaders compiled in the same session, the first draw
+                // gives every glTF material one flat colour; the second draw is right. So the first
+                // draw only warms up, and the second is the picture.
+                RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderPipeline.SubmitRenderRequest(camera, request);
 
                 // linear = false: the texture holds sRGB values, as the render target does.

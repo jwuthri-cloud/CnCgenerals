@@ -8,12 +8,12 @@ The repository is public. Write no name of a person, no path outside the project
 
 Write this section again before you start a change, after each round, and after `--push`. Between the commit of the log and `--push`, change no file: `--push` stops on a changed log ([agent-start.md](agent-start.md), "The order of a push"). Keep each line short. Do not write here that the developer allowed a push: each push needs a new yes.
 
-- Rounds so far: none.
-- Report of the last round: no round yet. (Later: "pushed to `unity-report`" or "not pushed".)
-- Fixed: nothing yet.
-- Open fault: no line of the Unity code has run in Unity. Tries so far: 0. (Later: the line of the report that shows the fault, the number of tries, and their rounds.)
-- Work in progress: none. (Later: the files that are changed and not committed, and what the change is for.)
-- Next: the checks and the first round of [agent-start.md](agent-start.md).
+- Rounds so far: 6. Rounds 4 and 6 passed with every step; round 6 started with an empty shader cache.
+- Report of the last round: round 6, pass, not pushed.
+- Fixed: the flat colours of the model row picture (`Shots.Capture` warms up with one draw). Committed without the hook: the developer said on 2026-12-10 to ignore it.
+- Open fault: none in the round. Tries so far: 0.
+- Work in progress: none. `unity/Packages/manifest.json` is as in the commit.
+- Next: a push with the developer's yes (a push from this machine fails with 403 now). Then the developer plays a match by hand ([README.md](README.md), "How to play a match by hand"). The front page of `main` needs the same words as this branch.
 
 ## Rounds
 
@@ -31,3 +31,53 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 - Open risks: <the entries of open-risks.md that this round settled, or none>
 - Next: <the next step>
 ```
+
+### Round 1, 2026-12-10 07:02 UTC
+
+- Commit: 401ba10. Changes that were not committed: none
+- Command: `node tools/unity/run.mjs --unity <editor 6000.3.24f1>`
+- Result: fail. Steps: open fail (5 s, exit code 198); the other six skipped
+- Fault: `[Licensing::Module] Error: Access token is unavailable; failed to update`, then `[Licensing::Module] Error: 'com.unity.editor.headless' was not found.` and `No valid Unity Editor license found. Please activate your license.`
+- Cause: the editor found no licence. Measured: the licensing client started and connected, then found 0 entitlements; Unity Hub was not running at the end of the round. Inferred: no licence is active for the signed-in account, or the sign-in token of the Hub was not available to the licensing client.
+- Fix: none; a licence is the developer's task.
+- Open risks: none settled (no script compiled)
+- Next: the developer checks the licence in Unity Hub; then round 2
+
+### Round 2, 2026-12-10 UTC
+
+- Round 2: `--steps open`, fail (1 s, exit code 198), the same licence fault as round 1 (`No valid Unity Editor license found. Please activate your license.`).
+
+### Round 3, 2026-12-10 07:05 UTC
+
+- Commit: 401ba10. Changes that were not committed: none at the start. While the round ran, Unity wrote 4 files that the round reads: `unity/.vscode/extensions.json`, `launch.json`, `settings.json` and `unity/Assets/Resources/BillingMode.json`
+- Command: `node tools/unity/run.mjs` (the editor named with `--unity`)
+- Result: fail. Steps: open pass (71 s, no compiler error), setup pass, tests pass (25: 23 passed, 2 skipped), models pass (8 models), shot fail, match pass (9 materials, prefabs for 8 of 8 types), playtests pass (3 of 3, 7 pictures of 1920 x 1080)
+- Watched match: Unity winner 1, elimination, 6314 ticks, final hash 2581276989; the oracle the same.
+- Fault: `model-row.png has 811 colours, not more than 1000`. In the picture every vehicle and building has one flat brown colour; only near-black parts differ.
+- Cause: the first draw after the shaders compile in the same editor session. Measured: the saved model row scene, drawn again in a new session, has 1261 colours and the right colours of the materials; with the shader cache of the project removed, the first draw of a session gives every model one flat colour (707 colours) and a second draw right after it is right (1261 colours). The materials hold the right `baseColorFactor` values. Inferred: the constants of the glTF shader graph materials are not ready in the first draw after a compile.
+- Fix: `Shots.Capture` draws once to warm up, then draws the picture (`unity/Assets/Rts/Editor/Shots.cs`). Not committed.
+- Packages: in the step `open`, Unity wrote `unity/Packages/manifest.json` again with its default template list (35 more packages, among them `com.unity.purchasing`, `com.unity.analytics`, `com.unity.collab-proxy`, `com.unity.ide.visualstudio`, `com.unity.ide.rider`). Those packages made `unity/.vscode/` and `unity/Assets/Resources/BillingMode.json`. No package was approved: the manifest was set back to the committed list, and the files that those packages made were moved out of the project.
+- Open risks: 1, 2, 3, 4, 5, 14, 15, 25, 28, 30 and 31 hold as designed (the play tests pass and the match equals the oracle); 4: the step `match` found the shader `Universal Render Pipeline/Lit` and `Sprites/Default`; 18: the queues read back are 2900 (Fog) and 2950 (Overlay).
+- Next: round 4 with every step
+
+### Round 4, 2026-12-10 07:10 UTC
+
+- Commit: 401ba10. Changes that were not committed: `unity/Assets/Rts/Editor/Shots.cs` (the warm-up draw); the manifest as in the commit
+- Command: `node tools/unity/run.mjs`
+- Result: pass. Steps: every step passed; shot 1261 colours; watched match the same as the oracle (winner 1, 6314 ticks, hash 2581276989). Unity did not write the manifest again. The shader cache was warm (an earlier run of the editor had filled it)
+- The 2 skipped edit-mode tests are `OracleTests.AllMatchSeedsGiveTheOracleFile` and `AllScenarioSeedsGiveTheOracleFile`, marked `Explicit`
+- Next: the step `shot` with an empty shader cache
+
+### Round 5, 2026-12-10 UTC
+
+- Round 5: `--steps shot` after the folder `unity/Library/ShaderCache` was removed: pass, 1261 colours.
+
+### Round 6, 2026-12-10 07:13 UTC
+
+- Commit: 401ba10. Changes that were not committed: `unity/Assets/Rts/Editor/Shots.cs`
+- Command: `node tools/unity/run.mjs`, after the folder `unity/Library/ShaderCache` was removed
+- Result: pass. Steps: open, setup, tests (23 of 25, 2 explicit tests skipped), models (8), shot (1261 colours), match (9 materials, 8 of 8 prefabs), playtests (3 of 3, 7 pictures)
+- Watched match: Unity winner 1, elimination, 6314 ticks, final hash 2581276989; the oracle the same
+- Seen in the pictures, for the developer's look: the status text "RUNNING" and the button text "Headquarters" break into two lines; in `watch-end.png` the top bar shows 3:00 and 28 units of Blue while the end panel shows 3:30 and 0 units
+- Open risks: 29 settled for the step `shot`: the first draw after a compile was wrong in the model row, so `Shots.Capture` draws twice
+- Next: commit and push with the developer; a match by hand
