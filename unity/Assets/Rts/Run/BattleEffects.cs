@@ -12,6 +12,15 @@ using static Rts.Sim.ConstantsModule;
 
 namespace Rts.Run
 {
+    /// One death that the viewer saw (BattleEffects.OnSnapshot), for the effects of the view layer.
+    public sealed class DeathEvent
+    {
+        public double x;        // world units
+        public double z;
+        public double size;     // the unit's diameter or the structure's footprint, world units
+        public bool structure;
+    }
+
     /// Shot flashes, smoke and death bursts as camera-facing quads. No random source: the same snapshots and steps
     /// give the same marks.
     public sealed class BattleEffects
@@ -55,6 +64,9 @@ namespace Rts.Run
 
         private readonly EntityRef scratch = new EntityRef();
 
+        /// Every death of this match that the viewer saw, oldest first. It only grows: a reader keeps its own index.
+        public readonly List<DeathEvent> deaths = new List<DeathEvent>();
+
         public BattleEffects(UnitTypeDef[] unitTypes)
         {
             if (unitTypes == null) throw new SimException("battle effects: unitTypes is null");
@@ -93,6 +105,7 @@ namespace Rts.Run
                 UnitTypeDef type = unitTypes[typeIndex];
                 // The diameter of a unit, the footprint of a structure (world units).
                 double size = type.structure == null ? (2.0 * type.radius) / FP_ONE : type.structure.footprint;
+                deaths.Add(new DeathEvent { x = x, z = z, size = size, structure = type.structure != null });
                 Start(DEATH, x, z, OverlayStyle.DEATH_HEIGHT, size, OverlayStyle.DEATH_LIFE_MS);
                 Start(SMOKE, x, z, OverlayStyle.SMOKE_HEIGHT, Max(1, OverlayStyle.DEATH_SMOKE_SCALE * size), OverlayStyle.SMOKE_LIFE_MS);
             }

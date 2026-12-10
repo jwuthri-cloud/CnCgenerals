@@ -38,6 +38,12 @@ namespace Rts.Game
         public const string VIEW_OVERLAY = "view.overlay";
         public const string VIEW_HUD = "view.hud";
         public const string VIEW_INPUT = "view.input";
+        public const string VIEW_PROPS = "view.props";
+        public const string VIEW_FX = "view.fx";
+
+        /// The look: the camera starts closer than the browser build's radius (45 for a person, 95 for a spectator).
+        public const double LOOK_START_RADIUS = 30;
+        public const double LOOK_WATCH_RADIUS = 65;
 
         private const string ROOT_NAME = "Match";
         private const string CAMERA_NAME = "Match Camera";
@@ -81,6 +87,11 @@ namespace Rts.Game
         private ResourceViews resourceViews;
         private OverlayView overlayView;
         private HudView hudView;
+        private PropsView propsView;
+        private FxView fxView;
+        private GameObject lookVolume;
+        private UnityEngine.Rendering.VolumeProfile lookProfile;
+        private double lastFrameMs = -1;
 
         private void Start()
         {
@@ -100,6 +111,7 @@ namespace Rts.Game
                 matchCamera.clearFlags = CameraClearFlags.SolidColor;
                 matchCamera.backgroundColor = ColorOf(MatchLook.SURROUND_COLOR);
                 if (target != null) matchCamera.targetTexture = target;
+                lookVolume = LookPost.Make(transform, matchCamera, out lookProfile);
 
                 sunObject = MakeChild(SUN_NAME);
                 Light sun = sunObject.AddComponent<Light>();
@@ -180,6 +192,14 @@ namespace Rts.Game
             {
                 try { ApplyOverlay(output); } catch (Exception error) { FailView(VIEW_OVERLAY, error); }
             }
+            if (Usable(VIEW_PROPS))
+            {
+                try { ApplyProps(output); } catch (Exception error) { FailView(VIEW_PROPS, error); }
+            }
+            if (Usable(VIEW_FX))
+            {
+                try { ApplyFx(output, nowMs); } catch (Exception error) { FailView(VIEW_FX, error); }
+            }
             if (Usable(VIEW_HUD))
             {
                 try { ApplyHud(output); } catch (Exception error) { FailView(VIEW_HUD, error); }
@@ -197,6 +217,8 @@ namespace Rts.Game
             DisposeViews();
             if (root != null) Destroy(root);
             if (sunObject != null) Destroy(sunObject);
+            if (lookVolume != null) Destroy(lookVolume);
+            if (lookProfile != null) Destroy(lookProfile);
             if (cameraObject != null) Destroy(cameraObject);
             root = null;
             sunObject = null;
@@ -239,6 +261,15 @@ namespace Rts.Game
         {
             double clientWidth = InputFrame.ClientWidthOf(PixelWidth(), PixelHeight());
             app = new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
+            // MatchApp placed the camera; the look brings it closer. A camera part that is off keeps its radius.
+            try
+            {
+                app.camera.SetRadius(app.viewer.HasValue ? LOOK_START_RADIUS : LOOK_WATCH_RADIUS);
+            }
+            catch (Exception error)
+            {
+                LogError("MatchBoot: the look could not set the camera radius. " + error);
+            }
         }
 
         /// "Play again": the views and the root of the old match go, a new root and a new MatchApp come.
@@ -323,6 +354,7 @@ namespace Rts.Game
         private void ApplyTerrain(FrameOutput output)
         {
             if (terrainView == null && output.terrain != null) terrainView = new TerrainView(root.transform, output.terrain);
+            if (terrainView != null) terrainView.Animate(clock() / MILLISECONDS_PER_SECOND);
         }
 
         private void ApplyFog(FrameOutput output)
@@ -365,6 +397,21 @@ namespace Rts.Game
             if (overlayView != null) overlayView.Apply(output.overlay);
         }
 
+        /// The props stand on the map of this match; they are made once, in the first frame.
+        private void ApplyProps(FrameOutput output)
+        {
+            if (propsView == null && output.terrain != null) propsView = new PropsView(root.transform, app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+            if (propsView != null) propsView.Apply(app.sight);
+        }
+
+        private void ApplyFx(FrameOutput output, double nowMs)
+        {
+            if (fxView == null) fxView = new FxView(root.transform, app.ground);
+            float dt = lastFrameMs < 0 ? 0f : (float)((nowMs - lastFrameMs) / MILLISECONDS_PER_SECOND);
+            lastFrameMs = nowMs;
+            fxView.Apply(output, matchCamera, dt);
+        }
+
         private void ApplyHud(FrameOutput output)
         {
             if (hudView == null && output.hud != null) hudView = new HudView(root.transform, matchCamera);
@@ -400,6 +447,8 @@ namespace Rts.Game
             DisposeViewOf(VIEW_RESOURCES);
             DisposeViewOf(VIEW_OVERLAY);
             DisposeViewOf(VIEW_HUD);
+            DisposeViewOf(VIEW_PROPS);
+            DisposeViewOf(VIEW_FX);
         }
 
         /// Disposes the view of one key when it exists. The keys view.camera and view.input have no view object.
@@ -426,6 +475,15 @@ namespace Rts.Game
                 case VIEW_OVERLAY:
                     if (overlayView != null) DisposeView(view, overlayView.Dispose);
                     overlayView = null;
+                    break;
+                case VIEW_PROPS:
+                    if (propsView != null) DisposeView(view, propsView.Dispose);
+                    propsView = null;
+                    break;
+                case VIEW_FX:
+                    if (fxView != null) DisposeView(view, fxView.Dispose);
+                    fxView = null;
+                    lastFrameMs = -1;
                     break;
                 case VIEW_HUD:
                     if (hudView != null) DisposeView(view, hudView.Dispose);

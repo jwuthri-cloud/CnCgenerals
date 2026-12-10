@@ -8,12 +8,12 @@ The repository is public. Write no name of a person, no path outside the project
 
 Write this section again before you start a change, after each round, and after `--push`. Between the commit of the log and `--push`, change no file: `--push` stops on a changed log ([agent-start.md](agent-start.md), "The order of a push"). Keep each line short. Do not write here that the developer allowed a push: each push needs a new yes.
 
-- Rounds so far: 6. Rounds 4 and 6 passed with every step; round 6 started with an empty shader cache.
-- Report of the last round: round 6, pass, not pushed.
-- Fixed: the flat colours of the model row picture (`Shots.Capture` warms up with one draw). Committed without the hook: the developer said on 2026-12-10 to ignore it.
-- Open fault: none in the round. Tries so far: 0.
-- Work in progress: none. `unity/Packages/manifest.json` is as in the commit.
-- Next: a push with the developer's yes (a push from this machine fails with 403 now). Then the developer plays a match by hand ([README.md](README.md), "How to play a match by hand"). The front page of `main` needs the same words as this branch.
+- Rounds so far: 10. Rounds 7 to 10 are the first pass of the new look; the last one passed with every step.
+- Report of the last round: round 10, pass, not pushed.
+- Fixed: the flat colours of the model row picture. New look (pass 1): a closer camera, post-processing, ground detail, animated water, props, battle effects.
+- Open fault: none in the round. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
+- Work in progress: none.
+- Next: the developer looks at the pictures and plays a match. Then the HUD, then better unit models (CC0 or CC-BY downloads, each with the developer's yes). No push until the developer says so.
 
 ## Rounds
 
@@ -81,3 +81,18 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 - Seen in the pictures, for the developer's look: the status text "RUNNING" and the button text "Headquarters" break into two lines; in `watch-end.png` the top bar shows 3:00 and 28 units of Blue while the end panel shows 3:30 and 0 units
 - Open risks: 29 settled for the step `shot`: the first draw after a compile was wrong in the model row, so `Shots.Capture` draws twice
 - Next: commit and push with the developer; a match by hand
+
+### Rounds 7 to 10, 2026-12-10 UTC (the new look, pass 1)
+
+- Commit at the start: 0e38964, with the changes of the new look not committed (the files below).
+- Commands: `node tools/unity/run.mjs` (rounds 7, 8 and 10) and `--steps open,playtests` (round 9).
+- Result: every round passed every step that it ran. The watched match equals the oracle in each round (winner 1, 6314 ticks, hash 2581276989).
+- Changes, all in the view layer except a list of deaths that `Run/` now hands to it:
+  - `Run/BattleEffects.cs`, `Overlay.cs`, `FrameOutput.cs`, `MatchApp.cs`: `FrameOutput.deaths`, every death that the viewer saw (position, size, structure or not). No rule changes.
+  - `Game/FxView.cs`: explosions (fireballs, smoke, debris, sparks, a shock ring, a scorch mark that stays, fire on a destroyed structure), muzzle flashes, tracers, shells and rockets with impacts. A small CPU particle system in two dynamic meshes (additive and alpha).
+  - `Game/PropsView.cs`: trees and rocks made in code: rocks and trees on the slopes that units cannot enter, a forest band along the map edges that keeps clear of the start bases and the crystal fields. In chunks of 4 x 4 tiles that show once a tile of the chunk is explored, so the fog hides them.
+  - `Game/GroundDetail.cs`, `TerrainView.cs`: a tiling grain and bump map on the ground (URP Lit detail maps), and moving waves on the water.
+  - `Game/LookPost.cs`: bloom, ACES tone mapping, a colour grade and a light vignette.
+  - `Game/MatchBoot.cs`: the camera starts at radius 30 for a person and 65 for a spectator (the browser build: 45 and 95), set through `MatchCamera.SetRadius`, so the camera constants and their oracle stay as they are.
+- Seen in the pictures: the first passes showed hard squares for additive effects (fixed with `_ALPHAPREMULTIPLY_ON`), trees above the black fog (fixed with the chunks) and a dark grade (fixed with a higher exposure).
+- Not checked: menu play by hand; the effects at play speed (the watched test runs at the highest speed, so its pictures show few effects).

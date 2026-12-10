@@ -384,6 +384,7 @@ namespace Rts.Run
             output.resources = feedOn ? feed.resources : null;
             output.animationSeconds = feedOn ? feed.animationSeconds : 0;
             output.overlay = IsOn(PartKeys.OVERLAY) ? overlay.batch : null;
+            output.deaths = IsOn(PartKeys.OVERLAY) ? overlay.deaths : null;
             output.hud = IsOn(PartKeys.HUD) ? hudFrame : null;
             output.nextMatch = pendingNext;
             pendingNext = null;

@@ -56,6 +56,7 @@ namespace Rts.Run
         public FeedResources resources;
         public double animationSeconds;  // MatchFeed.animationSeconds; 0 when the feed is off
         public QuadBatch overlay;        // Overlay.batch
+        public List<DeathEvent> deaths;  // Overlay.deaths: grows during a match; null when the overlay is off
         public HudFrame hud;
         public bool toggleFullScreen;    // the full-screen key was pressed in this frame
         /// The errors of this frame; in frame 0 also those of the parts that failed in the constructor.

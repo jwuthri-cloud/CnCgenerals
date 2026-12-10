@@ -70,6 +70,9 @@ namespace Rts.Run
             orderMarkers.Add(x, z, kind);
         }
 
+        /// BattleEffects.deaths: every death that the viewer saw, oldest first.
+        public List<DeathEvent> deaths { get { return effects.deaths; } }
+
         /// Forwards to BattleEffects.OnSnapshot. Call once per pushed snapshot, after the sight update.
         public void OnSnapshot(MatchView view, Sight sight)
         {

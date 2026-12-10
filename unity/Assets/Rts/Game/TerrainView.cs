@@ -16,6 +16,8 @@ namespace Rts.Game
         private readonly Texture2D colorTexture;
         private readonly Material groundMaterial;
         private readonly Material waterMaterial;
+        private readonly Texture2D[] detailTextures;
+        private readonly Texture2D waveTexture;
         private bool disposed;
 
         /// Makes the ground and the water under parent. The buffers are in world units, so both objects
@@ -48,6 +50,17 @@ namespace Rts.Game
                 groundMesh.normals = WorldViewParts.ToVector3(data.normals, data.vertexCount, "TerrainView", "normals");
                 groundMesh.uv = WorldViewParts.ToVector2(data.uvs, data.vertexCount, "TerrainView", "uvs");
                 groundMesh.triangles = data.indices;
+                // Tangents for the detail bump map: uv runs along +x and +z, so the tangent is +x and w = -1 gives +z.
+                Vector4[] tangents = new Vector4[data.vertexCount];
+                float mapWidth = 0, mapHeight = 0;
+                for (int v = 0; v < data.vertexCount; v++)
+                {
+                    tangents[v] = new Vector4(1, 0, 0, -1);
+                    mapWidth = System.Math.Max(mapWidth, data.positions[3 * v]);
+                    mapHeight = System.Math.Max(mapHeight, data.positions[3 * v + 2]);
+                }
+                groundMesh.tangents = tangents;
+                detailTextures = GroundDetail.Apply(groundMaterial, mapWidth, mapHeight);
 
                 int waterVertices = data.waterPositions.Length / 3;
                 waterMesh = new Mesh();
@@ -55,6 +68,17 @@ namespace Rts.Game
                 waterMesh.normals = WorldViewParts.ToVector3(data.waterNormals, waterVertices, "TerrainView", "waterNormals");
                 waterMesh.uv = WorldViewParts.ToVector2(data.waterUvs, waterVertices, "TerrainView", "waterUvs");
                 waterMesh.triangles = data.waterIndices;
+                Vector4[] waterTangents = new Vector4[waterVertices];
+                for (int v = 0; v < waterVertices; v++) waterTangents[v] = new Vector4(1, 0, 0, -1);
+                waterMesh.tangents = waterTangents;
+                // Waves: a bump map that Animate scrolls, a glossy surface and a deeper colour.
+                waveTexture = GroundDetail.NormalTexture(37, 2.5f);
+                waterMaterial.EnableKeyword("_NORMALMAP");
+                waterMaterial.SetTexture("_BumpMap", waveTexture);
+                waterMaterial.SetFloat("_BumpScale", 0.55f);
+                waterMaterial.SetFloat("_Smoothness", 0.93f);
+                waterMaterial.SetColor("_BaseColor", new Color(0.14f, 0.42f, 0.55f));
+                waterMaterial.SetTextureScale("_BaseMap", new Vector2(mapWidth / 7f, mapHeight / 7f));
 
                 groundObject = WorldViewParts.MakeMeshObject(parent, MatchMaterials.NAMES[MatchMaterials.GROUND], groundMesh, groundMaterial, true);
                 waterObject = WorldViewParts.MakeMeshObject(parent, MatchMaterials.NAMES[MatchMaterials.WATER], waterMesh, waterMaterial, true);
@@ -67,6 +91,14 @@ namespace Rts.Game
         }
 
         /// Destroys the two objects, the two meshes, the colour texture and the two material copies.
+        /// Scrolls the waves; `seconds` is any running clock.
+        public void Animate(double seconds)
+        {
+            if (disposed || waterMaterial == null) return;
+            float t = (float)(seconds % 1000.0);
+            waterMaterial.SetTextureOffset("_BaseMap", new Vector2(t * 0.011f, t * 0.007f));
+        }
+
         public void Dispose()
         {
             if (disposed) return;
@@ -78,6 +110,8 @@ namespace Rts.Game
             WorldViewParts.DestroyIfAlive(colorTexture);
             WorldViewParts.DestroyIfAlive(groundMaterial);
             WorldViewParts.DestroyIfAlive(waterMaterial);
+            WorldViewParts.DestroyIfAlive(waveTexture);
+            if (detailTextures != null) foreach (Texture2D t in detailTextures) WorldViewParts.DestroyIfAlive(t);
         }
     }
 
