@@ -8,10 +8,10 @@ The repository is public. Write no name of a person, no path outside the project
 
 Write this section again before you start a change, after each round, and after `--push`. Between the commit of the log and `--push`, change no file: `--push` stops on a changed log ([agent-start.md](agent-start.md), "The order of a push"). Keep each line short. Do not write here that the developer allowed a push: each push needs a new yes.
 
-- Rounds so far: 13. Rounds 11 to 13 are the new HUD; in round 13 `tests` failed on 6 model tests (see below), every other step passed.
-- Report of the last round: round 13, fail (`tests`), not pushed.
+- Rounds so far: 14. Round 14 passed with every step, with the HUD and the other session's model swap (not yet committed by that session).
+- Report of the last round: round 14, pass, not pushed.
 - Fixed: the flat colours of the model row picture. New look (pass 1): a closer camera, post-processing, ground detail, animated water, props, battle effects.
-- Open fault: 6 edit-mode tests of `ModelTests` fail because another session changed `unity/Assets/Rts/Models/units.json` and `models.json` (new textured models) without the table of `ModelTests`; that session owns the fix. Also open: `dotnet/Rts.Port.Tests/RunHudTest.cs` still expects the old HUD layout. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
+- Open fault: none in the round. Open: `dotnet/Rts.Port.Tests/RunHudTest.cs` still expects the old HUD layout. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
 - Work in progress: none.
 - Next: the developer looks at the pictures and plays a match. Then the HUD, then better unit models (CC0 or CC-BY downloads, each with the developer's yes). No push until the developer says so.
 
@@ -107,3 +107,7 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - `Game/HudSkins.cs`: the skin pictures, made in code (a panel with cut corners and a gradient, a glowing edge, a glassy button, segmented bars, a soft light). `Game/HudView.cs` draws them, and gives each text a drop shadow.
   - `Game/UnitIcons.cs`: a picture of each unit type, drawn once from its prefab on a stage that only the icon camera sees (layer 31; the match camera leaves it out).
 - Not checked: menu play by hand; `RunHudTest` in CI (it expects the old layout; no .NET SDK on this machine).
+
+### Round 14, 2026-12-10 UTC
+
+- Round 14: `node tools/unity/run.mjs`, pass with every step. It ran commit 2c3be2b plus the other session's uncommitted model swap and its updated `ModelTests` table (25 edit-mode tests: 23 pass, 2 explicit skipped). Watched match equal to the oracle (winner 1, 6314 ticks, hash 2581276989).
