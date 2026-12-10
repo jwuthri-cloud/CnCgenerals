@@ -1,6 +1,6 @@
 # Unity calls that no page confirms: what the first test round will show
 
-Date: 2026-12-08. This list comes from a read of `Game/`, `Editor/`, `Tests/Editor/` and `Tests/Play/` against the API declarations of `dotnet/UnityStubs/` and the pages of Unity's documentation listed at the end. Read it before you read the report of a test round ([README.md](README.md)): it says what each fault looks like. "Decision N" is a decision of [match-decisions.md](match-decisions.md). When a test round settles an entry, take it out of this file.
+Date: 2026-12-08. This list comes from a read of `Game/`, `Editor/`, `Tests/Editor/` and `Tests/Play/` against the API declarations of `dotnet/UnityStubs/` and the pages of Unity's documentation listed at the end. Read it before you read the report of a test round ([README.md](README.md)): it says what each fault looks like. "Decision N" is a decision of [match-decisions.md](match-decisions.md). When a test round settles an entry, write under the title of the entry what the round showed and in which round. Keep the entry and its number: other files cite the numbers.
 
 Order: by how much of the match depends on the call. A fault high in the list hides the ones below it (for example, no picture means no visual check). Each entry says what the page does say, what it does not, and what the round shows if the guess is wrong. "PT" = `Tests/Play/PlayMatchTests.cs`, "step" = a `BatchEntry` step file under `unity/Report/steps/`.
 

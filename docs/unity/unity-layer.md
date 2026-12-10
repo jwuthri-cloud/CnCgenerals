@@ -1,10 +1,10 @@
 # Unity build: layout, model slots and the test round
 
-Date: 2026-12-08. Status: not run in Unity yet. This file is the contract for everyone who writes the Unity side of the game. The rules of the logic port are in [port-conventions.md](port-conventions.md).
+Date: 2026-12-08. Status: [round-log.md](round-log.md) says how far the test rounds are; on this date nothing had run in Unity. This file is the contract for everyone who writes the Unity side of the game. The rules of the logic port are in [port-conventions.md](port-conventions.md).
 
 ## 1. How this code is written and tested
 
-- The Unity code is written without a Unity editor at hand: the editor runs only in a test round (point 3). So no line of the Unity side has run when it is pushed.
+- The Unity code was first written without a Unity editor at hand: the editor runs only in a test round (point 3). Code that is written on a machine without Unity has not run when it is pushed.
 - Three checks exist:
   1. **The logic and the game without an engine** (`unity/Assets/Rts/Core/` and `unity/Assets/Rts/Run/`) are built and run in CI on every push. The logic is compared with the TypeScript code (port-conventions, section 9): this check is exact. The game without an engine (section 7) plays whole matches in CI without a screen.
   2. **The Unity code** (`unity/Assets/Rts/Game/`, `Editor/`, `Tests/`) is compiled in CI against hand-written declarations of the Unity API that it uses (`dotnet/UnityStubs/`). This check finds C# faults. It does not prove that Unity has that API: a wrong declaration hides a wrong call.
