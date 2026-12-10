@@ -111,6 +111,7 @@ namespace Rts.Game
                 matchCamera.clearFlags = CameraClearFlags.SolidColor;
                 matchCamera.backgroundColor = ColorOf(MatchLook.SURROUND_COLOR);
                 if (target != null) matchCamera.targetTexture = target;
+                matchCamera.cullingMask = ~(1 << UnitIcons.ICON_LAYER);
                 lookVolume = LookPost.Make(transform, matchCamera, out lookProfile);
 
                 sunObject = MakeChild(SUN_NAME);

@@ -36,6 +36,14 @@ namespace Rts.Run
         // The minimap side is clamp(MINIMAP_MIN, min(width - COMMAND_WIDTH - MINIMAP_SIDE_ROOM, 28 % of the height), MINIMAP_MAX).
         public const double MINIMAP_MIN = 120, MINIMAP_MAX = 200, MINIMAP_HEIGHT_SHARE = 0.28;
         public const double COMMAND_WIDTH = 304, MINIMAP_SIDE_ROOM = 46;
+
+        // The bottom console (client units). It spans the screen: the minimap on the left, the selection in the
+        // middle, the command card of CARD_COLUMNS x CARD_ROWS square buttons on the right.
+        public const double CONSOLE_HEIGHT = 240, CONSOLE_TRIM_HEIGHT = 3, CONSOLE_PAD = 8, CONSOLE_GAP = 10;
+        public const double MINIMAP_SIDE = 204;
+        public const double CARD_COLUMNS = 5, CARD_ROWS = 3, CARD_CELL = 66, CARD_GAP = 6, CARD_PAD = 10;
+        public const double PORTRAIT_SIDE = 150, PORTRAIT_GAP = 14, SELECTION_TEXT_PAD = 12;
+        public const double TOP_PANEL_HEIGHT = 36, CLOCK_WIDTH = 132, FEED_WIDTH = 300, FEED_HEIGHT = 26, FEED_GAP = 4;
         public const double MINIMAP_PAD = 6;
         public const double MINIMAP_RASTER_SCALE = 2; // MAX_DEVICE_PIXEL_RATIO of minimap.ts
 
@@ -52,10 +60,13 @@ namespace Rts.Run
         public const double END_HEAD_HEIGHT = 21, END_ROW_HEIGHT = 24, END_COLUMN_0 = 100, END_COLUMN_1 = 100, END_COLUMN_2 = 120;
         public const double END_BUTTON_WIDTH = 110, END_BUTTON_HEIGHT = 31, END_BUTTON_MARGIN = 6, END_CELL_PAD = 10;
 
-        public const uint PANEL_BG = 0x0F131AE0, PANEL_LINE = 0xFFFFFF17;
-        public const uint TEXT = 0xD5DCE6FF, TEXT_BRIGHT = 0xF1F4F8FF, DIM = 0x8793A3FF, WHITE = 0xFFFFFFFF;
-        public const uint BLUE = 0x2F6FE4FF, RED = 0xD8433AFF, GOLD = 0xF2C14EFF, GREEN = 0x5FC46DFF;
-        public const uint BUTTON_BG = 0x1F2631FF, SELECTION_BG = 0xFFFFFF08, BAR_TRACK = 0xFFFFFF1A, REASON = 0xE08A7EFF;
+        // The console look: deep steel-blue panels with a cyan edge light, glassy buttons, gold resources.
+        public const uint PANEL_BG = 0x0A1424F2, PANEL_LINE = 0x46C8FFB0;
+        public const uint TEXT = 0xCFE3F2FF, TEXT_BRIGHT = 0xF2FAFFFF, DIM = 0x7F97ADFF, WHITE = 0xFFFFFFFF;
+        public const uint BLUE = 0x3D8BFFFF, RED = 0xE4483CFF, GOLD = 0xFFC94AFF, GREEN = 0x45E07AFF;
+        public const uint BUTTON_BG = 0x16304CFF, SELECTION_BG = 0x08101CE6, BAR_TRACK = 0x0B1A2AFF, REASON = 0xFF8A7AFF;
+        public const uint CONSOLE_BG = 0x070E1AF5, CONSOLE_TRIM = 0x46C8FFE0, HOVER_GLOW = 0x7FE0FF66, ACTIVE_GLOW = 0x5FB2FFB0;
+        public const uint PORTRAIT_BG = 0x0E2238FF, HOTKEY_BG = 0x000000A0;
         public const int DISABLED_PERCENT = 55;
         public const uint MESSAGE_LINE = 0xD8433A99, END_BACKDROP = 0x080A0E8C, STATUS_BG = 0x0F131ABF;
         public const uint DRAG_LINE = 0x6EFF8CE6, DRAG_FILL = 0x6EFF8C1F;
@@ -65,7 +76,7 @@ namespace Rts.Run
         /// the near plane and in front of the world.
         public const double CANVAS_PLANE_DISTANCE = 2;
         /// Operating-system fonts for the HUD, in the order of preference.
-        public static readonly string[] FONT_NAMES = { "Arial", "Helvetica", "Liberation Sans", "DejaVu Sans", "Noto Sans" };
+        public static readonly string[] FONT_NAMES = { "Avenir Next Condensed", "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial", "Helvetica", "Liberation Sans", "DejaVu Sans", "Noto Sans" };
         /// The default size of the font that HudView makes; each Text sets its own size.
         public const int FONT_SIZE = 12;
 
@@ -107,9 +118,8 @@ namespace Rts.Run
         public static double MinimapSize(double clientWidth)
         {
             if (!JsNumber.IsFinite(clientWidth)) throw new SimException("hud: the client width must be finite, got " + clientWidth);
-            double room = clientWidth - COMMAND_WIDTH - MINIMAP_SIDE_ROOM;
-            double share = MINIMAP_HEIGHT_SHARE * InputFrame.CLIENT_HEIGHT;
-            return JsNumber.Max(MINIMAP_MIN, JsNumber.Min(JsNumber.Min(room, share), MINIMAP_MAX));
+            // The console keeps the minimap at one size.
+            return MINIMAP_SIDE;
         }
 
         /// The names of FONT_NAMES found in `installed` (Font.GetOSInstalledFontNames of the display driver),

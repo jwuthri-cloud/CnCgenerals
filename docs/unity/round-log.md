@@ -8,10 +8,10 @@ The repository is public. Write no name of a person, no path outside the project
 
 Write this section again before you start a change, after each round, and after `--push`. Between the commit of the log and `--push`, change no file: `--push` stops on a changed log ([agent-start.md](agent-start.md), "The order of a push"). Keep each line short. Do not write here that the developer allowed a push: each push needs a new yes.
 
-- Rounds so far: 10. Rounds 7 to 10 are the first pass of the new look; the last one passed with every step.
-- Report of the last round: round 10, pass, not pushed.
+- Rounds so far: 13. Rounds 11 to 13 are the new HUD; in round 13 `tests` failed on 6 model tests (see below), every other step passed.
+- Report of the last round: round 13, fail (`tests`), not pushed.
 - Fixed: the flat colours of the model row picture. New look (pass 1): a closer camera, post-processing, ground detail, animated water, props, battle effects.
-- Open fault: none in the round. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
+- Open fault: 6 edit-mode tests of `ModelTests` fail because another session changed `unity/Assets/Rts/Models/units.json` and `models.json` (new textured models) without the table of `ModelTests`; that session owns the fix. Also open: `dotnet/Rts.Port.Tests/RunHudTest.cs` still expects the old HUD layout. Open work: `dotnet/UnityStubs/` lacks the Unity API of the new look (post-processing volume and effects, `Material.SetTexture`, `EnableKeyword`, `Mesh.tangents`, some `Vector3` and `Color` members); the CI compile check fails until they are added. Add them before the next push.
 - Work in progress: none.
 - Next: the developer looks at the pictures and plays a match. Then the HUD, then better unit models (CC0 or CC-BY downloads, each with the developer's yes). No push until the developer says so.
 
@@ -96,3 +96,14 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - `Game/MatchBoot.cs`: the camera starts at radius 30 for a person and 65 for a spectator (the browser build: 45 and 95), set through `MatchCamera.SetRadius`, so the camera constants and their oracle stay as they are.
 - Seen in the pictures: the first passes showed hard squares for additive effects (fixed with `_ALPHAPREMULTIPLY_ON`), trees above the black fog (fixed with the chunks) and a dark grade (fixed with a higher exposure).
 - Not checked: menu play by hand; the effects at play speed (the watched test runs at the highest speed, so its pictures show few effects).
+
+### Rounds 11 to 13, 2026-12-10 UTC (the new HUD)
+
+- Commit at the start: 5b8dcfa, with the HUD changes not committed. Round 13 also ran another session's uncommitted model swap (new textured models in `units.json` and `models.json`).
+- Commands: `--steps open,playtests` (rounds 11 and 12), `node tools/unity/run.mjs` (round 13).
+- Result: rounds 11 and 12 pass. Round 13: every step passes except `tests`, where 6 `ModelTests` cases fail with `expected a type of units.json that uses the model tank-zsky (tank-zsky/tank.glb), found none among 8 build results` (also storage-zsky, soldier-rifle-jtoastie, soldier-rocket-jtoastie): the model swap of the other session, not the HUD. The watched match equals the oracle (winner 1, 6314 ticks, hash 2581276989).
+- Changes:
+  - `Run/Hud.cs`, `HudStyle.cs`, `HudFrame.cs`, `HudTextModule.cs`: a new layout. A console across the bottom (240 client units high) with the minimap on the left, the selection in the middle (a picture of the first selected type, the title, the lines with segmented bars, the hint) and a command card of 5 x 3 square buttons on the right (a picture of the type, the cost, the hotkey, the reason when disabled, a light on hover). At the top: the game controls on the left, the clock in the middle, the resources on the right. In watch mode the console shows one column per player. The status line shows only an error. `HudItem.skin` names how a rectangle is drawn; `PanelContent.typeIndex` names the type of the picture. The click, hotkey and minimap rules are unchanged.
+  - `Game/HudSkins.cs`: the skin pictures, made in code (a panel with cut corners and a gradient, a glowing edge, a glassy button, segmented bars, a soft light). `Game/HudView.cs` draws them, and gives each text a drop shadow.
+  - `Game/UnitIcons.cs`: a picture of each unit type, drawn once from its prefab on a stage that only the icon camera sees (layer 31; the match camera leaves it out).
+- Not checked: menu play by hand; `RunHudTest` in CI (it expects the old layout; no .NET SDK on this machine).

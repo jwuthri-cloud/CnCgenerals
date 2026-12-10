@@ -8,6 +8,11 @@ namespace Rts.Run
 {
     public enum HudItemKind { Rect, Text, Image }
 
+    /// How the display driver draws a Rect: Flat is a plain rectangle; the others are made-in-code pictures tinted by
+    /// the item colour: Panel (a dark gradient with cut corners), Frame (a glowing edge, clear inside), Button (a
+    /// glassy face), Bar (a segmented bar), Glow (a soft light, for hover and active states).
+    public enum HudSkin { Flat, Panel, Frame, Button, Bar, Glow }
+
     /// The nine places of a text in its box. The names are those of UnityEngine.TextAnchor; HudView maps them by a switch.
     public enum HudAlign { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
 
@@ -22,7 +27,8 @@ namespace Rts.Run
         public bool bold;                  // Text: weight 600 or more in play.css
         public HudAlign align;             // Text
         public bool wrap;                  // Text: true = word wrap inside the width; false = one line that may run past the box
-        public string image;               // Image: "minimap" only; null otherwise
+        public string image;               // Image: "minimap", or "icon:<typeId>" (a picture of the type's model); null otherwise
+        public HudSkin skin;               // Rect: how it is drawn; Flat otherwise
     }
 
     /// A place that takes the pointer, from the last Hud.Build. Hud keeps these objects; callers only read them.

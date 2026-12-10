@@ -24,11 +24,14 @@ namespace Rts.Game
         private static readonly Vector2 TOP_LEFT = new Vector2(0f, 1f);
         /// The minimap bytes are top row first, and row 0 of a Unity texture is the bottom row: the rectangle flips v.
         private static readonly Rect FLIPPED_UV = new Rect(0f, 1f, 1f, -1f);
+        private static readonly Rect PLAIN_UV = new Rect(0f, 0f, 1f, 1f);
 
         private readonly GameObject root;
         private readonly Transform canvasTransform;
         private readonly Font font;
         private readonly List<Slot> slots = new List<Slot>();
+        private readonly HudSkins skins = new HudSkins();
+        private readonly UnitIcons icons;
         private Texture2D minimapTexture;
         private int minimapSize;
         private bool minimapUploaded;
@@ -50,6 +53,7 @@ namespace Rts.Game
                 throw new System.InvalidOperationException("HudView: Font.CreateDynamicFontFromOSFont gave no font for " + string.Join(", ", names));
             }
 
+            icons = new UnitIcons(parent);
             root = new GameObject(CANVAS_NAME, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
             canvasTransform = root.GetComponent<RectTransform>();
             canvasTransform.SetParent(parent, false);
@@ -116,6 +120,8 @@ namespace Rts.Game
             if (minimapTexture != null) Object.Destroy(minimapTexture);
             minimapTexture = null;
             Object.Destroy(font);
+            skins.Dispose();
+            icons.Dispose();
         }
 
         /// The slot of item `index`, made on first use. A slot whose kind differs is replaced by a new object.
@@ -151,13 +157,18 @@ namespace Rts.Game
             {
                 case HudItemKind.Rect:
                     // A plain rectangle of its colour: the Image keeps a null sprite.
-                    slot.graphic = obj.GetComponent<Image>();
+                    slot.image = obj.GetComponent<Image>();
+                    slot.graphic = slot.image;
                     break;
                 case HudItemKind.Text:
                     Text text = obj.GetComponent<Text>();
                     text.font = font;
                     text.supportRichText = false;
                     text.verticalOverflow = VerticalWrapMode.Overflow;
+                    // A drop shadow keeps the text readable over the map and the panels.
+                    Shadow shadow = obj.AddComponent<Shadow>();
+                    shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                    shadow.effectDistance = new Vector2(1f, -1f);
                     slot.text = text;
                     slot.graphic = text;
                     break;
@@ -206,7 +217,16 @@ namespace Rts.Game
                 slot.color = item.color;
             }
 
-            if (item.kind == HudItemKind.Text)
+            if (item.kind == HudItemKind.Rect)
+            {
+                if (slot.fresh || item.skin != slot.skin)
+                {
+                    slot.image.sprite = skins.SpriteOf(item.skin);
+                    slot.image.type = HudSkins.TypeOf(item.skin);
+                    slot.skin = item.skin;
+                }
+            }
+            else if (item.kind == HudItemKind.Text)
             {
                 if (slot.fresh || item.text != slot.shownText)
                 {
@@ -236,14 +256,26 @@ namespace Rts.Game
             }
             else if (item.kind == HudItemKind.Image)
             {
-                if (item.image != MINIMAP_IMAGE)
+                Texture texture;
+                Rect uv;
+                if (item.image == MINIMAP_IMAGE)
                 {
-                    throw new System.InvalidOperationException("HudView: unknown image \"" + item.image + "\"; the HUD frame knows only \"" + MINIMAP_IMAGE + "\"");
+                    texture = MinimapTexture(minimap);
+                    uv = FLIPPED_UV;
                 }
-                Texture2D texture = MinimapTexture(minimap);
+                else if (item.image != null && item.image.StartsWith(Hud.ICON_PREFIX, System.StringComparison.Ordinal))
+                {
+                    texture = icons.Get(item.image.Substring(Hud.ICON_PREFIX.Length));
+                    uv = PLAIN_UV;
+                }
+                else
+                {
+                    throw new System.InvalidOperationException("HudView: unknown image \"" + item.image + "\"; the HUD frame knows \"" + MINIMAP_IMAGE + "\" and \"" + Hud.ICON_PREFIX + "<typeId>\"");
+                }
                 if (!ReferenceEquals(slot.texture, texture))
                 {
                     slot.raw.texture = texture;
+                    slot.raw.uvRect = uv;
                     slot.texture = texture;
                 }
             }
@@ -322,6 +354,8 @@ namespace Rts.Game
             public Graphic graphic;
             public Text text;
             public RawImage raw;
+            public Image image;
+            public HudSkin skin;
             public bool active;
             public bool fresh;
             public double x;
@@ -334,7 +368,7 @@ namespace Rts.Game
             public bool bold;
             public HudAlign align;
             public bool wrap;
-            public Texture2D texture;
+            public Texture texture;
         }
     }
 }

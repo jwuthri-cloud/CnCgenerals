@@ -238,7 +238,8 @@ namespace Rts.Run
                 }
             }
             if (queue != null) lines.AddRange(QueueLines(queue));
-            return new PanelContent { title = summary.title, lines = lines };
+            int typeIndex = summary.groups != null && summary.groups.Count > 0 ? summary.groups[0].typeIndex : -1;
+            return new PanelContent { title = summary.title, lines = lines, typeIndex = typeIndex };
         }
 
         private static List<PanelLine> QueueLines(QueueView queue)
@@ -344,5 +345,7 @@ namespace Rts.Run
     {
         public string title;
         public List<PanelLine> lines;
+        /// The unit type whose picture the panel shows: the first type of the selection; -1 when nothing is selected.
+        public int typeIndex = -1;
     }
 }
