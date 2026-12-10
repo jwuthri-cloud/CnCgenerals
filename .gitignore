@@ -1,6 +1,7 @@
 node_modules/
-dist/
-results/
+# Only the two folders at the top: a folder of the same name under unity/Assets/ holds code.
+/dist/
+/results/
 *.log
 .DS_Store
 # Raw downloads, kept only until they are checked; the shipped copies live in public/assets/models/ with a ledger entry.

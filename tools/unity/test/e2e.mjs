@@ -14,6 +14,8 @@
 //    only when origin is that bare repository.
 // 4. For the signal it starts a round whose editor hangs, sends the round a SIGHUP as a closed terminal window
 //    does, and checks that no editor is left.
+// 5. For the work tree it runs rounds in clones with files that differ from the commit, with files and commits that
+//    change while the round runs, and in places where git gives no answer, and checks what the report says of each.
 // It prints one line per check and exits with 1 when a check fails. It removes the temporary folder at the end,
 // unless --keep is given. It runs on macOS and Linux: the editor program is a shell script that starts the stand-in.
 
@@ -23,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { editorExecutable } from '../run.mjs';
+import { classifyPath, editorExecutable } from '../run.mjs';
 
 const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 /** The files of the working tree that the test runs: the tool, its PNG reader, the stand-in and this test. */
@@ -152,6 +154,15 @@ function checkRound(scope, clone, run, expected) {
   if (expected.pictures !== undefined) {
     const files = json.pictures.map((picture) => picture.file);
     check(scope, `pictures ${expected.pictures.join(', ') || 'none'}`, JSON.stringify(files) === JSON.stringify(expected.pictures), files.join(', '));
+  }
+  const commit = expected.commit === undefined ? git(clone, ['rev-parse', '--short', 'HEAD']) : expected.commit;
+  check(scope, `the commit of the report: ${commit === '' ? 'not known' : 'the commit of the clone'}`, json.commit === commit && md.includes(`- Commit: ${commit === '' ? 'unknown' : commit}\n`), json.commit);
+  if (expected.workTree === undefined) {
+    // A round in a new clone: the stand-in leaves only new files that Unity makes, and those do not count.
+    check(scope, 'work tree: nothing differs from the commit, at the start and while the round ran', JSON.stringify(json.workTree) === CLEAN_TREE, JSON.stringify(json.workTree));
+    check(scope, 'report.md says that the work tree is the same as the commit', md.includes('- Work tree at the start of the round: the same as the commit (a new file of a kind that Unity writes is not counted).\n'
+      + '- While the round ran: no change of the commit or of a file that the round reads.\n') && !md.includes('## Files that the round reads'));
+    check(scope, 'the round prints no line about the work tree', !/differ from the commit|changed while the round ran|gave no answer/.test(run.out));
   }
   const leaks = privateTexts([clone, SOURCE]).filter((rule) => rule.test(report.jsonText) || rule.test(md)).map((rule) => rule.label);
   check(scope, 'no private text in the report', leaks.length === 0, [...new Set(leaks)].join(', '));
@@ -328,6 +339,187 @@ function runScenario(temp, seed, editors, scenario, index) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The work tree
+// ---------------------------------------------------------------------------------------------------------------
+
+const WORK_TREE_SECTION = '## Files that the round reads and that are not as in the commit';
+const OTHERS_NOTE = '(the round does not read them, and the report does not name them).';
+const CLEAN_TREE = '{"notCommitted":{"count":0,"paths":[],"others":0},"duringRound":{"commit":false,"count":0,"paths":[],"others":0}}';
+const NOTICE_OF_A_CHANGE = 'The commit or a file that the round reads changed while the round ran: its steps may have run different files. The report says so.';
+
+/** The report must say which files a round ran: what differed from the commit at its start, and what moved while it ran. */
+function testWorkTree(temp, seed, editors) {
+  const scope = 'work-tree';
+  const clone = cloneInto(seed, path.join(temp, 'work-tree'));
+  const env = { FAKE_EDITOR_SCENARIO: 'pass', FAKE_EDITOR_VERSION: EDITOR_VERSION };
+  const tracked = git(clone, ['ls-files', '--', 'unity/Assets/Rts/Game']).split('\n').filter((name) => name.endsWith('.cs')).sort();
+  if (!check(scope, 'the clone has three C# files of the display driver to change', tracked.length >= 3, String(tracked.length))) return;
+  const [first, second, third] = tracked;
+  const newFile = 'unity/Assets/Rts/Game/NewFolderOfTheTest/NotCommittedYet.cs';
+  const manifest = 'unity/Packages/manifest.json';
+  const tool = 'tools/unity/run.mjs';
+  const oracle = 'dotnet/oracle/engine-hashes.jsonl';
+  const outside = ['scratch-plan-of-the-test.txt', 'unity-notes-of-the-test.txt', 'docs/handoff.md', 'dotnet/oracle/play/controller.txt'];
+  const expectedPass = { exitCode: 0, result: 'pass', steps: allPass, pictures: PASS_PICTURES, workTree: 'checked here' };
+  const still = '{"commit":false,"count":0,"paths":[],"others":0}';
+  const list = (files) => files.map((name) => `- \`${name}\`\n`).join('');
+  const roundIn = (folder, name, extra, expected = expectedPass) => {
+    const run = runTool(folder, ['--unity', editors.hub], { ...env, ...extra });
+    const json = checkRound(`${scope}, ${name}`, folder, run, expected);
+    return json === null ? null : { run, json, md: readReport(folder).md, scope: `${scope}, ${name}` };
+  };
+  const round = (name, extra = {}) => roundIn(clone, name, extra);
+
+  // Round 1: exactly one file of the Unity project differs from the commit, and it is the first line of the status.
+  const head = git(clone, ['rev-parse', '--short', 'HEAD']);
+  fs.appendFileSync(path.join(clone, first), '// A line that is not committed.\n');
+  const one = round('one changed file');
+  if (one === null) return;
+  check(one.scope, 'the file is counted and named, and nothing else', JSON.stringify(one.json.workTree.notCommitted) === JSON.stringify({ count: 1, paths: [first], others: 0 })
+    && JSON.stringify(one.json.workTree.duringRound) === still, JSON.stringify(one.json.workTree));
+  check(one.scope, 'report.md: the line of the start', one.md.includes('- Work tree at the start of the round: **1 path(s) that the round reads differ from the commit**. The round ran files that are not in the commit.\n'
+    + '- While the round ran: no change of the commit or of a file that the round reads.\n'));
+  check(one.scope, 'report.md: the section names the file and nothing else', one.md.includes(`${WORK_TREE_SECTION}\n\nAt the start of the round:\n\n${list([first])}\n## Steps`) && !one.md.includes('other path(s)'));
+  check(one.scope, 'the round says it at its end', one.run.out.includes(`The round ran 1 path(s) that differ from the commit ${head}. The report lists them.\n`)
+    && !one.run.out.includes('changed while the round ran') && !one.run.out.includes('gave no answer'), one.run.out);
+
+  // Round 2: more kinds. The round reads: a new file in a new folder, a file that is gone, the tool itself, the package
+  // list and an oracle file of the tests. It does not read four other paths: one has a name that starts with "unity",
+  // and one is an oracle file that no test of the round reads.
+  fs.mkdirSync(path.dirname(path.join(clone, newFile)), { recursive: true });
+  fs.writeFileSync(path.join(clone, newFile), '// A file that is not committed.\n');
+  fs.rmSync(path.join(clone, third));
+  fs.appendFileSync(path.join(clone, tool), '// A line that is not committed.\n');
+  fs.appendFileSync(path.join(clone, manifest), '\n');
+  fs.appendFileSync(path.join(clone, oracle), '\n');
+  fs.writeFileSync(path.join(clone, outside[0]), 'A file outside the Unity project.\n');
+  fs.writeFileSync(path.join(clone, outside[1]), 'A file outside the Unity project.\n');
+  fs.appendFileSync(path.join(clone, outside[2]), '\nA line that is not committed.\n');
+  fs.appendFileSync(path.join(clone, outside[3]), '\n');
+  const readPaths = [first, third, newFile, tool, manifest, oracle].sort();
+  const atStart = JSON.stringify({ count: 6, paths: readPaths, others: 4 });
+  const many = round('several kinds of paths');
+  if (many === null) return;
+  check(many.scope, '6 paths that the round reads by name, 4 others as a count', JSON.stringify(many.json.workTree.notCommitted) === atStart, JSON.stringify(many.json.workTree.notCommitted));
+  check(many.scope, 'the new files that the editor made are not counted', !JSON.stringify(many.json.workTree).includes('.meta') && fs.existsSync(path.join(clone, `${newFile}.meta`))
+    && fs.existsSync(path.join(clone, 'unity', 'Packages', 'packages-lock.json')));
+  check(many.scope, 'nothing moved while the round ran', JSON.stringify(many.json.workTree.duringRound) === still, JSON.stringify(many.json.workTree.duringRound));
+  check(many.scope, 'report.md: the line of the start', many.md.includes(`- Work tree at the start of the round: **6 path(s) that the round reads differ from the commit**. The round ran files that are not in the commit. 4 other path(s) not committed ${OTHERS_NOTE}\n`));
+  check(many.scope, 'report.md: the section names the six paths', many.md.includes(`${WORK_TREE_SECTION}\n\nAt the start of the round:\n\n${list(readPaths)}\n## Steps`));
+  check(many.scope, 'the report names no path that the round does not read', !/scratch-plan|unity-notes|handoff|controller\.txt/.test(`${many.md}${JSON.stringify(many.json)}`));
+  check(many.scope, 'the round says it at its end', many.run.out.includes(`The round ran 6 path(s) that differ from the commit ${head}. The report lists them.\n`), many.run.out);
+
+  // Round 3: a file that was as in the commit changes while the round runs.
+  const meanwhile = round('a file changes while the round runs', { FAKE_EDITOR_MEANWHILE: `edit:${path.join(clone, second)}` });
+  if (meanwhile === null) return;
+  check(meanwhile.scope, 'the start is as in the round before', JSON.stringify(meanwhile.json.workTree.notCommitted) === atStart, JSON.stringify(meanwhile.json.workTree.notCommitted));
+  check(meanwhile.scope, 'the file is named', JSON.stringify(meanwhile.json.workTree.duringRound) === JSON.stringify({ commit: false, count: 1, paths: [second], others: 0 }), JSON.stringify(meanwhile.json.workTree.duringRound));
+  check(meanwhile.scope, 'report.md says so and names the file', meanwhile.md.includes('- While the round ran: **1 path(s) that the round reads changed**. The steps of the round may have run different files.\n')
+    && meanwhile.md.includes(`Changed while the round ran:\n\n${list([second])}\n## Steps`));
+  check(meanwhile.scope, 'the round says it at its end', meanwhile.run.out.includes(`${NOTICE_OF_A_CHANGE}\n`), meanwhile.run.out);
+
+  // Round 4: a file that differed at the start changes again, in the last step of the round, and keeps its size and
+  // its time. Only its content tells.
+  const again = round('a changed file changes again, in the last step', { FAKE_EDITOR_MEANWHILE: `same-size:${path.join(clone, first)}`, FAKE_EDITOR_MEANWHILE_STEP: 'playtests' });
+  if (again === null) return;
+  check(again.scope, 'seven paths at the start', again.json.workTree.notCommitted.count === 7 && again.json.workTree.notCommitted.paths.includes(second), JSON.stringify(again.json.workTree.notCommitted));
+  check(again.scope, 'the file is named', JSON.stringify(again.json.workTree.duringRound) === JSON.stringify({ commit: false, count: 1, paths: [first], others: 0 }), JSON.stringify(again.json.workTree.duringRound));
+
+  // Round 5: paths that the round does not read change while it runs: a document, and the tool, which Node has loaded.
+  const beside = round('a file that the round does not read changes', { FAKE_EDITOR_MEANWHILE: `edit:${path.join(clone, outside[2])}` });
+  if (beside === null) return;
+  check(beside.scope, 'it is counted, not named', JSON.stringify(beside.json.workTree.duringRound) === JSON.stringify({ commit: false, count: 0, paths: [], others: 1 }), JSON.stringify(beside.json.workTree.duringRound));
+  check(beside.scope, 'report.md: no change of what the round reads', beside.md.includes(`- While the round ran: no change of the commit or of a file that the round reads. 1 other path(s) changed ${OTHERS_NOTE}\n`)
+    && !beside.md.includes('Changed while the round ran'));
+  check(beside.scope, 'the round prints no line about a change', !beside.run.out.includes('changed while the round ran'), beside.run.out);
+  const loaded = round('the tool changes while the round runs', { FAKE_EDITOR_MEANWHILE: `edit:${path.join(clone, tool)}` });
+  if (loaded === null) return;
+  check(loaded.scope, 'the tool was loaded before the start: no change', JSON.stringify(loaded.json.workTree.duringRound) === still && loaded.json.workTree.notCommitted.paths.includes(tool), JSON.stringify(loaded.json.workTree));
+
+  // Round 7: an oracle file that the tests read changes while the round runs.
+  const read = round('an oracle file changes while the round runs', { FAKE_EDITOR_MEANWHILE: `edit:${path.join(clone, oracle)}`, FAKE_EDITOR_MEANWHILE_STEP: 'tests' });
+  if (read === null) return;
+  check(read.scope, 'the file is named', JSON.stringify(read.json.workTree.duringRound) === JSON.stringify({ commit: false, count: 1, paths: [oracle], others: 0 }), JSON.stringify(read.json.workTree.duringRound));
+
+  // Round 8: a commit is made while the round runs. The report keeps the commit of the start.
+  const headBefore = git(clone, ['rev-parse', '--short', 'HEAD']);
+  const run8 = runTool(clone, ['--unity', editors.hub], { ...env, FAKE_EDITOR_MEANWHILE: 'commit' });
+  const headAfter = git(clone, ['rev-parse', '--short', 'HEAD']);
+  const report8 = readReport(clone);
+  const scope8 = `${scope}, a commit while the round runs`;
+  if (!check(scope8, 'exit code 0 and a report', run8.code === 0 && report8 !== null, run8.out)) return;
+  check(scope8, 'the stand-in made a commit', headAfter !== headBefore, `${headBefore} ${headAfter}`);
+  check(scope8, 'the report names the commit of the start', report8.json.commit === headBefore && report8.md.includes(`- Commit: ${headBefore}\n`), report8.json.commit);
+  check(scope8, 'the report says that the commit changed, and nothing else moved', JSON.stringify(report8.json.workTree.duringRound) === JSON.stringify({ commit: true, count: 0, paths: [], others: 0 })
+    && report8.md.includes('- While the round ran: **the commit changed**. The steps of the round may have run different files.\n'), JSON.stringify(report8.json.workTree.duringRound));
+  check(scope8, 'the round says it at its end', run8.out.includes(`${NOTICE_OF_A_CHANGE}\n`), run8.out);
+
+  // Round 9: everything is committed. What the rounds left are new files of the editor, and they do not count.
+  git(clone, ['add', '--', first, second, third, newFile, tool, manifest, oracle, ...outside]);
+  git(clone, ['-c', 'commit.gpgSign=false', 'commit', '--quiet', '-m', 'End-to-end test: the changes of the work tree test']);
+  const last = runTool(clone, ['--unity', editors.hub], env);
+  const scope9 = `${scope}, all committed`;
+  if (checkRound(scope9, clone, last, { exitCode: 0, result: 'pass', steps: allPass, pictures: PASS_PICTURES }) === null) return;
+  const left = git(clone, ['status', '--porcelain', '--untracked-files=all']).split('\n').filter((line) => line !== '').map((line) => line.slice(3));
+  check(scope9, 'the work tree still holds many files that are not committed, and each is a file that the editor made', left.length > 20
+    && left.every((name) => classifyPath(name) !== 'other'), left.filter((name) => classifyPath(name) === 'other').join(', '));
+
+  // A new clone: the start is the same as the commit, and a file changes while the round runs.
+  const fresh = cloneInto(seed, path.join(temp, 'work-tree-fresh'));
+  const clean = roundIn(fresh, 'a clean start', { FAKE_EDITOR_MEANWHILE: `edit:${path.join(fresh, first)}` });
+  if (clean === null) return;
+  check(clean.scope, 'nothing at the start, one file while the round ran', JSON.stringify(clean.json.workTree) === JSON.stringify({ notCommitted: { count: 0, paths: [], others: 0 }, duringRound: { commit: false, count: 1, paths: [first], others: 0 } }), JSON.stringify(clean.json.workTree));
+  check(clean.scope, 'report.md has the section with the one list', clean.md.includes(`${WORK_TREE_SECTION}\n\nChanged while the round ran:\n\n${list([first])}\n## Steps`) && !clean.md.includes('At the start of the round:\n\n'));
+  check(clean.scope, 'the round prints only the line about the change', clean.run.out.includes(`${NOTICE_OF_A_CHANGE}\n`) && !clean.run.out.includes('differ from the commit'), clean.run.out);
+
+  // The shell names another repository (GIT_DIR): the tool still reads its own.
+  const outer = path.join(temp, 'work-tree-outer');
+  fs.mkdirSync(outer);
+  git(outer, ['init', '--quiet', '.']);
+  for (const [key, value] of IDENTITY) git(outer, ['config', key, value]);
+  git(outer, ['-c', 'commit.gpgSign=false', 'commit', '--quiet', '--allow-empty', '-m', 'End-to-end test: a commit of the other repository']);
+  const other = cloneInto(seed, path.join(temp, 'work-tree-other-repository'));
+  const named = roundIn(other, 'the shell names another repository', { GIT_DIR: path.join(outer, '.git'), GIT_WORK_TREE: outer },
+    { exitCode: 0, result: 'pass', steps: allPass, pictures: PASS_PICTURES });
+  if (named === null) return;
+  check(named.scope, 'the other repository has another commit', git(outer, ['rev-parse', '--short', 'HEAD']) !== named.json.commit);
+
+  // No answer from git at all: a program named git that fails stands first in the search path.
+  const noGit = path.join(temp, 'a-git-that-fails');
+  fs.mkdirSync(noGit);
+  fs.writeFileSync(path.join(noGit, 'git'), '#!/bin/sh\nexit 128\n', { mode: 0o755 });
+  const silentClone = cloneInto(seed, path.join(temp, 'work-tree-no-git'));
+  const silent = roundIn(silentClone, 'git gives no answer', { PATH: `${noGit}${path.delimiter}${process.env.PATH}` }, { ...expectedPass, commit: '' });
+  if (silent === null) return;
+  check(silent.scope, 'the work tree is not known', silent.json.workTree === null && silent.md.includes('- Work tree at the start of the round: not known (git gave no answer). The report cannot say which files the round ran.\n- Editor:'), JSON.stringify(silent.json.workTree));
+  check(silent.scope, 'the round says it at its end', silent.run.out.includes('git gave no answer about the work tree: the report cannot say which files the round ran.\n'), silent.run.out);
+
+  // A branch without a commit: git answers, but there is no commit to compare with.
+  const unbornClone = cloneInto(seed, path.join(temp, 'work-tree-no-commit'));
+  git(unbornClone, ['checkout', '--quiet', '--orphan', 'a-branch-without-a-commit']);
+  const unborn = roundIn(unbornClone, 'no commit yet', {}, { ...expectedPass, commit: '' });
+  if (unborn === null) return;
+  check(unborn.scope, 'the work tree is not known', unborn.json.workTree === null && unborn.run.out.includes('git gave no answer about the work tree'), JSON.stringify(unborn.json.workTree));
+
+  // git answers at the start and not at the end: the clone loses its commit while the round runs.
+  const lostClone = cloneInto(seed, path.join(temp, 'work-tree-lost-commit'));
+  const headOfLost = git(lostClone, ['rev-parse', '--short', 'HEAD']);
+  const lost = roundIn(lostClone, 'no answer at the end', { FAKE_EDITOR_MEANWHILE: 'orphan' }, { ...expectedPass, commit: headOfLost });
+  if (lost === null) return;
+  check(lost.scope, 'the start is known and the end is not', JSON.stringify(lost.json.workTree) === '{"notCommitted":{"count":0,"paths":[],"others":0},"duringRound":null}', JSON.stringify(lost.json.workTree));
+  check(lost.scope, 'report.md and the round say so', lost.md.includes('- While the round ran: not known (git gave no answer at the end).\n')
+    && lost.run.out.includes('git gave no answer at the end of the round: the report cannot say what changed while the round ran.\n'), lost.run.out);
+
+  // The tool in a folder of another repository, without a repository of its own: git would answer for the other one.
+  const inner = cloneInto(seed, path.join(outer, 'inner'));
+  fs.rmSync(path.join(inner, '.git'), { recursive: true, force: true });
+  const inside = roundIn(inner, 'inside another repository', {}, { ...expectedPass, commit: '' });
+  if (inside === null) return;
+  check(inside.scope, 'git answers in that folder, for the other repository', git(inner, ['rev-parse', '--short', 'HEAD']) !== '' && git(inner, ['rev-parse', '--show-prefix']) === 'inner/');
+  check(inside.scope, 'the work tree is not known', inside.json.workTree === null && inside.run.out.includes('git gave no answer about the work tree'), JSON.stringify(inside.json.workTree));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The push
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -445,6 +637,16 @@ function testPush(temp, seed, editors) {
     GIT_CONFIG_GLOBAL: machineConfig,
     GIT_AUTHOR_NAME: 'Shell Person', GIT_AUTHOR_EMAIL: 'shell@example.invalid', GIT_COMMITTER_NAME: 'Shell Person', GIT_COMMITTER_EMAIL: 'shell@example.invalid',
   };
+  // The shell of the pushes below also names another repository, as a shell does that works on one: the push must
+  // still mean the clone, and it must leave that repository alone.
+  const elsewhere = path.join(temp, 'another-repository');
+  fs.mkdirSync(elsewhere);
+  git(elsewhere, ['init', '--quiet', '.']);
+  for (const [key, value] of IDENTITY) git(elsewhere, ['config', key, value]);
+  git(elsewhere, ['-c', 'commit.gpgSign=false', 'commit', '--quiet', '--allow-empty', '-m', 'End-to-end test: a commit of another repository']);
+  const refsOf = (repository) => git(repository, ['for-each-ref', '--format=%(refname) %(objectname)']);
+  const elsewhereBefore = refsOf(elsewhere);
+  const shellElsewhere = { ...shell, GIT_DIR: path.join(elsewhere, '.git'), GIT_WORK_TREE: elsewhere, GIT_INDEX_FILE: path.join(elsewhere, '.git', 'index') };
   const signedCommit = spawnSync('git', ['commit', '--allow-empty', '-m', 'x'], { cwd: clone, encoding: 'utf8', env: { ...process.env, ...shell } });
   check(scope, 'the settings of the machine make a plain git commit fail at the signature', signedCommit.status !== 0 && git(clone, ['rev-parse', 'HEAD']) === branchBefore, signedCommit.stderr);
   const cloneIdentity = `${IDENTITY[0][1]} <${IDENTITY[1][1]}>`;
@@ -456,7 +658,7 @@ function testPush(temp, seed, editors) {
   fs.writeFileSync(stray, 'a note\n');
   fs.writeFileSync(outside, 'a file that is not of the Unity project\n');
   fs.writeFileSync(named, 'a file with a name in its name\n');
-  push = runPush(clone, bare, shell);
+  push = runPush(clone, bare, shellElsewhere);
   check(scope, 'a stray file: the push ends with 2 and names it', push.code === 2 && push.out.includes('unity/Assets/Notes.txt'), push.out);
   check(scope, 'a stray file outside unity/: the push names it on this machine', push.out.includes('plan of the week.txt'), push.out);
   check(scope, `a stray file: ${branch} on origin is unchanged`, git(bare, ['rev-parse', `refs/heads/${branch}`]) === branchBefore);
@@ -501,8 +703,9 @@ function testPush(temp, seed, editors) {
   // A tag with a message on a commit that origin has: the settings of the machine would send it with the branch.
   git(clone, ['tag', '-a', 'e2e-local-tag', '-m', 'a local tag']);
   const tagsBefore = git(bare, ['tag', '--list']);
-  push = runPush(clone, bare, shell);
+  push = runPush(clone, bare, shellElsewhere);
   check(scope, 'the push exits with 0', push.code === 0, push.out);
+  check(scope, 'the shell names another repository: the push left that repository as it was', refsOf(elsewhere) === elsewhereBefore && git(elsewhere, ['status', '--porcelain']) === '', refsOf(elsewhere));
   check(scope, 'the push sends no tag', git(bare, ['tag', '--list']) === tagsBefore, git(bare, ['tag', '--list']));
   check(scope, `${branch}: the commit has no signature`, !git(bare, ['cat-file', 'commit', `refs/heads/${branch}`]).includes('gpgsig'));
   check(scope, 'the push says which name and address its commits carry', push.out.includes(`The commits of --push carry: ${cloneIdentity}`), push.out);
@@ -630,7 +833,7 @@ async function main() {
   const { values } = parseArgs({ options: { keep: { type: 'boolean' }, only: { type: 'string' } }, strict: true });
   if (process.platform === 'win32') throw new Error('The end-to-end test needs macOS or Linux: the editor program is a shell script.');
   if (git(SOURCE, ['rev-parse', '--is-inside-work-tree'], { allowFail: true }) !== 'true') throw new Error(`${SOURCE} is not a git work tree.`);
-  const names = [...SCENARIOS.map((scenario) => scenario.name), 'push', 'signal'];
+  const names = [...SCENARIOS.map((scenario) => scenario.name), 'work-tree', 'push', 'signal'];
   const only = values.only === undefined ? names : values.only.split(',').map((name) => name.trim());
   const unknown = only.filter((name) => !names.includes(name));
   if (unknown.length > 0) throw new Error(`--only takes some of ${names.join(', ')}; got ${unknown.join(', ')}`);
@@ -640,6 +843,7 @@ async function main() {
     const seed = makeSeed(temp);
     const editors = makeEditors(temp, seed);
     for (const [index, scenario] of SCENARIOS.entries()) if (only.includes(scenario.name)) runScenario(temp, seed, editors, scenario, index);
+    if (only.includes('work-tree')) testWorkTree(temp, seed, editors);
     if (only.includes('push')) testPush(temp, seed, editors);
     if (only.includes('signal')) await testSignal(temp, seed, editors);
   } finally {

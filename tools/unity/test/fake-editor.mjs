@@ -14,8 +14,12 @@
 //
 // The environment variable FAKE_EDITOR_SCENARIO chooses what goes wrong (see SCENARIOS). FAKE_EDITOR_VERSION is
 // the editor version that the log names. FAKE_EDITOR_PID_FILE, when set, receives the process id: the test uses it
-// to check that a stopped editor is gone.
+// to check that a stopped editor is gone. FAKE_EDITOR_MEANWHILE stands for a person or a program that works in the
+// clone while the round runs: "edit:<file>" adds a line to that file, "same-size:<file>" changes one letter and
+// puts the time of the file back, "commit" makes an empty commit, "orphan" leaves the clone on a branch without a
+// commit. It happens once, in the start of the step that FAKE_EDITOR_MEANWHILE_STEP names (open when it is not set).
 
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -877,6 +881,42 @@ function takeLock(project) {
   return true;
 }
 
+/** The step of the round that this start of the editor belongs to. */
+function stepOfThisStart(options, project) {
+  if (options.flags.has('-runTests')) return options.testPlatform === 'PlayMode' ? 'playtests' : 'tests';
+  if (options.executeMethod !== undefined) return batchMethods(project).get(options.executeMethod) ?? 'no step';
+  return 'open';
+}
+
+/** What somebody else does in the clone while the round runs (FAKE_EDITOR_MEANWHILE). */
+function meanwhile(project) {
+  const what = process.env.FAKE_EDITOR_MEANWHILE ?? '';
+  if (what === '') return;
+  const git = (args) => {
+    const result = spawnSync('git', ['-c', 'commit.gpgSign=false', ...args], { cwd: project, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(`git ${args[0]} of FAKE_EDITOR_MEANWHILE failed: ${result.stderr}`);
+  };
+  if (what.startsWith('edit:')) {
+    fs.appendFileSync(what.slice('edit:'.length), '// A line that was added while the round ran.\n');
+  } else if (what.startsWith('same-size:')) {
+    // One small letter becomes the next one. The file keeps its size, and its time is put back.
+    const file = what.slice('same-size:'.length);
+    const stat = fs.statSync(file);
+    const bytes = fs.readFileSync(file);
+    const index = bytes.findIndex((byte) => byte >= 0x61 && byte <= 0x79);
+    if (index < 0) throw new Error(`FAKE_EDITOR_MEANWHILE: ${file} has no small letter to change`);
+    bytes[index] += 1;
+    fs.writeFileSync(file, bytes);
+    fs.utimesSync(file, stat.atime, stat.mtime);
+  } else if (what === 'commit') {
+    git(['commit', '--quiet', '--allow-empty', '-m', 'A commit that was made while the round ran']);
+  } else if (what === 'orphan') {
+    git(['checkout', '--quiet', '--orphan', 'a-branch-without-a-commit']);
+  } else {
+    throw new Error(`FAKE_EDITOR_MEANWHILE must be "edit:<file>", "same-size:<file>", "commit" or "orphan"; got ${what}`);
+  }
+}
+
 function main() {
   if (!Object.hasOwn(SCENARIOS, scenario)) {
     console.error(`FAKE_EDITOR_SCENARIO must be one of ${Object.keys(SCENARIOS).join(', ')}; got ${scenario}`);
@@ -890,6 +930,7 @@ function main() {
     throw new Error('-projectPath must name a folder with an Assets folder');
   }
   const project = path.resolve(options.projectPath);
+  if (stepOfThisStart(options, project) === (process.env.FAKE_EDITOR_MEANWHILE_STEP ?? 'open')) meanwhile(project);
   const log = new EditorLog(options.logFile);
   // A real log names the user in the channel of the licensing client, and it holds error lines that do not
   // matter even when every step passes. The round must scrub the first and see past the second.

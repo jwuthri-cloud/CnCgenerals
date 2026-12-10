@@ -104,6 +104,7 @@ On Windows and Linux two things differ:
 The round writes `unity/Report/report.md` (for a person) and `unity/Report/report.json` (for a program). The pictures lie next to them: the model row in `unity/Report/`, the pictures of the match in `unity/Report/play/`. The report gives:
 
 - the editor version (from the editor log, else from the path of the editor), the system family, the commit, and the result;
+- the work tree: the files that the round reads and that differ from the commit at its start, and what changed while the round ran (below);
 - the result, the time and the exit code of each step;
 - every compiler error with its file and line;
 - the edit-mode tests and the play-mode tests: the counts, and every failed test with its message;
@@ -115,6 +116,16 @@ The round writes `unity/Report/report.md` (for a person) and `unity/Report/repor
   - the projection check: the points, the points checked, and the largest and mean error in pixels;
 - every picture, with its size and its number of colours;
 - for each failed step, the error lines of its log. A step that was stopped, crashed or left no result also gets the last lines of its log, and so does a step whose log names no error. An editor log holds error lines that do not matter, so the last lines show where a crash or a hang happened.
+
+The commit of the report is the commit at the start of the round. When git gives no answer, the report says that the commit and the work tree are not known. That is so without git, without a repository, on a branch without a commit, and in a copy of the files that has no `.git` of its own and lies in a folder of another repository. Else the report says which files the round ran that are not as in that commit:
+
+- **At the start.** It counts and names the paths that the round reads and that differ from the commit. The round reads every path under `unity/` that git does not ignore, also a new file that git does not know yet. Outside `unity/` it reads five files: the tool (`tools/unity/run.mjs`, `tools/lib/png.mjs`), and what the tests read (`dotnet/oracle/engine-hashes.jsonl`, `dotnet/oracle/engine-match-hashes.jsonl`, `maps/spike-crossing/map.json`).
+- **Files of a kind that Unity writes.** These are the `.meta` files, `unity/ProjectSettings/`, the package files and the two settings files of the render pipeline. A new one is not counted, whoever made it: every round leaves such files until `--push` commits them. One that the commit holds and that differs now is counted: Unity or a person changed it, for example the package list `unity/Packages/manifest.json`. The generated files and the report itself are never counted.
+- **Other paths.** A path that is not committed and that the round does not read is only counted, for example the log of the rounds. The report, which is public, does not name it.
+- **While the round ran.** The round reads the commit and the work tree again after its last step. The report says when the commit changed. It also counts and names the paths that the round reads and that changed: a path that differs from the commit at one end of the round only, or a file whose content changed. Each step compiles the files as they are when it starts, so the steps of such a round may have run different files. Two groups are not watched here: the files of a kind that Unity writes, because the round changes them itself, and the two files of the tool, because Node loaded them before the start.
+- **Limits.** A file that is as in the commit at the start and at the end does not show, whatever happened in between. So change no file while a round runs. A file that git ignores does not show at all, and neither does one that is marked for git as not to be looked at. A folder that git names as one path (a repository inside the work tree) is compared by its name only, and a link by the place that it points to.
+- **Names.** `report.md` gives at most 50 names in a list and `report.json` at most 500. Both give the full number. A private text in a name is replaced as in the rest of the report, also a part that looks like an e-mail address. The name of a file under `unity/` that was not committed goes out with the report, also when the file is removed or committed later.
+- The round prints a line at its end for each of these cases: files that differ from the commit, a change while the round ran, and no answer from git, at the start or only at the end.
 
 The play-mode tests write one states file per test into `unity/Report/play/` (`watch`, `scripted`, `projection`). The round reads them and puts them into `report.json`, so the states files are not pushed.
 

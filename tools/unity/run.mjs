@@ -30,6 +30,7 @@
 // Only standard Node modules and the project's own PNG reader are used.
 
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -78,6 +79,31 @@ const POLL_MS = 5_000;
 const MTIME_MARGIN_MS = 2_000;
 const MAX_ERROR_LINES = 20;
 const MAX_LINE_LENGTH = 300;
+/** The Markdown report names at most this many paths in one list. */
+const MAX_LISTED_PATHS = 50;
+/** report.json names at most this many paths in one list; the count next to the list gives the full number. */
+const MAX_JSON_PATHS = 500;
+/** A file up to this size is compared by its content, a larger one by its size and its time. */
+const MAX_HASHED_BYTES = 64 * 1024 * 1024;
+/** This tool and its PNG reader. Node has loaded both before a round starts: a later change of them changes nothing. */
+const ROUND_TOOL_FILES = new Set(['tools/unity/run.mjs', 'tools/lib/png.mjs']);
+/**
+ * The files outside unity/ that a round reads: the tool, and the files that the tests of the round read
+ * (OracleTests.cs and PlayMatchTests.cs: the two oracle files and the source of the map). A self-test case reads the
+ * C# code and fails when it asks for another file outside unity/ in one of the forms that it uses now.
+ */
+const ROUND_READ_FILES = new Set([
+  ...ROUND_TOOL_FILES, 'dotnet/oracle/engine-hashes.jsonl', 'dotnet/oracle/engine-match-hashes.jsonl', 'maps/spike-crossing/map.json',
+]);
+/** The codes of `git status` for a path that the commit does not hold: not tracked, or added and not committed. */
+const NEW_FILE_CODES = new Set(['??', 'A ', 'AM', 'AD', ' A']);
+/**
+ * The variables that tell git where a repository is (of the list of `git rev-parse --local-env-vars`). The tool
+ * takes them out for its own git commands: it always means the repository that holds it, also when the shell that
+ * started it works on another one.
+ */
+const GIT_LOCATION_VARIABLES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_IMPLICIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY',
+  'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_PREFIX', 'GIT_GRAFT_FILE', 'GIT_SHALLOW_FILE', 'GIT_NO_REPLACE_OBJECTS', 'GIT_REPLACE_REF_BASE'];
 const TOKENS = ['repo', 'home', 'user', 'host', 'email', 'ip', 'id'];
 
 const HELP = `The test round of the Unity build (docs/unity/unity-layer.md, sections 6 and 7.7).
@@ -707,11 +733,20 @@ function endedWithoutResult(name, input) {
 
 function mdText(text) {
   return String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    .replaceAll('|', '\\|').replace(/\r?\n/g, ' ');
+    .replaceAll('|', '\\|').replace(/\r\n|\r|\n/g, ' ');
 }
 
 function mdCode(text) {
-  return `\`${String(text).replaceAll('`', "'").replaceAll('|', '\\|').replace(/\r?\n/g, ' ')}\``;
+  return `\`${String(text).replaceAll('`', "'").replaceAll('|', '\\|').replace(/\r\n|\r|\n/g, ' ')}\``;
+}
+
+/** A code span outside a table: "|" stays as it is, and the fence is longer than any run of backticks in the text. */
+function mdCodeSpan(text) {
+  const flat = String(text).replace(/\r\n|\r|\n/g, ' ');
+  const runs = flat.match(/`+/g) ?? [];
+  if (runs.length === 0) return `\`${flat}\``;
+  const fence = '`'.repeat(Math.max(...runs.map((run) => run.length)) + 1);
+  return `${fence} ${flat} ${fence}`;
 }
 
 function formatSize(value) {
@@ -797,14 +832,79 @@ function renderMatch(lines, assets, match) {
   lines.push('');
 }
 
+/** Whether the commit or a file that the round reads changed while the round ran. */
+function roundMoved(during) {
+  return during !== null && (during.commit || during.count > 0);
+}
+
+/** What the round prints at its end about the work tree: one line for each thing that the reader must know. */
+export function workTreeNotices(workTree, commit) {
+  if (workTree === null) return ['git gave no answer about the work tree: the report cannot say which files the round ran.'];
+  const lines = [];
+  if (workTree.notCommitted.count > 0) lines.push(`The round ran ${workTree.notCommitted.count} path(s) that differ from the commit ${commit}. The report lists them.`);
+  if (workTree.duringRound === null) lines.push('git gave no answer at the end of the round: the report cannot say what changed while the round ran.');
+  else if (roundMoved(workTree.duringRound)) {
+    lines.push('The commit or a file that the round reads changed while the round ran: its steps may have run different files. The report says so.');
+  }
+  return lines;
+}
+
+/** The lines at the top of the report about the work tree: at the start of the round, and while the round ran. */
+function workTreeLines(workTree) {
+  if (workTree === null) return ['- Work tree at the start of the round: not known (git gave no answer). The report cannot say which files the round ran.'];
+  const others = (count, verb) => (count === 0 ? ''
+    : ` ${count} other path(s) ${verb} (the round does not read them, and the report does not name them).`);
+  const start = workTree.notCommitted;
+  const lines = [];
+  if (start.count > 0) {
+    lines.push(`- Work tree at the start of the round: **${start.count} path(s) that the round reads differ from the commit**. The round ran files that are not in the commit.${others(start.others, 'not committed')}`);
+  } else if (start.others > 0) {
+    lines.push(`- Work tree at the start of the round: the files that the round reads are as in the commit.${others(start.others, 'not committed')}`);
+  } else {
+    lines.push('- Work tree at the start of the round: the same as the commit (a new file of a kind that Unity writes is not counted).');
+  }
+  const during = workTree.duringRound;
+  if (during === null) lines.push('- While the round ran: not known (git gave no answer at the end).');
+  else if (!roundMoved(during)) lines.push(`- While the round ran: no change of the commit or of a file that the round reads.${others(during.others, 'changed')}`);
+  else {
+    const what = [during.commit ? 'the commit changed' : '', during.count > 0 ? `${during.count} path(s) that the round reads changed` : '']
+      .filter((part) => part !== '').join(', and ');
+    lines.push(`- While the round ran: **${what}**. The steps of the round may have run different files.${others(during.others, 'changed')}`);
+  }
+  return lines;
+}
+
+/** One list of paths of the report: at most MAX_LISTED_PATHS names, then the number of the rest. */
+function renderPathList(lines, label, part) {
+  lines.push(label, '');
+  const listed = part.paths.slice(0, MAX_LISTED_PATHS);
+  for (const item of listed) lines.push(`- ${mdCodeSpan(item)}`);
+  if (part.count > listed.length) lines.push(`- and ${part.count - listed.length} more (report.json names at most ${MAX_JSON_PATHS})`);
+  lines.push('');
+}
+
+/** The section that names the paths. It is there only when the round ran a file that is not as in the commit. */
+function renderWorkTreePaths(lines, workTree) {
+  if (workTree === null) return;
+  const start = workTree.notCommitted;
+  const during = workTree.duringRound;
+  const moved = during !== null && during.count > 0;
+  if (start.count === 0 && !moved) return;
+  lines.push('## Files that the round reads and that are not as in the commit', '');
+  if (start.count > 0) renderPathList(lines, 'At the start of the round:', start);
+  if (moved) renderPathList(lines, 'Changed while the round ran:', during);
+}
+
 function renderMarkdown(report) {
   const lines = [];
   lines.push('# Unity test round', '');
   lines.push(`- Date: ${mdText(report.date)}`);
   lines.push(`- Commit: ${mdText(report.commit || 'unknown')}`);
+  lines.push(...workTreeLines(report.workTree));
   lines.push(`- Editor: ${mdText(report.editorVersion || 'unknown')}`);
   lines.push(`- System: ${mdText(report.system)}`);
   lines.push(`- Result: **${report.result}**`, '');
+  renderWorkTreePaths(lines, report.workTree);
 
   lines.push('## Steps', '', '| Step | Result | Seconds | Exit code | Note |', '|---|---|---|---|---|');
   for (const step of report.steps) {
@@ -898,6 +998,7 @@ export function buildReport(round, scrubber) {
     schema: 1,
     date: round.date,
     commit: round.commit ?? '',
+    workTree: round.workTree ?? null,
     editorVersion: round.editorVersion ?? '',
     system: round.system,
     result: passed ? 'pass' : 'fail',
@@ -932,7 +1033,10 @@ export function classifyPath(relPath) {
   return 'other';
 }
 
-/** Parses `git status --porcelain=v1 -z` into { code, path } entries (a rename gives both of its paths). */
+/**
+ * Parses `git status --porcelain=v1 -z` into { code, path } entries. A rename or a copy gives both of its paths,
+ * whichever of the two columns of the code names it (" R" is a rename that only the work tree has).
+ */
 export function parseStatus(text) {
   const entries = [];
   const parts = text.split('\0');
@@ -941,12 +1045,71 @@ export function parseStatus(text) {
     if (part === '') continue;
     const code = part.slice(0, 2);
     entries.push({ code, path: part.slice(3) });
-    if (code[0] === 'R' || code[0] === 'C') {
+    if (code[0] === 'R' || code[0] === 'C' || code[1] === 'R' || code[1] === 'C') {
       i++;
       if (parts[i]) entries.push({ code, path: parts[i] });
     }
   }
   return entries;
+}
+
+/**
+ * The paths of `git status` (parseStatus) that matter for the report of a round, sorted by path, as
+ * { path, read, unityMade }:
+ * - read: the round reads the file. That is every path under unity/, and the files of ROUND_READ_FILES.
+ * - unityMade: a file of a kind that Unity writes (classifyPath: 'commit'). A new one (NEW_FILE_CODES) is left out,
+ *   whoever made it: every round leaves such files, and --push commits them later. One that the commit holds and
+ *   that differs now is kept, also in a merge that is not finished: Unity or a person changed it, and the round
+ *   ran it.
+ * The generated files and the report itself are left out. Git prints every path with forward slashes, so a
+ * backslash in a path belongs to a file name and stays as it is.
+ */
+export function uncommittedPaths(entries) {
+  const found = new Map();
+  for (const entry of entries) {
+    const kind = classifyPath(entry.path);
+    if (kind === 'report' || kind === 'generated') continue;
+    if (kind === 'commit' && NEW_FILE_CODES.has(entry.code)) continue;
+    const read = entry.path.startsWith('unity/') || ROUND_READ_FILES.has(entry.path);
+    found.set(entry.path, { path: entry.path, read, unityMade: kind === 'commit' });
+  }
+  return [...found.values()].sort(byPath);
+}
+
+function byPath(a, b) {
+  if (a.path === b.path) return 0;
+  return a.path < b.path ? -1 : 1;
+}
+
+/**
+ * What the report says about the work tree. `before` and `after` are { head, commit, items } at the start and at
+ * the end of the round, or null when git gave no answer: head is the full id of the commit, commit its short form,
+ * and items come from uncommittedPaths, each with `print`, a text that changes when the content of the file
+ * changes. The result is null when the start is not known.
+ * - notCommitted: the start. `count` paths that the round reads, of which `paths` names at most MAX_JSON_PATHS, and
+ *   `others` paths that the round does not read. The report is public: it never names one of the others.
+ * - duringRound: what differs at the end, or null when the end is not known. `commit` compares the full ids,
+ *   because the short form of one commit can get longer while a round runs. A path counts when it is in the list at
+ *   one end only, or when its print differs. The files that Unity writes are not looked at here: the round changes
+ *   them itself. The two files of the tool are not looked at either: Node loaded them before the start. A file that
+ *   is as in the commit at both ends does not show, whatever happened in between.
+ */
+export function describeWorkTree(before, after) {
+  if (before === null) return null;
+  const count = (items) => {
+    const paths = items.filter((item) => item.read).map((item) => item.path);
+    return { count: paths.length, paths: paths.slice(0, MAX_JSON_PATHS), others: items.length - paths.length };
+  };
+  let duringRound = null;
+  if (after !== null) {
+    const watched = (state) => new Map(state.items.filter((item) => !item.unityMade && !ROUND_TOOL_FILES.has(item.path)).map((item) => [item.path, item]));
+    const atStart = watched(before);
+    const atEnd = watched(after);
+    const moved = [...atStart.values()].filter((item) => atEnd.get(item.path)?.print !== item.print);
+    for (const item of atEnd.values()) if (!atStart.has(item.path)) moved.push(item);
+    duringRound = { commit: after.head !== before.head, ...count(moved.sort(byPath)) };
+  }
+  return { notCommitted: count(before.items), duringRound };
 }
 
 /**
@@ -1326,9 +1489,47 @@ async function runStep(step, program, timeoutMs) {
   return { ...result, seconds, exitCode: run.exitCode, timedOut: run.timedOut, logVersion: editorVersionInLog(input.logText) };
 }
 
-function gitText(args) {
-  const result = spawnSync('git', args, { cwd: REPO, encoding: 'utf8' });
-  return result.status === 0 ? result.stdout.trim() : '';
+/**
+ * A text that changes when the content of the file changes: its hash, or its size and its time for a file above
+ * `limit` bytes. A link gives the place that it points to. A folder (git names a repository inside the work tree
+ * as one path) gives a fixed text: what is in it is not compared.
+ */
+export function printOf(fullPath, limit = MAX_HASHED_BYTES) {
+  try {
+    const stat = fs.lstatSync(fullPath);
+    if (stat.isSymbolicLink()) return `a link to ${fs.readlinkSync(fullPath)}`;
+    if (stat.isDirectory()) return 'a folder';
+    if (!stat.isFile()) return 'not a plain file';
+    if (stat.size > limit) return `${stat.size} bytes, changed at ${stat.mtimeMs}`;
+    return crypto.createHash('sha256').update(fs.readFileSync(fullPath)).digest('hex');
+  } catch {
+    return 'no file, or a file that cannot be read';
+  }
+}
+
+/** The environment for a git command of this tool: without the variables that name another repository. */
+export function gitEnvironment(from = process.env) {
+  const env = { ...from };
+  for (const name of GIT_LOCATION_VARIABLES) delete env[name];
+  return env;
+}
+
+/**
+ * The commit and the paths that are not committed, as they are now (describeWorkTree says what the report makes of
+ * them), or null when git gives no answer: no git, no repository, no commit yet, or a tool that does not stand in
+ * the top folder of its repository (in a folder of another repository, git would answer for that one). The read
+ * takes no lock, so that it cannot stand in the way of a git command that runs in the clone at the same time.
+ */
+function readWorkTree() {
+  const run = (args) => spawnSync('git', args, { cwd: REPO, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, env: gitEnvironment() });
+  const prefix = run(['rev-parse', '--show-prefix']);
+  if (prefix.status !== 0 || prefix.stdout.trim() !== '') return null;
+  const head = run(['rev-parse', 'HEAD']);
+  const short = run(['rev-parse', '--short', 'HEAD']);
+  const status = run(['--no-optional-locks', 'status', '--porcelain=v1', '-z', '--untracked-files=all']);
+  if (head.status !== 0 || short.status !== 0 || status.status !== 0) return null;
+  const items = uncommittedPaths(parseStatus(status.stdout)).map((item) => ({ ...item, print: printOf(path.join(REPO, item.path)) }));
+  return { head: head.stdout.trim(), commit: short.stdout.trim(), items };
 }
 
 function writeReport(round) {
@@ -1392,6 +1593,8 @@ async function runRound(values) {
   for (const name of ['report.md', 'report.json']) fs.rmSync(path.join(REPORT_DIR, name), { force: true });
 
   const date = new Date().toISOString();
+  // The commit and the work tree before the first step: the report must say which files the round ran.
+  const treeAtStart = readWorkTree();
   const results = [];
   let openFailed = false;
   for (const step of STEP_NAMES) {
@@ -1428,15 +1631,19 @@ async function runRound(values) {
     if (result.picture !== undefined) pictures.push(result.picture);
     if (result.pictures !== undefined) pictures.push(...result.pictures);
   }
+  // The commit of the report is the one of the start. What changed until now goes into the report as well: each
+  // step compiles the files as they are when it starts.
   const report = writeReport({
     date,
-    commit: gitText(['rev-parse', '--short', 'HEAD']),
+    commit: treeAtStart === null ? '' : treeAtStart.commit,
+    workTree: describeWorkTree(treeAtStart, readWorkTree()),
     editorVersion,
     system: systemFamily(),
     steps: results,
     pictures,
   });
   console.log(`Result: ${report.result}. Report: ${relativeToRepo(path.join(REPORT_DIR, 'report.md'))}`);
+  for (const line of workTreeNotices(report.workTree, report.commit)) console.log(line);
   const logLines = report.steps.reduce((sum, step) => sum + step.errorLines.length + step.lastLines.length, 0);
   if (logLines > 0) {
     console.log(`The report holds ${logLines} line(s) of the editor logs (section "Log lines of the failed steps"). --push makes them public: read them first.`);
@@ -1462,7 +1669,7 @@ function git(args, { env = {}, input, allowFail = false } = {}) {
     encoding: 'utf8',
     input,
     maxBuffer: 256 * 1024 * 1024,
-    env: { ...process.env, GIT_LITERAL_PATHSPECS: '1', ...identityEnv, ...env },
+    env: { ...gitEnvironment(), GIT_LITERAL_PATHSPECS: '1', ...identityEnv, ...env },
   });
   if (result.error) throw new Error(`git ${args[0]} did not start: ${result.error.message}`);
   if (result.status !== 0 && !allowFail) {
@@ -2087,6 +2294,232 @@ function selfTest() {
     expect(classifyPath('unity/Assets/Other.asset') === 'other', 'other asset at the root');
     const status = parseStatus(' M unity/ProjectSettings/a.asset\0R  new.meta\0old.meta\0?? unity/Report/x\0');
     expect(status.length === 4 && status[1].path === 'new.meta' && status[2].path === 'old.meta', JSON.stringify(status));
+  });
+
+  check('status: a rename or a copy has two paths, in either column of the code', () => {
+    const staged = parseStatus('R  unity/Assets/b.cs\0unity/Assets/a.cs\0?? x.txt\0');
+    expect(staged.map((entry) => entry.path).join('|') === 'unity/Assets/b.cs|unity/Assets/a.cs|x.txt', JSON.stringify(staged));
+    const inWorkTree = parseStatus(' R unity/Assets/b.cs\0unity/Assets/a.cs\0 M unity/Assets/c.cs\0');
+    expect(inWorkTree.map((entry) => `${entry.code}:${entry.path}`).join('|') === ' R:unity/Assets/b.cs| R:unity/Assets/a.cs| M:unity/Assets/c.cs', JSON.stringify(inWorkTree));
+    const copied = parseStatus(' C unity/Assets/d.cs\0unity/Assets/a.cs\0');
+    expect(copied.length === 2 && copied[1].path === 'unity/Assets/a.cs', JSON.stringify(copied));
+  });
+
+  check('work tree: which paths count, which the round reads, and what moved while the round ran', () => {
+    const entries = parseStatus([
+      ' M unity/Assets/Rts/Game/UnitVisual.cs', '?? unity/Assets/Rts/Game/New Folder/New.cs', ' M tools/unity/run.mjs', ' M tools/lib/png.mjs',
+      ' M tools/unity/test/e2e.mjs', ' M docs/unity/round-log.md', '?? notes of sam.txt', '?? unity-private.txt',
+      '?? unity\\Assets\\Rts\\Game\\Backslash.cs', '?? unity/Assets/Rts/Game/UnitVisual.cs.meta', 'A  unity/Assets/Rts/Game/Staged.cs.meta',
+      '?? unity/ProjectSettings/ProjectVersion.txt', '?? unity/Packages/packages-lock.json', ' M unity/Packages/manifest.json',
+      'M  unity/ProjectSettings/ProjectSettings.asset', ' D unity/Assets/Rts/Game/Gone.cs.meta', '?? unity/ProjectSettings/EditorBuildSettings.asset',
+      '?? unity/Assets/Rts/Generated/Scenes/Match.unity', '?? unity/Report/report.md',
+      'R  unity/Assets/Rts/Game/Renamed.cs', 'unity/Assets/Rts/Game/Old.cs', 'MM unity/Assets/Rts/Game/UnitVisual.cs',
+      // The tests of the round read two oracle files and the source of the map; they read no other oracle file.
+      ' M dotnet/oracle/engine-hashes.jsonl', ' M maps/spike-crossing/map.json', ' M dotnet/oracle/play/controller.txt',
+      // A file of Unity in a merge that is not finished: the commit holds it. One that git only knows by name: new.
+      'AA unity/Assets/Rts/Game/Merged.cs.meta', ' A unity/Assets/Rts/Game/Intent.cs.meta', 'AM unity/Assets/Rts/Game/Added.cs.meta',
+      // A file of Unity that the commit holds, with a new name.
+      'R  unity/Assets/Rts/Game/NewName.cs.meta', 'unity/Assets/Rts/Game/OldName.cs.meta', '',
+    ].join('\0'));
+    const items = uncommittedPaths(entries);
+    const read = ['dotnet/oracle/engine-hashes.jsonl', 'maps/spike-crossing/map.json', 'tools/lib/png.mjs', 'tools/unity/run.mjs',
+      'unity/Assets/Rts/Game/Gone.cs.meta', 'unity/Assets/Rts/Game/Merged.cs.meta', 'unity/Assets/Rts/Game/New Folder/New.cs',
+      'unity/Assets/Rts/Game/NewName.cs.meta', 'unity/Assets/Rts/Game/Old.cs', 'unity/Assets/Rts/Game/OldName.cs.meta', 'unity/Assets/Rts/Game/Renamed.cs',
+      'unity/Assets/Rts/Game/UnitVisual.cs', 'unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectSettings.asset'];
+    const others = ['docs/unity/round-log.md', 'dotnet/oracle/play/controller.txt', 'notes of sam.txt', 'tools/unity/test/e2e.mjs', 'unity-private.txt',
+      'unity\\Assets\\Rts\\Game\\Backslash.cs'];
+    expect(items.filter((item) => item.read).map((item) => item.path).join('|') === read.join('|'), items.filter((item) => item.read).map((item) => item.path).join('|'));
+    expect(items.filter((item) => !item.read).map((item) => item.path).join('|') === others.join('|'), items.filter((item) => !item.read).map((item) => item.path).join('|'));
+    expect(items.map((item) => item.path).join('|') === [...read, ...others].sort().join('|'), 'sorted by path, each path once');
+    expect(items.filter((item) => item.unityMade).map((item) => item.path).join('|') === ['unity/Assets/Rts/Game/Gone.cs.meta', 'unity/Assets/Rts/Game/Merged.cs.meta',
+      'unity/Assets/Rts/Game/NewName.cs.meta', 'unity/Assets/Rts/Game/OldName.cs.meta', 'unity/Packages/manifest.json', 'unity/ProjectSettings/ProjectSettings.asset'].join('|'),
+    'the files of Unity that the commit holds and that differ');
+
+    const HEAD = '35be162d0c1f4a7e9b2d3c4e5f60718293a4b5c6';
+    const state = (head, list, prints = {}) => ({ head, commit: head.slice(0, 7), items: list.map((item) => ({ ...item, print: prints[item.path] ?? 'as before' })) });
+    expect(describeWorkTree(null, state(HEAD, [])) === null, 'a start that is not known');
+    const clean = describeWorkTree(state(HEAD, []), state(HEAD, []));
+    expect(JSON.stringify(clean) === '{"notCommitted":{"count":0,"paths":[],"others":0},"duringRound":{"commit":false,"count":0,"paths":[],"others":0}}', JSON.stringify(clean));
+    const dirty = describeWorkTree(state(HEAD, items), state(HEAD, items));
+    expect(dirty.notCommitted.count === 14 && dirty.notCommitted.others === 6 && dirty.notCommitted.paths.join('|') === read.join('|'), JSON.stringify(dirty.notCommitted));
+    expect(JSON.stringify(dirty.duringRound) === '{"commit":false,"count":0,"paths":[],"others":0}', JSON.stringify(dirty.duringRound));
+    expect(describeWorkTree(state(HEAD, items), null).duringRound === null, 'an end that is not known');
+
+    // The short form of one commit can get longer while a round runs: only the full id decides.
+    const longer = describeWorkTree({ head: HEAD, commit: HEAD.slice(0, 7), items: [] }, { head: HEAD, commit: HEAD.slice(0, 8), items: [] });
+    expect(longer.duringRound.commit === false, 'the same commit with a longer short form');
+    expect(describeWorkTree(state(HEAD, []), state(HEAD.replace('3', '4'), [])).duringRound.commit === true, 'another commit');
+
+    // A file that was not committed at the start is changed again: its print differs. A file of Unity is not watched,
+    // and the tool is not watched: Node loaded it before the start.
+    const again = describeWorkTree(state(HEAD, items), state(HEAD, items, {
+      'unity/Assets/Rts/Game/UnitVisual.cs': 'changed again', 'docs/unity/round-log.md': 'changed again', 'unity/Packages/manifest.json': 'changed again',
+      'tools/unity/run.mjs': 'changed again', 'tools/lib/png.mjs': 'changed again', 'dotnet/oracle/engine-hashes.jsonl': 'changed again',
+    }));
+    expect(JSON.stringify(again.duringRound) === '{"commit":false,"count":2,"paths":["dotnet/oracle/engine-hashes.jsonl","unity/Assets/Rts/Game/UnitVisual.cs"],"others":1}', JSON.stringify(again.duringRound));
+
+    // Paths that are in the list at one end only. The numbers of the start and of the round differ on purpose.
+    const item = (path, isRead) => ({ path, read: isRead, unityMade: false });
+    const moved = describeWorkTree(state(HEAD, [item('unity/Z.cs', true), item('x.txt', false), item('y.txt', false)]),
+      state(HEAD, [item('unity/B.cs', true), item('unity/A.cs', true), item('x.txt', false)]));
+    expect(JSON.stringify(moved.notCommitted) === '{"count":1,"paths":["unity/Z.cs"],"others":2}', JSON.stringify(moved.notCommitted));
+    expect(JSON.stringify(moved.duringRound) === '{"commit":false,"count":3,"paths":["unity/A.cs","unity/B.cs","unity/Z.cs"],"others":1}', JSON.stringify(moved.duringRound));
+
+    // A settings file that a step of the round itself changed is in the list at the end only: that is no change by a person.
+    const settings = { path: 'unity/ProjectSettings/GraphicsSettings.asset', read: true, unityMade: true };
+    expect(JSON.stringify(describeWorkTree(state(HEAD, []), state(HEAD, [settings])).duringRound) === '{"commit":false,"count":0,"paths":[],"others":0}', 'a file that the round wrote');
+    expect(describeWorkTree(state(HEAD, [settings]), state(HEAD, [])).notCommitted.count === 1, 'the same file at the start counts');
+
+    const many = Array.from({ length: 600 }, (_, index) => item(`unity/Assets/F${String(index).padStart(3, '0')}.cs`, true));
+    const capped = describeWorkTree(state(HEAD, many), state(HEAD, many)).notCommitted;
+    expect(capped.count === 600 && capped.paths.length === 500 && capped.paths[499] === 'unity/Assets/F499.cs', `${capped.count} ${capped.paths.length}`);
+  });
+
+  check('work tree: the print of a file, and the environment of git', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'unity-self-test-'));
+    try {
+      const file = path.join(folder, 'a.txt');
+      fs.writeFileSync(file, 'one');
+      const first = printOf(file);
+      expect(/^[0-9a-f]{64}$/.test(first), first);
+      const time = fs.statSync(file).mtime;
+      fs.writeFileSync(file, 'two');
+      fs.utimesSync(file, time, time);
+      expect(printOf(file) !== first && /^[0-9a-f]{64}$/.test(printOf(file)), 'the same size and the same time, another content');
+      // Above the limit: the size and the time stand for the content.
+      const large = printOf(file, 2);
+      expect(/^3 bytes, changed at \d/.test(large), large);
+      const later = new Date(time.getTime() + 5000);
+      fs.utimesSync(file, later, later);
+      expect(printOf(file, 2) !== large && printOf(file, 3) === printOf(file), 'a large file: another time is another print; at the limit the content is read');
+      expect(printOf(folder) === 'a folder' && printOf(path.join(folder, 'none.txt')) === 'no file, or a file that cannot be read', 'a folder and a missing file');
+      if (process.platform !== 'win32') {
+        const link = path.join(folder, 'link');
+        fs.symlinkSync('a.txt', link);
+        expect(printOf(link) === 'a link to a.txt', printOf(link));
+        fs.rmSync(link);
+        fs.symlinkSync('b.txt', link);
+        expect(printOf(link) === 'a link to b.txt', 'a link that points to another place');
+      }
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
+    const env = gitEnvironment({ GIT_DIR: 'a', GIT_WORK_TREE: 'b', GIT_INDEX_FILE: 'c', GIT_COMMON_DIR: 'd', GIT_OBJECT_DIRECTORY: 'e', GIT_CONFIG_GLOBAL: 'kept', PATH: 'kept too' });
+    expect(JSON.stringify(env) === '{"GIT_CONFIG_GLOBAL":"kept","PATH":"kept too"}', JSON.stringify(env));
+  });
+
+  check('work tree: the files outside unity/ that the tests of the round read', () => {
+    // The list ROUND_READ_FILES is written by hand. This case reads the C# code of the Unity project and fails when
+    // that code asks for another file outside unity/ in one of the forms that it uses now: a folder two levels above
+    // Application.dataPath, a path built from that folder, the helper ReadOracle, and the constant ORACLE_FILE. A read
+    // in a form that the code does not use today can get past it.
+    const sources = [];
+    const walk = (folder) => {
+      for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+        if (entry.isDirectory()) walk(path.join(folder, entry.name));
+        else if (entry.name.endsWith('.cs')) sources.push(fs.readFileSync(path.join(folder, entry.name), 'utf8'));
+      }
+    };
+    walk(path.join(PROJECT, 'Assets', 'Rts'));
+    const code = sources.join('\n');
+    const count = (pattern) => (code.match(pattern) ?? []).length;
+    // The places where the code goes up from unity/Assets to the repository, and the names that hold that folder.
+    const tops = [...code.matchAll(/(\w+)\s*=\s*Path\.GetFullPath\(Path\.Combine\([^;]*?"\.\.",\s*"\.\."\)\)/g)].map((match) => match[1]);
+    const pairs = count(/"\.\.",\s*"\.\."/g);
+    expect(tops.length === 2 && pairs === 2, `the C# code goes up two folders in ${pairs} places, and ${tops.length} of them are of the known form`);
+    expect(count(/GetDirectoryName\(\s*(?:Path\.)?GetDirectoryName\(/g) === 0 && count(/Directory\.GetParent|\.Parent\b/g) === 0, 'the C# code has another way up to the repository');
+    // Every path that the code builds from such a folder.
+    const built = [];
+    for (const name of new Set(tops)) {
+      for (const match of code.matchAll(new RegExp(`Path\\.Combine\\(${name},\\s*([^;]*?)\\);`, 'g'))) built.push(match[1].replace(/\s+/g, ' '));
+    }
+    expect(built.sort().join(' | ') === '"dotnet", "oracle", ORACLE_FILE | "dotnet", "oracle", fileName | "maps", "spike-crossing", "map.json"', built.join(' | '));
+    // The file names that stand behind fileName and ORACLE_FILE.
+    const asked = [...new Set([...code.matchAll(/ReadOracle\(([^)]*)\)/g)].map((match) => match[1].trim()))].sort();
+    expect(asked.join(' | ') === '"engine-hashes.jsonl" | "engine-match-hashes.jsonl" | string fileName', asked.join(' | '));
+    expect(count(/ORACLE_FILE = "engine-match-hashes\.jsonl";/g) === 1 && count(/ORACLE_FILE\s*=/g) === 1, 'the constant ORACLE_FILE');
+    const outside = [...ROUND_READ_FILES].filter((item) => !ROUND_TOOL_FILES.has(item)).sort();
+    expect(outside.join('|') === 'dotnet/oracle/engine-hashes.jsonl|dotnet/oracle/engine-match-hashes.jsonl|maps/spike-crossing/map.json', outside.join('|'));
+    for (const item of ROUND_READ_FILES) expect(fs.existsSync(path.join(REPO, item)), `${item} is not in the repository`);
+  });
+
+  check('work tree: what the round prints at its end', () => {
+    const part = (count, others = 0) => ({ count, paths: [], others });
+    const still = { commit: false, ...part(0) };
+    expect(workTreeNotices(null, '').join('|') === 'git gave no answer about the work tree: the report cannot say which files the round ran.', 'no answer');
+    expect(workTreeNotices({ notCommitted: part(0, 3), duringRound: { commit: false, ...part(0, 2) } }, 'abc1234').length === 0, 'paths that the round does not read give no line');
+    expect(workTreeNotices({ notCommitted: part(600), duringRound: still }, 'abc1234').join('|') === 'The round ran 600 path(s) that differ from the commit abc1234. The report lists them.', 'the full count');
+    expect(workTreeNotices({ notCommitted: part(0), duringRound: null }, 'abc1234').join('|') === 'git gave no answer at the end of the round: the report cannot say what changed while the round ran.', 'no answer at the end');
+    const moved = 'The commit or a file that the round reads changed while the round ran: its steps may have run different files. The report says so.';
+    expect(workTreeNotices({ notCommitted: part(0), duringRound: { commit: true, ...part(0) } }, 'abc1234').join('|') === moved, 'a changed commit');
+    expect(workTreeNotices({ notCommitted: part(1), duringRound: { commit: false, ...part(1) } }, 'abc1234').join('|')
+      === `The round ran 1 path(s) that differ from the commit abc1234. The report lists them.|${moved}`, 'both lines, the start first');
+  });
+
+  check('report: the work tree at the start of the round and while the round ran', () => {
+    const steps = [evaluateStep('open', { exitCode: 0, logText: '' })];
+    const build = (workTree) => buildReport({ date: 'd', commit: 'abc1234', system: 's', steps, pictures: [], workTree }, scrubber);
+    const part = (paths, others = 0, count = paths.length) => ({ count, paths, others });
+    const still = { commit: false, ...part([]) };
+    const OTHERS = '(the round does not read them, and the report does not name them).';
+    const SECTION = '## Files that the round reads and that are not as in the commit';
+
+    const unknown = build(undefined);
+    expect(unknown.json.workTree === null && unknown.markdown.includes('- Commit: abc1234\n- Work tree at the start of the round: not known (git gave no answer). '
+      + 'The report cannot say which files the round ran.\n- Editor:'), unknown.markdown.slice(0, 300));
+    expect(!unknown.markdown.includes('While the round ran') && !unknown.markdown.includes(SECTION), 'not known: no other line');
+
+    const clean = build({ notCommitted: part([]), duringRound: still });
+    expect(clean.markdown.includes('- Commit: abc1234\n- Work tree at the start of the round: the same as the commit (a new file of a kind that Unity writes is not counted).\n'
+      + '- While the round ran: no change of the commit or of a file that the round reads.\n- Editor:'), clean.markdown.slice(0, 400));
+    expect(!clean.markdown.includes(SECTION) && !clean.markdown.includes('other path(s)') && clean.json.workTree.notCommitted.count === 0, 'clean: no section, no count of others');
+
+    const othersOnly = build({ notCommitted: part([], 2), duringRound: { commit: false, ...part([], 3) } }).markdown;
+    expect(othersOnly.includes(`- Work tree at the start of the round: the files that the round reads are as in the commit. 2 other path(s) not committed ${OTHERS}\n`), othersOnly.slice(0, 400));
+    expect(othersOnly.includes(`- While the round ran: no change of the commit or of a file that the round reads. 3 other path(s) changed ${OTHERS}\n`), othersOnly.slice(0, 600));
+    expect(!othersOnly.includes('The round ran files that are not in the commit') && !othersOnly.includes('may have run') && !othersOnly.includes(SECTION), 'paths that the round does not read change nothing else');
+
+    const one = build({ notCommitted: part(['unity/Assets/Rts/Game/A.cs']), duringRound: still }).markdown;
+    expect(one.includes('- Work tree at the start of the round: **1 path(s) that the round reads differ from the commit**. The round ran files that are not in the commit.\n'), one.slice(0, 400));
+    expect(one.includes(`${SECTION}\n\nAt the start of the round:\n\n- \`unity/Assets/Rts/Game/A.cs\`\n\n## Steps`), one.slice(0, 700));
+    expect(!one.includes('other path(s)') && !one.includes(' more (') && !one.includes('Changed while the round ran'), 'one path: nothing else');
+
+    const noEnd = build({ notCommitted: part([]), duringRound: null }).markdown;
+    expect(noEnd.includes('- While the round ran: not known (git gave no answer at the end).\n'), 'an end that is not known');
+
+    const names = ['unity/Assets/Rts/Game/A|B.cs', 'unity/Assets/Rts/Game/Tick`s.cs', 'unity/Assets/Rts/Game/Two\rLines.cs', 'unity/Assets/sam/Own.cs'];
+    const dirty = build({ notCommitted: part(names, 2), duringRound: { commit: true, ...part(['unity/Assets/Rts/Game/A|B.cs', 'unity/Assets/Rts/Game/New.cs'], 1) } });
+    const md = dirty.markdown;
+    expect(md.includes(`- Work tree at the start of the round: **4 path(s) that the round reads differ from the commit**. The round ran files that are not in the commit. 2 other path(s) not committed ${OTHERS}\n`), md.slice(0, 500));
+    expect(md.includes(`- While the round ran: **the commit changed, and 2 path(s) that the round reads changed**. The steps of the round may have run different files. 1 other path(s) changed ${OTHERS}\n`), md.slice(0, 900));
+    expect(md.includes(`${SECTION}\n\nAt the start of the round:\n\n- \`unity/Assets/Rts/Game/A|B.cs\`\n- \`\` unity/Assets/Rts/Game/Tick\`s.cs \`\`\n`
+      + '- `unity/Assets/Rts/Game/Two Lines.cs`\n- `unity/Assets/<user>/Own.cs`\n\nChanged while the round ran:\n\n- `unity/Assets/Rts/Game/A|B.cs`\n- `unity/Assets/Rts/Game/New.cs`\n\n## Steps'), md.slice(0, 1400));
+    expect(!md.includes('\r') && !/^Lines\.cs/m.test(md), 'a carriage return in a name starts no new line');
+    expect(dirty.json.workTree.notCommitted.paths[3] === 'unity/Assets/<user>/Own.cs' && dirty.json.workTree.duringRound.commit === true, JSON.stringify(dirty.json.workTree));
+    expect(scrubber.findLeaks(dirty.jsonText).length === 0 && scrubber.findLeaks(md).length === 0, 'leaks');
+
+    const onlyCommit = build({ notCommitted: part([]), duringRound: { commit: true, ...part([]) } }).markdown;
+    expect(onlyCommit.includes('- While the round ran: **the commit changed**. The steps of the round may have run different files.\n') && !onlyCommit.includes(SECTION), onlyCommit.slice(0, 400));
+
+    const cleanStart = build({ notCommitted: part([]), duringRound: { commit: false, ...part(['unity/Assets/Rts/Game/A.cs']) } }).markdown;
+    expect(cleanStart.includes('the same as the commit (a new file of a kind that Unity writes is not counted).\n- While the round ran: **1 path(s) that the round reads changed**. The steps of the round may have run different files.\n'), cleanStart.slice(0, 500));
+    expect(cleanStart.includes(`${SECTION}\n\nChanged while the round ran:\n\n- \`unity/Assets/Rts/Game/A.cs\`\n\n## Steps`) && !cleanStart.includes('At the start of the round:\n\n'), cleanStart.slice(0, 800));
+
+    const withReturn = buildReport({
+      date: 'd', commit: 'abc1234', system: 's', pictures: [], workTree: null,
+      steps: [{ name: 'open', status: 'fail', summary: 'first\rsecond', compilerErrors: [{ file: 'Assets/A.cs', line: 1, column: 2, code: 'CS0103', message: 'left\rright' }] }],
+    }, scrubber).markdown;
+    expect(!withReturn.includes('\r') && withReturn.includes('| open | fail |  |  | first second |') && withReturn.includes('CS0103 `left right`'), 'a carriage return in a table and in a code span');
+
+    const files = (count) => Array.from({ length: count }, (_, index) => `unity/Assets/Rts/Game/File${String(index).padStart(3, '0')}.cs`);
+    const listed = (text) => (text.match(/^- `unity\/Assets\/Rts\/Game\/File\d{3}\.cs`$/gm) ?? []).length;
+    const fifty = build({ notCommitted: part(files(50)), duringRound: still }).markdown;
+    expect(listed(fifty) === 50 && !fifty.includes(' more ('), 'exactly 50 names: all are listed');
+    const fiftyOne = build({ notCommitted: part(files(51)), duringRound: still }).markdown;
+    expect(listed(fiftyOne) === 50 && fiftyOne.includes('- and 1 more (report.json names at most 500)\n'), 'the 51st name is counted');
+    const capped = build({ notCommitted: part(files(500), 0, 600), duringRound: still });
+    expect(listed(capped.markdown) === 50 && capped.markdown.includes('- and 550 more (report.json names at most 500)\n') && capped.json.workTree.notCommitted.paths.length === 500
+      && capped.markdown.includes('**600 path(s) that the round reads differ from the commit**'), 'the count is the full number');
   });
 
   check('push: the name and the address of the commits', () => {
