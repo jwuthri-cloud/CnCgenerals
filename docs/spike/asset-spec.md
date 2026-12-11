@@ -161,7 +161,7 @@ All of this is plain arithmetic on typed arrays; floating point is fine here (th
 }
 ```
 
-Allowed `licence` values: `own`, `CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-SA-4.0`. For every value but `own`, `author`, `source` (a URL), `licenceUrl` and `downloaded` (a date) must be present.
+Allowed `licence` values: `own`, `CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-SA-4.0`, and `OFL-1.1` for fonts only. For every value but `own`, `author`, `source` (a URL), `licenceUrl` and `downloaded` (a date) must be present.
 
 `tools/check-assets.mjs` fails (exit code 1, one line per problem) when: a file under `public/assets/models/` has no ledger entry; a ledger entry has no file, a wrong hash, a licence outside the list or a missing field; a manifest model has no ledger entry or names a missing file; an id appears twice.
 

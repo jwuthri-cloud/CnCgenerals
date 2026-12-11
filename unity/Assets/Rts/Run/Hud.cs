@@ -43,32 +43,35 @@ namespace Rts.Run
         private const int INITIAL_ITEMS = 256;
 
         // Font sizes of play.css, in client units.
-        private const int FONT_HUD = 12;         // .play-hud
-        private const int FONT_LABEL = 10;       // .play-label, end table head
-        private const int FONT_VALUE = 14;       // .play-value
-        private const int FONT_BUTTON = 11;      // .play-button
+        private const int FONT_HUD = 13;         // .play-hud
+        private const int FONT_LABEL = 11;       // .play-label, end table head
+        private const int FONT_VALUE = 15;       // .play-value
+        private const int FONT_BUTTON = 14;      // .play-button
         private const int FONT_TITLE = 13;       // .play-selection-title
         private const int FONT_HINT = 11;        // .play-hint
         private const int FONT_COMMAND = 10;     // .play-command-label, .play-command-detail
-        private const int FONT_SMALL = 9;        // .play-command-reason, .play-command-hotkey
+        private const int FONT_SMALL = 11;       // .play-command-reason, .play-command-hotkey
         private const int FONT_END_TITLE = 28;   // .play-end-title
         private const int FONT_END_BUTTON = 13;  // .play-again
         private const int FONT_STATUS = 11;      // #status
-        private const int FONT_CLOCK = 18;
-        private const int FONT_PANEL_TITLE = 20;
-        private const int FONT_TINY = 8;
+        private const int FONT_CLOCK = 24;
+        private const int FONT_PANEL_TITLE = 26;
+        private const int FONT_STAT = 20;
+        private const int FONT_TOOLTIP_TITLE = 20;
+        private const int FONT_TINY = 10;
         private const double PANEL_BAR_HEIGHT = 8;
-        private const double INFO_MAX_WIDTH = 560;
-        private const double UNIT_CELL = 46, UNIT_CELL_GAP = 4;
-        private const uint EMPTY_SLOT = 0x0D1B2CFF, EMPTY_SLOT_LINE = 0x46C8FF30;
+        private const double INFO_MAX_WIDTH = 520;
+        private const double UNIT_CELL = 50, UNIT_CELL_GAP = 5;
+        /// The side of a glyph of the top bar.
+        private const double GLYPH = 20;
+        /// The middle line of the top housings.
+        private const double TOP_CENTRE = 23;
         /// MatchApp's status while the match runs: the line shows only for the end or an error.
         private const string STATUS_ERROR = "ERROR";
         /// The image of an "icon:<typeId>" item: a picture of the type's model, made by the display driver.
         public const string ICON_PREFIX = "icon:";
         private const string KEY_PANEL_CONSOLE = "panel:console";
 
-        /// A pressed button: the 1 px border plus the 1 px inset ring of play.css.
-        private const double PRESSED_BORDER = 2;
         /// Side padding of the end card (play.css: padding 22px 30px).
         private const double END_PAD_X = 30;
 
@@ -125,6 +128,20 @@ namespace Rts.Run
         private PanelContent panel = HudTextModule.EMPTY_PANEL;
         private string hint = "";
         private List<GridEntry> shownEntries = new List<GridEntry>();
+        // The queue of the selected structure when it produces something, else null.
+        private QueueView queue;
+        // The units of the viewer over the unit cap, 0 to 1.
+        private double unitsShare;
+        // The stat cells of the selection screen, reused.
+        private readonly string[] statLabels = new string[4];
+        private readonly string[] statValues = new string[4];
+        // The time of this Build, for the pings.
+        private double nowMs;
+        // Alert pings on the minimap: where the viewer's entities lost health. The health of the last refresh by
+        // entity (id and serial), and the one being made.
+        private readonly List<Ping> pings = new List<Ping>();
+        private Dictionary<long, int> lastHp = new Dictionary<long, int>();
+        private Dictionary<long, int> nextHp = new Dictionary<long, int>();
         // The selected units of the last refresh, for the grid of the selection panel: type index and health share.
         private readonly List<int> selectedTypes = new List<int>();
         private readonly List<double> selectedHealth = new List<double>();
@@ -244,6 +261,7 @@ namespace Rts.Run
             if (statusLine == null) throw new SimException("match HUD: the status line must not be null");
 
             messages.Expire(nowMs);
+            this.nowMs = nowMs;
             double side = MinimapSize(clientWidth);
             // hud.ts:72-79.
             if (nowMs - lastRefreshMs >= REFRESH_INTERVAL_MS)
@@ -251,6 +269,7 @@ namespace Rts.Run
                 lastRefreshMs = nowMs;
                 Snapshot snapshot = LatestSnapshot();
                 RefreshStats(snapshot);
+                if (deps.viewer != null) RefreshPings(snapshot, nowMs, side);
                 if (deps.controller != null) RefreshCommands(snapshot);
                 raster.Draw((int)Round(side * MINIMAP_RASTER_SCALE), snapshot, deps.sight, deps.camera.ViewCorners());
             }
@@ -450,6 +469,7 @@ namespace Rts.Run
                 PlayerStats stats = HudModelModule.PlayerStats_(snapshot, deps.viewer.Value, deps.unitTypes, deps.maxUnitsPerPlayer);
                 creditsText[0] = stats.credits.ToString(CultureInfo.InvariantCulture);
                 unitsText[0] = stats.units.ToString(CultureInfo.InvariantCulture) + " / " + stats.unitCap.ToString(CultureInfo.InvariantCulture);
+                unitsShare = stats.unitCap > 0 ? Max(0, Min(1, stats.units / (double)stats.unitCap)) : 0;
             }
             else
             {
@@ -485,6 +505,7 @@ namespace Rts.Run
             }
             int structureRow = controller.selectionKind == "structure" && rows.Length == 1 ? rows[0] : -1;
             panel = rows.Length == 0 ? HudTextModule.EMPTY_PANEL : PanelOf(snapshot, rows, structureRow);
+            queue = structureRow >= 0 && Produces(snapshot, structureRow) ? HudModelModule.QueueOf(snapshot, structureRow, deps.unitTypes) : null;
             hint = ModeHint(controller.mode);
             ShowGrid(GridEntries(snapshot, controller, structureRow));
         }
@@ -506,13 +527,60 @@ namespace Rts.Run
         private PanelContent PanelOf(Snapshot snapshot, int[] rows, int structureRow)
         {
             SelectionSummary summary = HudModelModule.Summarize(snapshot, rows, deps.unitTypes);
-            bool producer = false;
-            if (structureRow >= 0)
-            {
-                StructureDef structure = deps.unitTypes[snapshot.typeIndex[structureRow]].structure;
-                producer = structure != null && structure.produces.Length > 0;
-            }
+            bool producer = structureRow >= 0 && Produces(snapshot, structureRow);
             return HudTextModule.PanelContent_(summary, producer ? HudModelModule.QueueOf(snapshot, structureRow, deps.unitTypes) : null);
+        }
+
+        private bool Produces(Snapshot snapshot, int structureRow)
+        {
+            StructureDef structure = deps.unitTypes[snapshot.typeIndex[structureRow]].structure;
+            return structure != null && structure.produces.Length > 0;
+        }
+
+        /// A ping where an entity of the viewer lost health since the last refresh, unless a ping younger than
+        /// PING_GAP_MS is within PING_NEAR minimap units. Pings older than PING_MS go.
+        private void RefreshPings(Snapshot snapshot, double now, double side)
+        {
+            for (int i = pings.Count - 1; i >= 0; i--)
+            {
+                if (now - pings[i].startMs >= PING_MS) pings.RemoveAt(i);
+            }
+            int viewer = deps.viewer.Value;
+            minimapLayout.size = side;
+            nextHp.Clear();
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] != viewer) continue;
+                long key = ((long)snapshot.id[row] << 32) | snapshot.serial[row];
+                int hp = snapshot.hp[row];
+                nextHp[key] = hp;
+                int before;
+                if (!lastHp.TryGetValue(key, out before) || hp >= before) continue;
+                double[] at = MinimapModelModule.WorldToMinimap(minimapLayout, ConvertModule.ToWorld(snapshot.x[row]), ConvertModule.ToWorld(snapshot.y[row]));
+                if (NearPing(at[0], at[1], now)) continue;
+                pings.Add(new Ping { x = at[0], y = at[1], startMs = now });
+            }
+            Dictionary<long, int> swap = lastHp;
+            lastHp = nextHp;
+            nextHp = swap;
+        }
+
+        private bool NearPing(double x, double y, double now)
+        {
+            for (int i = 0; i < pings.Count; i++)
+            {
+                Ping ping = pings[i];
+                if (now - ping.startMs < PING_GAP_MS && Abs(ping.x - x) < PING_NEAR && Abs(ping.y - y) < PING_NEAR) return true;
+            }
+            return false;
+        }
+
+        /// An alert ping on the minimap: minimap units from its top left, and its start time.
+        private sealed class Ping
+        {
+            public double x;
+            public double y;
+            public double startMs;
         }
 
         /// command-bar.ts:107-110: train buttons only for the structure row; build buttons always.
@@ -631,22 +699,19 @@ namespace Rts.Run
 
         // --- Layout --------------------------------------------------------------------------------
 
-        /// The top: game controls on the left (speeds, pause, frames per second), the clock in the middle, the
-        /// resources on the right (per player in watch mode).
+        /// The top: three armour housings that hang from the top edge, each with an accent light under it: the game
+        /// controls on the left, the clock in the middle, the resources on the right (per player in watch mode).
         private void LayOutTopBar(double clientWidth)
         {
-            double y = MARGIN;
-            double h = TOP_PANEL_HEIGHT;
-            double centre = y + h / 2;
+            double centre = TOP_CENTRE;
             double buttonTop = centre - BUTTON_HEIGHT / 2;
 
             // Left: the game controls.
-            double controlsWidth = 12 + PAUSE_BUTTON_WIDTH + GROUP_GAP + FPS_LABEL + STAT_GAP + FPS_VALUE + 12;
+            double controlsWidth = TOP_PAD_X + PAUSE_BUTTON_WIDTH + GROUP_GAP + FPS_LABEL + STAT_GAP + FPS_VALUE + TOP_PAD_X;
             for (int i = 0; i < speeds.Length; i++) controlsWidth += SpeedButtonWidth(speeds[i]) + SPEED_GAP;
-            Panel(MARGIN, y, controlsWidth, h, PANEL_BG, PANEL_LINE, BORDER);
-            AddRegion(KEY_PANEL_TOP, null, MARGIN, y, controlsWidth, h);
+            TopHousing(0, controlsWidth);
             int shownSpeed = deps.view.speed;
-            double x = MARGIN + 12;
+            double x = TOP_PAD_X;
             for (int i = 0; i < speeds.Length; i++)
             {
                 double width = SpeedButtonWidth(speeds[i]);
@@ -660,43 +725,74 @@ namespace Rts.Run
 
             // Middle: the clock.
             double clockX = clientWidth / 2 - CLOCK_WIDTH / 2;
-            Panel(clockX, y, CLOCK_WIDTH, h, PANEL_BG, PANEL_LINE, BORDER);
-            AddRegion(KEY_PANEL_TOP, null, clockX, y, CLOCK_WIDTH, h);
-            AddText(clockX, y, CLOCK_WIDTH, h, TEXT_BRIGHT, clockText, FONT_CLOCK, true, HudAlign.MiddleCenter, false);
+            TopHousing(clockX, CLOCK_WIDTH);
+            AddSkin(clockX + 26, centre - 9, 18, 18, ENGRAVE, HudSkin.Clock);
+            AddText(clockX + 50, centre - 14, CLOCK_WIDTH - 64, 28, TEXT_BRIGHT, clockText, FONT_CLOCK, true, HudAlign.MiddleLeft, false);
 
             // Right: the resources.
-            double statsWidth;
             if (deps.viewer != null)
             {
-                statsWidth = 14 + CREDITS_LABEL + STAT_GAP + CREDITS_VALUE + GROUP_GAP + UNITS_LABEL + STAT_GAP + UNITS_VALUE_VIEWER + 14;
+                double width = TOP_PAD_X + GLYPH + 6 + CREDITS_VALUE + GROUP_GAP + GLYPH + 6 + UNITS_VALUE_VIEWER + TOP_PAD_X;
+                double statsX = clientWidth - width;
+                TopHousing(statsX, width);
+                x = GlyphStat(statsX + TOP_PAD_X, centre, HudSkin.Credits, GOLD, creditsText[0], CREDITS_VALUE, GOLD, FONT_STAT);
+                Groove(x + GROUP_GAP / 2, centre);
+                double unitsX = x + GROUP_GAP;
+                GlyphStat(unitsX, centre, HudSkin.Units, ENGRAVE, unitsText[0], UNITS_VALUE_VIEWER, TEXT_BRIGHT, FONT_STAT);
+                // The share of the unit cap in use, a thin bar under the count.
+                double barX = unitsX + GLYPH + 6, barY = centre + 12;
+                AddRect(barX, barY, UNITS_VALUE_VIEWER - 6, 3, BAR_TRACK);
+                AddRect(barX, barY, (UNITS_VALUE_VIEWER - 6) * unitsShare, 3, unitsShare >= 0.9 ? RED : ACCENT);
             }
             else
             {
-                double perPlayer = PLAYER_NAME_WIDTH + PLAYER_GAP + CREDITS_LABEL + STAT_GAP + CREDITS_VALUE + PLAYER_GAP
-                    + UNITS_LABEL + STAT_GAP + UNITS_VALUE_WATCH + PLAYER_GAP + STRUCTURES_LABEL + STAT_GAP + STRUCTURES_VALUE;
-                statsWidth = 14 + playerCount * perPlayer + (playerCount - 1) * GROUP_GAP + 14;
-            }
-            double statsX = clientWidth - MARGIN - statsWidth;
-            Panel(statsX, y, statsWidth, h, PANEL_BG, PANEL_LINE, BORDER);
-            AddRegion(KEY_PANEL_TOP, null, statsX, y, statsWidth, h);
-            x = statsX + 14;
-            if (deps.viewer != null)
-            {
-                x = Stat(x, centre, "CREDITS", CREDITS_LABEL, creditsText[0], CREDITS_VALUE, GOLD) + GROUP_GAP;
-                Stat(x, centre, "UNITS", UNITS_LABEL, unitsText[0], UNITS_VALUE_VIEWER, TEXT_BRIGHT);
-            }
-            else
-            {
+                double perPlayer = PLAYER_NAME_WIDTH + PLAYER_GAP + GLYPH + 4 + CREDITS_VALUE + PLAYER_GAP + GLYPH + 4 + UNITS_VALUE_WATCH
+                    + PLAYER_GAP + STRUCTURES_LABEL + STAT_GAP + STRUCTURES_VALUE;
+                double width = TOP_PAD_X + playerCount * perPlayer + (playerCount - 1) * GROUP_GAP + TOP_PAD_X;
+                double statsX = clientWidth - width;
+                TopHousing(statsX, width);
+                x = statsX + TOP_PAD_X;
                 for (int p = 0; p < playerCount; p++)
                 {
-                    if (p > 0) x += GROUP_GAP;
-                    AddText(x, centre - VALUE_HEIGHT / 2, PLAYER_NAME_WIDTH, VALUE_HEIGHT, playerColors[p], playerNames[p], FONT_HUD, true, HudAlign.MiddleLeft, false);
+                    if (p > 0)
+                    {
+                        Groove(x + GROUP_GAP / 2, centre);
+                        x += GROUP_GAP;
+                    }
+                    AddText(x, centre - VALUE_HEIGHT / 2, PLAYER_NAME_WIDTH, VALUE_HEIGHT, playerColors[p], playerNames[p].ToUpperInvariant(), FONT_VALUE, true, HudAlign.MiddleLeft, false);
                     x += PLAYER_NAME_WIDTH + PLAYER_GAP;
-                    x = Stat(x, centre, "CREDITS", CREDITS_LABEL, creditsText[p], CREDITS_VALUE, GOLD) + PLAYER_GAP;
-                    x = Stat(x, centre, "UNITS", UNITS_LABEL, unitsText[p], UNITS_VALUE_WATCH, TEXT_BRIGHT) + PLAYER_GAP;
-                    x = Stat(x, centre, "STRUCTURES", STRUCTURES_LABEL, structuresText[p], STRUCTURES_VALUE, TEXT_BRIGHT);
+                    x = GlyphStat(x, centre, HudSkin.Credits, GOLD, creditsText[p], CREDITS_VALUE, GOLD, FONT_VALUE) + PLAYER_GAP;
+                    x = GlyphStat(x, centre, HudSkin.Units, ENGRAVE, unitsText[p], UNITS_VALUE_WATCH, TEXT_BRIGHT, FONT_VALUE) + PLAYER_GAP;
+                    x = Stat(x, centre, "BASE", STRUCTURES_LABEL, structuresText[p], STRUCTURES_VALUE, TEXT_BRIGHT);
                 }
             }
+        }
+
+        /// A housing of the top: armour that hangs from the top edge, an accent light along its lower edge.
+        /// It takes the pointer.
+        private void TopHousing(double x, double width)
+        {
+            double bottom = TOP_PANEL_HEIGHT + MARGIN;
+            AddSkin(x - 8, -10, width + 16, bottom + 10, METAL, HudSkin.Plate);
+            AddRect(x + 18, bottom - 1, Max(0, width - 36), 2, ACCENT);
+            AddSkin(x + 12, bottom - 4, Max(0, width - 24), 10, Fade(ACCENT, 35), HudSkin.Glow);
+            AddRegion(KEY_PANEL_TOP, null, Max(0, x), 0, width, bottom);
+        }
+
+        /// An engraved groove between two groups of the top bar.
+        private void Groove(double x, double centre)
+        {
+            AddRect(x - 1, centre - 12, 1, 24, 0x00000099);
+            AddRect(x, centre - 12, 1, 24, 0xFFFFFF22);
+        }
+
+        /// A glyph, then a value. Returns the right edge of the value.
+        private double GlyphStat(double x, double centre, HudSkin glyph, uint glyphColor, string value, double valueWidth, uint valueColor, int fontSize)
+        {
+            AddSkin(x, centre - GLYPH / 2, GLYPH, GLYPH, glyphColor, glyph);
+            double valueX = x + GLYPH + 6;
+            AddText(valueX, centre - 13, valueWidth, 26, valueColor, value, fontSize, true, HudAlign.MiddleLeft, false);
+            return valueX + valueWidth;
         }
 
         private static double SpeedButtonWidth(int speed)
@@ -710,175 +806,330 @@ namespace Rts.Run
             return InputFrame.CLIENT_HEIGHT - CONSOLE_HEIGHT;
         }
 
-        /// The console across the bottom of the screen, with a light along its top edge. It takes the pointer.
+        /// The console across the bottom of the screen: a shadow on the ground above it, then brushed armour.
+        /// It takes the pointer.
         private void LayOutConsole(double clientWidth)
         {
             double top = ConsoleTop();
-            AddSkin(0, top - 14, clientWidth, 28, HOVER_GLOW, HudSkin.Glow);
-            AddSkin(0, top, clientWidth, CONSOLE_HEIGHT, CONSOLE_BG, HudSkin.Panel);
-            AddRect(0, top, clientWidth, CONSOLE_TRIM_HEIGHT, CONSOLE_TRIM);
+            AddSkin(0, top - 44, clientWidth, 44, 0x000000B0, HudSkin.Shade);
+            AddSkin(-8, top, clientWidth + 16, CONSOLE_HEIGHT + 10, METAL, HudSkin.Plate);
             AddRegion(KEY_PANEL_CONSOLE, null, 0, top, clientWidth, CONSOLE_HEIGHT);
         }
 
-        /// The minimap at the left of the console.
+        /// A raised housing of the console: a lighter plate that rises HOUSING_RISE above it. Its rise takes the pointer.
+        private void Housing(double x, double width)
+        {
+            double top = ConsoleTop() - HOUSING_RISE;
+            AddSkin(x, top, width, CONSOLE_HEIGHT + HOUSING_RISE + 10, METAL_RAISED, HudSkin.Plate);
+            AddRegion(KEY_PANEL_CONSOLE, null, Max(0, x), top, width, HOUSING_RISE);
+        }
+
+        /// The minimap in its housing at the left of the console: a bezel, accent brackets at the corners, the alert
+        /// pings over the picture.
         private void LayOutMinimap(double side)
         {
-            double outer = side + 2 * (MINIMAP_PAD + BORDER);
-            double panelX = CONSOLE_PAD;
-            double panelY = ConsoleTop() + (CONSOLE_HEIGHT - outer) / 2;
-            Panel(panelX, panelY, outer, outer, PANEL_BG, PANEL_LINE, BORDER);
-            AddRegion(KEY_PANEL_MINIMAP, null, panelX, panelY, outer, outer);
-            minimapX = panelX + BORDER + MINIMAP_PAD;
-            minimapY = panelY + BORDER + MINIMAP_PAD;
+            double top = ConsoleTop();
+            minimapX = BEZEL + 10;
+            minimapY = top + 16;
+            Housing(-10, minimapX + side + BEZEL + 20);
+            AddText(minimapX, top - HOUSING_RISE + 1, side, 15, ENGRAVE, "SECTOR MAP", FONT_LABEL, true, HudAlign.MiddleLeft, false);
+            AddRegion(KEY_PANEL_MINIMAP, null, minimapX - BEZEL, minimapY - BEZEL, side + 2 * BEZEL, side + 2 * BEZEL);
             minimapLayout.size = side;
             AddImage(minimapX, minimapY, side, side, MINIMAP_IMAGE, WHITE);
+            bool alert = LayOutPings();
+            Brackets(minimapX, minimapY, side, side, alert ? RED : ACCENT);
+            AddSkin(minimapX - BEZEL, minimapY - BEZEL, side + 2 * BEZEL, side + 2 * BEZEL, METAL_RAISED, HudSkin.Bezel);
             AddRegion(KEY_MINIMAP, ACTION_MINIMAP, minimapX, minimapY, side, side);
+        }
+
+        /// Two rings that grow and fade at each ping, and a dot. True while a ping is younger than half its life.
+        private bool LayOutPings()
+        {
+            bool fresh = false;
+            for (int i = 0; i < pings.Count; i++)
+            {
+                Ping ping = pings[i];
+                double age = (nowMs - ping.startMs) / PING_MS;
+                if (age < 0 || age >= 1) continue;
+                if (age < 0.5) fresh = true;
+                for (int ring = 0; ring < 2; ring++)
+                {
+                    double t = (age * 2 + ring * 0.5) % 1;
+                    double r = 4 + 20 * t;
+                    AddSkin(minimapX + ping.x - r, minimapY + ping.y - r, 2 * r, 2 * r, Fade(RED, (int)Round(100 * (1 - t) * (1 - age))), HudSkin.Ring);
+                }
+                AddSkin(minimapX + ping.x - 3, minimapY + ping.y - 3, 6, 6, RED, HudSkin.Glow);
+            }
+            return fresh;
+        }
+
+        /// Corner brackets inside a box: an L of two thin bars at each corner.
+        private void Brackets(double x, double y, double width, double height, uint color)
+        {
+            const double arm = 14, thick = 2;
+            AddRect(x, y, arm, thick, color);
+            AddRect(x, y, thick, arm, color);
+            AddRect(x + width - arm, y, arm, thick, color);
+            AddRect(x + width - thick, y, thick, arm, color);
+            AddRect(x, y + height - thick, arm, thick, color);
+            AddRect(x, y + height - arm, thick, arm, color);
+            AddRect(x + width - arm, y + height - thick, arm, thick, color);
+            AddRect(x + width - thick, y + height - arm, thick, arm, color);
         }
 
         /// The notices: a feed above the console, the newest at the bottom. They do not take the pointer.
         private void LayOutMessages(double clientWidth)
         {
-            double x = CONSOLE_PAD + MinimapOuter() + CONSOLE_GAP;
+            double x = MinimapRight() + CONSOLE_GAP;
             for (int i = 0; i < messages.count; i++)
             {
-                double y = ConsoleTop() - 16 - (messages.count - i) * (FEED_HEIGHT + FEED_GAP);
-                Panel(x, y, FEED_WIDTH, FEED_HEIGHT, PANEL_BG, MESSAGE_LINE, BORDER);
-                AddText(x + 12, y, FEED_WIDTH - 24, FEED_HEIGHT, TEXT_BRIGHT, messages.TextAt(i), FONT_HUD, true, HudAlign.MiddleLeft, false);
+                double y = ConsoleTop() - HOUSING_RISE - 12 - (messages.count - i) * (FEED_HEIGHT + FEED_GAP);
+                AddSkin(x, y, FEED_WIDTH, FEED_HEIGHT, 0x0A121BE6, HudSkin.Recess);
+                AddRect(x, y, 3, FEED_HEIGHT, RED);
+                AddText(x + 12, y, FEED_WIDTH - 24, FEED_HEIGHT, TEXT_BRIGHT, messages.TextAt(i), FONT_VALUE, true, HudAlign.MiddleLeft, false);
             }
         }
 
-        private static double MinimapOuter()
+        /// The right edge of the minimap housing.
+        private static double MinimapRight()
         {
-            return MINIMAP_SIDE + 2 * (MINIMAP_PAD + BORDER);
+            return BEZEL + 10 + MINIMAP_SIDE + BEZEL + 10;
         }
 
-        /// The selection in the middle of the console (a picture of the first type, the title, the lines with their
-        /// bars, the hint) and the command card at its right (CARD_COLUMNS square buttons per row).
+        /// The selection screen in the middle of the console and the command card in its housing at the right.
         private void LayOutCommandBar(double clientWidth)
         {
             double top = ConsoleTop();
             int entryCount = shownEntries.Count;
             int columns = (int)CARD_COLUMNS;
             int gridRows = (entryCount + columns - 1) / columns;
-            double cardWidth = 2 * CARD_PAD + CARD_COLUMNS * CARD_CELL + (CARD_COLUMNS - 1) * CARD_GAP;
-            double cardHeight = 2 * CARD_PAD + CARD_ROWS * CARD_CELL + (CARD_ROWS - 1) * CARD_GAP;
-            double cardX = clientWidth - CONSOLE_PAD - cardWidth;
-            double cardY = top + (CONSOLE_HEIGHT - cardHeight) / 2;
+            double inset = BEZEL + CARD_PAD;
+            double cardWidth = 2 * inset + CARD_COLUMNS * CARD_CELL + (CARD_COLUMNS - 1) * CARD_GAP;
+            double cardHeight = 2 * inset + CARD_ROWS * CARD_CELL + (CARD_ROWS - 1) * CARD_GAP;
+            double cardX = clientWidth - 10 - cardWidth;
+            double cardY = top - HOUSING_RISE + 8;
+            Housing(cardX - 10, cardWidth + 30);
             commandRegionStart = regionCount;
-            Panel(cardX, cardY, cardWidth, cardHeight, PANEL_BG, PANEL_LINE, BORDER);
+            AddSkin(cardX + BEZEL, cardY + BEZEL, cardWidth - 2 * BEZEL, cardHeight - 2 * BEZEL, SCREEN, HudSkin.Recess);
+            AddSkin(cardX, cardY, cardWidth, cardHeight, METAL_RAISED, HudSkin.Bezel);
             AddRegion(KEY_PANEL_COMMAND, null, cardX, cardY, cardWidth, cardHeight);
 
             // The selection.
-            double sx = CONSOLE_PAD + MinimapOuter() + CONSOLE_GAP;
-            double sy = top + 12;
-            double sw = Max(0, cardX - CONSOLE_GAP - sx);
-            double sh = CONSOLE_HEIGHT - 24;
-            Panel(sx, sy, sw, sh, SELECTION_BG, PANEL_LINE, BORDER);
+            double sx = MinimapRight() + CONSOLE_GAP;
+            double sy = top + 10;
+            double sw = Max(0, cardX - 10 - CONSOLE_GAP - sx);
+            double sh = CONSOLE_HEIGHT - 20;
+            AddSkin(sx + BEZEL, sy + BEZEL, Max(0, sw - 2 * BEZEL), sh - 2 * BEZEL, SCREEN, HudSkin.Recess);
+            AddSkin(sx, sy, sw, sh, METAL_RAISED, HudSkin.Bezel);
             AddRegion(KEY_PANEL_SELECTION, null, sx, sy, sw, sh);
-            double px = sx + SELECTION_TEXT_PAD;
-            double py = sy + (sh - PORTRAIT_SIDE) / 2;
-            AddSkin(px, py, PORTRAIT_SIDE, PORTRAIT_SIDE, PORTRAIT_BG, HudSkin.Panel);
-            if (panel.typeIndex >= 0 && panel.typeIndex < deps.unitTypes.Length)
+            LayOutSelection(sx + BEZEL, sy + BEZEL, Max(0, sw - 2 * BEZEL), sh - 2 * BEZEL);
+            if (hint.Length > 0)
             {
-                AddImage(px + 4, py + 4, PORTRAIT_SIDE - 8, PORTRAIT_SIDE - 8, ICON_PREFIX + deps.unitTypes[panel.typeIndex].id, WHITE);
+                // The mode hint: a banner above the selection screen. It does not take the pointer.
+                double bw = Min(Max(0, sw - 40), 820);
+                double bx = sx + (sw - bw) / 2, by = top - HOUSING_RISE - 46;
+                AddSkin(bx, by, bw, 34, 0x0A121BEE, HudSkin.Recess);
+                AddSkin(bx, by, bw, 34, Fade(ACCENT, 80), HudSkin.Frame);
+                AddText(bx + 14, by, bw - 28, 34, TEXT_BRIGHT, hint, FONT_VALUE, true, HudAlign.MiddleCenter, false);
             }
-            AddSkin(px, py, PORTRAIT_SIDE, PORTRAIT_SIDE, PANEL_LINE, HudSkin.Frame);
 
-            double ix = px + PORTRAIT_SIDE + PORTRAIT_GAP;
-            double innerWidth = Max(0, Min(INFO_MAX_WIDTH, sx + sw - SELECTION_TEXT_PAD - ix));
-            double ly = sy + 14;
-            AddText(ix, ly, innerWidth, 28, TEXT_BRIGHT, panel.title, FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
-            ly += 28 + 10;
-            List<PanelLine> lines = panel.lines;
-            if (selectedTypes.Count > 1)
-            {
-                SelectionGrid(ix, ly, Max(0, sx + sw - SELECTION_TEXT_PAD - ix), sy + sh - 12 - ly, lines);
-                lines = NO_LINES;
-            }
-            for (int i = 0; i < lines.Count; i++)
-            {
-                PanelLine line = lines[i];
-                AddText(ix, ly, innerWidth, LINE_TEXT_HEIGHT, TEXT, line.label, FONT_HUD, false, HudAlign.MiddleLeft, false);
-                AddText(ix, ly, innerWidth, LINE_TEXT_HEIGHT, DIM, line.value, FONT_HUD, false, HudAlign.MiddleRight, false);
-                if (line.bar != null)
-                {
-                    double fill = line.bar.Value;
-                    if (!(fill >= 0 && fill <= 1)) throw new SimException("match HUD: the bar of line " + line.key + " must be 0 to 1, got " + fill);
-                    double barY = ly + LINE_TEXT_HEIGHT + BAR_GAP;
-                    AddRect(ix, barY, innerWidth, PANEL_BAR_HEIGHT, BAR_TRACK);
-                    AddSkin(ix, barY, innerWidth * fill, PANEL_BAR_HEIGHT, BarColor(line), HudSkin.Bar);
-                    ly += BAR_GAP + PANEL_BAR_HEIGHT;
-                }
-                ly += LINE_TEXT_HEIGHT + LINE_GAP + 2;
-            }
-            AddText(ix, sy + sh - 12 - HINT_HEIGHT, innerWidth, HINT_HEIGHT, DIM, hint, FONT_HINT, false, HudAlign.LowerLeft, true);
-
-            // The command card.
-            gridX = cardX + CARD_PAD;
-            gridY = cardY + CARD_PAD;
+            // The command card: sockets for the empty places, then the buttons.
+            gridX = cardX + inset;
+            gridY = cardY + inset;
             gridWidth = CARD_COLUMNS * CARD_CELL + (CARD_COLUMNS - 1) * CARD_GAP;
             gridHeight = gridRows == 0 ? 0 : gridRows * CARD_CELL + (gridRows - 1) * CARD_GAP;
-            // The empty slots of the card, dim, so the grid reads as a grid.
             int slotCount = (int)(CARD_COLUMNS * CARD_ROWS);
             for (int i = entryCount; i < slotCount; i++)
             {
                 double ex = gridX + (i % columns) * (CARD_CELL + CARD_GAP);
                 double ey = gridY + (i / columns) * (CARD_CELL + CARD_GAP);
-                AddSkin(ex, ey, CARD_CELL, CARD_CELL, EMPTY_SLOT, HudSkin.Button);
-                AddSkin(ex, ey, CARD_CELL, CARD_CELL, EMPTY_SLOT_LINE, HudSkin.Frame);
+                AddSkin(ex, ey, CARD_CELL, CARD_CELL, SOCKET, HudSkin.Recess);
             }
+            int hovered = -1;
             for (int i = 0; i < entryCount; i++)
             {
                 double bx = gridX + (i % columns) * (CARD_CELL + CARD_GAP);
                 double by = gridY + (i / columns) * (CARD_CELL + CARD_GAP);
-                CommandButton(shownEntries[i], bx, by);
+                if (CommandButton(shownEntries[i], bx, by)) hovered = i;
             }
             commandRegionEnd = regionCount;
+            if (hovered >= 0) Tooltip(shownEntries[hovered], clientWidth - 10, cardY - HOUSING_RISE - 8);
         }
 
-        /// Watch mode: the console shows one column per player (name, credits, units, structures).
+        /// What the selection screen shows: the portrait, then the name, the rank, the role, the lines with their bars,
+        /// and at the bottom the production queue of a structure or the numbers of the type. Several units: a grid.
+        private void LayOutSelection(double rx, double ry, double rw, double rh)
+        {
+            double side = rh - 16;
+            double px = rx + 8, py = ry + 8;
+            int typeIndex = panel.typeIndex >= 0 && panel.typeIndex < deps.unitTypes.Length ? panel.typeIndex : -1;
+            Portrait(px, py, side, typeIndex);
+            double ix = px + side + 18;
+            double right = rx + rw - 14;
+            double iw = Max(0, Min(INFO_MAX_WIDTH, right - ix));
+            if (typeIndex < 0)
+            {
+                AddText(ix, ry + 10, iw, 32, DIM, "NO SELECTION", FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
+                AddText(ix, ry + 48, iw, 60, ENGRAVE, "Left click a unit or a structure, or drag a box around units.", FONT_VALUE, false, HudAlign.UpperLeft, true);
+                return;
+            }
+            bool several = selectedTypes.Count > 1;
+            AddText(ix, ry + 6, Max(0, iw - 96), 32, TEXT_BRIGHT, panel.title.ToUpperInvariant(), FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
+            if (several)
+            {
+                SelectionGrid(ix, ry + 46, Max(0, right - ix), rh - 54, panel.lines);
+                return;
+            }
+            RankSlot(ix + iw - 84, ry + 8);
+            AddText(ix, ry + 36, iw, 20, ENGRAVE, RoleOf(deps.unitTypes[typeIndex].id), FONT_VALUE, false, HudAlign.MiddleLeft, false);
+
+            double ly = ry + 64;
+            List<PanelLine> lines = panel.lines;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                PanelLine line = lines[i];
+                if (line.key.StartsWith("queue", StringComparison.Ordinal)) continue; // the queue strip shows them
+                AddText(ix, ly, iw, 16, ENGRAVE, line.label.ToUpperInvariant(), FONT_LABEL, true, HudAlign.MiddleLeft, false);
+                AddText(ix, ly, iw, 16, TEXT_BRIGHT, line.value, FONT_HUD, true, HudAlign.MiddleRight, false);
+                if (line.bar != null)
+                {
+                    double fill = line.bar.Value;
+                    if (!(fill >= 0 && fill <= 1)) throw new SimException("match HUD: the bar of line " + line.key + " must be 0 to 1, got " + fill);
+                    double barY = ly + 18;
+                    AddRect(ix, barY, iw, PANEL_BAR_HEIGHT, BAR_TRACK);
+                    AddSkin(ix, barY, iw * fill, PANEL_BAR_HEIGHT, BarColor(line, fill), HudSkin.Bar);
+                }
+                ly += 32;
+            }
+            // The queue or the numbers go in a second column when the screen is wide enough, else at the bottom.
+            double columnX = ix + iw + 28, columnWidth = right - columnX;
+            bool wide = columnWidth >= 280;
+            if (queue != null) QueueStrip(wide ? columnX : ix, wide ? ry + 10 : ry + rh - 8 - 64, wide ? columnWidth : iw);
+            else if (wide) Stats(columnX, ry + 10, columnWidth, 2, deps.unitTypes[typeIndex]);
+            else Stats(ix, ry + rh - 8 - 42, iw, 4, deps.unitTypes[typeIndex]);
+        }
+
+        /// The picture of the type in a lit studio box, or the faction mark when nothing is selected.
+        private void Portrait(double x, double y, double side, int typeIndex)
+        {
+            AddRect(x, y, side, side, PORTRAIT_BG);
+            AddSkin(x + side * 0.08, y + side * 0.04, side * 0.84, side * 0.7, Fade(ACCENT, 16), HudSkin.Glow);
+            AddSkin(x, y + side * 0.55, side, side * 0.45, 0x000000A0, HudSkin.Shade);
+            if (typeIndex >= 0) AddImage(x, y, side, side, ICON_PREFIX + deps.unitTypes[typeIndex].id, WHITE);
+            else AddSkin(x + side * 0.3, y + side * 0.32, side * 0.4, side * 0.3, Fade(ACCENT, 30), HudSkin.Chevron);
+            AddSkin(x, y, side, side, Fade(ACCENT, 50), HudSkin.Frame);
+        }
+
+        /// Three rank chevrons in a socket. The simulation has no veterancy yet, so all three are off.
+        private void RankSlot(double x, double y)
+        {
+            AddSkin(x, y, 84, 28, SOCKET, HudSkin.Recess);
+            for (int i = 0; i < 3; i++) AddSkin(x + 10 + i * 22, y + 6, 20, 16, RANK_OFF, HudSkin.Chevron);
+        }
+
+        /// The numbers of a type in cells of `columns` per row: damage, range and speed for an armed unit; sight for
+        /// the others; always the armour.
+        private void Stats(double x, double y, double width, int columns, UnitTypeDef type)
+        {
+            int n = 0;
+            if (type.weapon != null)
+            {
+                statLabels[n] = "DAMAGE"; statValues[n++] = type.weapon.damage.ToString(CultureInfo.InvariantCulture);
+                statLabels[n] = "RANGE"; statValues[n++] = Tiles(type.weapon.range);
+            }
+            else
+            {
+                statLabels[n] = "SIGHT"; statValues[n++] = Tiles(type.sight);
+            }
+            if (type.speed > 0) { statLabels[n] = "SPEED"; statValues[n++] = Tiles(type.speed * (double)ConstantsModule.TICKS_PER_SECOND); }
+            statLabels[n] = "ARMOR";
+            statValues[n++] = type.armorClass >= 0 && type.armorClass < ARMOR_NAMES.Length ? ARMOR_NAMES[type.armorClass] : "-";
+            double cell = (width - (columns - 1) * 6) / columns;
+            for (int i = 0; i < n; i++)
+            {
+                double cx = x + (i % columns) * (cell + 6);
+                double cy = y + (i / columns) * 48;
+                AddSkin(cx, cy, cell, 42, SOCKET, HudSkin.Recess);
+                AddText(cx + 10, cy + 3, cell - 14, 15, ENGRAVE, statLabels[i], FONT_LABEL, true, HudAlign.MiddleLeft, false);
+                AddText(cx + 10, cy + 17, cell - 14, 22, TEXT_BRIGHT, statValues[i], FONT_STAT, true, HudAlign.MiddleLeft, false);
+            }
+        }
+
+        /// Fixed point (1024 per tile) to tiles with at most one decimal.
+        private static string Tiles(double fixedPoint)
+        {
+            return (Round(fixedPoint / 1024.0 * 10) / 10).ToString("0.#", CultureInfo.InvariantCulture);
+        }
+
+        /// The production queue of the selected structure: a socket per place, the first with a clock wipe and its percent.
+        private void QueueStrip(double x, double y, double width)
+        {
+            AddText(x, y, width, 16, ENGRAVE, "PRODUCTION", FONT_LABEL, true, HudAlign.MiddleLeft, false);
+            double slot = 46;
+            y += 18;
+            for (int i = 0; i < ConstantsModule.QUEUE_LIMIT; i++)
+            {
+                double qx = x + i * (slot + 6);
+                AddSkin(qx, y, slot, slot, SOCKET, HudSkin.Recess);
+                if (i < queue.entries.Count)
+                {
+                    AddImage(qx + 2, y + 2, slot - 4, slot - 4, ICON_PREFIX + deps.unitTypes[queue.entries[i].typeIndex].id, WHITE);
+                    if (i == 0)
+                    {
+                        AddSweep(qx + 2, y + 2, slot - 4, slot - 4, 1 - Max(0, Min(1, queue.progress)));
+                        string text = queue.waiting ? "WAIT" : IntegerText(Floor(Max(0, Min(1, queue.progress)) * 100)) + "%";
+                        AddText(qx, y, slot, slot, queue.waiting ? REASON : WHITE, text, FONT_VALUE, true, HudAlign.MiddleCenter, false);
+                    }
+                    AddSkin(qx, y, slot, slot, i == 0 ? ACCENT : Fade(ACCENT, 40), HudSkin.Frame);
+                }
+                else
+                {
+                    AddText(qx, y, slot, slot, RANK_OFF, (i + 1).ToString(CultureInfo.InvariantCulture), FONT_VALUE, true, HudAlign.MiddleCenter, false);
+                }
+            }
+        }
+
+        /// Watch mode: the selection screen shows one column per player (name, credits, units, structures).
         private void LayOutObserver(double clientWidth)
         {
             double top = ConsoleTop();
-            double sx = CONSOLE_PAD + MinimapOuter() + CONSOLE_GAP;
-            double sy = top + 12;
-            double sw = Max(0, clientWidth - CONSOLE_PAD - sx);
-            double sh = CONSOLE_HEIGHT - 24;
-            Panel(sx, sy, sw, sh, SELECTION_BG, PANEL_LINE, BORDER);
+            double sx = MinimapRight() + CONSOLE_GAP;
+            double sy = top + 10;
+            double sw = Max(0, clientWidth - 10 - sx);
+            double sh = CONSOLE_HEIGHT - 20;
+            AddSkin(sx + BEZEL, sy + BEZEL, Max(0, sw - 2 * BEZEL), sh - 2 * BEZEL, SCREEN, HudSkin.Recess);
+            AddSkin(sx, sy, sw, sh, METAL_RAISED, HudSkin.Bezel);
             AddRegion(KEY_PANEL_SELECTION, null, sx, sy, sw, sh);
-            AddText(sx + 20, sy + 12, 300, 28, DIM, "OBSERVER", FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
-            double column = Min(360, (sw - 40) / Max(1, playerCount));
+            AddText(sx + 30, sy + 20, 300, 28, ENGRAVE, "OBSERVER", FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
+            double column = Min(360, (sw - 60) / Max(1, playerCount));
             for (int p = 0; p < playerCount; p++)
             {
-                double cx = sx + 20 + p * column;
-                double cy = sy + 56;
+                double cx = sx + 30 + p * column;
+                double cy = sy + 60;
                 AddRect(cx, cy, 4, 120, playerColors[p]);
                 AddText(cx + 16, cy, column - 30, 30, playerColors[p], playerNames[p].ToUpperInvariant(), FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
-                Stat(cx + 16, cy + 50, "CREDITS", CREDITS_LABEL + 20, creditsText[p], CREDITS_VALUE + 20, GOLD);
-                Stat(cx + 16, cy + 76, "UNITS", CREDITS_LABEL + 20, unitsText[p], CREDITS_VALUE + 20, TEXT_BRIGHT);
-                Stat(cx + 16, cy + 102, "STRUCTURES", CREDITS_LABEL + 20, structuresText[p], CREDITS_VALUE + 20, TEXT_BRIGHT);
+                GlyphStat(cx + 16, cy + 50, HudSkin.Credits, GOLD, creditsText[p], CREDITS_VALUE + 20, GOLD, FONT_STAT);
+                GlyphStat(cx + 16, cy + 78, HudSkin.Units, ENGRAVE, unitsText[p], CREDITS_VALUE + 20, TEXT_BRIGHT, FONT_STAT);
+                Stat(cx + 16, cy + 106, "BASE", GLYPH + 6, structuresText[p], CREDITS_VALUE + 20, TEXT_BRIGHT);
             }
         }
 
-        private static readonly List<PanelLine> NO_LINES = new List<PanelLine>();
-
         /// Several units selected: one tab per type (the group lines, "3 x Rifleman"), then one small picture per unit,
-        /// framed and underlined in the colour of its health. Past three rows, a "+N" cell.
+        /// in a socket, underlined in the colour of its health. Past the last row, a "+N" cell.
         private void SelectionGrid(double x, double y, double width, double height, List<PanelLine> groupLines)
         {
             double tabX = x;
             for (int i = 0; i < groupLines.Count; i++)
             {
-                double tabWidth = 18 + 6.5 * groupLines[i].label.Length;
+                double tabWidth = 22 + 7 * groupLines[i].label.Length;
                 if (tabX + tabWidth > x + width) break;
-                AddSkin(tabX, y, tabWidth, 22, i == 0 ? 0x1F5A9CFFu : BUTTON_BG, HudSkin.Button);
-                AddSkin(tabX, y, tabWidth, 22, i == 0 ? BLUE : PANEL_LINE, HudSkin.Frame);
-                AddText(tabX, y, tabWidth, 22, i == 0 ? WHITE : TEXT, groupLines[i].label, FONT_HUD, true, HudAlign.MiddleCenter, false);
+                AddSkin(tabX, y, tabWidth, 24, i == 0 ? KEY_HOVER : KEY_FACE, i == 0 ? HudSkin.KeyDown : HudSkin.Key);
+                AddText(tabX, y, tabWidth, 24, i == 0 ? ACCENT : TEXT, groupLines[i].label, FONT_HUD, true, HudAlign.MiddleCenter, false);
                 tabX += tabWidth + 6;
             }
-            double gridTop = y + 30;
+            double gridTop = y + 32;
             int columns = (int)Max(1, Floor((width + UNIT_CELL_GAP) / (UNIT_CELL + UNIT_CELL_GAP)));
-            int rows = (int)Max(1, Floor((height - 30 + UNIT_CELL_GAP) / (UNIT_CELL + UNIT_CELL_GAP)));
+            int rows = (int)Max(1, Floor((height - 32 + UNIT_CELL_GAP) / (UNIT_CELL + UNIT_CELL_GAP)));
             int room = columns * rows;
             int count = selectedTypes.Count;
             int shown = count <= room ? count : room - 1;
@@ -887,67 +1138,150 @@ namespace Rts.Run
                 double cx = x + (i % columns) * (UNIT_CELL + UNIT_CELL_GAP);
                 double cy = gridTop + (i / columns) * (UNIT_CELL + UNIT_CELL_GAP);
                 double health = selectedHealth[i];
-                uint healthColor = health > 0.6 ? GREEN : health > 0.3 ? GOLD : RED;
-                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, BUTTON_BG, HudSkin.Button);
-                AddImage(cx + 2, cy + 2, UNIT_CELL - 4, UNIT_CELL - 4, ICON_PREFIX + deps.unitTypes[selectedTypes[i]].id, WHITE);
-                AddRect(cx + 3, cy + UNIT_CELL - 6, (UNIT_CELL - 6) * health, 3, healthColor);
-                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, Fade(healthColor, 75), HudSkin.Frame);
+                uint healthColor = HealthColor(health);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, SOCKET, HudSkin.Recess);
+                AddImage(cx + 1, cy + 1, UNIT_CELL - 2, UNIT_CELL - 2, ICON_PREFIX + deps.unitTypes[selectedTypes[i]].id, WHITE);
+                AddRect(cx + 4, cy + UNIT_CELL - 7, UNIT_CELL - 8, 3, BAR_TRACK);
+                AddRect(cx + 4, cy + UNIT_CELL - 7, (UNIT_CELL - 8) * health, 3, healthColor);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, Fade(healthColor, 55), HudSkin.Frame);
             }
             if (shown < count)
             {
                 double cx = x + (shown % columns) * (UNIT_CELL + UNIT_CELL_GAP);
                 double cy = gridTop + (shown / columns) * (UNIT_CELL + UNIT_CELL_GAP);
-                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, EMPTY_SLOT, HudSkin.Button);
-                AddText(cx, cy, UNIT_CELL, UNIT_CELL, TEXT_BRIGHT, "+" + (count - shown).ToString(CultureInfo.InvariantCulture), FONT_VALUE, true, HudAlign.MiddleCenter, false);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, SOCKET, HudSkin.Recess);
+                AddText(cx, cy, UNIT_CELL, UNIT_CELL, TEXT_BRIGHT, "+" + (count - shown).ToString(CultureInfo.InvariantCulture), FONT_STAT, true, HudAlign.MiddleCenter, false);
             }
         }
 
-        private static uint BarColor(PanelLine line)
+        private static uint HealthColor(double share)
+        {
+            return share > 0.6 ? GREEN : share > 0.3 ? GOLD : RED;
+        }
+
+        private static uint BarColor(PanelLine line, double fill)
         {
             switch (line.barKind)
             {
-                case "health": return GREEN;
-                case "progress": return GOLD;
+                case "health": return HealthColor(fill);
+                case "progress": return ACCENT;
                 default: throw new SimException("match HUD: unknown bar kind " + (line.barKind ?? "null") + " of line " + line.key);
             }
         }
 
-        /// One square button of the command card: a glassy face, the picture of its type (or its label), the cost,
-        /// the hotkey in a badge, the reason when disabled, a glow when the pointer is on it or it is active.
-        private void CommandButton(GridEntry entry, double bx, double by)
+        /// One button of the command card: a machined key with a picture window, the cost, the hotkey on a key cap,
+        /// the label on a dark band, and its states: hover, pressed, active, disabled with its reason, and the clock
+        /// wipe of a unit in production with the count in the queue. Returns true when the pointer is on it.
+        private bool CommandButton(GridEntry entry, double bx, double by)
         {
             double c = CARD_CELL;
-            int percent = !entry.enabled && !entry.active ? DISABLED_PERCENT : 100;
-            AddSkin(bx, by, c, c, Fade(BUTTON_BG, percent), HudSkin.Button);
+            bool hover = Hovered(bx, by, c, c);
+            bool down = hover && pressedKey == entry.key && entry.enabled;
+            double shift = down ? 1 : 0;
+            uint face = !entry.enabled && !entry.active ? KEY_OFF : hover || entry.active ? KEY_HOVER : KEY_FACE;
+            if (entry.active) AddSkin(bx - 7, by - 7, c + 14, c + 14, ACTIVE_GLOW, HudSkin.Glow);
+            AddSkin(bx, by, c, c, face, down || entry.active ? HudSkin.KeyDown : HudSkin.Key);
+            double wx = bx + 4 + shift, wy = by + 4 + shift, ws = c - 8;
             if (entry.typeId != null)
             {
-                AddImage(bx + 3, by + 3, c - 6, c - 6, ICON_PREFIX + entry.typeId, entry.enabled ? WHITE : Fade(0x9AA7B4FFu, 70));
-                AddRect(bx + 1, by + c - 17, c - 2, 16, HOTKEY_BG);
-                AddText(bx + 4, by + c - 17, c - 8, 16, Fade(TEXT_BRIGHT, percent), entry.label, FONT_SMALL, true, HudAlign.MiddleLeft, false);
+                AddRect(wx, wy, ws, ws, entry.enabled ? PORTRAIT_BG : 0x0A0F15FF);
+                if (entry.enabled) AddSkin(wx + 4, wy + 2, ws - 8, ws - 16, Fade(ACCENT, hover ? 45 : 25), HudSkin.Glow);
+                AddImage(wx - 2, wy - 2, ws + 4, ws + 4, ICON_PREFIX + entry.typeId, entry.enabled ? WHITE : 0x6A737CB0);
+                int queued = QueuedCount(entry);
+                if (queued > 0 && deps.unitTypes[queue.entries[0].typeIndex].id == entry.typeId)
+                {
+                    AddSweep(wx, wy, ws, ws, 1 - Max(0, Min(1, queue.progress)));
+                }
+                AddSkin(wx, wy + ws - 20, ws, 20, 0x000000E0, HudSkin.Shade);
+                AddText(wx + 3, wy + ws - 16, ws - 6, 15, entry.enabled ? TEXT_BRIGHT : DIM, entry.label, FONT_SMALL, true, HudAlign.MiddleLeft, false);
                 if (entry.detail != null)
                 {
-                    AddText(bx + 4, by + 2, c - 22, 13, Fade(GOLD, percent), CostOf(entry.detail), FONT_COMMAND, true, HudAlign.UpperLeft, false);
+                    AddRect(wx, wy, 34, 15, 0x000000B0);
+                    AddSkin(wx + 2, wy + 2, 11, 11, entry.enabled ? GOLD : DIM, HudSkin.Credits);
+                    AddText(wx + 14, wy, 22, 15, entry.enabled ? GOLD : DIM, CostOf(entry.detail), FONT_SMALL, true, HudAlign.MiddleLeft, false);
+                }
+                if (queued > 0)
+                {
+                    AddRect(wx, wy + 17, 20, 16, ACCENT);
+                    AddText(wx, wy + 17, 20, 16, 0x0A121BFF, queued.ToString(CultureInfo.InvariantCulture), FONT_HUD, true, HudAlign.MiddleCenter, false);
                 }
             }
             else
             {
-                AddText(bx + 3, by + 3, c - 6, c - 6, Fade(TEXT_BRIGHT, percent), entry.label, FONT_COMMAND, true, HudAlign.MiddleCenter, true);
+                AddText(wx + 2, wy + 2, ws - 4, ws - 4, entry.enabled ? TEXT_BRIGHT : DIM, entry.label, FONT_HUD, true, HudAlign.MiddleCenter, true);
             }
             if (entry.hotkey != null)
             {
-                AddRect(bx + c - 16, by + 2, 14, 14, HOTKEY_BG);
-                AddText(bx + c - 16, by + 2, 14, 14, Fade(TEXT_BRIGHT, percent), entry.hotkey, FONT_SMALL, true, HudAlign.MiddleCenter, false);
+                AddSkin(bx + c - 19 + shift, by + 3 + shift, 16, 16, 0x343C46FF, HudSkin.Key);
+                AddText(bx + c - 19 + shift, by + 3 + shift, 16, 16, entry.enabled ? ACCENT : DIM, entry.hotkey, FONT_SMALL, true, HudAlign.MiddleCenter, false);
             }
             if (!entry.enabled && !string.IsNullOrEmpty(entry.reason))
             {
-                AddText(bx + 3, by + 16, c - 6, c - 34, REASON, entry.reason, FONT_TINY, true, HudAlign.MiddleCenter, true);
+                AddText(wx + 2, wy + 14, ws - 4, ws - 32, REASON, entry.reason, FONT_TINY, true, HudAlign.MiddleCenter, true);
             }
-            if (entry.active) AddSkin(bx - 6, by - 6, c + 12, c + 12, ACTIVE_GLOW, HudSkin.Glow);
-            else if (entry.enabled && Hovered(bx, by, c, c)) AddSkin(bx - 6, by - 6, c + 12, c + 12, HOVER_GLOW, HudSkin.Glow);
-            AddSkin(bx, by, c, c, Fade(entry.active ? BLUE : PANEL_LINE, percent), HudSkin.Frame);
+            if (entry.active) AddSkin(bx, by, c, c, ACCENT, HudSkin.Frame);
+            else if (hover && entry.enabled) AddSkin(bx, by, c, c, Fade(ACCENT, 85), HudSkin.Frame);
             HudRegion region = AddRegion(entry.key, entry.action, bx, by, c, c);
             region.enabled = entry.enabled;
             region.typeId = entry.typeId;
+            return hover;
+        }
+
+        /// How many of this train button's type wait in the selected structure's queue; 0 for other buttons.
+        private int QueuedCount(GridEntry entry)
+        {
+            if (queue == null || entry.action != ACTION_TRAIN) return 0;
+            int count = 0;
+            for (int i = 0; i < queue.entries.Count; i++)
+            {
+                if (deps.unitTypes[queue.entries[i].typeIndex].id == entry.typeId) count++;
+            }
+            return count;
+        }
+
+        /// The tooltip of a command button, above the command card, with its right edge at `right` and its bottom
+        /// at `bottom`: the name, the cost and the time, the role, the hotkey, the reason when it is disabled.
+        /// It does not take the pointer.
+        private void Tooltip(GridEntry entry, double right, double bottom)
+        {
+            const double width = 320, pad = 14;
+            string role = entry.typeId != null ? RoleOf(entry.typeId) : entry.title;
+            bool reason = !entry.enabled && !string.IsNullOrEmpty(entry.reason);
+            double height = pad + 26 + (entry.detail != null ? 24 : 0) + 40 + (reason ? 20 : 0) + pad;
+            double x = right - width, y = bottom - height;
+            AddSkin(x - 6, y - 6, width + 12, height + 12, 0x00000080, HudSkin.Glow);
+            AddSkin(x, y, width, height, 0x0C141DF2, HudSkin.Recess);
+            AddSkin(x, y, width, height, Fade(ACCENT, 70), HudSkin.Frame);
+            AddRect(x + 1, y + 1, 4, height - 2, ACCENT);
+            double tx = x + pad + 4, tw = width - 2 * pad - 4, ty = y + pad;
+            AddText(tx, ty, tw, 26, TEXT_BRIGHT, entry.label.ToUpperInvariant(), FONT_TOOLTIP_TITLE, true, HudAlign.MiddleLeft, false);
+            if (entry.hotkey != null)
+            {
+                AddSkin(x + width - pad - 22, ty + 2, 22, 22, 0x343C46FF, HudSkin.Key);
+                AddText(x + width - pad - 22, ty + 2, 22, 22, ACCENT, entry.hotkey, FONT_VALUE, true, HudAlign.MiddleCenter, false);
+            }
+            ty += 26;
+            if (entry.detail != null)
+            {
+                int dot = entry.detail.IndexOf('·');
+                string cost = CostOf(entry.detail);
+                string time = dot < 0 ? "" : entry.detail.Substring(dot + 1).Trim();
+                AddSkin(tx, ty + 4, 15, 15, GOLD, HudSkin.Credits);
+                AddText(tx + 20, ty, 80, 22, GOLD, cost, FONT_VALUE, true, HudAlign.MiddleLeft, false);
+                AddSkin(tx + 96, ty + 4, 15, 15, ENGRAVE, HudSkin.Clock);
+                AddText(tx + 116, ty, 100, 22, TEXT, time, FONT_VALUE, true, HudAlign.MiddleLeft, false);
+                ty += 24;
+            }
+            AddText(tx, ty, tw, 40, TEXT, role, FONT_VALUE, false, HudAlign.UpperLeft, true);
+            ty += 40;
+            if (reason) AddText(tx, ty, tw, 20, REASON, entry.reason, FONT_HUD, true, HudAlign.MiddleLeft, false);
+        }
+
+        /// The short role of a type, for the selection screen and the tooltips.
+        private static string RoleOf(string typeId)
+        {
+            string role;
+            return typeId != null && TYPE_ROLES.TryGetValue(typeId, out role) ? role : "";
         }
 
         /// The cost part of a detail "<cost> · <seconds> s".
@@ -962,8 +1296,8 @@ namespace Rts.Run
             return hoverX >= x && hoverX < x + width && hoverY >= y && hoverY < y + height;
         }
 
-        /// The end screen: a backdrop over everything that takes the pointer, and a centred card with the title, the
-        /// game time, a table of the players and the "Play again" button.
+        /// The end screen: a backdrop over everything that takes the pointer, and a centred armour card with the
+        /// title, the game time, a table of the players and the "Play again" button.
         private void LayOutEnd(double clientWidth)
         {
             double screenHeight = InputFrame.CLIENT_HEIGHT;
@@ -975,29 +1309,31 @@ namespace Rts.Run
                 + players * END_ROW_HEIGHT + END_GAP + END_BUTTON_MARGIN + END_BUTTON_HEIGHT + END_PAD_Y;
             double cx = clientWidth / 2 - END_CARD_WIDTH / 2;
             double cy = screenHeight / 2 - cardHeight / 2;
-            AddSkin(cx - 24, cy - 24, END_CARD_WIDTH + 48, cardHeight + 48, HOVER_GLOW, HudSkin.Glow);
-            Panel(cx, cy, END_CARD_WIDTH, cardHeight, PANEL_BG, PANEL_LINE, BORDER);
+            AddSkin(cx - 30, cy - 30, END_CARD_WIDTH + 60, cardHeight + 60, 0x000000C0, HudSkin.Glow);
+            AddSkin(cx - 14, cy - 14, END_CARD_WIDTH + 28, cardHeight + 28, METAL, HudSkin.Plate);
+            AddSkin(cx, cy, END_CARD_WIDTH, cardHeight, SCREEN, HudSkin.Recess);
+            AddRect(cx + 20, cy + 1, END_CARD_WIDTH - 40, 2, endTitleColor);
 
             double innerX = cx + END_PAD_X;
             double innerWidth = END_CARD_WIDTH - 2 * END_PAD_X;
             double y = cy + END_PAD_Y;
             AddText(innerX, y, innerWidth, END_TITLE_HEIGHT, endTitleColor, endTitle.ToUpperInvariant(), FONT_END_TITLE, true, HudAlign.MiddleCenter, false);
             y += END_TITLE_HEIGHT + END_GAP;
-            AddText(innerX, y, innerWidth, END_TIME_HEIGHT, DIM, endTime, FONT_HUD, false, HudAlign.MiddleCenter, false);
+            AddText(innerX, y, innerWidth, END_TIME_HEIGHT, ENGRAVE, endTime, FONT_HUD, false, HudAlign.MiddleCenter, false);
             y += END_TIME_HEIGHT + END_GAP;
 
             double tableX = clientWidth / 2 - (END_COLUMN_0 + END_COLUMN_1 + END_COLUMN_2) / 2;
             double column1 = tableX + END_COLUMN_0;
             double column2 = column1 + END_COLUMN_1;
-            AddText(tableX, y, END_COLUMN_0, END_HEAD_HEIGHT, DIM, "PLAYER", FONT_LABEL, false, HudAlign.MiddleCenter, false);
-            AddText(column1, y, END_COLUMN_1, END_HEAD_HEIGHT, DIM, "UNITS LEFT", FONT_LABEL, false, HudAlign.MiddleCenter, false);
-            AddText(column2, y, END_COLUMN_2, END_HEAD_HEIGHT, DIM, "STRUCTURES LEFT", FONT_LABEL, false, HudAlign.MiddleCenter, false);
+            AddText(tableX, y, END_COLUMN_0, END_HEAD_HEIGHT, ENGRAVE, "PLAYER", FONT_LABEL, true, HudAlign.MiddleCenter, false);
+            AddText(column1, y, END_COLUMN_1, END_HEAD_HEIGHT, ENGRAVE, "UNITS LEFT", FONT_LABEL, true, HudAlign.MiddleCenter, false);
+            AddText(column2, y, END_COLUMN_2, END_HEAD_HEIGHT, ENGRAVE, "STRUCTURES LEFT", FONT_LABEL, true, HudAlign.MiddleCenter, false);
             y += END_HEAD_HEIGHT;
             for (int p = 0; p < players; p++)
             {
-                AddText(tableX + END_CELL_PAD, y, END_COLUMN_0 - 2 * END_CELL_PAD, END_ROW_HEIGHT, endColors[p], endNames[p], FONT_HUD, true, HudAlign.MiddleLeft, false);
-                AddText(column1, y, END_COLUMN_1, END_ROW_HEIGHT, TEXT, endUnits[p], FONT_HUD, false, HudAlign.MiddleCenter, false);
-                AddText(column2, y, END_COLUMN_2, END_ROW_HEIGHT, TEXT, endStructures[p], FONT_HUD, false, HudAlign.MiddleCenter, false);
+                AddText(tableX + END_CELL_PAD, y, END_COLUMN_0 - 2 * END_CELL_PAD, END_ROW_HEIGHT, endColors[p], endNames[p], FONT_VALUE, true, HudAlign.MiddleLeft, false);
+                AddText(column1, y, END_COLUMN_1, END_ROW_HEIGHT, TEXT, endUnits[p], FONT_VALUE, false, HudAlign.MiddleCenter, false);
+                AddText(column2, y, END_COLUMN_2, END_ROW_HEIGHT, TEXT, endStructures[p], FONT_VALUE, false, HudAlign.MiddleCenter, false);
                 y += END_ROW_HEIGHT;
             }
             double buttonY = cy + cardHeight - END_PAD_Y - END_BUTTON_HEIGHT;
@@ -1065,23 +1401,32 @@ namespace Rts.Run
             if (thickness > BORDER) AddSkin(x - 4, y - 4, width + 8, height + 8, ACTIVE_GLOW, HudSkin.Glow);
         }
 
-        /// A top bar or end screen button: a panel and its centred text (six items), and its region.
+        /// A top bar or end screen button: a machined key and its centred text, and its region. `pressed` is a
+        /// state that stays (the shown speed, the pause): the key stays pushed in and its text takes the accent colour.
         private HudRegion Button(string key, string action, double x, double y, double width, double height, string text, bool pressed, int fontSize)
         {
-            AddSkin(x, y, width, height, pressed ? 0x1F5A9CFFu : BUTTON_BG, HudSkin.Button);
-            if (Hovered(x, y, width, height)) AddSkin(x - 4, y - 4, width + 8, height + 8, HOVER_GLOW, HudSkin.Glow);
-            AddSkin(x, y, width, height, pressed ? BLUE : PANEL_LINE, HudSkin.Frame);
-            AddText(x, y, width, height, pressed ? WHITE : TEXT, text, fontSize, true, HudAlign.MiddleCenter, false);
+            bool hover = Hovered(x, y, width, height);
+            bool down = pressed || (hover && pressedKey == key);
+            AddSkin(x, y, width, height, hover ? KEY_HOVER : KEY_FACE, down ? HudSkin.KeyDown : HudSkin.Key);
+            if (pressed) AddRect(x + 6, y + height - 4, width - 12, 2, ACCENT);
+            AddText(x, y + (down ? 1 : 0), width, height, pressed ? ACCENT : TEXT_BRIGHT, text, fontSize, true, HudAlign.MiddleCenter, false);
             return AddRegion(key, action, x, y, width, height);
         }
 
-        /// A stat of the top bar: the label (upper case), then the value. Returns the right edge of the value.
+        /// A stat: the label (upper case, engraved), then the value. Returns the right edge of the value.
         private double Stat(double x, double centre, string label, double labelWidth, string value, double valueWidth, uint valueColor)
         {
-            AddText(x, centre - LABEL_HEIGHT / 2, labelWidth, LABEL_HEIGHT, DIM, label, FONT_LABEL, false, HudAlign.MiddleLeft, false);
+            AddText(x, centre - LABEL_HEIGHT / 2, labelWidth, LABEL_HEIGHT, ENGRAVE, label, FONT_LABEL, true, HudAlign.MiddleLeft, false);
             double valueX = x + labelWidth + STAT_GAP;
             AddText(valueX, centre - VALUE_HEIGHT / 2, valueWidth, VALUE_HEIGHT, valueColor, value, FONT_VALUE, true, HudAlign.MiddleLeft, false);
             return valueX + valueWidth;
+        }
+
+        /// A clock wipe over a box: `covered` of it, 0 to 1, stays dark.
+        private void AddSweep(double x, double y, double width, double height, double covered)
+        {
+            AddSkin(x, y, width, height, 0x000000B0, HudSkin.Sweep);
+            frame.items[frame.count - 1].fill = covered;
         }
 
         private void AddRect(double x, double y, double width, double height, uint color)
@@ -1094,6 +1439,7 @@ namespace Rts.Run
             HudItem item = NextItem();
             item.kind = HudItemKind.Rect;
             item.skin = skin;
+            item.fill = 0;
             Place(item, x, y, width, height, color);
             item.text = null;
             item.fontSize = 0;
@@ -1109,6 +1455,7 @@ namespace Rts.Run
             HudItem item = NextItem();
             item.kind = HudItemKind.Text;
             item.skin = HudSkin.Flat;
+            item.fill = 0;
             Place(item, x, y, width, height, color);
             item.text = text;
             item.fontSize = fontSize;
@@ -1123,6 +1470,7 @@ namespace Rts.Run
             HudItem item = NextItem();
             item.kind = HudItemKind.Image;
             item.skin = HudSkin.Flat;
+            item.fill = 0;
             Place(item, x, y, width, height, tint);
             item.text = null;
             item.fontSize = 0;

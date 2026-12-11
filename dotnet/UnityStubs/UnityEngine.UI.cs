@@ -29,9 +29,41 @@ namespace UnityEngine.UI
     }
 
     // https://docs.unity3d.com/Packages/com.unity.ugui@2.0/api/UnityEngine.UI.Image.html
-    // No member is used: the code adds the component and leaves its sprite null.
+    // Members: .../UnityEngine.UI.Image.html#UnityEngine_UI_Image_sprite, _type, _fillMethod, _fillOrigin,
+    // _fillClockwise, _fillAmount; the nested enums Type, FillMethod and Origin360.
     public class Image : MaskableGraphic
     {
+        public Sprite sprite { get => throw null; set => throw null; }
+        public Type type { get => throw null; set => throw null; }
+        public FillMethod fillMethod { get => throw null; set => throw null; }
+        public int fillOrigin { get => throw null; set => throw null; }
+        public bool fillClockwise { get => throw null; set => throw null; }
+        public float fillAmount { get => throw null; set => throw null; }
+
+        public enum Type
+        {
+            Simple,
+            Sliced,
+            Tiled,
+            Filled,
+        }
+
+        public enum FillMethod
+        {
+            Horizontal,
+            Vertical,
+            Radial90,
+            Radial180,
+            Radial360,
+        }
+
+        public enum Origin360
+        {
+            Bottom,
+            Right,
+            Top,
+            Left,
+        }
     }
 
     // https://docs.unity3d.com/Packages/com.unity.ugui@2.0/api/UnityEngine.UI.Text.html

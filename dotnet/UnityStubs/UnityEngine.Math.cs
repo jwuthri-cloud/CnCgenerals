@@ -5,6 +5,25 @@ using System;
 
 namespace UnityEngine
 {
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/vector4
+    // Only the constructor is used (the border of Sprite.Create).
+    public struct Vector4
+    {
+        public float x;
+        public float y;
+        public float z;
+        public float w;
+
+        // .../unityengine/vector4/ctor
+        public Vector4(float x, float y, float z, float w)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.w = w;
+        }
+    }
+
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/vector2
     // Source: https://github.com/Unity-Technologies/UnityCsReference/blob/6000.3/Runtime/Export/Math/Vector2.cs
     public struct Vector2 : IEquatable<Vector2>, IFormattable
