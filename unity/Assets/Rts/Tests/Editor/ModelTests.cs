@@ -24,13 +24,13 @@ namespace Rts.Tests
     public sealed class ModelTests
     {
         // The models of a match since the Look A swap (docs/spike/asset-spec.md, section 15).
-        private const string TANK_FILE = "abrams-gsr19891/abrams.glb";
+        private const string TANK_FILE = "tank-codex/tank.glb";
         private const string ROCKET_SOLDIER_FILE = "soldier-rocket-oliveira/soldier-rocket.glb";
 
-        // Appendix A.6: the pivot of the turret node (Abrams_Tower) in the fitted tank, in tiles, from the middle
-        // of the tank on the ground, with the front along +x. Measured in the Unity build (yaw -90); the pivot
+        // Appendix A.6: the pivot of the turret node (Turret) in the fitted tank, in tiles, from the middle
+        // of the tank on the ground, with the front along +x. Measured in the Unity build (yaw 0); the pivot
         // is behind the middle (x < 0) and the gun points along +x in the model row picture.
-        private static readonly Vector3 TURRET_PIVOT = new Vector3(-0.197f, 0.515f, -0.002f);
+        private static readonly Vector3 TURRET_PIVOT = new Vector3(-0.348f, 0.336f, 0.000f);
         private const float TURRET_TOLERANCE = 0.02f;
 
         private const string RIGHT_HAND = "hand_R_022";
@@ -100,7 +100,7 @@ namespace Rts.Tests
         }
 
         // Appendix A.2: file, triangles, fitted length x height x width in tiles, and the tolerance of the size.
-        [TestCase(TANK_FILE, 15586, 2.300, 1.016, 0.908, 0.01)]
+        [TestCase(TANK_FILE, 19804, 2.300, 0.809, 0.893, 0.01)]
         [TestCase("humvee-madtrollstudio/humvee.glb", 8148, 1.500, 0.640, 0.865, 0.01)]
         [TestCase("m939-truck-jtoastie/m939-truck.glb", 9938, 1.900, 0.799, 0.698, 0.01)]
         [TestCase("research-center-rudorff/research-center.glb", 1735, 4.000, 2.663, 4.000, 0.01)]

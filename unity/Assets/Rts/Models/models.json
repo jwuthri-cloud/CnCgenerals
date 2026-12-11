@@ -87,6 +87,14 @@
       "yawDegrees": -90
     },
     {
+      "id": "tank-codex",
+      "file": "tank-codex/tank.glb",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "abrams-gsr19891",
       "file": "abrams-gsr19891/abrams.glb",
       "lengthTiles": 2.3,
