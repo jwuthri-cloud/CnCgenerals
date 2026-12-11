@@ -177,6 +177,14 @@
       "lengthTiles": 1.9,
       "yawDegrees": 90,
       "teamMaterials": ["BackCovering"]
+    },
+    {
+      "id": "iraq-tank-codex",
+      "file": "iraq-tank-codex/tank.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
