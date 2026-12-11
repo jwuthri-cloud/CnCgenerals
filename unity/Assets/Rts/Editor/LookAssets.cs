@@ -68,7 +68,9 @@ namespace Rts.Editor
                 "_DirtColor", "Ground/ForestGround04/ForestGround04_Color.jpg", "_DirtNormal", "Ground/ForestGround04/ForestGround04_NormalGL.jpg",
                 "_GravelColor", "Ground/Ground081/Ground081_Color.jpg", "_GravelNormal", "Ground/Ground081/Ground081_NormalGL.jpg",
                 "_RockColor", "Ground/Rock063/Rock063_Color.jpg", "_RockNormal", "Ground/Rock063/Rock063_NormalGL.jpg",
-                "_LeavesColor", "Ground/ScatteredLeaves008/ScatteredLeaves008_Color.jpg",
+                "_CliffColor", "Ground/Rock051/Rock051_Color.jpg", "_CliffNormal", "Ground/Rock051/Rock051_NormalGL.jpg",
+                "_LeavesColor", "Ground/ScatteredLeaves008/ScatteredLeaves008_Color.jpg", "_LeavesNormal", "Ground/ScatteredLeaves008/ScatteredLeaves008_NormalGL.jpg",
+                "_SandColor", "Ground/Ground054/Ground054_Color.jpg",
                 "_BurnColor", "Ground/BurnedGround01/BurnedGround01_Color.jpg");
         }
 
