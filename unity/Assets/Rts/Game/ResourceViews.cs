@@ -32,7 +32,17 @@ namespace Rts.Game
                         throw new System.InvalidOperationException("ResourceViews: the crystal piece " + p + " names the material index " + material
                             + ", which is outside MatchMaterials (0 to " + (crystalMaterials.Length - 1) + ").");
                     }
-                    if (crystalMaterials[material] == null) crystalMaterials[material] = MatchResources.CopyMaterial(material);
+                    if (crystalMaterials[material] == null)
+                    {
+                        // The look: glassy crystals with an inner glow that the bloom picks up.
+                        Material copy = MatchResources.CopyMaterial(material);
+                        Color baseColour = copy.GetColor(MatchMaterials.LIT_BASE_COLOR);
+                        copy.SetFloat(MatchMaterials.LIT_SMOOTHNESS, 0.88f);
+                        copy.EnableKeyword("_EMISSION");
+                        copy.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                        copy.SetColor("_EmissionColor", baseColour * 0.55f);
+                        crystalMaterials[material] = copy;
+                    }
                 }
             }
             catch

@@ -28,7 +28,7 @@ namespace Rts.Game
             tonemapping.mode.Override(TonemappingMode.ACES);
 
             ColorAdjustments colour = profile.Add<ColorAdjustments>(true);
-            colour.postExposure.Override(0.85f);
+            colour.postExposure.Override(1.05f);
             colour.contrast.Override(14f);
             colour.saturation.Override(4f);
             colour.colorFilter.Override(new Color(1f, 0.97f, 0.92f));

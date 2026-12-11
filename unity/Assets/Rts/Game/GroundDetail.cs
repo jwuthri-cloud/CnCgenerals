@@ -80,8 +80,29 @@ namespace Rts.Game
             return normal;
         }
 
+        /// The grime map of Rts/ModelGrime (linear): r fine grain around 0.5 (albedo x2), g blotches in [0, 1]. The caller destroys it.
+        public static Texture2D GrimeTexture(int seed)
+        {
+            float[] fine = Noise(SIZE, seed);
+            float[] blotch = Noise(SIZE, seed + 7);
+            Color32[] c = new Color32[SIZE * SIZE];
+            for (int i = 0; i < c.Length; i++)
+            {
+                float r = Mathf.Clamp01(0.5f + 0.9f * (fine[i] - 0.5f));
+                float g = Mathf.Clamp01(0.5f + 2.4f * (blotch[i] - 0.5f));
+                c[i] = new Color32((byte)(r * 255), (byte)(g * 255), 0, 255);
+            }
+            Texture2D texture = new Texture2D(SIZE, SIZE, TextureFormat.RGBA32, true, true);
+            texture.SetPixelData(c, 0, 0);
+            texture.wrapMode = TextureWrapMode.Repeat;
+            texture.filterMode = FilterMode.Trilinear;
+            texture.anisoLevel = 4;
+            texture.Apply(true, true);
+            return texture;
+        }
+
         /// Tileable fractal value noise in [0, 1].
-        private static float[] Noise(int size, int seed)
+        public static float[] Noise(int size, int seed)
         {
             float[] result = new float[size * size];
             float amplitude = 0.5f, total = 0f;

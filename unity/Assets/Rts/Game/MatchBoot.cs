@@ -33,6 +33,8 @@ namespace Rts.Game
         public const string VIEW_CAMERA = "view.camera";
         public const string VIEW_TERRAIN = "view.terrain";
         public const string VIEW_FOG = "view.fog";
+        private const float LOOK_SUN_GAIN = 1.2f;
+        private const float LOOK_AMBIENT_GAIN = 1.45f;
         public const string VIEW_ENTITIES = "view.entities";
         public const string VIEW_RESOURCES = "view.resources";
         public const string VIEW_OVERLAY = "view.overlay";
@@ -118,16 +120,17 @@ namespace Rts.Game
                 Light sun = sunObject.AddComponent<Light>();
                 sun.type = LightType.Directional;
                 sun.color = ColorOf(MatchLook.SUN_COLOR);
-                sun.intensity = (float)MatchLook.SUN_INTENSITY;
+                // The look pass: a brighter sun and sky than the browser's start values, so the whole map reads.
+                sun.intensity = (float)MatchLook.SUN_INTENSITY * LOOK_SUN_GAIN;
                 sun.shadows = LightShadows.Soft;
                 sun.shadowStrength = (float)MatchLook.SHADOW_STRENGTH;
                 Vector3 sunDirection = new Vector3((float)MatchLook.SUN_DIRECTION_X, (float)MatchLook.SUN_DIRECTION_Y, (float)MatchLook.SUN_DIRECTION_Z);
                 sunObject.transform.rotation = Quaternion.LookRotation(sunDirection, Vector3.up);
 
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = ColorOf(MatchLook.AMBIENT_SKY);
-                RenderSettings.ambientEquatorColor = ColorOf(MatchLook.AMBIENT_EQUATOR);
-                RenderSettings.ambientGroundColor = ColorOf(MatchLook.AMBIENT_GROUND);
+                RenderSettings.ambientSkyColor = ColorOf(MatchLook.AMBIENT_SKY) * LOOK_AMBIENT_GAIN;
+                RenderSettings.ambientEquatorColor = ColorOf(MatchLook.AMBIENT_EQUATOR) * LOOK_AMBIENT_GAIN;
+                RenderSettings.ambientGroundColor = ColorOf(MatchLook.AMBIENT_GROUND) * LOOK_AMBIENT_GAIN;
 
                 // The frame for the reader, and the empty frame while the input view is off.
                 inputFrame = new InputFrame();
@@ -220,6 +223,7 @@ namespace Rts.Game
             if (sunObject != null) Destroy(sunObject);
             if (lookVolume != null) Destroy(lookVolume);
             if (lookProfile != null) Destroy(lookProfile);
+            LookModels.Dispose();
             if (cameraObject != null) Destroy(cameraObject);
             root = null;
             sunObject = null;

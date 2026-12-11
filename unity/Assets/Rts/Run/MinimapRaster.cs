@@ -29,6 +29,9 @@ namespace Rts.Run
         public int size { get; private set; }
         /// size * size * 4; a new array only when the size changes.
         public byte[] pixels { get; private set; }
+        /// The most darkness the fog may give a pixel, 0..255. 255 = the browser's fog (pure black where unseen);
+        /// the Unity view lowers it so the terrain under the fog stays readable.
+        public int fogLimit = 255;
         /// + 1 per Draw: the view uploads the picture when it changed.
         public int version { get; private set; }
 
@@ -166,7 +169,7 @@ namespace Rts.Run
                 for (int c = 0; c < size; c++)
                 {
                     if (columnTiles[c] < 0) continue;
-                    int clear = 255 - fogPixels[(rowTiles[r] * map.width + columnTiles[c]) * 4 + 3];
+                    int clear = 255 - fogPixels[(rowTiles[r] * map.width + columnTiles[c]) * 4 + 3] * fogLimit / 255;
                     int pixel = (r * size + c) * 4;
                     pixels[pixel] = (byte)((pixels[pixel] * clear + 127) / 255);
                     pixels[pixel + 1] = (byte)((pixels[pixel + 1] * clear + 127) / 255);

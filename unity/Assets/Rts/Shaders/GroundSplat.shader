@@ -107,7 +107,10 @@ Shader "Rts/GroundSplat"
                 // A second, larger dirt set breaks up the repeats of the first.
                 half breakup = saturate(SAMPLE_TEXTURE2D(_GravelColor, sampler_GrassColor, wuvLarge * 0.21).g * 2.2h - 0.7h);
                 half3 dirtMix = lerp(dirt.rgb, gravel.rgb, breakup * 0.6h);
-                half3 albedo = (grass.rgb * weights.r + dirtMix * weights.g + rock.rgb * weights.b) * _BaseColor.rgb;
+                // Large patches of lighter, drier grass and darker, lusher grass, so wide fields do not read as one flat green.
+                half macro = SAMPLE_TEXTURE2D(_GravelColor, sampler_GrassColor, wuvLarge * 0.09).g;
+                half3 grassLit = grass.rgb * 1.35h * lerp(half3(0.85h, 0.9h, 0.8h), half3(1.2h, 1.12h, 0.85h), saturate(macro * 2.0h - 0.4h));
+                half3 albedo = (grassLit * weights.r + dirtMix * weights.g + rock.rgb * weights.b) * _BaseColor.rgb;
 
                 half3 tn = Unpack(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassColor), wuv) * weights.r
                     + Unpack(TEXTURE2D_ARGS(_DirtNormal, sampler_GrassColor), wuv) * weights.g

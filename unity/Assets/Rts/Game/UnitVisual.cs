@@ -42,6 +42,8 @@ namespace Rts.Game
                 throw new System.InvalidOperationException(name + ": teamRenderers and teamMaterialIndices differ in length");
             }
             if (block == null) block = new MaterialPropertyBlock();
+            // Army paint, not plastic: the army colour pulled toward a dark olive grey, so it reads as team but not as a toy.
+            color = Color.Lerp(new Color(0.24f, 0.25f, 0.22f), color, 0.62f);
             for (int i = 0; i < teamRenderers.Length; i++)
             {
                 Renderer target = teamRenderers[i];

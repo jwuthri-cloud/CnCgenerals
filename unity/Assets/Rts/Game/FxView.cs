@@ -17,6 +17,12 @@ namespace Rts.Game
         private const int MAX_DECALS = 160;
         private const int ADD = 0;
         private const int ALPHA = 1;
+        // The cells of the 2 x 2 texture atlas.
+        private const int DISC = 0;    // a soft round glow
+        private const int CLOUD = 1;   // a puff with a broken edge and inner shading
+        private const int STREAK = 2;  // a thin line, stretched along the particle's motion
+        private const int STAR = 3;    // a four-point flash
+        private const float STRETCH_SECONDS = 0.035f;  // a streak is as long as its path in this time
 
         private readonly Layer[] layers = new Layer[2];
         private readonly Rts.Play.Heightfield ground;
@@ -40,7 +46,7 @@ namespace Rts.Game
             if (parent == null) throw new InvalidOperationException("FxView: the parent transform is null.");
             if (ground == null) throw new InvalidOperationException("FxView: the heightfield is null.");
             this.ground = ground;
-            softTexture = MakeSoftTexture(64);
+            softTexture = MakeAtlas(128);
             try
             {
                 layers[ADD] = new Layer(parent, "FxAdditive", LookMaterials.Make(LookMaterials.FX_ADDITIVE), softTexture);
@@ -91,14 +97,15 @@ namespace Rts.Game
             float root = (float)Math.Sqrt(s);
             Vector3 centre = at + Vector3.up * (0.4f * s);
             // The first light.
-            Emit(ADD, centre, Vector3.zero, 0.18f, 3.2f * s, 4.5f * s, new Color(1f, 0.95f, 0.8f, 1f), new Color(1f, 0.6f, 0.2f, 0f), 0, 0);
+            Emit(ADD, centre, Vector3.zero, 0.18f, 3.2f * s, 4.5f * s, new Color(1f, 0.95f, 0.8f, 1f), new Color(1f, 0.6f, 0.2f, 0f), 0, 0, DISC);
+            Emit(ADD, centre, Vector3.zero, 0.12f, 2.5f * s, 3.4f * s, new Color(1f, 1f, 0.9f, 1f), new Color(1f, 0.7f, 0.3f, 0f), 0, 0, STAR);
             // Fireballs.
             int fire = 10 + (int)(8 * s);
             for (int i = 0; i < fire; i++)
             {
                 Vector3 v = RandomDirection(0.35f) * (2.5f + 3.5f * Next()) * root;
                 Emit(ADD, centre + RandomInSphere() * 0.3f * s, v, 0.55f + 0.5f * Next(), (0.7f + 0.5f * Next()) * s, (1.4f + 0.8f * Next()) * s,
-                    new Color(1f, 0.78f, 0.35f, 1f), new Color(0.55f, 0.12f, 0.03f, 0f), -0.5f, 2.5f);
+                    new Color(1f, 0.6f, 0.22f, 0.8f), new Color(0.5f, 0.1f, 0.02f, 0f), -0.5f, 2.5f);
             }
             // Smoke columns.
             int smoke = 8 + (int)(6 * s);
@@ -121,7 +128,16 @@ namespace Rts.Game
             for (int i = 0; i < 14; i++)
             {
                 Vector3 v = RandomDirection(0.1f) * (7f + 8f * Next()) * root + Vector3.up * 4f;
-                Emit(ADD, centre, v, 0.5f + 0.5f * Next(), 0.12f * root, 0.05f, new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.4f, 0.1f, 0f), 12f, 0.5f);
+                Emit(ADD, centre, v, 0.5f + 0.5f * Next(), 0.12f * root, 0.05f, new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.4f, 0.1f, 0f), 12f, 0.5f, STREAK);
+            }
+            // A ring of dust that rolls out along the ground.
+            int dust = 10 + (int)(4 * s);
+            for (int i = 0; i < dust; i++)
+            {
+                double a = (i + Next() * 0.6f) / dust * 2 * Math.PI;
+                Vector3 v = new Vector3((float)Math.Cos(a), 0.12f, (float)Math.Sin(a)) * (5f + 3f * Next()) * root;
+                Emit(ALPHA, at + Vector3.up * 0.3f, v, 1.6f + 0.8f * Next(), 0.8f * s, (2.6f + Next()) * s,
+                    new Color(0.46f, 0.39f, 0.3f, 0.55f), new Color(0.55f, 0.5f, 0.42f, 0f), 0f, 2.6f);
             }
             // A shock ring on the ground and a scorch mark that stays.
             AddDecal(at, 0.5f * s, 4.5f * s, 0.45f, new Color(1f, 0.7f, 0.35f, 0.55f), ADD);
@@ -153,7 +169,7 @@ namespace Rts.Game
             for (int i = 0; i < 5; i++)
             {
                 Emit(ADD, at + Vector3.up * 0.1f, RandomDirection(0.1f) * 6f * s + Vector3.up * 2f, 0.25f, 0.08f, 0.03f,
-                    new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.5f, 0.1f, 0f), 10f, 0f);
+                    new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.5f, 0.1f, 0f), 10f, 0f, STREAK);
             }
         }
 
@@ -204,7 +220,8 @@ namespace Rts.Game
             bool heavy = kind == MatchFeed.KIND_VEHICLE_TANK;
             bool rocket = kind == MatchFeed.KIND_INFANTRY_ROCKET;
             float flash = heavy ? 1.3f : rocket ? 0.8f : 0.45f;
-            Emit(ADD, muzzle, dir * 1.5f, heavy ? 0.12f : 0.07f, flash, flash * 1.4f, new Color(1f, 0.92f, 0.6f, 1f), new Color(1f, 0.5f, 0.15f, 0f), 0, 0);
+            Emit(ADD, muzzle, dir * 1.5f, heavy ? 0.12f : 0.07f, flash, flash * 1.4f, new Color(1f, 0.92f, 0.6f, 1f), new Color(1f, 0.5f, 0.15f, 0f), 0, 0, STAR);
+            Emit(ADD, muzzle + dir * flash * 0.4f, dir * 2f, heavy ? 0.1f : 0.06f, flash * 1.6f, flash * 2f, new Color(1f, 0.7f, 0.3f, 0.7f), new Color(1f, 0.4f, 0.1f, 0f), 0, 0, DISC);
             Emit(ALPHA, muzzle, dir * 1.2f + Vector3.up * 0.6f, heavy ? 1.6f : 0.8f, flash * 0.5f, flash * 2.2f,
                 new Color(0.55f, 0.53f, 0.5f, heavy ? 0.55f : 0.3f), new Color(0.6f, 0.58f, 0.55f, 0f), -0.2f, 1.5f);
             float speed = heavy ? 55f : rocket ? 22f : 70f;
@@ -271,7 +288,8 @@ namespace Rts.Game
                 }
                 Vector3 step = to / distance * move;
                 // A trail of light, and smoke behind a rocket.
-                Emit(ADD, shot.at, Vector3.zero, shot.kind == 0 ? 0.05f : 0.08f, shot.kind == 0 ? 0.18f : 0.35f, 0.05f, new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.5f, 0.1f, 0f), 0, 0);
+                Emit(ADD, shot.at, to / distance * shot.speed, 0.04f, shot.kind == 0 ? 0.14f : 0.3f, 0.1f, new Color(1f, 0.88f, 0.55f, 1f), new Color(1f, 0.55f, 0.15f, 0.4f), 0, 0, STREAK);
+                if (shot.kind != 0) Emit(ADD, shot.at, Vector3.zero, 0.08f, 0.5f, 0.2f, new Color(1f, 0.75f, 0.35f, 0.8f), new Color(1f, 0.4f, 0.1f, 0f), 0, 0, DISC);
                 if (shot.kind == 1)
                 {
                     Emit(ALPHA, shot.at, Vector3.up * 0.3f, 1.2f, 0.25f, 0.9f, new Color(0.7f, 0.7f, 0.68f, 0.5f), new Color(0.75f, 0.75f, 0.72f, 0f), -0.1f, 1f);
@@ -307,9 +325,9 @@ namespace Rts.Game
             layers[ALPHA].Step(dt);
         }
 
-        private void Emit(int layer, Vector3 at, Vector3 velocity, float life, float size0, float size1, Color colour0, Color colour1, float gravity, float drag)
+        private void Emit(int layer, Vector3 at, Vector3 velocity, float life, float size0, float size1, Color colour0, Color colour1, float gravity, float drag, int frame = CLOUD)
         {
-            layers[layer].Add(at, velocity, life, size0, size1, colour0, colour1, gravity, drag, Next() * 6.283f, (Next() - 0.5f) * 3f);
+            layers[layer].Add(at, velocity, life, size0, size1, colour0, colour1, gravity, drag, Next() * 6.283f, (Next() - 0.5f) * 3f, frame);
         }
 
         private void AddDecal(Vector3 at, float size0, float size1, float life, Color colour, int layer)
@@ -343,21 +361,42 @@ namespace Rts.Game
             return new Vector3(flat * (float)Math.Cos(a), up, flat * (float)Math.Sin(a));
         }
 
-        /// A white disc whose alpha falls off to the edge.
-        private static Texture2D MakeSoftTexture(int size)
+        /// The 2 x 2 atlas, `cell` pixels per cell: DISC, CLOUD (bottom row), STREAK, STAR (top row). White with alpha;
+        /// the cloud's colour also carries soft inner shading.
+        private static Texture2D MakeAtlas(int cell)
         {
+            int size = cell * 2;
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, true, false);
             Color32[] pixels = new Color32[size * size];
-            float half = (size - 1) / 2f;
-            for (int y = 0; y < size; y++)
+            float[] noise = GroundDetail.Noise(cell, 5);
+            float half = (cell - 1) / 2f;
+            for (int frame = 0; frame < 4; frame++)
             {
-                for (int x = 0; x < size; x++)
+                int ox = (frame % 2) * cell, oy = (frame / 2) * cell;
+                for (int y = 0; y < cell; y++)
                 {
-                    float dx = (x - half) / half, dy = (y - half) / half;
-                    float r = (float)Math.Sqrt(dx * dx + dy * dy);
-                    float a = Math.Max(0f, 1f - r);
-                    a = a * a * (3f - 2f * a);
-                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                    for (int x = 0; x < cell; x++)
+                    {
+                        float dx = (x - half) / half, dy = (y - half) / half;
+                        float r = (float)Math.Sqrt(dx * dx + dy * dy);
+                        float disc = Smooth(1f - r);
+                        float a, shade = 1f;
+                        if (frame == DISC) a = disc;
+                        else if (frame == CLOUD)
+                        {
+                            float n = noise[y * cell + x];
+                            a = Clamp01((1f - r) * 1.8f - 0.9f + n * 1.1f) * Smooth(Clamp01((1f - r) * 4f));
+                            shade = 0.7f + 0.6f * (n - 0.5f) + 0.15f * (dy * 0.5f + 0.5f);
+                        }
+                        else if (frame == STREAK) a = Smooth(1f - Math.Abs(dx)) * (float)Math.Pow(Smooth(1f - Math.Abs(dy)), 3);
+                        else
+                        {
+                            float rays = Math.Max(Clamp01(1f - Math.Abs(dy) * 7f) * (1f - Math.Abs(dx)), Clamp01(1f - Math.Abs(dx) * 7f) * (1f - Math.Abs(dy)));
+                            a = Math.Max(disc * disc, rays);
+                        }
+                        byte v = (byte)(Clamp01(shade) * 255);
+                        pixels[(oy + y) * size + ox + x] = new Color32(v, v, v, (byte)(Clamp01(a) * 255));
+                    }
                 }
             }
             texture.SetPixelData(pixels, 0, 0);
@@ -365,6 +404,9 @@ namespace Rts.Game
             texture.Apply(true, true);
             return texture;
         }
+
+        private static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }
+        private static float Smooth(float t) { t = Clamp01(t); return t * t * (3f - 2f * t); }
 
         private struct Decal
         {
@@ -410,6 +452,7 @@ namespace Rts.Game
             private readonly float[] angle = new float[MAX_PARTICLES];
             private readonly float[] spin = new float[MAX_PARTICLES];
             private readonly bool[] flat = new bool[MAX_PARTICLES];
+            private readonly int[] frame = new int[MAX_PARTICLES];
             private int count;
             private int lastQuads;
 
@@ -443,7 +486,7 @@ namespace Rts.Game
                 gameObject = WorldViewParts.MakeMeshObject(parent, name, mesh, material, false);
             }
 
-            public void Add(Vector3 at, Vector3 velocity, float lifeSeconds, float s0, float s1, Color c0, Color c1, float g, float d, float a, float w)
+            public void Add(Vector3 at, Vector3 velocity, float lifeSeconds, float s0, float s1, Color c0, Color c1, float g, float d, float a, float w, int cell)
             {
                 if (count >= MAX_PARTICLES) return;
                 int i = count++;
@@ -460,12 +503,13 @@ namespace Rts.Game
                 angle[i] = a;
                 spin[i] = w;
                 flat[i] = false;
+                frame[i] = cell;
             }
 
             public void AddFlat(Vector3 at, float lifeSeconds, float s0, float s1, Color c0, Color c1)
             {
                 if (count >= MAX_PARTICLES) return;
-                Add(at, Vector3.zero, lifeSeconds, s0, s1, c0, c1, 0, 0, 0, 0);
+                Add(at, Vector3.zero, lifeSeconds, s0, s1, c0, c1, 0, 0, 0, 0, DISC);
                 flat[count - 1] = true;
             }
 
@@ -493,6 +537,7 @@ namespace Rts.Game
                 pos[to] = pos[from]; vel[to] = vel[from]; age[to] = age[from]; life[to] = life[from];
                 size0[to] = size0[from]; size1[to] = size1[from]; colour0[to] = colour0[from]; colour1[to] = colour1[from];
                 gravity[to] = gravity[from]; drag[to] = drag[from]; angle[to] = angle[from]; spin[to] = spin[from]; flat[to] = flat[from];
+                frame[to] = frame[from];
             }
 
             public void Build(Vector3 right, Vector3 up, List<Decal> decalList)
@@ -509,7 +554,7 @@ namespace Rts.Game
                         float ca = (float)Math.Cos(decal.angle), sa = (float)Math.Sin(decal.angle);
                         Vector3 rx = new Vector3(ca, 0, sa) * (decal.size / 2f);
                         Vector3 rz = new Vector3(-sa, 0, ca) * (decal.size / 2f);
-                        Quad(q, decal.at, rx, rz, c);
+                        Quad(q, decal.at, rx, rz, c, CLOUD);
                     }
                 }
                 for (int i = 0; i < count; i++, q++)
@@ -520,12 +565,23 @@ namespace Rts.Game
                     float ca = (float)Math.Cos(angle[i]) * size / 2f, sa = (float)Math.Sin(angle[i]) * size / 2f;
                     if (flat[i])
                     {
-                        Quad(q, pos[i], new Vector3(size / 2f, 0, 0), new Vector3(0, 0, size / 2f), c);
+                        Quad(q, pos[i], new Vector3(size / 2f, 0, 0), new Vector3(0, 0, size / 2f), c, frame[i]);
+                        continue;
                     }
-                    else
+                    if (frame[i] == STREAK)
                     {
-                        Quad(q, pos[i], right * ca + up * sa, up * ca - right * sa, c);
+                        // Along the motion on screen: as long as the path of STRETCH_SECONDS, as thin as the size.
+                        float vx = Vector3.Dot(vel[i], right), vy = Vector3.Dot(vel[i], up);
+                        float speed = (float)Math.Sqrt(vx * vx + vy * vy);
+                        if (speed > 0.01f)
+                        {
+                            Vector3 along = (right * vx + up * vy) / speed;
+                            Vector3 across = (up * vx - right * vy) / speed;
+                            Quad(q, pos[i], along * (size / 2f + speed * STRETCH_SECONDS), across * (size * 0.35f), c, STREAK);
+                            continue;
+                        }
                     }
+                    Quad(q, pos[i], right * ca + up * sa, up * ca - right * sa, c, frame[i]);
                 }
                 // Collapse the quads that the last frame used and this one does not.
                 for (int k = q; k < lastQuads; k++)
@@ -536,10 +592,17 @@ namespace Rts.Game
                 lastQuads = q;
                 mesh.vertices = vertices;
                 mesh.colors32 = colours;
+                mesh.uv = uvs;
             }
 
-            private void Quad(int q, Vector3 centre, Vector3 axisX, Vector3 axisY, Color c)
+            private void Quad(int q, Vector3 centre, Vector3 axisX, Vector3 axisY, Color c, int cell)
             {
+                float u0 = (cell % 2) * 0.5f + 0.004f, v0 = (cell / 2) * 0.5f + 0.004f, u1 = u0 + 0.492f, v1 = v0 + 0.492f;
+                int w = 4 * q;
+                uvs[w] = new Vector2(u0, v0);
+                uvs[w + 1] = new Vector2(u1, v0);
+                uvs[w + 2] = new Vector2(u1, v1);
+                uvs[w + 3] = new Vector2(u0, v1);
                 int v = 4 * q;
                 vertices[v] = centre - axisX - axisY;
                 vertices[v + 1] = centre + axisX - axisY;

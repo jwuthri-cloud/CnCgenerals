@@ -128,3 +128,18 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - Selection rings in the team blue (`Run/OverlayStyle.cs`). A bar over every selected unit, also at full health (`Run/HealthBars.cs`, `Overlay.cs`). The overlay's own shot and death billboards are off in Unity (`MatchApp.ShowOverlayEffects`); `FxView` draws the effects.
   - A selection of several units shows a tab per type and one small picture per unit, framed and underlined in the colour of its health (`Run/Hud.cs`).
 - Not checked: menu play by hand; the multi-unit grid (no test picture selects several units); CI (`RunHudTest`, stubs).
+
+### Rounds 17 to 19, 2026-12-11 UTC (look pass 3)
+
+- Commit at the start: c350cf0, with look pass 3 not committed, and another session's uncommitted model files.
+- Command: `node tools/unity/run.mjs`, three times.
+- Round 17: every step passes except `playtests` (3 of 3 fail in TearDown: "Destroying assets is not permitted"). Cause: `LookModels.Dispose` destroyed the textured glTF materials, which it keeps as they are and caches as their own copy. Fix: destroy only the copies it made.
+- Round 18: pass with every step. The fog haze was too light and flat: the fog texture is linear data, and the haze colours were written as sRGB. Fix: store them as linear values.
+- Round 19: pass with every step. Edit-mode 25 (23 pass, 2 explicit skipped), play-mode 3 of 3, 7 pictures. Watched match equal to the oracle (winner 1, 6314 ticks, hash 2581276989).
+- Changes:
+  - Fog (`Game/FogView.cs`): a cool haze instead of black. Explored ground under about 28 %, unexplored under about 52 % of a dark blue.
+  - Light: sun 1.2 times and ambient 1.45 times the browser's start values (`Game/MatchBoot.cs`; `Run/MatchLook.cs` is unchanged), post exposure 1.05 (`LookPost.cs`). The grass of `GroundSplat.shader` is lighter, with large dry and lush patches.
+  - Minimap (`Run/MinimapRaster.fogLimit`, set to 150 by `Game/HudView.cs`; the default 255 keeps the browser's picture): the terrain shows under the fog, unseen at about 40 % and explored at about 70 % of its colour.
+  - Models: the shader `Assets/Rts/Shaders/ModelGrime.shader` (painted metal with object-space noise, dirt patches, dust from the ground up, darker undersides, a fine bump, shadows). `Game/LookModels.cs` swaps it in for each flat-coloured, opaque glTF material; textured and transparent materials stay. The army colour is pulled toward a dark olive grey (`UnitVisual.SetTeamColor`). Crystals are glossy and glow (`ResourceViews.cs`).
+  - Effects (`Game/FxView.cs`): a 2 x 2 texture atlas made in code (soft disc, puffy cloud, streak, star). Smoke, fire and scorch marks use the cloud. Sparks and tracers are streaks stretched along their motion. Muzzle flashes and explosions start with a star flash. Explosions push out a ring of dust.
+- Not checked: menu play by hand; CI (`RunHudTest`, the stubs for the new APIs); model scale (the model slots belong to another session).

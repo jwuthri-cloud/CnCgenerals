@@ -16,10 +16,11 @@ namespace Rts.Game
         public const int FX_ALPHA = 1;
         public const int PROP = 2;     // lit, the colour comes from _BaseColor of each copy
         public const int GROUND = 3;   // Rts/GroundSplat; its textures are set by LookAssets (editor), so only the saved asset has them
-        public const int COUNT = 4;
+        public const int MODEL = 4;    // Rts/ModelGrime; LookModels sets its grime textures at run time
+        public const int COUNT = 5;
         public const string GROUND_SHADER = "Rts/GroundSplat";
 
-        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat" };
+        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime" };
 
         /// The saved ground material with its textures, or null when LookAssets did not make it.
         public static Material LoadGround()
@@ -45,11 +46,11 @@ namespace Rts.Game
         /// A new material of the kind, set up from its shader. Null when the shader is missing. MatchAssets saves these.
         public static Material Create(int kind)
         {
-            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : PARTICLES);
+            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : PARTICLES);
             if (shader == null) return null;
             Material m = new Material(shader);
             m.name = NAMES[kind];
-            if (kind == GROUND) return m;
+            if (kind == GROUND || kind == MODEL) return m;
             if (kind == PROP)
             {
                 m.SetFloat("_Smoothness", 0.15f);

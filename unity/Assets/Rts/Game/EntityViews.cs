@@ -154,6 +154,7 @@ namespace Rts.Game
             view.root = Object.Instantiate<GameObject>(prefabs[typeIndex], parent, false);
             try
             {
+                LookModels.Apply(view.root);
                 view.visual = view.root.GetComponent<UnitVisual>();
                 if (view.visual == null)
                 {

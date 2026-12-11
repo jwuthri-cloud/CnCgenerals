@@ -63,6 +63,7 @@ namespace Rts.Game
             unit.transform.localPosition = Vector3.zero;
             unit.transform.localRotation = Quaternion.Euler(0, -25f, 0);
             SetLayer(unit.transform);
+            LookModels.Apply(unit);
             UnitVisual visual = unit.GetComponent<UnitVisual>();
             if (visual != null)
             {
