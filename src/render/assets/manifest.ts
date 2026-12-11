@@ -41,7 +41,7 @@ export function modelScale(entry: ManifestModel): ModelScale {
   throw new Error(`${entry.id}: the manifest entry must give exactly one of lengthTiles and heightTiles`);
 }
 
-export const LICENCES = ['own', 'CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0'] as const;
+export const LICENCES = ['own', 'CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'OFL-1.1'] as const;
 export type Licence = (typeof LICENCES)[number];
 
 export type LedgerEntry = {

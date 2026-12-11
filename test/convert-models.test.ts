@@ -437,7 +437,7 @@ test('convert-models: a bad recipe gives one line per problem', () => {
 
     const licence = writeFolder(dir, { change: (recipe) => ((recipe.ledger as Json).licence = 'MIT') });
     assert.deepEqual(convert(licence).stderr.trim().split('\n'), [
-      `convert-models failed: ${recipes}: conversions[0]: its ledger entry is not valid: licence: must be one of own, CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-SA-4.0, got "MIT"`,
+      `convert-models failed: ${recipes}: conversions[0]: its ledger entry is not valid: licence: must be one of own, CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-SA-4.0, OFL-1.1, got "MIT"`,
     ]);
   });
 });

@@ -11,7 +11,11 @@ namespace Rts.Run
     /// How the display driver draws a Rect: Flat is a plain rectangle; the others are made-in-code pictures tinted by
     /// the item colour: Panel (a dark gradient with cut corners), Frame (a glowing edge, clear inside), Button (a
     /// glassy face), Bar (a segmented bar), Glow (a soft light, for hover and active states).
-    public enum HudSkin { Flat, Panel, Frame, Button, Bar, Glow }
+    /// The armoured console: Plate (brushed, scratched armour that tiles, bevelled edges), Bezel (a raised metal frame
+    /// with bolts, clear inside), Recess (a sunken dark glass screen), Key (a machined button), KeyDown (the same,
+    /// pushed in), Sweep (a clock wipe that covers HudItem.fill of the box), Ring (a circle line), Shade (a soft
+    /// black falloff, top dark). Glyphs, drawn in the box: Credits, Units, Clock, Chevron.
+    public enum HudSkin { Flat, Panel, Frame, Button, Bar, Glow, Plate, Bezel, Recess, Key, KeyDown, Sweep, Ring, Shade, Credits, Units, Clock, Chevron }
 
     /// The nine places of a text in its box. The names are those of UnityEngine.TextAnchor; HudView maps them by a switch.
     public enum HudAlign { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
@@ -29,6 +33,7 @@ namespace Rts.Run
         public bool wrap;                  // Text: true = word wrap inside the width; false = one line that may run past the box
         public string image;               // Image: "minimap", or "icon:<typeId>" (a picture of the type's model); null otherwise
         public HudSkin skin;               // Rect: how it is drawn; Flat otherwise
+        public double fill;                // Rect with skin Sweep: the covered share, 0 to 1; 0 otherwise
     }
 
     /// A place that takes the pointer, from the last Hud.Build. Hud keeps these objects; callers only read them.

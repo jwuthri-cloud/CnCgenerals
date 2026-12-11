@@ -173,6 +173,8 @@ namespace UnityEngine
     public sealed class Light : Behaviour
     {
         public LightType type { get => throw null; set => throw null; }
+        // .../light/range ("public float range { get; set; }")
+        public float range { get => throw null; set => throw null; }
         public Color color { get => throw null; set => throw null; }
         public float intensity { get => throw null; set => throw null; }
         public LightShadows shadows { get => throw null; set => throw null; }
@@ -182,12 +184,16 @@ namespace UnityEngine
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/lighttype
     public enum LightType
     {
+        Spot,
         Directional,
+        Point,
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/lightshadows
     public enum LightShadows
     {
+        None,
+        Hard,
         Soft,
     }
 
@@ -247,6 +253,21 @@ namespace UnityEngine
         Clamp,
     }
 
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/sprite ("public sealed class Sprite : Object")
+    public sealed class Sprite : Object
+    {
+        // .../unityengine/sprite/create ("public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot,
+        // float pixelsPerUnit, uint extrude, SpriteMeshType meshType, Vector4 border)")
+        public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot, float pixelsPerUnit, uint extrude, SpriteMeshType meshType, Vector4 border) => throw null;
+    }
+
+    // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/spritemeshtype
+    public enum SpriteMeshType
+    {
+        FullRect,
+        Tight,
+    }
+
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/texture2d
     public sealed class Texture2D : Texture
     {
@@ -272,6 +293,11 @@ namespace UnityEngine
     public class RenderTexture : Texture
     {
         public RenderTexture(RenderTextureDescriptor desc) => throw null;
+        // .../unityengine/rendertexture/ctor ("public RenderTexture(int width, int height, int depth, RenderTextureFormat format, RenderTextureReadWrite readWrite)")
+        public RenderTexture(int width, int height, int depth, RenderTextureFormat format, RenderTextureReadWrite readWrite) => throw null;
+        // .../rendertexture/usemipmap, .../rendertexture/autogeneratemips
+        public bool useMipMap { get => throw null; set => throw null; }
+        public bool autoGenerateMips { get => throw null; set => throw null; }
 
         // .../unityengine/rendertexture/active
         public static RenderTexture active { get => throw null; set => throw null; }
@@ -308,6 +334,8 @@ namespace UnityEngine
     public enum RenderTextureReadWrite
     {
         Default,
+        Linear,
+        sRGB,
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/imageconversion

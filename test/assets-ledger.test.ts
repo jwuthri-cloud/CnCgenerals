@@ -132,7 +132,7 @@ test('check-assets: a wrong hash', () => {
 
 test('check-assets: a licence outside the list', () => {
   const result = checkEditedCopy((dir) => editLedger(dir, (ledger) => (ledger.assets[0].licence = 'MIT')));
-  assertFails(result, ['ledger.json: assets[0].licence: must be one of own, CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-SA-4.0, got "MIT"']);
+  assertFails(result, ['ledger.json: assets[0].licence: must be one of own, CC0-1.0, CC-BY-4.0, CC-BY-3.0, CC-BY-SA-4.0, OFL-1.1, got "MIT"']);
 });
 
 test('check-assets: a missing ledger field, and the fields a third-party licence needs', () => {

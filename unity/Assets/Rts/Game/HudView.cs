@@ -1,6 +1,6 @@
 // Copies the HudFrame of Rts.Run into UI objects on one canvas (docs/unity/unity-layer.md, section 7.4).
-// It decides nothing: every position, size, colour and text comes from the frame, and the font names and the
-// canvas distance come from Rts.Run.HudStyle. Rts.Run does the hit test, so the canvas has no raycaster.
+// It decides nothing: every position, size, colour and text comes from the frame, the fonts are Barlow Condensed, and the
+// canvas distance comes from Rts.Run.HudStyle. Rts.Run does the hit test, so the canvas has no raycaster.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,7 +28,13 @@ namespace Rts.Game
 
         private readonly GameObject root;
         private readonly Transform canvasTransform;
+        /// Barlow Condensed (OFL-1.1, unity/Assets/Rts/Fonts/Resources): Medium for plain text, SemiBold for bold
+        /// text, Bold for bold text of LARGE_FONT client units or more.
         private readonly Font font;
+        private readonly Font fontSemiBold;
+        private readonly Font fontBold;
+        private const string FONT_PATH = "Rts/Fonts/BarlowCondensed-";
+        private const int LARGE_FONT = 18;
         private readonly List<Slot> slots = new List<Slot>();
         private readonly HudSkins skins = new HudSkins();
         private readonly UnitIcons icons;
@@ -40,18 +46,15 @@ namespace Rts.Game
         private bool disposed;
 
         /// Makes the canvas under `parent`, drawn by `camera` in the mode "screen space, camera".
-        /// Throws when no font of HudStyle.FONT_NAMES is installed or the font cannot be made.
+        /// Throws when a font of Resources/Rts/Fonts is missing.
         public HudView(Transform parent, Camera camera)
         {
             if (parent == null) throw new System.InvalidOperationException("HudView: the parent transform is null; pass the match root");
             if (camera == null) throw new System.InvalidOperationException("HudView: the camera is null; pass the match camera");
 
-            string[] names = HudStyle.PickFonts(Font.GetOSInstalledFontNames());
-            font = Font.CreateDynamicFontFromOSFont(names, HudStyle.FONT_SIZE);
-            if (font == null)
-            {
-                throw new System.InvalidOperationException("HudView: Font.CreateDynamicFontFromOSFont gave no font for " + string.Join(", ", names));
-            }
+            font = LoadFont("Medium");
+            fontSemiBold = LoadFont("SemiBold");
+            fontBold = LoadFont("Bold");
 
             icons = new UnitIcons(parent);
             root = new GameObject(CANVAS_NAME, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -119,7 +122,6 @@ namespace Rts.Game
             Object.Destroy(root);
             if (minimapTexture != null) Object.Destroy(minimapTexture);
             minimapTexture = null;
-            Object.Destroy(font);
             skins.Dispose();
             icons.Dispose();
         }
@@ -163,12 +165,13 @@ namespace Rts.Game
                 case HudItemKind.Text:
                     Text text = obj.GetComponent<Text>();
                     text.font = font;
+                    text.fontStyle = FontStyle.Normal; // the weight is the font file, never a made-up bold
                     text.supportRichText = false;
                     text.verticalOverflow = VerticalWrapMode.Overflow;
-                    // A drop shadow keeps the text readable over the map and the panels.
+                    // A drop shadow keeps the text readable over the map and the panels, as if engraved in the metal.
                     Shadow shadow = obj.AddComponent<Shadow>();
-                    shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
-                    shadow.effectDistance = new Vector2(1f, -1f);
+                    shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
+                    shadow.effectDistance = new Vector2(1f, -1.5f);
                     slot.text = text;
                     slot.graphic = text;
                     break;
@@ -223,7 +226,13 @@ namespace Rts.Game
                 {
                     slot.image.sprite = skins.SpriteOf(item.skin);
                     slot.image.type = HudSkins.TypeOf(item.skin);
+                    HudSkins.Configure(slot.image, item.skin);
                     slot.skin = item.skin;
+                }
+                if (item.skin == HudSkin.Sweep && (slot.fresh || item.fill != slot.fill))
+                {
+                    slot.image.fillAmount = (float)item.fill;
+                    slot.fill = item.fill;
                 }
             }
             else if (item.kind == HudItemKind.Text)
@@ -233,14 +242,11 @@ namespace Rts.Game
                     slot.text.text = item.text;
                     slot.shownText = item.text;
                 }
-                if (slot.fresh || item.fontSize != slot.fontSize)
+                if (slot.fresh || item.fontSize != slot.fontSize || item.bold != slot.bold)
                 {
                     slot.text.fontSize = item.fontSize;
+                    slot.text.font = !item.bold ? font : item.fontSize >= LARGE_FONT ? fontBold : fontSemiBold;
                     slot.fontSize = item.fontSize;
-                }
-                if (slot.fresh || item.bold != slot.bold)
-                {
-                    slot.text.fontStyle = item.bold ? FontStyle.Bold : FontStyle.Normal;
                     slot.bold = item.bold;
                 }
                 if (slot.fresh || item.align != slot.align)
@@ -310,6 +316,17 @@ namespace Rts.Game
             return minimapTexture;
         }
 
+        /// A font of the HUD from Resources; throws when it is missing.
+        private static Font LoadFont(string weight)
+        {
+            Font loaded = Resources.Load<Font>(FONT_PATH + weight);
+            if (loaded == null)
+            {
+                throw new System.InvalidOperationException("HudView: the font Resources/" + FONT_PATH + weight + ".ttf is missing; it is in unity/Assets/Rts/Fonts/Resources/Rts/Fonts/");
+            }
+            return loaded;
+        }
+
         /// 0xRRGGBBAA (sRGB) to a Unity colour.
         private static Color32 ColorOf(uint color)
         {
@@ -358,6 +375,7 @@ namespace Rts.Game
             public RawImage raw;
             public Image image;
             public HudSkin skin;
+            public double fill;
             public bool active;
             public bool fresh;
             public double x;
