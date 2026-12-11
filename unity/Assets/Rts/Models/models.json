@@ -90,7 +90,8 @@
       "id": "abrams-gsr19891",
       "file": "abrams-gsr19891/abrams.glb",
       "lengthTiles": 2.3,
-      "yawDegrees": -90
+      "yawDegrees": -90,
+      "turret": "Abrams_Tower"
     },
     {
       "id": "bradley-gsr19891",
@@ -114,7 +115,8 @@
       "id": "lazar3-polyte",
       "file": "lazar3-polyte/lazar3.glb",
       "lengthTiles": 2.2,
-      "yawDegrees": 0
+      "yawDegrees": 0,
+      "teamMaterials": ["Svijetlo_Zelena.001"]
     },
     {
       "id": "vehicle-factory-rakshaan",
@@ -162,6 +164,19 @@
       "heightTiles": 1.3,
       "yawDegrees": 0,
       "clips": { "idle": "Rifle_stand", "walk": "Walk", "fire": "Rifle_stand" }
+    },
+    {
+      "id": "humvee-madtrollstudio",
+      "file": "humvee-madtrollstudio/humvee.glb",
+      "lengthTiles": 1.5,
+      "yawDegrees": 90
+    },
+    {
+      "id": "m939-truck-jtoastie",
+      "file": "m939-truck-jtoastie/m939-truck.glb",
+      "lengthTiles": 1.9,
+      "yawDegrees": 90,
+      "teamMaterials": ["BackCovering"]
     }
   ]
 }

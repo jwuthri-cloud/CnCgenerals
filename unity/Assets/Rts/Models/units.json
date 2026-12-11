@@ -1,8 +1,8 @@
 {
   "units": {
-    "vehicle_scout": "jeep-zsky",
-    "vehicle_tank": "t72-vitlabs",
-    "harvester": "pickup-zsky",
+    "vehicle_scout": "humvee-madtrollstudio",
+    "vehicle_tank": "abrams-gsr19891",
+    "harvester": "m939-truck-jtoastie",
     "infantry_rifle": "soldier-slagperch",
     "infantry_rocket": "soldier-rocket-oliveira",
     "headquarters": "research-center-rudorff",
