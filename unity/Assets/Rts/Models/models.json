@@ -177,6 +177,14 @@
       "lengthTiles": 1.9,
       "yawDegrees": 90,
       "teamMaterials": ["BackCovering"]
+    },
+    {
+      "id": "soviet-tank-codex",
+      "file": "soviet-tank-codex/tank.glb",
+      "lengthTiles": 2.8,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
