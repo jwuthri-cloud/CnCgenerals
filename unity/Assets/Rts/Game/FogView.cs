@@ -22,7 +22,8 @@ namespace Rts.Game
 
         /// Makes the fog sheet under parent: the ground mesh lifted by TerrainData, with one texel per tile.
         /// Uploads the texels of fog once.
-        public FogView(Transform parent, Rts.Run.TerrainData data, FogTexture fog)
+        /// `shape` (may be null): the sheet follows the crags of MapShape, so a raised ridge stays under the fog.
+        public FogView(Transform parent, Rts.Run.TerrainData data, FogTexture fog, MapShape shape)
         {
             if (parent == null) throw new System.InvalidOperationException("FogView: the parent transform is null. MatchBoot must give the match root.");
             if (data == null) throw new System.InvalidOperationException("FogView: the terrain data is null. The fog sheet needs FrameOutput.terrain.");
@@ -46,7 +47,12 @@ namespace Rts.Game
                 // 32-bit indices, as the ground mesh: the format is set before the triangles.
                 mesh = new Mesh();
                 mesh.indexFormat = IndexFormat.UInt32;
-                mesh.vertices = WorldViewParts.ToVector3(data.fogPositions, data.vertexCount, "FogView", "fogPositions");
+                Vector3[] vertices = WorldViewParts.ToVector3(data.fogPositions, data.vertexCount, "FogView", "fogPositions");
+                if (shape != null)
+                {
+                    for (int v = 0; v < vertices.Length; v++) vertices[v].y += shape.LiftAt(vertices[v].x, vertices[v].z);
+                }
+                mesh.vertices = vertices;
                 mesh.uv = WorldViewParts.ToVector2(data.uvs, data.vertexCount, "FogView", "uvs");
                 mesh.colors32 = WorldViewParts.ToColor32(data.fogColors, data.vertexCount, "FogView", "fogColors");
                 mesh.triangles = data.indices;

@@ -16,14 +16,21 @@ namespace Rts.Game
         private readonly Texture2D colorTexture;
         private Material groundMaterial;
         private readonly Texture2D blendTexture;
-        private readonly Material waterMaterial;
+        private Material waterMaterial;
+        /// True when the water is Rts/Water, which animates itself from the shader clock.
+        private readonly bool shaderWater;
         private readonly Texture2D[] detailTextures;
         private readonly Texture2D waveTexture;
+        private readonly Texture2D maskTexture;
+        private readonly Texture2D heightTexture;
+        private readonly GameObject skirtObject;
+        private readonly Mesh skirtMesh;
         private bool disposed;
 
         /// Makes the ground and the water under parent. The buffers are in world units, so both objects
         /// sit at the origin of parent with no turn and no scale. TerrainData never changes, so there is no Apply.
-        public TerrainView(Transform parent, Rts.Run.TerrainData data, Rts.Play.MapRender map)
+        /// `shape` (may be null) adds the look of MapShape: crags on the ridges, the land past the edge, the roads.
+        public TerrainView(Transform parent, Rts.Run.TerrainData data, Rts.Play.MapRender map, MapShape shape)
         {
             if (parent == null) throw new System.InvalidOperationException("TerrainView: the parent transform is null. MatchBoot must give the match root.");
             if (data == null) throw new System.InvalidOperationException("TerrainView: the terrain data is null. MatchBoot makes the view only when FrameOutput.terrain is set.");
@@ -49,10 +56,21 @@ namespace Rts.Game
                 // before the triangles, because a change of the format clears the index buffer.
                 groundMesh = new Mesh();
                 groundMesh.indexFormat = IndexFormat.UInt32;
-                groundMesh.vertices = WorldViewParts.ToVector3(data.positions, data.vertexCount, "TerrainView", "positions");
-                groundMesh.normals = WorldViewParts.ToVector3(data.normals, data.vertexCount, "TerrainView", "normals");
+                Vector3[] groundVertices = WorldViewParts.ToVector3(data.positions, data.vertexCount, "TerrainView", "positions");
+                Vector3[] groundNormals = WorldViewParts.ToVector3(data.normals, data.vertexCount, "TerrainView", "normals");
+                bool[] lifted = shape != null ? Lift(shape, groundVertices) : null;
+                groundMesh.vertices = groundVertices;
+                groundMesh.normals = groundNormals;
                 groundMesh.uv = WorldViewParts.ToVector2(data.uvs, data.vertexCount, "TerrainView", "uvs");
                 groundMesh.triangles = data.indices;
+                if (lifted != null)
+                {
+                    // New normals where the crags changed the surface; Rts.Run's normals everywhere else.
+                    groundMesh.RecalculateNormals();
+                    Vector3[] recalculated = groundMesh.normals;
+                    for (int v = 0; v < groundNormals.Length; v++) if (!lifted[v]) recalculated[v] = groundNormals[v];
+                    groundMesh.normals = recalculated;
+                }
                 // Tangents for the detail bump map: uv runs along +x and +z, so the tangent is +x and w = -1 gives +z.
                 Vector4[] tangents = new Vector4[data.vertexCount];
                 float mapWidth = 0, mapHeight = 0;
@@ -72,6 +90,13 @@ namespace Rts.Game
                     blendTexture = BlendTexture(map);
                     groundMaterial.SetTexture("_BlendMap", blendTexture);
                     groundMaterial.SetColor("_BaseColor", new Color(0.82f, 0.82f, 0.8f));
+                    if (shape != null)
+                    {
+                        maskTexture = shape.BuildMask();
+                        groundMaterial.SetTexture("_LookMask", maskTexture);
+                        groundMaterial.SetFloat("_WaterY", shape.waterY);
+                        groundMaterial.SetVector("_MapSize", new Vector4(shape.width, shape.height, 0, 0));
+                    }
                 }
                 else
                 {
@@ -89,21 +114,138 @@ namespace Rts.Game
                 waterMesh.tangents = waterTangents;
                 // Waves: a bump map that Animate scrolls, a glossy surface and a deeper colour.
                 waveTexture = GroundDetail.NormalTexture(37, 2.5f);
-                waterMaterial.EnableKeyword("_NORMALMAP");
-                waterMaterial.SetTexture("_BumpMap", waveTexture);
-                waterMaterial.SetFloat("_BumpScale", 0.55f);
-                waterMaterial.SetFloat("_Smoothness", 0.93f);
-                waterMaterial.SetColor("_BaseColor", new Color(0.14f, 0.42f, 0.55f));
-                waterMaterial.SetTextureScale("_BaseMap", new Vector2(mapWidth / 7f, mapHeight / 7f));
+                waveTexture.wrapMode = TextureWrapMode.Repeat;
+                Material water = shape != null ? LookMaterials.TryMake(LookMaterials.WATER) : null;
+                if (water != null)
+                {
+                    // The depth-aware water: the corner heights of the ground in a float texture.
+                    WorldViewParts.DestroyIfAlive(waterMaterial);
+                    waterMaterial = water;
+                    float[] corners = shape.ground.corners;
+                    heightTexture = new Texture2D(shape.width + 1, shape.height + 1, TextureFormat.RFloat, false, true);
+                    heightTexture.filterMode = FilterMode.Bilinear;
+                    heightTexture.wrapMode = TextureWrapMode.Clamp;
+                    heightTexture.SetPixelData(corners, 0, 0);
+                    heightTexture.Apply(false, true);
+                    waterMaterial.SetTexture("_HeightMap", heightTexture);
+                    waterMaterial.SetTexture("_WaveMap", waveTexture);
+                    waterMaterial.SetVector("_MapSize", new Vector4(shape.width, shape.height, 0, 0));
+                    waterMaterial.SetFloat("_WaterY", shape.waterY);
+                    shaderWater = true;
+                }
+                else
+                {
+                    waterMaterial.EnableKeyword("_NORMALMAP");
+                    waterMaterial.SetTexture("_BumpMap", waveTexture);
+                    waterMaterial.SetFloat("_BumpScale", 0.55f);
+                    waterMaterial.SetFloat("_Smoothness", 0.93f);
+                    waterMaterial.SetColor("_BaseColor", new Color(0.14f, 0.42f, 0.55f));
+                    waterMaterial.SetTextureScale("_BaseMap", new Vector2(mapWidth / 7f, mapHeight / 7f));
+                }
 
                 groundObject = WorldViewParts.MakeMeshObject(parent, MatchMaterials.NAMES[MatchMaterials.GROUND], groundMesh, groundMaterial, true);
                 waterObject = WorldViewParts.MakeMeshObject(parent, MatchMaterials.NAMES[MatchMaterials.WATER], waterMesh, waterMaterial, true);
+                if (shape != null)
+                {
+                    // The water runs on under the skirt, so a lake at the edge does not stop at a wall.
+                    float side = MapShape.SKIRT;
+                    waterObject.transform.localPosition = new Vector3(-side, 0, -side);
+                    waterObject.transform.localScale = new Vector3((mapWidth + 2 * side) / mapWidth, 1, (mapHeight + 2 * side) / mapHeight);
+                    skirtMesh = Skirt(shape);
+                    skirtObject = WorldViewParts.MakeMeshObject(parent, "Skirt", skirtMesh, groundMaterial, true);
+                }
             }
             catch
             {
                 Dispose();
                 throw;
             }
+        }
+
+        /// Raises the ground vertices inside the ridges by MapShape's crags. Returns which vertices moved or touch a
+        /// moved corner (their normals change); vertices on tiles that units can enter never move.
+        private static bool[] Lift(MapShape shape, Vector3[] vertices)
+        {
+            int w = shape.width, h = shape.height, columns = w + 1, cornerCount = columns * (h + 1);
+            bool[] near = new bool[vertices.Length];
+            for (int z = 0; z <= h; z++)
+            {
+                for (int x = 0; x <= w; x++)
+                {
+                    float up = shape.CornerLift(x, z);
+                    if (up <= 0) continue;
+                    vertices[z * columns + x].y += up;
+                    for (int oz = -1; oz <= 1; oz++)
+                        for (int ox = -1; ox <= 1; ox++)
+                        {
+                            int nx = x + ox, nz = z + oz;
+                            if (nx < 0 || nz < 0 || nx > w || nz > h) continue;
+                            near[nz * columns + nx] = true;
+                            if (nx < w && nz < h) near[cornerCount + nz * w + nx] = true;
+                            if (nx > 0 && nz > 0) near[cornerCount + (nz - 1) * w + nx - 1] = true;
+                            if (nx > 0 && nz < h) near[cornerCount + nz * w + nx - 1] = true;
+                            if (nx < w && nz > 0) near[cornerCount + (nz - 1) * w + nx] = true;
+                        }
+                }
+            }
+            for (int z = 0; z < h; z++)
+                for (int x = 0; x < w; x++)
+                    vertices[cornerCount + z * w + x].y += shape.LiftAt(x + 0.5f, z + 0.5f);
+            return near;
+        }
+
+        /// The land past the map edge: a grid of 1-unit cells from -SKIRT to the map size + SKIRT, with the map's own
+        /// cells left out. Its inner border meets the ground mesh's border exactly (same corners, same heights).
+        private static Mesh Skirt(MapShape shape)
+        {
+            int s = MapShape.SKIRT, w = shape.width, h = shape.height;
+            int cols = w + 2 * s + 1, rows = h + 2 * s + 1;
+            Vector3[] vertices = new Vector3[cols * rows];
+            Vector3[] normals = new Vector3[cols * rows];
+            Vector2[] uvs = new Vector2[cols * rows];
+            Vector4[] tangents = new Vector4[cols * rows];
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    float x = c - s, z = r - s;
+                    int v = r * cols + c;
+                    vertices[v] = new Vector3(x, shape.Height(x, z), z);
+                    uvs[v] = new Vector2(x / w, z / h);
+                    tangents[v] = new Vector4(1, 0, 0, -1);
+                }
+            }
+            // Normals from the neighbouring grid heights (one unit apart).
+            for (int r = 0; r < rows; r++)
+            {
+                for (int c = 0; c < cols; c++)
+                {
+                    float dx = vertices[r * cols + Mathf.Min(c + 1, cols - 1)].y - vertices[r * cols + Mathf.Max(c - 1, 0)].y;
+                    float dz = vertices[Mathf.Min(r + 1, rows - 1) * cols + c].y - vertices[Mathf.Max(r - 1, 0) * cols + c].y;
+                    normals[r * cols + c] = new Vector3(-dx * 0.5f, 1, -dz * 0.5f).normalized;
+                }
+            }
+            System.Collections.Generic.List<int> indices = new System.Collections.Generic.List<int>();
+            for (int r = 0; r < rows - 1; r++)
+            {
+                for (int c = 0; c < cols - 1; c++)
+                {
+                    int x = c - s, z = r - s;
+                    if (x >= 0 && z >= 0 && x < w && z < h) continue;
+                    int v00 = r * cols + c, v10 = v00 + 1, v01 = v00 + cols, v11 = v01 + 1;
+                    // Clockwise seen from above: Unity's front.
+                    indices.Add(v00); indices.Add(v01); indices.Add(v11);
+                    indices.Add(v00); indices.Add(v11); indices.Add(v10);
+                }
+            }
+            Mesh mesh = new Mesh();
+            mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.uv = uvs;
+            mesh.tangents = tangents;
+            mesh.SetTriangles(indices, 0);
+            return mesh;
         }
 
         /// Destroys the two objects, the two meshes, the colour texture and the two material copies.
@@ -121,7 +263,7 @@ namespace Rts.Game
         /// Scrolls the waves; `seconds` is any running clock.
         public void Animate(double seconds)
         {
-            if (disposed || waterMaterial == null) return;
+            if (disposed || waterMaterial == null || shaderWater) return;
             float t = (float)(seconds % 1000.0);
             waterMaterial.SetTextureOffset("_BaseMap", new Vector2(t * 0.011f, t * 0.007f));
         }
@@ -139,6 +281,10 @@ namespace Rts.Game
             WorldViewParts.DestroyIfAlive(waterMaterial);
             WorldViewParts.DestroyIfAlive(waveTexture);
             WorldViewParts.DestroyIfAlive(blendTexture);
+            WorldViewParts.DestroyIfAlive(maskTexture);
+            WorldViewParts.DestroyIfAlive(heightTexture);
+            WorldViewParts.DestroyIfAlive(skirtObject);
+            WorldViewParts.DestroyIfAlive(skirtMesh);
             if (detailTextures != null) foreach (Texture2D t in detailTextures) WorldViewParts.DestroyIfAlive(t);
         }
     }

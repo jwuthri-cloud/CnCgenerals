@@ -17,10 +17,12 @@ namespace Rts.Game
         public const int PROP = 2;     // lit, the colour comes from _BaseColor of each copy
         public const int GROUND = 3;   // Rts/GroundSplat; its textures are set by LookAssets (editor), so only the saved asset has them
         public const int MODEL = 4;    // Rts/ModelGrime; LookModels sets its grime textures at run time
-        public const int COUNT = 5;
+        public const int WATER = 5;    // Rts/Water; TerrainView sets its height and wave textures at run time
+        public const int COUNT = 6;
         public const string GROUND_SHADER = "Rts/GroundSplat";
+        public const string WATER_SHADER = "Rts/Water";
 
-        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime" };
+        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime", "Water" };
 
         /// The saved ground material with its textures, or null when LookAssets did not make it.
         public static Material LoadGround()
@@ -32,6 +34,13 @@ namespace Rts.Game
         /// Above the fog (2900) and below the overlay (2950): effects are not darkened by the fog sheet,
         /// and rings and bars stay on top.
         public const int FX_QUEUE = 2925;
+
+        /// Like Make, but null when the shader is missing (the caller keeps its older look).
+        public static Material TryMake(int kind)
+        {
+            Material loaded = Resources.Load<Material>(RESOURCES_FOLDER + NAMES[kind]);
+            return loaded != null ? new Material(loaded) : Create(kind);
+        }
 
         public static Material Make(int kind)
         {
@@ -46,14 +55,16 @@ namespace Rts.Game
         /// A new material of the kind, set up from its shader. Null when the shader is missing. MatchAssets saves these.
         public static Material Create(int kind)
         {
-            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : PARTICLES);
+            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : kind == WATER ? WATER_SHADER : PARTICLES);
             if (shader == null) return null;
             Material m = new Material(shader);
             m.name = NAMES[kind];
-            if (kind == GROUND || kind == MODEL) return m;
+            if (kind == GROUND || kind == MODEL || kind == WATER) return m;
             if (kind == PROP)
             {
                 m.SetFloat("_Smoothness", 0.15f);
+                // PropsView draws the scatter with Graphics.RenderMeshInstanced.
+                m.enableInstancing = true;
                 return m;
             }
             // Particles/Unlit as a transparent surface: additive (One One) or alpha blended (SrcAlpha OneMinusSrcAlpha).
