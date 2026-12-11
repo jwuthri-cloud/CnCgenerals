@@ -95,6 +95,14 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-tank-codex",
+      "file": "china-tank-codex/tank.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "abrams-gsr19891",
       "file": "abrams-gsr19891/abrams.glb",
       "lengthTiles": 2.3,
