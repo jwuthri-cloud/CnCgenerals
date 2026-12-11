@@ -37,7 +37,7 @@ namespace Rts.Game
         // a cool fill from the other side without shadows, and less ambient so the shapes keep their shading.
         private const float LOOK_SUN_GAIN = 1.3f;
         private const float LOOK_SUN_ELEVATION_DEGREES = 38f;
-        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.87f, 0.7f);
+        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.92f, 0.8f);
         private static readonly Color LOOK_FILL_COLOR = new Color(0.55f, 0.66f, 0.88f);
         private const float LOOK_FILL_INTENSITY = 0.35f;
         private const float LOOK_AMBIENT_GAIN = 1.15f;
@@ -105,7 +105,7 @@ namespace Rts.Game
         private MapShape mapShape;
         /// The haze of the land past the map edge, the camera background and the scene fog: one colour, so the
         /// world fades out instead of ending in a black void.
-        private static readonly Color HAZE = new Color(0.6f, 0.67f, 0.72f);
+        private static readonly Color HAZE = new Color(0.62f, 0.68f, 0.73f);
         private FxView fxView;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
@@ -131,8 +131,10 @@ namespace Rts.Game
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
                 RenderSettings.fogColor = HAZE;
-                RenderSettings.fogStartDistance = 150f;
-                RenderSettings.fogEndDistance = 430f;
+                // Aerial haze: the far side of the view grows paler and bluer, so the land has depth (a third of the
+                // way to the haze colour at the far edge of the watch view).
+                RenderSettings.fogStartDistance = 60f;
+                RenderSettings.fogEndDistance = 470f;
                 if (target != null) matchCamera.targetTexture = target;
                 matchCamera.cullingMask = ~(1 << UnitIcons.ICON_LAYER);
                 lookVolume = LookPost.Make(transform, matchCamera, out lookProfile);
@@ -457,7 +459,7 @@ namespace Rts.Game
                 propsView = new PropsView(root.transform, mapShape);
                 Debug.Log("[look] props view " + watch.ElapsedMilliseconds + " ms, " + propsView.count + " props");
             }
-            if (propsView != null) propsView.Apply(app.sight);
+            if (propsView != null) propsView.Apply(app.sight, matchCamera);
         }
 
         private void ApplyFx(FrameOutput output, double nowMs)

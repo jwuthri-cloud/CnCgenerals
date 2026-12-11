@@ -28,6 +28,9 @@ namespace Rts.Game
             public GameObject slab;
             public Renderer slabRenderer;
             public int slabMaterial = -1;
+            /// The dirt apron around a structure (null without decals) and the slab side it was sized for.
+            public UnityEngine.Rendering.Universal.DecalProjector apron;
+            public float apronSide;
         }
 
         private readonly Transform parent;
@@ -37,6 +40,9 @@ namespace Rts.Game
         private readonly Material[] slabMaterials = new Material[MatchMaterials.COUNT];
         private readonly Dictionary<long, View> byKey = new Dictionary<long, View>();
         private readonly List<View> live = new List<View>();
+        /// Per type index: the look scale and contact decal size of a unit model, measured on its first copy (0: not yet).
+        private float[] unitScale;
+        private Vector2[] unitFootprint;
         private int stamp;
         private bool disposed;
 
@@ -155,7 +161,8 @@ namespace Rts.Game
             view.root = Object.Instantiate<GameObject>(prefabs[typeIndex], parent, false);
             try
             {
-                LookModels.Apply(view.root);
+                LookModels.Apply(view.root, structure);
+                if (!structure) LookUnit(view);
                 view.visual = view.root.GetComponent<UnitVisual>();
                 if (view.visual == null)
                 {
@@ -183,6 +190,26 @@ namespace Rts.Game
                 throw;
             }
             return view;
+        }
+
+        /// The look of a unit copy: its smaller look scale and a soft dark blob on the ground under it.
+        private void LookUnit(View view)
+        {
+            if (unitScale == null) { unitScale = new float[typeIds.Length]; unitFootprint = new Vector2[typeIds.Length]; }
+            int t = view.typeIndex;
+            if (unitScale[t] == 0f)
+            {
+                unitScale[t] = LookModels.UnitLookScale(view.root);
+                Bounds bounds = LookModels.BoundsOf(view.root);
+                unitFootprint[t] = new Vector2(bounds.size.x, bounds.size.z) * unitScale[t];
+            }
+            view.root.transform.localScale = Vector3.one * unitScale[t];
+            Vector2 foot = unitFootprint[t];
+            float side = Mathf.Max(foot.x, foot.y);
+            // Infantry gets a small round blob; a vehicle one as long as its body, a little wider than it.
+            bool soldier = unitScale[t] == LookModels.INFANTRY_LOOK_SCALE;
+            float w = soldier ? side * 1.6f : foot.x * 1.25f, l = soldier ? side * 1.6f : foot.y * 1.2f;
+            LookModels.Decal(view.root.transform, LookMaterials.DECAL_CONTACT, w, l, 0.25f, 0.6f);
         }
 
         /// The Animation of the copy with the three clips added under the names of MatchFeed.CLIP_NAMES, or null
@@ -245,6 +272,15 @@ namespace Rts.Game
             SetColour(view, structures.colour[j]);
             view.slab.transform.localPosition = new Vector3((float)structures.x[j], (float)structures.slabCentreY[j], (float)structures.z[j]);
             view.slab.transform.localScale = new Vector3((float)structures.slabSide[j], (float)structures.slabHeight[j], (float)structures.slabSide[j]);
+            float side = (float)structures.slabSide[j];
+            if (side != view.apronSide)
+            {
+                view.apronSide = side;
+                if (view.apron == null) view.apron = LookModels.Decal(view.slab.transform.parent, LookMaterials.DECAL_DIRT, 1f, 1f, 0f, 1f);
+                // A shallow box (0.6 above the ground to 1 below), so units driving past are not painted.
+                if (view.apron != null) { view.apron.size = new Vector3(side * 1.8f, side * 1.8f, 1.6f); view.apron.pivot = new Vector3(0f, 0f, 0.8f); }
+            }
+            if (view.apron != null) view.apron.transform.localPosition = new Vector3((float)structures.x[j], (float)structures.y[j] + 0.6f, (float)structures.z[j]);
             int slabMaterial = structures.slabMaterial[j];
             if (slabMaterial != view.slabMaterial)
             {
@@ -318,6 +354,7 @@ namespace Rts.Game
         {
             WorldViewParts.DestroyIfAlive(view.root);
             WorldViewParts.DestroyIfAlive(view.slab);
+            if (view.apron != null) WorldViewParts.DestroyIfAlive(view.apron.gameObject);
         }
 
         /// 0xRRGGBBAA sRGB as a Color (Color32 converts to Color).

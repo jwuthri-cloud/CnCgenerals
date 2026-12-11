@@ -1,6 +1,7 @@
-// The assets of the new look that a player build needs: the effect, prop and ground materials under
-// Generated/Resources/Rts/Materials/Look/ (LookMaterials loads them first), and the import settings of the ground
-// textures (the CC0 sets under Assets/Rts/Textures/Ground/: colour in sRGB, normal maps as normal maps).
+// The assets of the new look that a player build needs: the effect, prop, ground, foliage, rock and decal materials
+// under Generated/Resources/Rts/Materials/Look/ (LookMaterials loads them first), and the import settings of the CC0
+// textures under Assets/Rts/Textures/ (colour in sRGB, normal maps as normal maps, decals clamped, cut-outs with
+// their alpha kept for the mip maps).
 using Rts.Game;
 using UnityEditor;
 using UnityEngine;
@@ -11,10 +12,17 @@ namespace Rts.Editor
     {
         private void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith(LookAssets.GROUND_TEXTURES)) return;
+            if (!assetPath.StartsWith(LookAssets.TEXTURES)) return;
             TextureImporter importer = (TextureImporter)assetImporter;
             importer.textureType = assetPath.Contains("_Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            importer.wrapMode = TextureWrapMode.Repeat;
+            importer.wrapMode = assetPath.StartsWith(LookAssets.DECAL_TEXTURES) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            if (assetPath.EndsWith(".png"))
+            {
+                importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                // Cut-out leaves keep their coverage in the small mips instead of thinning to nothing.
+                importer.mipMapsPreserveCoverage = assetPath.StartsWith(LookAssets.FOLIAGE_TEXTURES);
+                importer.alphaTestReferenceValue = 0.45f;
+            }
             importer.anisoLevel = 8;
             importer.maxTextureSize = 1024;
             importer.mipmapEnabled = true;
@@ -23,7 +31,10 @@ namespace Rts.Editor
 
     public static class LookAssets
     {
-        public const string GROUND_TEXTURES = "Assets/Rts/Textures/Ground/";
+        public const string TEXTURES = "Assets/Rts/Textures/";
+        public const string GROUND_TEXTURES = TEXTURES + "Ground/";
+        public const string FOLIAGE_TEXTURES = TEXTURES + "Foliage/";
+        public const string DECAL_TEXTURES = TEXTURES + "Decals/";
         public const string FOLDER = "Assets/Rts/Generated/Resources/Rts/Materials/Look";
 
         /// Makes or replaces every look material. Returns the problems (empty when all were made).
@@ -39,11 +50,8 @@ namespace Rts.Editor
                     problems.Add("the shader of the look material " + LookMaterials.NAMES[kind] + " was not found");
                     continue;
                 }
-                if (kind == LookMaterials.GROUND)
-                {
-                    string missing = SetGroundTextures(made);
-                    if (missing != null) problems.Add(missing);
-                }
+                string missing = kind == LookMaterials.GROUND ? SetGroundTextures(made) : SetTextures(kind, made);
+                if (missing != null) problems.Add(missing);
                 string path = FOLDER + "/" + LookMaterials.NAMES[kind] + ".mat";
                 AssetDatabase.DeleteAsset(path);
                 AssetDatabase.CreateAsset(made, path);
@@ -54,18 +62,42 @@ namespace Rts.Editor
 
         private static string SetGroundTextures(Material material)
         {
-            string[,] slots =
+            return Set(material,
+                "_GrassColor", "Ground/Grass001/Grass001_Color.jpg", "_GrassNormal", "Ground/Grass001/Grass001_NormalGL.jpg",
+                "_MeadowColor", "Ground/SparseGrass/SparseGrass_Color.jpg", "_MeadowNormal", "Ground/SparseGrass/SparseGrass_NormalGL.jpg",
+                "_DirtColor", "Ground/ForestGround04/ForestGround04_Color.jpg", "_DirtNormal", "Ground/ForestGround04/ForestGround04_NormalGL.jpg",
+                "_GravelColor", "Ground/Ground081/Ground081_Color.jpg", "_GravelNormal", "Ground/Ground081/Ground081_NormalGL.jpg",
+                "_RockColor", "Ground/Rock063/Rock063_Color.jpg", "_RockNormal", "Ground/Rock063/Rock063_NormalGL.jpg",
+                "_LeavesColor", "Ground/ScatteredLeaves008/ScatteredLeaves008_Color.jpg",
+                "_BurnColor", "Ground/BurnedGround01/BurnedGround01_Color.jpg");
+        }
+
+        /// The textures of the realistic-look kinds; null when they were set, else what is missing.
+        private static string SetTextures(int kind, Material material)
+        {
+            switch (kind)
             {
-                { "_GrassColor", "Grass001/Grass001_Color.jpg" }, { "_GrassNormal", "Grass001/Grass001_NormalGL.jpg" },
-                { "_DirtColor", "Ground078/Ground078_Color.jpg" }, { "_DirtNormal", "Ground078/Ground078_NormalGL.jpg" },
-                { "_GravelColor", "Ground081/Ground081_Color.jpg" }, { "_GravelNormal", "Ground081/Ground081_NormalGL.jpg" },
-                { "_RockColor", "Rock063/Rock063_Color.jpg" }, { "_RockNormal", "Rock063/Rock063_NormalGL.jpg" },
-            };
-            for (int i = 0; i < slots.GetLength(0); i++)
+                case LookMaterials.CANOPY: return Set(material, "_BaseMap", "Foliage/LeafCanopy.png");
+                case LookMaterials.GRASS: return Set(material, "_BaseMap", "Foliage/GrassTuft.png");
+                case LookMaterials.ROCK: return Set(material, "_BaseMap", "Ground/AerialRocks02/AerialRocks02_Color.jpg", "_BumpMap", "Ground/AerialRocks02/AerialRocks02_NormalGL.jpg");
+                case LookMaterials.CONCRETE: return Set(material, "_BaseMap", "Ground/ConcreteFloor02/ConcreteFloor02_Color.jpg", "_BumpMap", "Ground/ConcreteFloor02/ConcreteFloor02_NormalGL.jpg");
+                case LookMaterials.DECAL_DIRT: return Set(material, "Base_Map", "Decals/DirtApron.png");
+                case LookMaterials.DECAL_CONTACT: return Set(material, "Base_Map", "Decals/ContactBlob.png");
+                case LookMaterials.DECAL_SCORCH: return Set(material, "Base_Map", "Decals/Scorch.png");
+                case LookMaterials.DECAL_TRACKS: return Set(material, "Base_Map", "Decals/TyreTracks.png");
+                default: return null;
+            }
+        }
+
+        /// Pairs of property name and path under TEXTURES.
+        private static string Set(Material material, params string[] pairs)
+        {
+            for (int i = 0; i + 1 < pairs.Length; i += 2)
             {
-                Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(GROUND_TEXTURES + slots[i, 1]);
-                if (texture == null) return "the ground texture " + GROUND_TEXTURES + slots[i, 1] + " is missing";
-                material.SetTexture(slots[i, 0], texture);
+                Texture2D texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TEXTURES + pairs[i + 1]);
+                if (texture == null) return "the look texture " + TEXTURES + pairs[i + 1] + " is missing";
+                if (!material.HasProperty(pairs[i])) return "the material " + material.name + " has no texture slot " + pairs[i];
+                material.SetTexture(pairs[i], texture);
             }
             return null;
         }

@@ -19,12 +19,29 @@ namespace Rts.Game
         public const int MODEL = 4;    // Rts/ModelGrime; LookModels sets its grime textures at run time
         public const int WATER = 5;    // Rts/Water; TerrainView sets its height and wave textures at run time
         public const int FOG_SOFT = 6; // Rts/FogSoft; FogView sets its texture at run time
-        public const int COUNT = 7;
+        // The realistic look. Their textures are set by LookAssets (editor), so only the saved assets have them.
+        public const int CANOPY = 7;        // Rts/Foliage, the leaf canopy of the trees
+        public const int GRASS = 8;         // Rts/Foliage in card mode, the grass tufts
+        public const int ROCK = 9;          // Rts/Triplanar, rock
+        public const int CONCRETE = 10;     // Rts/Triplanar, concrete (pads, ruined walls)
+        public const int RETONE = 11;       // Hidden/Rts/Retone, the blit that tones the structures down
+        public const int DECAL_DIRT = 12;   // Shader Graphs/Decal: the dirt apron around a structure
+        public const int DECAL_CONTACT = 13; // the soft dark blob under a unit
+        public const int DECAL_SCORCH = 14;
+        public const int DECAL_TRACKS = 15; // tyre tracks along the roads
+        public const int COUNT = 16;
         public const string GROUND_SHADER = "Rts/GroundSplat";
         public const string WATER_SHADER = "Rts/Water";
         public const string FOG_SHADER = "Rts/FogSoft";
+        public const string FOLIAGE_SHADER = "Rts/Foliage";
+        public const string TRIPLANAR_SHADER = "Rts/Triplanar";
+        public const string RETONE_SHADER = "Hidden/Rts/Retone";
+        public const string DECAL_SHADER = "Shader Graphs/Decal";
 
-        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime", "Water", "FogSoft" };
+        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime", "Water", "FogSoft",
+            "Canopy", "Grass", "Rock", "Concrete", "Retone", "DecalDirt", "DecalContact", "DecalScorch", "DecalTracks" };
+
+        public static bool IsDecal(int kind) { return kind >= DECAL_DIRT && kind <= DECAL_TRACKS; }
 
         /// The saved ground material with its textures, or null when LookAssets did not make it.
         public static Material LoadGround()
@@ -44,6 +61,22 @@ namespace Rts.Game
             return loaded != null ? new Material(loaded) : Create(kind);
         }
 
+        private static string ShaderOf(int kind)
+        {
+            switch (kind)
+            {
+                case PROP: return LIT;
+                case GROUND: return GROUND_SHADER;
+                case MODEL: return LookModels.SHADER;
+                case WATER: return WATER_SHADER;
+                case FOG_SOFT: return FOG_SHADER;
+                case CANOPY: case GRASS: return FOLIAGE_SHADER;
+                case ROCK: case CONCRETE: return TRIPLANAR_SHADER;
+                case RETONE: return RETONE_SHADER;
+                default: return IsDecal(kind) ? DECAL_SHADER : PARTICLES;
+            }
+        }
+
         public static Material Make(int kind)
         {
             if (kind < 0 || kind >= COUNT) throw new ArgumentOutOfRangeException("kind");
@@ -57,11 +90,19 @@ namespace Rts.Game
         /// A new material of the kind, set up from its shader. Null when the shader is missing. MatchAssets saves these.
         public static Material Create(int kind)
         {
-            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : kind == WATER ? WATER_SHADER : kind == FOG_SOFT ? FOG_SHADER : PARTICLES);
+            Shader shader = Shader.Find(ShaderOf(kind));
             if (shader == null) return null;
             Material m = new Material(shader);
             m.name = NAMES[kind];
-            if (kind == GROUND || kind == MODEL || kind == WATER || kind == FOG_SOFT) return m;
+            if (kind == GROUND || kind == MODEL || kind == WATER || kind == FOG_SOFT || kind == RETONE) return m;
+            if (kind == CANOPY || kind == GRASS || kind == ROCK || kind == CONCRETE || IsDecal(kind))
+            {
+                m.enableInstancing = true;
+                if (kind == GRASS) { m.EnableKeyword("_CARD"); m.SetFloat("_Card", 1f); m.SetFloat("_Cutoff", 0.4f); }
+                if (kind == ROCK) { m.SetFloat("_Tiling", 2.2f); m.SetFloat("_VertexAO", 1f); m.SetFloat("_Smoothness", 0.12f); }
+                if (kind == CONCRETE) { m.SetFloat("_Tiling", 4f); m.SetFloat("_ShadeSpread", 0.05f); m.SetFloat("_Smoothness", 0.2f); }
+                return m;
+            }
             if (kind == PROP)
             {
                 m.SetFloat("_Smoothness", 0.15f);

@@ -14,6 +14,10 @@
 //   default post-processing data is internal to URP, so Apply() loads the same asset by its path in
 //   the package (UniversalRenderPipelineAsset.packagePath + "/Runtime/Data/PostProcessData.asset"),
 //   as that function does in URP 17.3.
+// - The renderer features (screen-space ambient occlusion, decals) keep their settings in internal fields. Apply()
+//   writes them with SerializedObject by the field names of URP 17.3 (Runtime/RendererFeatures/
+//   ScreenSpaceAmbientOcclusion.cs and DecalRendererFeature.cs), and appends each new feature's local file id to the
+//   renderer's m_RendererFeatureMap, as the renderer's own inspector does.
 // - No page says when the editor writes changed project settings to disk. Apply() marks the
 //   settings objects dirty and calls AssetDatabase.SaveAssets() before it returns.
 using System;
@@ -58,6 +62,17 @@ namespace Rts.Editor
         private const string SoftShadowsField = "m_SoftShadowsSupported";
         private const string SoftShadowQualityField = "m_SoftShadowQuality";
         private const string SoftShadowQualityHigh = "High";
+
+        /// Ambient occlusion in world units (one tile is one unit): a radius about a quarter of a tank, laid over the
+        /// finished opaque picture (AfterOpaque) so every shader gets it, from the depth buffer (the custom shaders
+        /// have depth passes, not depth-normals passes). It also darkens the sunlight a little in creases.
+        public const float AoRadius = 0.55f;
+        public const float AoIntensity = 1.6f;
+        public const float AoDirectLighting = 0.35f;
+        public const float AoFalloff = 500f;
+        /// Decals in screen space: drawn over the opaque picture, so they work on the custom ground shader.
+        private const int DecalTechniqueScreenSpace = 2;
+        public const float DecalDrawDistance = 600f;
 
         /// The browser build renders sun shadows with 4 cascades (src/render/scene.ts, SHADOW_CASCADES).
         public const int ShadowCascades = 4;
@@ -115,6 +130,8 @@ namespace Rts.Editor
                     serialized.ApplyModifiedPropertiesWithoutUndo();
                 }
             }
+
+            EnsureRendererFeatures();
 
             EditorUtility.SetDirty(playerSettings);
             EditorUtility.SetDirty(GraphicsSettings.GetGraphicsSettings());
@@ -216,6 +233,67 @@ namespace Rts.Editor
             return pipeline;
         }
 
+        private static void EnsureRendererFeatures()
+        {
+            UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+            if (renderer == null) throw new InvalidOperationException("ProjectSetup: no renderer data at " + RendererAssetPath);
+            ScreenSpaceAmbientOcclusion ao = Feature<ScreenSpaceAmbientOcclusion>(renderer, "Ambient Occlusion");
+            using (SerializedObject serialized = new SerializedObject(ao))
+            {
+                Field(serialized, "m_Settings.AfterOpaque").boolValue = true;
+                Field(serialized, "m_Settings.Source").enumValueIndex = 0;          // Depth
+                Field(serialized, "m_Settings.NormalSamples").enumValueIndex = 1;   // Medium
+                Field(serialized, "m_Settings.Samples").enumValueIndex = 1;         // Medium, 8 samples
+                Field(serialized, "m_Settings.Downsample").boolValue = false;
+                Field(serialized, "m_Settings.Radius").floatValue = AoRadius;
+                Field(serialized, "m_Settings.Intensity").floatValue = AoIntensity;
+                Field(serialized, "m_Settings.DirectLightingStrength").floatValue = AoDirectLighting;
+                Field(serialized, "m_Settings.Falloff").floatValue = AoFalloff;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            DecalRendererFeature decals = Feature<DecalRendererFeature>(renderer, "Decals");
+            using (SerializedObject serialized = new SerializedObject(decals))
+            {
+                Field(serialized, "m_Settings.technique").enumValueIndex = DecalTechniqueScreenSpace;
+                Field(serialized, "m_Settings.maxDrawDistance").floatValue = DecalDrawDistance;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            renderer.SetDirty();
+            EditorUtility.SetDirty(renderer);
+        }
+
+        /// The renderer's feature of type T, added as a sub-asset when it has none.
+        private static T Feature<T>(UniversalRendererData renderer, string name) where T : ScriptableRendererFeature
+        {
+            foreach (ScriptableRendererFeature feature in renderer.rendererFeatures)
+            {
+                if (feature is T found) return found;
+            }
+            T made = ScriptableObject.CreateInstance<T>();
+            made.name = name;
+            AssetDatabase.AddObjectToAsset(made, renderer);
+            renderer.rendererFeatures.Add(made);
+            if (!AssetDatabase.TryGetGUIDAndLocalFileIdentifier(made, out string guid, out long localId))
+            {
+                throw new InvalidOperationException("ProjectSetup: the renderer feature " + name + " has no local file id");
+            }
+            using (SerializedObject serialized = new SerializedObject(renderer))
+            {
+                SerializedProperty map = Field(serialized, "m_RendererFeatureMap");
+                map.arraySize = renderer.rendererFeatures.Count;
+                map.GetArrayElementAtIndex(map.arraySize - 1).longValue = localId;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            return made;
+        }
+
+        private static SerializedProperty Field(SerializedObject serialized, string path)
+        {
+            SerializedProperty property = serialized.FindProperty(path);
+            if (property == null) throw new InvalidOperationException("ProjectSetup: " + serialized.targetObject.GetType().Name + " has no field " + path + " (URP changed?)");
+            return property;
+        }
+
         private static PlayerSettings LoadPlayerSettings()
         {
             UnityEngine.Object[] objects = AssetDatabase.LoadAllAssetsAtPath(PlayerSettingsPath);
@@ -251,6 +329,18 @@ namespace Rts.Editor
             if (pipeline.msaaSampleCount != MsaaSamples) faults.Add("MSAA is " + pipeline.msaaSampleCount);
             if (pipeline.mainLightShadowmapResolution != MainLightShadowmapResolution) faults.Add("main light shadow map is " + pipeline.mainLightShadowmapResolution);
             if (!pipeline.supportsSoftShadows) faults.Add("soft shadows are off");
+            UniversalRendererData renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+            bool hasAo = false, hasDecals = false;
+            if (renderer != null)
+            {
+                foreach (ScriptableRendererFeature feature in renderer.rendererFeatures)
+                {
+                    hasAo |= feature is ScreenSpaceAmbientOcclusion && feature.isActive;
+                    hasDecals |= feature is DecalRendererFeature && feature.isActive;
+                }
+            }
+            if (!hasAo) faults.Add("the renderer has no active ambient occlusion");
+            if (!hasDecals) faults.Add("the renderer has no active decals");
             QualitySettings.ForEach(() =>
             {
                 if (QualitySettings.anisotropicFiltering != AnisotropicFiltering.ForceEnable) faults.Add("quality level " + QualitySettings.names[QualitySettings.GetQualityLevel()] + " has anisotropic filtering " + QualitySettings.anisotropicFiltering);
