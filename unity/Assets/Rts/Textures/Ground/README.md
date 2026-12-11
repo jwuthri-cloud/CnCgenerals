@@ -13,14 +13,16 @@ CC0 1.0 texture sets from ambientCG (https://ambientcg.com, licence: https://doc
 
 ## Realistic look pass (2026-12-10)
 
-Downloaded on 2026-12-10 with the developer's yes (CC0 from Poly Haven and ambientCG, up to 200 MB, 1K or 2K). Ground078 (an orange dirt) was removed: ForestGround04 replaces it.
+Downloaded on 2026-12-10 with the developer's yes (CC0 from Poly Haven and ambientCG, up to 200 MB, 1K or 2K). Ground078 (an orange dirt) was removed: GravellySand replaces it. On 2026-12-11 the developer's art direction (a dry, khaki, sunlit battlefield) added GravellySand, DryGround01 and WitheredGrass, and ForestGround04 (downloaded the day before, 1113899 + 1326812 bytes) was dropped again.
 
 Poly Haven (https://polyhaven.com, licence CC0 1.0: https://polyhaven.com/license). The 1K JPG colour map (`_diff_1k.jpg`) and OpenGL normal map (`_nor_gl_1k.jpg`) of each set, renamed `<Set>_Color.jpg` and `<Set>_NormalGL.jpg`. Sources: `https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/<id>/<id>_<map>_1k.jpg`.
 
 | Set | Poly Haven id | Used as | Colour (bytes) | Normal (bytes) |
 |---|---|---|---|---|
 | SparseGrass | sparse_grass | most of the open grass | 955945 | 1440314 |
-| ForestGround04 | forest_ground_04 | dirt (bases, tracks); the dirt apron decal | 1113899 | 1326812 |
+| GravellySand | gravelly_sand | dirt: sandy khaki earth (bases, tracks); the dirt apron decal | 1062525 | 1387739 |
+| DryGround01 | dry_ground_01 | patches of cracked dry earth in the dirt | 604799 | 243523 |
+| WitheredGrass | withered_grass | dry grass mixed into the open grass | 1138384 | 1472149 |
 | BurnedGround01 | burned_ground_01 | old craters; the scorch decal | 1033112 | 366727 |
 | AerialRocks02 | aerial_rocks_02 | rocks and wrecks (Rts/Triplanar) | 785923 | 1177932 |
 | ConcreteFloor02 | concrete_floor_02 | structure pads and ruined walls (Rts/Triplanar) | 776097 | 192757 |
@@ -33,4 +35,4 @@ ambientCG (licence as above; ScatteredLeaves008, Rock051 and Ground054 came with
 | Foliage001 | the grass tufts (`../Foliage/GrassTuft.png`) | 3899839 | made into GrassTuft.png |
 | TireTracks001 | the tyre tracks decal (`../Decals/TyreTracks.png`) | 2752576 | made into TyreTracks.png |
 
-Derived files (made by `tools/unity/derive-look-textures.py` from the maps above, still CC0): `Foliage/LeafCanopy.png` (the nine LeafSet024 leaves scattered in three shaded layers, tiling), `Foliage/GrassTuft.png` (Foliage001 blades fanned into a tuft), `Decals/DirtApron.png` (ForestGround04, darkened, in a square ring), `Decals/ContactBlob.png` (a soft dark disc, no source), `Decals/Scorch.png` (BurnedGround01 in a ragged disc), `Decals/TyreTracks.png` (the TireTracks001 height map as a dark mark).
+Derived files (made by `tools/unity/derive-look-textures.py` from the maps above, still CC0): `Foliage/LeafCanopy.png` (the nine LeafSet024 leaves scattered in three shaded layers, tiling), `Foliage/GrassTuft.png` (Foliage001 blades fanned into a tuft), `Decals/DirtApron.png` (GravellySand, darkened, in a square ring), `Decals/ContactBlob.png` (a soft dark disc, no source), `Decals/Scorch.png` (BurnedGround01 in a ragged disc), `Decals/TyreTracks.png` (the TireTracks001 height map as a dark mark).

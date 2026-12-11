@@ -10,6 +10,9 @@ namespace Rts.Editor
 {
     public sealed class GroundTextureImport : AssetPostprocessor
     {
+        /// Raised when the settings below change, so Unity imports the textures again.
+        public override uint GetVersion() { return 2; }
+
         private void OnPreprocessTexture()
         {
             if (!assetPath.StartsWith(LookAssets.TEXTURES)) return;
@@ -19,6 +22,9 @@ namespace Rts.Editor
             if (assetPath.EndsWith(".png"))
             {
                 importer.alphaSource = TextureImporterAlphaSource.FromInput;
+                // Bleeds the colour of the opaque texels into the clear ones, so the small mips of a cut-out do not
+                // turn black at its edges (the clear texels of the PNGs are black).
+                importer.alphaIsTransparency = true;
                 // Cut-out leaves keep their coverage in the small mips instead of thinning to nothing.
                 importer.mipMapsPreserveCoverage = assetPath.StartsWith(LookAssets.FOLIAGE_TEXTURES);
                 importer.alphaTestReferenceValue = 0.45f;
@@ -65,7 +71,9 @@ namespace Rts.Editor
             return Set(material,
                 "_GrassColor", "Ground/Grass001/Grass001_Color.jpg", "_GrassNormal", "Ground/Grass001/Grass001_NormalGL.jpg",
                 "_MeadowColor", "Ground/SparseGrass/SparseGrass_Color.jpg", "_MeadowNormal", "Ground/SparseGrass/SparseGrass_NormalGL.jpg",
-                "_DirtColor", "Ground/ForestGround04/ForestGround04_Color.jpg", "_DirtNormal", "Ground/ForestGround04/ForestGround04_NormalGL.jpg",
+                "_DryGrassColor", "Ground/WitheredGrass/WitheredGrass_Color.jpg", "_DryGrassNormal", "Ground/WitheredGrass/WitheredGrass_NormalGL.jpg",
+                "_DirtColor", "Ground/GravellySand/GravellySand_Color.jpg", "_DirtNormal", "Ground/GravellySand/GravellySand_NormalGL.jpg",
+                "_CrackColor", "Ground/DryGround01/DryGround01_Color.jpg", "_CrackNormal", "Ground/DryGround01/DryGround01_NormalGL.jpg",
                 "_GravelColor", "Ground/Ground081/Ground081_Color.jpg", "_GravelNormal", "Ground/Ground081/Ground081_NormalGL.jpg",
                 "_RockColor", "Ground/Rock063/Rock063_Color.jpg", "_RockNormal", "Ground/Rock063/Rock063_NormalGL.jpg",
                 "_CliffColor", "Ground/Rock051/Rock051_Color.jpg", "_CliffNormal", "Ground/Rock051/Rock051_NormalGL.jpg",

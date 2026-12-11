@@ -13,7 +13,8 @@ def save(img, rel):
     else: img.save(p, optimize=True)
 
 # Ground sets from Poly Haven: colour + OpenGL normal, renamed like the ambientCG sets.
-for ph, name in [('sparse_grass', 'SparseGrass'), ('forest_ground_04', 'ForestGround04'), ('burned_ground_01', 'BurnedGround01'),
+for ph, name in [('sparse_grass', 'SparseGrass'), ('gravelly_sand', 'GravellySand'), ('dry_ground_01', 'DryGround01'),
+                 ('withered_grass', 'WitheredGrass'), ('burned_ground_01', 'BurnedGround01'),
                  ('aerial_rocks_02', 'AerialRocks02'), ('concrete_floor_02', 'ConcreteFloor02')]:
     save(Image.open(os.path.join(PH, ph + '_diff_1k.jpg')), 'Ground/%s/%s_Color.jpg' % (name, name))
     save(Image.open(os.path.join(PH, ph + '_nor_gl_1k.jpg')), 'Ground/%s/%s_NormalGL.jpg' % (name, name))
@@ -69,6 +70,12 @@ for _ in range(52):
     big = big.rotate(lean, resample=Image.BICUBIC, center=(big.width // 2, s.height))
     x = 256 + rnd.uniform(-60, 60) - big.width // 2; y = 512 - s.height
     tuft.alpha_composite(big, (int(x), int(y)))
+# Dry steppe grass: the green blades lightened and pulled toward straw, so tufts read on sunlit khaki ground.
+r, g, b, a = tuft.split()
+straw = Image.new('RGB', tuft.size, (168, 160, 104))
+tuft = Image.blend(Image.merge('RGB', (r, g, b)), straw, 0.4)
+tuft = Image.eval(tuft, lambda v: min(255, int(v * 1.35)))
+tuft.putalpha(a)
 save(tuft, 'Foliage/GrassTuft.png')
 
 def ring(size, pad, noise_scale):
@@ -101,8 +108,8 @@ def radial(size, inner, noise_scale, seed, power=1.5):
     return m
 
 # Decals: dirt apron under buildings, a soft contact blob under units, scorch, tyre tracks.
-dirt = Image.open(os.path.join(PH, 'forest_ground_04_diff_1k.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)
-dirt = Image.eval(dirt, lambda v: int(v * 0.72)); dirt.putalpha(ring(512, 0.56, 0.6)); save(dirt, 'Decals/DirtApron.png')
+dirt = Image.open(os.path.join(PH, 'gravelly_sand_diff_1k.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)
+dirt = Image.eval(dirt, lambda v: int(v * 0.62)); dirt.putalpha(ring(512, 0.56, 0.6)); save(dirt, 'Decals/DirtApron.png')
 blob = Image.new('RGB', (256, 256), (22, 20, 18)); blob.putalpha(radial(256, 0.25, 0.08, 2, 2.2).point(lambda v: int(v * 0.85))); save(blob, 'Decals/ContactBlob.png')
 burn = Image.open(os.path.join(PH, 'burned_ground_01_diff_1k.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)
 burn = Image.eval(burn, lambda v: int(v * 0.55)); burn.putalpha(radial(512, 0.2, 0.7, 3, 1.3)); save(burn, 'Decals/Scorch.png')

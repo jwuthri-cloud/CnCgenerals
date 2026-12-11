@@ -43,7 +43,7 @@ namespace Rts.Game
         {
             Color.white, new Color(0.5f, 0.58f, 0.46f), new Color(0.74f, 0.78f, 0.58f), new Color(0.92f, 0.74f, 0.46f), new Color(0.72f, 0.72f, 0.5f),
             new Color(0.92f, 0.9f, 0.86f), new Color(0.62f, 0.6f, 0.57f), new Color(0.95f, 0.92f, 0.86f), new Color(0.2f, 0.19f, 0.18f),
-            new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.62f, 0.66f, 0.5f), new Color(0.36f, 0.46f, 0.4f),
+            new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.95f, 0.95f, 0.85f), new Color(0.5f, 0.6f, 0.5f),
         };
         /// Grass tufts are drawn only this close to the camera (world units): past it they are a few pixels.
         private const float GRASS_DISTANCE = 110f;
@@ -403,7 +403,7 @@ namespace Rts.Game
                     if (grass < 0.35f) continue;
                     float patch = MapShape.Smooth(0.38f, 0.72f, MapShape.Fbm(tx * 0.11f + 7f, ty * 0.11f - 3f, 3));
                     int seed = 313131 + ty * 4096 + tx;
-                    int n = (int)(6f * grass * patch + H(seed, 1));
+                    int n = (int)(4.5f * grass * patch + H(seed, 1));
                     for (int k = 0; k < n; k++)
                     {
                         float x = tx + H(seed, 2 + k * 5), z = ty + H(seed, 3 + k * 5);

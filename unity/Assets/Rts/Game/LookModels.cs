@@ -2,8 +2,8 @@
 // Rts/ModelGrime copy with the same colour, metal and roughness, so plain plastic-looking boxes get grain, dirt,
 // dust from the ground and a fine bump. Textured and transparent materials stay. One copy per source material, shared
 // by every instance; the team colour still goes through UnitVisual's property block (_BaseColor).
-// Structures are also toned down (Retone): the bright orange trim of the sci-fi buildings turns to faded olive drab
-// and the rest loses some colour, in their colour textures (a GPU blit through Hidden/Rts/Retone, once per texture)
+// Structures are also toned down (Retone): the bright orange panels of the sci-fi buildings turn to light sand and
+// concrete, and the rest loses some colour, in their colour textures (a GPU blit through Hidden/Rts/Retone, once per texture)
 // and in their flat colours. The model files stay as they are.
 // Also here: the concrete pad material, the ground decals (dirt apron, contact blob) and the look scale of units.
 using System.Collections.Generic;
@@ -24,10 +24,12 @@ namespace Rts.Game
 
         /// The look scale of units against the buildings (visual only: rules, rings and bars keep their sizes). The
         /// model sizes of models.json make a soldier as tall as half a tank is long; these bring them nearer to life.
-        public const float VEHICLE_LOOK_SCALE = 0.84f;
-        public const float INFANTRY_LOOK_SCALE = 0.62f;
-        /// The olive drab of the retone (hue, saturation share, value share) and how much colour the rest loses.
-        private static readonly Vector4 OLIVE = new Vector4(0.16f, 0.38f, 0.78f, 0f);
+        /// A tank ends up a little over a third of a headquarters' width.
+        public const float VEHICLE_LOOK_SCALE = 0.76f;
+        public const float INFANTRY_LOOK_SCALE = 0.6f;
+        /// The light sand of the retone (hue, saturation share, value: the brightness is lifted toward 0.8) and how
+        /// much colour the rest loses.
+        private static readonly Vector4 OLIVE = new Vector4(0.11f, 0.32f, 0.82f, 1f);
         private const float DESATURATE = 0.3f;
         private static Material template;
         private static Texture2D grime;
@@ -220,7 +222,8 @@ namespace Rts.Game
             Color.RGBToHSV(c, out h, out sat, out v);
             float hue = h > 0.5f ? h - 1f : h;
             float warm = (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.05f, 0.1f, Mathf.Abs(hue - 0.06f)))) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.3f, 0.55f, sat));
-            Color olive = Color.HSVToRGB(OLIVE.x, OLIVE.y * sat, v * OLIVE.z);
+            float value = Mathf.Lerp(v * OLIVE.z, Mathf.Lerp(OLIVE.z, v, 0.35f), OLIVE.w);
+            Color olive = Color.HSVToRGB(OLIVE.x, OLIVE.y * sat, value);
             float grey = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
             Color rest = Color.Lerp(c, new Color(grey, grey, grey, c.a), DESATURATE);
             Color result = Color.Lerp(rest, olive, warm);

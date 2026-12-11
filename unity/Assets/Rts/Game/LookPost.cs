@@ -1,5 +1,5 @@
 // Post-processing of the match camera: bloom (so fire and flashes glow), ACES tone mapping, a muted military grade
-// (less saturation, cool shadows, warm highlights), and a light vignette. One global URP Volume with a profile made in code.
+// (low saturation, high contrast, cool shadows, warm highlights), and a light vignette. One global URP Volume with a profile made in code.
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -30,22 +30,22 @@ namespace Rts.Game
             Tonemapping tonemapping = profile.Add<Tonemapping>(true);
             tonemapping.mode.Override(TonemappingMode.ACES);
 
-            // The grade of a modern war game: a little under-saturated, firm contrast, a neutral-to-cool white balance.
+            // The grade of a sunlit military desert: low saturation, high contrast, a slightly warm white balance (sand,
+            // not orange), cool deep shadows and warm, bright highlights.
             ColorAdjustments colour = profile.Add<ColorAdjustments>(true);
-            colour.postExposure.Override(0.9f);
-            colour.contrast.Override(16f);
-            colour.saturation.Override(-14f);
-            colour.colorFilter.Override(new Color(0.98f, 0.98f, 0.96f));
+            colour.postExposure.Override(0.85f);
+            colour.contrast.Override(22f);
+            colour.saturation.Override(-12f);
+            colour.colorFilter.Override(new Color(1f, 0.98f, 0.95f));
 
             WhiteBalance balance = profile.Add<WhiteBalance>(true);
-            balance.temperature.Override(-6f);
-            balance.tint.Override(2f);
+            balance.temperature.Override(0f);
+            balance.tint.Override(1f);
 
-            // Cool, slightly green-grey shadows and warm, soft highlights: depth without the orange cast.
             ShadowsMidtonesHighlights tones = profile.Add<ShadowsMidtonesHighlights>(true);
-            tones.shadows.Override(new Vector4(0.94f, 0.98f, 1.04f, -0.04f));
+            tones.shadows.Override(new Vector4(0.95f, 0.98f, 1.04f, -0.03f));
             tones.midtones.Override(new Vector4(1f, 1f, 0.98f, 0f));
-            tones.highlights.Override(new Vector4(1.03f, 1.01f, 0.96f, 0f));
+            tones.highlights.Override(new Vector4(1.04f, 1.02f, 0.96f, 0.02f));
 
             Vignette vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(0.24f);

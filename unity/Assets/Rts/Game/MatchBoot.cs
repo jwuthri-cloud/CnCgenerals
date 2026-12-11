@@ -33,14 +33,16 @@ namespace Rts.Game
         public const string VIEW_CAMERA = "view.camera";
         public const string VIEW_TERRAIN = "view.terrain";
         public const string VIEW_FOG = "view.fog";
-        // The light of the Unity look: a warm sun 38 degrees above the horizon (the browser's is at 41), from the same side,
-        // a cool fill from the other side without shadows, and less ambient so the shapes keep their shading.
-        private const float LOOK_SUN_GAIN = 1.3f;
-        private const float LOOK_SUN_ELEVATION_DEGREES = 38f;
-        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.92f, 0.8f);
+        // The light of the Unity look: a strong, bright sun low enough (35 degrees) for long crisp shadows, from the
+        // browser's side, deep shadows (high contrast, as in a desert noon), a weak cool fill from the other side
+        // without shadows, and less ambient so the shapes keep their shading. Ambient occlusion grounds the rest.
+        private const float LOOK_SUN_GAIN = 1.55f;
+        private const float LOOK_SUN_ELEVATION_DEGREES = 35f;
+        private const float LOOK_SHADOW_STRENGTH = 0.78f;
+        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.94f, 0.84f);
         private static readonly Color LOOK_FILL_COLOR = new Color(0.55f, 0.66f, 0.88f);
-        private const float LOOK_FILL_INTENSITY = 0.35f;
-        private const float LOOK_AMBIENT_GAIN = 1.15f;
+        private const float LOOK_FILL_INTENSITY = 0.22f;
+        private const float LOOK_AMBIENT_GAIN = 1.05f;
         public const string VIEW_ENTITIES = "view.entities";
         public const string VIEW_RESOURCES = "view.resources";
         public const string VIEW_OVERLAY = "view.overlay";
@@ -49,13 +51,13 @@ namespace Rts.Game
         public const string VIEW_PROPS = "view.props";
         public const string VIEW_FX = "view.fx";
 
-        /// The look: the camera starts closer than the browser build's radius (45 for a person, 95 for a spectator).
-        /// The lens of the Unity look: the eye 45 degrees above the ground (the browser: 50) and a 35 degree field of
-        /// view (the browser: 46), so the sides of buildings and vehicles show and the near edge is less steep.
-        /// The radii keep the person's view a little closer than before and the watch view about as wide.
-        public const double LOOK_BETA_DEGREES = 45;
-        public const double LOOK_FOV_DEGREES = 35;
-        public const double LOOK_START_RADIUS = 32;
+        /// The look: a high, wide battlefield view, the classic strategy camera. The eye 52 degrees above the ground
+        /// (the browser: 50) with a 38 degree field of view (the browser: 46): the sides of buildings and vehicles still
+        /// show, and a whole base and the ground around it fit on screen. The person's start radius 44 (the browser:
+        /// 45); the watch view as before.
+        public const double LOOK_BETA_DEGREES = 52;
+        public const double LOOK_FOV_DEGREES = 38;
+        public const double LOOK_START_RADIUS = 44;
         public const double LOOK_WATCH_RADIUS = 88;
 
         private const string ROOT_NAME = "Match";
@@ -148,7 +150,7 @@ namespace Rts.Game
                 // The look pass: a brighter sun and sky than the browser's start values, so the whole map reads.
                 sun.intensity = (float)MatchLook.SUN_INTENSITY * LOOK_SUN_GAIN;
                 sun.shadows = LightShadows.Soft;
-                sun.shadowStrength = (float)MatchLook.SHADOW_STRENGTH;
+                sun.shadowStrength = LOOK_SHADOW_STRENGTH;
                 // The browser's sun direction across the ground, lowered to LOOK_SUN_ELEVATION_DEGREES.
                 Vector3 across = new Vector3((float)MatchLook.SUN_DIRECTION_X, 0f, (float)MatchLook.SUN_DIRECTION_Z).normalized;
                 float elevation = LOOK_SUN_ELEVATION_DEGREES * Mathf.Deg2Rad;

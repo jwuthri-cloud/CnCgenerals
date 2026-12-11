@@ -13,6 +13,10 @@ Shader "Rts/GroundSplat"
         _GrassNormal ("Grass normal", 2D) = "bump" {}
         _MeadowColor ("Meadow colour (sparse grass on soil)", 2D) = "white" {}
         _MeadowNormal ("Meadow normal", 2D) = "bump" {}
+        _DryGrassColor ("Withered grass colour", 2D) = "white" {}
+        _DryGrassNormal ("Withered grass normal", 2D) = "bump" {}
+        _CrackColor ("Cracked dry earth colour", 2D) = "white" {}
+        _CrackNormal ("Cracked dry earth normal", 2D) = "bump" {}
         _BurnColor ("Burnt ground", 2D) = "white" {}
         _DirtColor ("Dirt colour", 2D) = "white" {}
         _DirtNormal ("Dirt normal", 2D) = "bump" {}
@@ -71,6 +75,8 @@ Shader "Rts/GroundSplat"
             TEXTURE2D(_BlendMap); SAMPLER(sampler_BlendMap);
             TEXTURE2D(_GrassColor); TEXTURE2D(_GrassNormal);
             TEXTURE2D(_MeadowColor); TEXTURE2D(_MeadowNormal);
+            TEXTURE2D(_DryGrassColor); TEXTURE2D(_DryGrassNormal);
+            TEXTURE2D(_CrackColor); TEXTURE2D(_CrackNormal);
             TEXTURE2D(_BurnColor);
             TEXTURE2D(_DirtColor); TEXTURE2D(_DirtNormal);
             TEXTURE2D(_GravelColor); TEXTURE2D(_GravelNormal);
@@ -161,12 +167,20 @@ Shader "Rts/GroundSplat"
                 float2 wuv2 = float2(xz.x * 0.8 - xz.y * 0.6, xz.x * 0.6 + xz.y * 0.8) / (_Tiling * 2.3);
                 half mixN = smoothstep(0.3h, 0.7h, Fbm(xz * 0.06 + 3.1));
                 half4 lawn = lerp(SAMPLE_TEXTURE2D(_GrassColor, sampler_GrassColor, wuv), SAMPLE_TEXTURE2D(_GrassColor, sampler_GrassColor, wuv2), mixN);
-                // Most of the open land is sparse grass on soil; lusher patches of dense grass come and go with a slow noise.
-                half meadowMix = smoothstep(0.35h, 0.62h, Fbm(xz * 0.035 + 23.0));
+                // The open land is dry steppe: withered grass and sparse green tufts on soil, in large patches from a
+                // slow noise; dense green grass only in a few lush hollows.
+                half meadowMix = smoothstep(0.22h, 0.48h, Fbm(xz * 0.035 + 23.0));
+                half dryMix = smoothstep(0.3h, 0.66h, Fbm(xz * 0.05 + 51.0));
                 float2 muv = xz / (_Tiling * 1.3);
-                half4 meadow = SAMPLE_TEXTURE2D(_MeadowColor, sampler_GrassColor, muv);
-                half4 grass = lerp(lawn * half4(0.82h, 0.86h, 0.72h, 1.0h), meadow, meadowMix);
+                half4 meadow = lerp(SAMPLE_TEXTURE2D(_MeadowColor, sampler_GrassColor, muv), SAMPLE_TEXTURE2D(_DryGrassColor, sampler_GrassColor, muv * 0.9),
+                    0.25h + 0.6h * dryMix);
+                half4 grass = lerp(lawn * half4(0.8h, 0.84h, 0.66h, 1.0h), meadow, meadowMix);
+                // Dirt: sandy khaki earth with patches of cracked dry ground.
+                half crackMix = smoothstep(0.48h, 0.68h, Fbm(xz * 0.07 + 77.0));
                 half4 dirt = lerp(SAMPLE_TEXTURE2D(_DirtColor, sampler_GrassColor, wuv), SAMPLE_TEXTURE2D(_DirtColor, sampler_GrassColor, wuv2), mixN);
+                dirt.rgb = lerp(dirt.rgb, SAMPLE_TEXTURE2D(_CrackColor, sampler_GrassColor, xz / 4.0).rgb * half3(1.08h, 0.98h, 0.8h), crackMix * 0.85h);
+                // From the photo's orange-brown to a pale khaki: less saturated, a little lighter, less red.
+                dirt.rgb = lerp(dot(dirt.rgb, half3(0.3h, 0.59h, 0.11h)).xxx, dirt.rgb, 0.62h) * half3(1.06h, 1.05h, 0.96h);
                 half4 rock = lerp(SAMPLE_TEXTURE2D(_RockColor, sampler_GrassColor, wuv * 0.6), SAMPLE_TEXTURE2D(_RockColor, sampler_GrassColor, wuv2 * 0.6), mixN);
                 half4 gravel = SAMPLE_TEXTURE2D(_GravelColor, sampler_GrassColor, wuv * 0.8);
 
@@ -185,9 +199,9 @@ Shader "Rts/GroundSplat"
                 half breakup = smoothstep(0.45h, 0.75h, Fbm(xz * 0.11 + 9.7));
                 half3 dirtMix = lerp(dirt.rgb, gravel.rgb, breakup * 0.55h);
                 half macro = Fbm(xz * 0.018 + 41.0);
-                // Large patches of drier and greener grass, muted: an olive field, not a lawn.
-                half3 grassLit = grass.rgb * 1.08h * lerp(half3(0.9h, 0.92h, 0.84h), half3(1.08h, 1.0h, 0.84h), smoothstep(0.3h, 0.7h, macro));
-                grassLit = lerp(dot(grassLit, half3(0.3h, 0.59h, 0.11h)).xxx, grassLit, 0.8h);
+                // Large patches of drier and greener grass, muted and warm: khaki scrub, not a lawn.
+                half3 grassLit = grass.rgb * 1.08h * lerp(half3(0.94h, 0.92h, 0.84h), half3(1.1h, 1.02h, 0.86h), smoothstep(0.3h, 0.7h, macro));
+                grassLit = lerp(dot(grassLit, half3(0.3h, 0.59h, 0.11h)).xxx, grassLit, 0.78h);
                 half3 albedo = (grassLit * weights.r + dirtMix * weights.g + rock.rgb * weights.b);
                 // A fine grain on top, so close ground keeps crisp detail.
                 albedo *= 0.9h + 0.2h * VNoise(xz * 3.3);
@@ -235,9 +249,11 @@ Shader "Rts/GroundSplat"
                 albedo = lerp(albedo, _HazeColor.rgb, saturate(outside / 110.0) * 0.6h);
                 albedo *= _BaseColor.rgb;
 
-                half3 grassN = lerp(Unpack(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassColor), wuv), Unpack(TEXTURE2D_ARGS(_MeadowNormal, sampler_GrassColor), muv), meadowMix);
+                half3 meadowN = lerp(Unpack(TEXTURE2D_ARGS(_MeadowNormal, sampler_GrassColor), muv), Unpack(TEXTURE2D_ARGS(_DryGrassNormal, sampler_GrassColor), muv * 0.9), 0.25h + 0.6h * dryMix);
+                half3 grassN = lerp(Unpack(TEXTURE2D_ARGS(_GrassNormal, sampler_GrassColor), wuv), meadowN, meadowMix);
+                half3 dirtN = lerp(Unpack(TEXTURE2D_ARGS(_DirtNormal, sampler_GrassColor), wuv), Unpack(TEXTURE2D_ARGS(_CrackNormal, sampler_GrassColor), xz / 4.0), crackMix * 0.85h);
                 half3 tn = grassN * weights.r
-                    + Unpack(TEXTURE2D_ARGS(_DirtNormal, sampler_GrassColor), wuv) * weights.g
+                    + dirtN * weights.g
                     + Unpack(TEXTURE2D_ARGS(_RockNormal, sampler_GrassColor), wuv * 0.6) * weights.b;
                 tn = lerp(tn, Unpack(TEXTURE2D_ARGS(_LeavesNormal, sampler_GrassColor), wuv * 1.7), look.a * 0.75h);
                 // Tangent space of the world xz mapping: u along +x, v along +z.
