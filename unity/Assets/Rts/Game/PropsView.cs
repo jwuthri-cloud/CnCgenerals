@@ -4,6 +4,11 @@
 // in craters, and fences along the main road. Everything keeps clear of the roads, the start bases and the crystal
 // fields. The same map gives the same dressing (a hash, no random source).
 //
+// The realistic look: leaves are a CC0 leaf photo cut out on soft crowns (Rts/Foliage), rocks, wrecks and ruined
+// walls carry CC0 rock and concrete photos (Rts/Triplanar), every mesh bakes a little ambient occlusion toward its
+// foot into its vertex colour, grass tufts cover the open grass near the camera and small stones the dirt. When the
+// saved look materials are missing (no textures), each part falls back to its flat colour on URP Lit.
+//
 // Drawing: each kind of prop is one small mesh, drawn with Graphics.RenderMeshInstanced (GPU instancing) in regions
 // of REGION x REGION world units, so Unity culls the regions out of view. Props inside the map show once their tile
 // is explored (chunks of CHUNK tiles); props past the edge always show.
@@ -12,6 +17,7 @@ using System.Collections.Generic;
 using Rts.Play;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Rts.Game
 {
@@ -19,19 +25,33 @@ namespace Rts.Game
     {
         // The materials.
         private const int TRUNK = 0, LEAF_DARK = 1, LEAF_LIGHT = 2, LEAF_AUTUMN = 3, LEAF_OLIVE = 4, ROCK = 5, ROCK_DARK = 6,
-                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, MATERIALS = 12;
+                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, GRASS = 12, NEEDLE = 13, MATERIALS = 14;
         private static readonly Color[] COLOURS =
         {
             new Color(0.3f, 0.21f, 0.14f), new Color(0.13f, 0.27f, 0.12f), new Color(0.27f, 0.42f, 0.16f),
             new Color(0.58f, 0.42f, 0.15f), new Color(0.3f, 0.34f, 0.15f), new Color(0.5f, 0.48f, 0.44f), new Color(0.33f, 0.31f, 0.29f),
             new Color(0.62f, 0.58f, 0.5f), new Color(0.11f, 0.1f, 0.09f), new Color(0.27f, 0.17f, 0.11f), new Color(0.42f, 0.32f, 0.2f),
-            new Color(0.4f, 0.37f, 0.33f),
+            new Color(0.4f, 0.37f, 0.33f), new Color(0.3f, 0.36f, 0.18f), new Color(0.12f, 0.22f, 0.14f),
         };
+        /// Per material: the look material it uses (-1: flat colour on Lit) and the tint of the photo.
+        private static readonly int[] LOOK_KIND =
+        {
+            -1, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.ROCK, LookMaterials.ROCK,
+            LookMaterials.CONCRETE, LookMaterials.ROCK, LookMaterials.ROCK, -1, -1, LookMaterials.GRASS, LookMaterials.CANOPY,
+        };
+        private static readonly Color[] LOOK_TINT =
+        {
+            Color.white, new Color(0.5f, 0.58f, 0.46f), new Color(0.74f, 0.78f, 0.58f), new Color(0.92f, 0.74f, 0.46f), new Color(0.72f, 0.72f, 0.5f),
+            new Color(0.92f, 0.9f, 0.86f), new Color(0.62f, 0.6f, 0.57f), new Color(0.95f, 0.92f, 0.86f), new Color(0.2f, 0.19f, 0.18f),
+            new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.95f, 0.95f, 0.85f), new Color(0.5f, 0.6f, 0.5f),
+        };
+        /// Grass tufts are drawn only this close to the camera (world units): past it they are a few pixels.
+        private const float GRASS_DISTANCE = 110f;
 
         // The kinds of prop (one mesh each).
         private const int PINE_DARK = 0, PINE_LIGHT = 1, LEAFY_LIGHT = 2, LEAFY_DARK = 3, LEAFY_AUTUMN = 4, DEAD_TREE = 5,
                           BUSH = 6, ROCK_BIG = 7, ROCK_FLAT = 8, WALL = 9, WALL_CORNER = 10, WRECK = 11, FENCE = 12,
-                          LOG = 13, KINDS = 14;
+                          LOG = 13, GRASS_TUFT = 14, KINDS = 15;
 
         private const int CHUNK = 8;
         private const int REGION = 64;
@@ -49,6 +69,9 @@ namespace Rts.Game
         private readonly int chunkColumns, chunkRows;
         private readonly bool[] chunkShown;
         private bool dirty = true;
+        private Vector3? eye;
+        /// The ground decals (tyre tracks along the roads, scorch in old craters); empty without decals.
+        private readonly List<GameObject> decals = new List<GameObject>();
         private bool disposed;
 
         private sealed class Region
@@ -75,16 +98,14 @@ namespace Rts.Game
             {
                 for (int m = 0; m < MATERIALS; m++)
                 {
-                    materials[m] = LookMaterials.Make(LookMaterials.PROP);
-                    materials[m].SetColor("_BaseColor", COLOURS[m]);
-                    materials[m].enableInstancing = true;
-                    dimMaterials[m] = LookMaterials.Make(LookMaterials.PROP);
-                    dimMaterials[m].SetColor("_BaseColor", COLOURS[m] * 0.62f);
-                    dimMaterials[m].enableInstancing = true;
+                    materials[m] = MakeMaterial(m, 1f);
+                    dimMaterials[m] = MakeMaterial(m, 0.62f);
                 }
                 BuildMeshes();
                 PlaceRidges();
                 PlaceOpenGround();
+                PlaceGrass();
+                PlaceDecals(parent);
                 PlaceRuins();
                 PlaceRoadside();
                 PlaceSkirt();
@@ -96,17 +117,49 @@ namespace Rts.Game
             }
         }
 
+        /// The material of one part: its CC0 look material, tinted, or its flat colour on Lit.
+        private static Material MakeMaterial(int m, float light)
+        {
+            int look = LOOK_KIND[m];
+            if (look >= 0)
+            {
+                Material made = LookMaterials.TryMake(look);
+                if (made != null && made.GetTexture("_BaseMap") != null)
+                {
+                    Color tint = LOOK_TINT[m] * light;
+                    tint.a = 1f;
+                    made.SetColor("_BaseColor", tint);
+                    if (look == LookMaterials.CANOPY || look == LookMaterials.GRASS)
+                    {
+                        made.SetColor("_TintA", new Color(0.84f, 0.9f, 0.84f));
+                        made.SetColor("_TintB", new Color(1.1f, 1.04f, 0.92f));
+                    }
+                    made.enableInstancing = true;
+                    return made;
+                }
+                if (made != null) UnityEngine.Object.Destroy(made);
+            }
+            Material lit = LookMaterials.Make(LookMaterials.PROP);
+            lit.SetColor("_BaseColor", COLOURS[m] * light);
+            lit.enableInstancing = true;
+            return lit;
+        }
+
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
             for (int k = 0; k < KINDS; k++) WorldViewParts.DestroyIfAlive(meshes[k]);
+            foreach (GameObject decal in decals) WorldViewParts.DestroyIfAlive(decal);
+            decals.Clear();
             for (int m = 0; m < MATERIALS; m++) { WorldViewParts.DestroyIfAlive(materials[m]); WorldViewParts.DestroyIfAlive(dimMaterials[m]); }
         }
 
         /// Called once per frame: updates which chunks show (with no viewer, a watched match, all show) and draws.
-        public void Apply(Sight sight)
+        /// `camera` (may be null) limits the grass to the land near it.
+        public void Apply(Sight sight, Camera camera = null)
         {
+            eye = camera != null ? camera.transform.position : (Vector3?)null;
             if (disposed) return;
             bool all = sight == null || !sight.viewer.HasValue;
             for (int cy = 0; cy < chunkRows; cy++)
@@ -155,17 +208,19 @@ namespace Rts.Game
         {
             foreach (Region region in regions)
             {
+                bool grassNear = !region.dim && (!eye.HasValue || (region.bounds.ClosestPoint(eye.Value) - eye.Value).magnitude < GRASS_DISTANCE);
                 for (int k = 0; k < KINDS; k++)
                 {
                     List<Matrix4x4> shown = region.shown[k];
                     if (shown.Count == 0) continue;
+                    if (k == GRASS_TUFT && !grassNear) continue;
                     int[] parts = kindMaterials[k];
                     for (int sub = 0; sub < parts.Length; sub++)
                     {
                         RenderParams rp = new RenderParams((region.dim ? dimMaterials : materials)[parts[sub]]);
                         rp.worldBounds = region.bounds;
                         // Props past the edge cast no shadow: they are far and dim, and shadows are the dearest part.
-                        rp.shadowCastingMode = region.dim ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                        rp.shadowCastingMode = region.dim || k == GRASS_TUFT ? ShadowCastingMode.Off : ShadowCastingMode.On;
                         rp.receiveShadows = true;
                         rp.layer = 0;
                         for (int start = 0; start < shown.Count; start += BATCH)
@@ -276,9 +331,85 @@ namespace Rts.Game
                         float s = 0.25f + 0.35f * H(seed, 9);
                         Add(ROCK_FLAT, x, z, 360f * H(seed, 10), new Vector3(s, s * 0.6f, s), 0.05f);
                     }
+                    else if (r > 0.93f && r < 0.93f + 0.05f * shape.map.blend[4 * (ty * shape.width + tx) + 1] / 255f)
+                    {
+                        // Small stones on the dirt.
+                        float s = 0.07f + 0.1f * H(seed, 13);
+                        Add(ROCK_FLAT, x, z, 360f * H(seed, 14), new Vector3(s, s * 0.55f, s), 0.01f);
+                    }
                     else if (r > 0.9985f)
                     {
                         Add(LOG, x, z, 360f * H(seed, 11), Vector3.one * (0.8f + 0.5f * H(seed, 12)), 0.05f);
+                    }
+                }
+            }
+        }
+
+        /// Tyre tracks every few units along the roads (each a little off the centre line, turned with the road), and
+        /// scorch in the larger old craters. Decals stay put; they ignore the fog of war (the fog sheet covers them).
+        private void PlaceDecals(Transform parent)
+        {
+            for (int r = 0; r < shape.roads.Count; r++)
+            {
+                List<Vector2> road = shape.roads[r];
+                float carry = 2f;   // from the start of the segment to the next mark
+                for (int i = 0; i + 1 < road.Count; i++)
+                {
+                    Vector2 a = road[i], b = road[i + 1];
+                    float step = (b - a).magnitude;
+                    if (step <= 0) continue;
+                    Vector2 dir = (b - a) / step, across = new Vector2(-dir.y, dir.x);
+                    float t = carry;
+                    for (; t < step; t += 4.2f)
+                    {
+                        int seed = r * 7919 + i * 31 + (int)(t * 10);
+                        if (H(seed, 70) < 0.35f) continue;
+                        Vector2 at = a + dir * t + across * (H(seed, 71) - 0.5f) * 1.6f;
+                        if (!shape.InMap((int)at.x, (int)at.y)) continue;
+                        // The texture's long side (x) along the road.
+                        float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg - 90f + (H(seed, 72) - 0.5f) * 8f;
+                        Decal(parent, LookMaterials.DECAL_TRACKS, at, yaw, 4.4f, 1.1f);
+                    }
+                    carry = t - step;
+                }
+            }
+            for (int i = 0; i < shape.craters.Count; i++)
+            {
+                Vector3 c = shape.craters[i];
+                if (c.z < 0.9f) continue;
+                Decal(parent, LookMaterials.DECAL_SCORCH, new Vector2(c.x, c.y), 360f * H(i, 73), c.z * 3f, c.z * 3f);
+            }
+        }
+
+        private void Decal(Transform parent, int kind, Vector2 at, float yaw, float width, float length)
+        {
+            // A shallow box, 0.35 above the ground to 0.85 below, so units on the road are hardly painted.
+            DecalProjector projector = LookModels.Decal(parent, kind, width, length, 0f, 1.2f);
+            if (projector == null) return;
+            projector.transform.localPosition = new Vector3(at.x, shape.Height(at.x, at.y) + 0.35f, at.y);
+            projector.transform.localRotation = Quaternion.Euler(90f, yaw, 0f);
+            decals.Add(projector.gameObject);
+        }
+
+        /// Grass tufts in patches over the open grass, off the roads and clear of bases and crystal fields.
+        private void PlaceGrass()
+        {
+            for (int ty = 0; ty < shape.height; ty++)
+            {
+                for (int tx = 0; tx < shape.width; tx++)
+                {
+                    if (!shape.Passable(tx, ty) || shape.roadDistance[ty * shape.width + tx] < 1.8f) continue;
+                    float grass = shape.map.blend[4 * (ty * shape.width + tx)] / 255f;
+                    if (grass < 0.35f) continue;
+                    float patch = MapShape.Smooth(0.38f, 0.72f, MapShape.Fbm(tx * 0.11f + 7f, ty * 0.11f - 3f, 3));
+                    int seed = 313131 + ty * 4096 + tx;
+                    int n = (int)(4.5f * grass * patch + H(seed, 1));
+                    for (int k = 0; k < n; k++)
+                    {
+                        float x = tx + H(seed, 2 + k * 5), z = ty + H(seed, 3 + k * 5);
+                        if (!shape.Clear(x, z, 0.3f) || shape.Height(x, z) < shape.waterY + 0.3f) continue;
+                        float size = 0.22f + 0.2f * H(seed, 4 + k * 5);
+                        Add(GRASS_TUFT, x, z, 360f * H(seed, 5 + k * 5), new Vector3(size * 1.4f, size, size * 1.4f), 0.02f);
                     }
                 }
             }
@@ -412,12 +543,13 @@ namespace Rts.Game
 
         private static float H(int seed, int salt) { return MapShape.Hash(seed, salt * 7919, 101); }
 
-        // ---- the meshes, flat shaded, one sub-mesh per material
+        // ---- the meshes, one sub-mesh per material; flat shaded but for the leaves (normals out of the crown)
 
         private sealed class Builder
         {
             public readonly List<Vector3> v = new List<Vector3>();
             public readonly List<Vector3> n = new List<Vector3>();
+            public readonly List<Vector2> uv = new List<Vector2>();
             public readonly List<int> materials = new List<int>();
             public readonly List<List<int>> indices = new List<List<int>>();
 
@@ -434,7 +566,28 @@ namespace Rts.Game
             {
                 List<int> part = Part(material);
                 Vector3 normal = Vector3.Cross(b - a, c - a).normalized;
-                foreach (Vector3 p in new[] { a, b, c }) { part.Add(v.Count); v.Add(p); n.Add(normal); }
+                foreach (Vector3 p in new[] { a, b, c }) { part.Add(v.Count); v.Add(p); n.Add(normal); uv.Add(Vector2.zero); }
+            }
+
+            /// A triangle with its own corner normals (soft shading).
+            public void Triangle(int material, Vector3 a, Vector3 b, Vector3 c, Vector3 na, Vector3 nb, Vector3 nc)
+            {
+                List<int> part = Part(material);
+                part.Add(v.Count); v.Add(a); n.Add(na.normalized); uv.Add(Vector2.zero);
+                part.Add(v.Count); v.Add(b); n.Add(nb.normalized); uv.Add(Vector2.zero);
+                part.Add(v.Count); v.Add(c); n.Add(nc.normalized); uv.Add(Vector2.zero);
+            }
+
+            /// A quad card on uv 0..1 (v up), normals up.
+            public void Card(int material, Vector3 bottomLeft, Vector3 bottomRight, Vector3 topRight, Vector3 topLeft)
+            {
+                List<int> part = Part(material);
+                int at = v.Count;
+                v.Add(bottomLeft); v.Add(bottomRight); v.Add(topRight); v.Add(topLeft);
+                uv.Add(new Vector2(0, 0)); uv.Add(new Vector2(1, 0)); uv.Add(new Vector2(1, 1)); uv.Add(new Vector2(0, 1));
+                for (int i = 0; i < 4; i++) n.Add(Vector3.up);
+                part.Add(at); part.Add(at + 3); part.Add(at + 2);
+                part.Add(at); part.Add(at + 2); part.Add(at + 1);
             }
 
             public Mesh Make(string name, out int[] used)
@@ -443,6 +596,19 @@ namespace Rts.Game
                 mesh.name = name;
                 mesh.SetVertices(v);
                 mesh.SetNormals(n);
+                mesh.SetUVs(0, uv);
+                // Baked occlusion in the red of the vertex colour: darker toward the foot of the prop.
+                float bottom = float.MaxValue, top = float.MinValue;
+                foreach (Vector3 p in v) { bottom = Mathf.Min(bottom, p.y); top = Mathf.Max(top, p.y); }
+                float span = Mathf.Max(1e-3f, top - bottom);
+                Color[] colours = new Color[v.Count];
+                for (int i = 0; i < v.Count; i++)
+                {
+                    float up = Mathf.Clamp01((v[i].y - bottom) / (span * 0.7f));
+                    float ao = Mathf.Lerp(0.42f, 1f, Mathf.Sqrt(up)) * (n[i].y < -0.3f ? 0.75f : 1f);
+                    colours[i] = new Color(ao, ao, ao, 1f);
+                }
+                mesh.colors = colours;
                 mesh.subMeshCount = indices.Count;
                 for (int i = 0; i < indices.Count; i++) mesh.SetTriangles(indices[i], i);
                 mesh.RecalculateBounds();
@@ -456,16 +622,25 @@ namespace Rts.Game
             Builder[] b = new Builder[KINDS];
             for (int k = 0; k < KINDS; k++) b[k] = new Builder();
             // Trees are one unit tall; the instance scale gives the size.
-            Pine(b[PINE_DARK], LEAF_DARK, 0);
-            Pine(b[PINE_LIGHT], LEAF_LIGHT, 1);
+            Pine(b[PINE_DARK], NEEDLE, 0);
+            Pine(b[PINE_LIGHT], NEEDLE, 1);
             Leafy(b[LEAFY_LIGHT], LEAF_LIGHT, 2);
             Leafy(b[LEAFY_DARK], LEAF_DARK, 3);
             Leafy(b[LEAFY_AUTUMN], LEAF_AUTUMN, 4);
             Prism(b[DEAD_TREE], DEADWOOD, Vector3.zero, 0.05f, 0.9f, 5, 0.3f, 0.6f);
             Branch(b[DEAD_TREE], DEADWOOD, new Vector3(0, 0.5f, 0), new Vector3(0.28f, 0.82f, 0.05f), 0.025f);
             Branch(b[DEAD_TREE], DEADWOOD, new Vector3(0, 0.62f, 0), new Vector3(-0.22f, 0.9f, -0.12f), 0.02f);
-            Blob(b[BUSH], LEAF_OLIVE, new Vector3(0, 0.45f, 0), new Vector3(0.6f, 0.45f, 0.6f), 5);
-            Blob(b[BUSH], LEAF_DARK, new Vector3(0.3f, 0.35f, 0.2f), new Vector3(0.4f, 0.35f, 0.4f), 6);
+            Vector3 bushCrown = new Vector3(0, 0.15f, 0);
+            Crown(b[BUSH], LEAF_OLIVE, new Vector3(0, 0.42f, 0), new Vector3(0.6f, 0.42f, 0.6f), 5, bushCrown);
+            Crown(b[BUSH], LEAF_OLIVE, new Vector3(0.32f, 0.32f, 0.22f), new Vector3(0.4f, 0.32f, 0.4f), 6, bushCrown);
+            Crown(b[BUSH], LEAF_OLIVE, new Vector3(-0.28f, 0.28f, -0.2f), new Vector3(0.36f, 0.28f, 0.36f), 7, bushCrown);
+            // Grass: three crossed cards one unit tall and wide.
+            for (int k = 0; k < 3; k++)
+            {
+                float a = k * Mathf.PI / 3f;
+                Vector3 half = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * 0.5f;
+                b[GRASS_TUFT].Card(GRASS, -half, half, half + Vector3.up, -half + Vector3.up);
+            }
             Blob(b[ROCK_BIG], ROCK, new Vector3(0, 0.35f, 0), new Vector3(1f, 0.75f, 0.9f), 7);
             Blob(b[ROCK_BIG], ROCK_DARK, new Vector3(0.55f, 0.2f, 0.35f), new Vector3(0.45f, 0.4f, 0.4f), 8);
             Blob(b[ROCK_FLAT], ROCK_DARK, new Vector3(0, 0.2f, 0), new Vector3(1f, 0.45f, 0.85f), 9);
@@ -493,22 +668,88 @@ namespace Rts.Game
             for (int k = 0; k < KINDS; k++) meshes[k] = b[k].Make("Prop " + k, out kindMaterials[k]);
         }
 
+        /// A conifer: a thin trunk and five drooping tiers of needles with ragged rims, narrowing to a spire.
         private static void Pine(Builder b, int leaf, int seed)
         {
-            Prism(b, TRUNK, Vector3.zero, 0.06f, 0.4f, 5, seed, 1f);
-            for (int k = 0; k < 3; k++)
+            Prism(b, TRUNK, Vector3.zero, 0.045f, 0.5f, 6, seed, 0.7f);
+            for (int k = 0; k < 5; k++)
             {
-                float baseY = 0.25f + 0.21f * k;
-                Cone(b, leaf, new Vector3(0, baseY, 0), 0.34f * (1f - 0.25f * k), 0.42f, 7, seed * 1.7f + k);
+                float baseY = 0.16f + 0.155f * k;
+                float radius = 0.36f * (1f - 0.17f * k);
+                FoliageCone(b, leaf, new Vector3(0, baseY, 0), radius, 0.3f - 0.02f * k, 14, seed * 31 + k);
             }
         }
 
+        /// A broadleaf tree: a trunk with two limbs and a crown of six overlapping leafy lumps.
         private static void Leafy(Builder b, int leaf, int seed)
         {
-            Prism(b, TRUNK, Vector3.zero, 0.065f, 0.55f, 5, seed, 1f);
-            Blob(b, leaf, new Vector3(0, 0.62f, 0), new Vector3(0.3f, 0.26f, 0.3f), 20 + seed);
-            Blob(b, leaf, new Vector3(0.12f, 0.8f, -0.06f), new Vector3(0.2f, 0.19f, 0.2f), 30 + seed);
-            Blob(b, leaf, new Vector3(-0.14f, 0.7f, 0.1f), new Vector3(0.18f, 0.16f, 0.18f), 40 + seed);
+            Prism(b, TRUNK, Vector3.zero, 0.055f, 0.58f, 6, seed, 0.75f);
+            Branch(b, TRUNK, new Vector3(0, 0.42f, 0), new Vector3(0.16f, 0.66f, 0.05f), 0.022f);
+            Branch(b, TRUNK, new Vector3(0, 0.48f, 0), new Vector3(-0.12f, 0.7f, -0.1f), 0.02f);
+            Vector3 crown = new Vector3(0, 0.66f, 0);
+            Crown(b, leaf, new Vector3(0, 0.7f, 0), new Vector3(0.3f, 0.24f, 0.3f), 20 + seed, crown);
+            for (int k = 0; k < 5; k++)
+            {
+                float a = (k + 0.3f * seed) * 6.2832f / 5f;
+                float r = 0.2f + 0.04f * MapShape.Hash(k, seed, 61);
+                Vector3 at = crown + new Vector3(Mathf.Cos(a) * r, 0.02f + 0.14f * MapShape.Hash(k, seed, 62) - 0.06f, Mathf.Sin(a) * r);
+                float size = 0.16f + 0.06f * MapShape.Hash(k, seed, 63);
+                Crown(b, leaf, at, new Vector3(size, size * 0.85f, size), 30 + seed * 7 + k, crown);
+            }
+        }
+
+        /// One tier of a conifer: a cone whose rim alternates long and short (branch tips), drooping at the tips,
+        /// with a shallow underside. Normals lean out of the tree's axis, so the tier lights as one soft mass.
+        private static void FoliageCone(Builder b, int part, Vector3 at, float radius, float height, int sides, int salt)
+        {
+            Vector3 tip = at + Vector3.up * height;
+            Vector3 under = at + Vector3.up * height * 0.25f;
+            Vector3[] rim = new Vector3[sides];
+            for (int i = 0; i < sides; i++)
+            {
+                float angle = i * 6.2832f / sides + 0.4f * MapShape.Hash(i, salt, 64);
+                float r = radius * (i % 2 == 0 ? 1f : 0.72f) * (0.88f + 0.24f * MapShape.Hash(i, salt, 65));
+                float droop = i % 2 == 0 ? -0.05f : 0.01f;
+                rim[i] = at + new Vector3(Mathf.Cos(angle) * r, droop, Mathf.Sin(angle) * r);
+            }
+            for (int i = 0; i < sides; i++)
+            {
+                Vector3 a = rim[i], c = rim[(i + 1) % sides];
+                Vector3 na = Out(a, at) + Vector3.up * 0.8f, nc = Out(c, at) + Vector3.up * 0.8f;
+                b.Triangle(part, a, tip, c, na, Vector3.up, nc);
+                b.Triangle(part, a, c, under, Out(a, at) - Vector3.up * 0.4f, Out(c, at) - Vector3.up * 0.4f, Vector3.down);
+            }
+        }
+
+        private static Vector3 Out(Vector3 p, Vector3 axisPoint)
+        {
+            Vector3 d = p - axisPoint;
+            d.y = 0;
+            return d.sqrMagnitude > 1e-6f ? d.normalized : Vector3.zero;
+        }
+
+        /// A leafy lump of the crown: a split octahedron with pushed corners, its normals pointing away from the
+        /// crown's centre (with a little up), so the whole crown shades as one round mass.
+        private static void Crown(Builder b, int part, Vector3 centre, Vector3 radius, int salt, Vector3 crown)
+        {
+            Vector3[] o = { Vector3.right, Vector3.up, Vector3.forward, Vector3.left, Vector3.down, Vector3.back };
+            int[,] faces = { { 0, 1, 2 }, { 2, 1, 3 }, { 3, 1, 5 }, { 5, 1, 0 }, { 0, 2, 4 }, { 2, 3, 4 }, { 3, 5, 4 }, { 5, 0, 4 } };
+            for (int f = 0; f < 8; f++)
+            {
+                Vector3 a = o[faces[f, 0]], bb = o[faces[f, 1]], c = o[faces[f, 2]];
+                Vector3 ab = (a + bb).normalized, bc = (bb + c).normalized, ca = (c + a).normalized;
+                Vector3[] tri = { a, ab, ca, ab, bb, bc, ca, bc, c, ab, bc, ca };
+                for (int k = 0; k < 12; k += 3)
+                {
+                    Vector3 p0 = Lump(tri[k], centre, radius, salt), p1 = Lump(tri[k + 1], centre, radius, salt), p2 = Lump(tri[k + 2], centre, radius, salt);
+                    b.Triangle(part, p0, p1, p2, CrownNormal(p0, crown), CrownNormal(p1, crown), CrownNormal(p2, crown));
+                }
+            }
+        }
+
+        private static Vector3 CrownNormal(Vector3 p, Vector3 crown)
+        {
+            return (p - crown).normalized + Vector3.up * 0.35f;
         }
 
         private static void Prism(Builder b, int part, Vector3 at, float radius, float height, int sides, float turn, float taper)
@@ -589,28 +830,37 @@ namespace Rts.Game
             return centre + new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius);
         }
 
-        /// An octahedron split once (32 faces), its corners pushed by a hash: a low-poly lump.
+        /// An octahedron split twice (128 faces), its corners pushed by a hash: a craggy lump.
         private static void Blob(Builder b, int part, Vector3 centre, Vector3 radius, int salt)
         {
             Vector3[] o = { Vector3.right, Vector3.up, Vector3.forward, Vector3.left, Vector3.down, Vector3.back };
             int[,] faces = { { 0, 1, 2 }, { 2, 1, 3 }, { 3, 1, 5 }, { 5, 1, 0 }, { 0, 2, 4 }, { 2, 3, 4 }, { 3, 5, 4 }, { 5, 0, 4 } };
-            for (int f = 0; f < 8; f++)
+            List<Vector3> tris = new List<Vector3>();
+            for (int f = 0; f < 8; f++) { tris.Add(o[faces[f, 0]]); tris.Add(o[faces[f, 1]]); tris.Add(o[faces[f, 2]]); }
+            for (int split = 0; split < 2; split++)
             {
-                Vector3 a = o[faces[f, 0]], bb = o[faces[f, 1]], c = o[faces[f, 2]];
-                Vector3 ab = (a + bb).normalized, bc = (bb + c).normalized, ca = (c + a).normalized;
-                Vector3[] tri = { a, ab, ca, ab, bb, bc, ca, bc, c, ab, bc, ca };
-                for (int k = 0; k < 12; k += 3)
+                List<Vector3> finer = new List<Vector3>();
+                for (int t = 0; t < tris.Count; t += 3)
                 {
-                    b.Triangle(part, Lump(tri[k], centre, radius, salt), Lump(tri[k + 1], centre, radius, salt), Lump(tri[k + 2], centre, radius, salt));
+                    Vector3 a = tris[t], bb = tris[t + 1], c = tris[t + 2];
+                    Vector3 ab = (a + bb).normalized, bc = (bb + c).normalized, ca = (c + a).normalized;
+                    finer.AddRange(new[] { a, ab, ca, ab, bb, bc, ca, bc, c, ab, bc, ca });
                 }
+                tris = finer;
+            }
+            for (int t = 0; t < tris.Count; t += 3)
+            {
+                b.Triangle(part, Lump(tris[t], centre, radius, salt), Lump(tris[t + 1], centre, radius, salt), Lump(tris[t + 2], centre, radius, salt));
             }
         }
 
         private static Vector3 Lump(Vector3 dir, Vector3 centre, Vector3 radius, int salt)
         {
             // The same direction gets the same push, so shared corners stay shared and the lump has no cracks.
-            int key = Mathf.RoundToInt(dir.x * 7) * 131 + Mathf.RoundToInt(dir.y * 7) * 17 + Mathf.RoundToInt(dir.z * 7);
-            float push = 0.78f + 0.44f * MapShape.Hash(key, salt, 40);
+            int key = Mathf.RoundToInt(dir.x * 40) * 6561 + Mathf.RoundToInt(dir.y * 40) * 81 + Mathf.RoundToInt(dir.z * 40);
+            // A coarse push for the shape and a fine one for the crags.
+            float coarse = MapShape.Hash(Mathf.RoundToInt(dir.x * 3) * 49 + Mathf.RoundToInt(dir.y * 3) * 7 + Mathf.RoundToInt(dir.z * 3), salt, 41);
+            float push = 0.72f + 0.36f * coarse + 0.16f * MapShape.Hash(key, salt, 40);
             return centre + Vector3.Scale(dir * push, radius);
         }
     }
