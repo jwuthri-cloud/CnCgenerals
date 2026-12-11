@@ -60,6 +60,9 @@ namespace Rts.Editor
                 { "_DirtColor", "Ground078/Ground078_Color.jpg" }, { "_DirtNormal", "Ground078/Ground078_NormalGL.jpg" },
                 { "_GravelColor", "Ground081/Ground081_Color.jpg" }, { "_GravelNormal", "Ground081/Ground081_NormalGL.jpg" },
                 { "_RockColor", "Rock063/Rock063_Color.jpg" }, { "_RockNormal", "Rock063/Rock063_NormalGL.jpg" },
+                { "_CliffColor", "Rock051/Rock051_Color.jpg" }, { "_CliffNormal", "Rock051/Rock051_NormalGL.jpg" },
+                { "_LeavesColor", "ScatteredLeaves008/ScatteredLeaves008_Color.jpg" }, { "_LeavesNormal", "ScatteredLeaves008/ScatteredLeaves008_NormalGL.jpg" },
+                { "_SandColor", "Ground054/Ground054_Color.jpg" },
             };
             for (int i = 0; i < slots.GetLength(0); i++)
             {
