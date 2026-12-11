@@ -154,15 +154,40 @@ namespace Rts.Tests.Play
             Picture(run, "watch-start.png");
 
             bool endPicture = false;
+            // The close-up: in the first frame with a tank within CLOSEUP_REACH of a structure (or, when the match is over,
+            // the nearest pair), the camera is put at the closest zoom over the pair and drawn in that same frame, then put
+            // back. The camera is view only; nothing of the match changes.
+            bool closeupDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
-                if (output.over && !endPicture)
+                if (!closeupDone && boot.app != null)
+                {
+                    double tx, tz;
+                    if (CloseupSpot(output, output.over ? double.MaxValue : CLOSEUP_REACH, out tx, out tz))
+                    {
+                        MatchCamera camera = boot.app.camera;
+                        double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+                        CameraPose pose = new CameraPose();
+                        camera.LookAt(tx, tz);
+                        camera.SetRadius(MatchCamera.MIN_RADIUS);
+                        camera.WritePose(pose);
+                        boot.ApplyPose(pose);
+                        Picture(run, "closeup.png");
+                        camera.LookAt(watchX, watchZ);
+                        camera.SetRadius(watchRadius);
+                        camera.WritePose(pose);
+                        boot.ApplyPose(pose);
+                        closeupDone = true;
+                    }
+                    else if (output.over) closeupDone = true; // no tank or no structure left: no close-up
+                }
+                if (output.over && !endPicture && closeupDone)
                 {
                     Picture(run, "watch-end.png");
                     endPicture = true;
                 }
-                if (output.result != null) break;
+                if (output.result != null && endPicture) break;
                 if (boot.frames >= WATCH_MAX_FRAMES)
                 {
                     run.Fail("the match did not end within " + WATCH_MAX_FRAMES + " frames; last tick " + output.tick);
@@ -543,7 +568,7 @@ namespace Rts.Tests.Play
         {
             RenderTextureDescriptor descriptor = new RenderTextureDescriptor(WIDTH, HEIGHT, RenderTextureFormat.ARGB32, DEPTH_BITS, 1, RenderTextureReadWrite.Default);
             descriptor.graphicsFormat = COLOR_FORMAT;
-            descriptor.msaaSamples = 1;
+            descriptor.msaaSamples = 4; // as the pipeline (ProjectSetup.MsaaSamples)
             descriptor.useMipMap = false;
             target = new RenderTexture(descriptor);
             if (!target.Create())
@@ -601,6 +626,36 @@ namespace Rts.Tests.Play
                 frame.SetScreen(WIDTH, HEIGHT);
                 return frame;
             };
+        }
+
+        /// World units between a tank and a structure for the close-up during the match.
+        private const double CLOSEUP_REACH = 14;
+
+        /// The point between the nearest pair of a tank and a current structure, when it is closer than `reach`.
+        private static bool CloseupSpot(FrameOutput output, double reach, out double x, out double z)
+        {
+            x = z = 0;
+            FeedUnits units = output.units;
+            FeedStructures structures = output.structures;
+            if (units == null || structures == null) return false;
+            double best = reach == double.MaxValue ? double.MaxValue : reach * reach;
+            bool found = false;
+            for (int i = 0; i < units.count; i++)
+            {
+                if (units.kind[i] != MatchFeed.KIND_VEHICLE_TANK) continue;
+                for (int j = 0; j < structures.count; j++)
+                {
+                    if (!structures.current[j]) continue;
+                    double dx = structures.x[j] - units.x[i], dz = structures.z[j] - units.z[i];
+                    double d = dx * dx + dz * dz;
+                    if (d >= best) continue;
+                    best = d;
+                    x = (structures.x[j] + units.x[i]) / 2;
+                    z = (structures.z[j] + units.z[i]) / 2;
+                    found = true;
+                }
+            }
+            return found;
         }
 
         /// Draws the match camera into unity/Report/play/<name> and lists the picture for the states file.

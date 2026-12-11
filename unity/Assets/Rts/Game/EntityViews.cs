@@ -55,8 +55,9 @@ namespace Rts.Game
             }
             try
             {
-                slabMaterials[MatchMaterials.SLAB] = MatchResources.CopyMaterial(MatchMaterials.SLAB);
-                slabMaterials[MatchMaterials.SLAB_REMEMBERED] = MatchResources.CopyMaterial(MatchMaterials.SLAB_REMEMBERED);
+                // The look: a weathered concrete pad, not a black slab; a remembered structure's pad is darker.
+                slabMaterials[MatchMaterials.SLAB] = LookModels.Pad(new Color(0.5f, 0.48f, 0.44f));
+                slabMaterials[MatchMaterials.SLAB_REMEMBERED] = LookModels.Pad(new Color(0.26f, 0.25f, 0.24f));
             }
             catch
             {

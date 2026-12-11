@@ -143,3 +143,18 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - Models: the shader `Assets/Rts/Shaders/ModelGrime.shader` (painted metal with object-space noise, dirt patches, dust from the ground up, darker undersides, a fine bump, shadows). `Game/LookModels.cs` swaps it in for each flat-coloured, opaque glTF material; textured and transparent materials stay. The army colour is pulled toward a dark olive grey (`UnitVisual.SetTeamColor`). Crystals are glossy and glow (`ResourceViews.cs`).
   - Effects (`Game/FxView.cs`): a 2 x 2 texture atlas made in code (soft disc, puffy cloud, streak, star). Smoke, fire and scorch marks use the cloud. Sparks and tracers are streaks stretched along their motion. Muzzle flashes and explosions start with a star flash. Explosions push out a ring of dust.
 - Not checked: menu play by hand; CI (`RunHudTest`, the stubs for the new APIs); model scale (the model slots belong to another session).
+
+### Rounds 20 to 22, 2026-12-11 UTC (look pass 4: render quality, camera, pads, light)
+
+- Commit at the start: c637774 (rounds 21 and 22), with look pass 4 not committed. Round 20 ran on d9b674f with an earlier close-up.
+- Command: `node tools/unity/run.mjs` (round 20: steps open, setup, match, playtests).
+- Round 20: pass. The first close-up framed the midpoint of a tank and a structure after the match was over: empty grass behind the end panel. The close-up was redone.
+- Round 21 (the "before" picture, old render settings): pass with every step. Scripted 302 frames in 1.838 s; watched 18 frames in 1.212 s.
+- Round 22 (the "after"): pass with every step. Edit-mode 25 (23 pass, 2 explicit skipped), play-mode 3 of 3, 8 pictures. Watched match equal to the oracle (winner 1, 6314 ticks, hash 2581276989). Scripted 302 frames in 1.947 s; watched 18 frames in 1.206 s.
+- Changes:
+  - Render quality (`Editor/ProjectSetup.cs`, read back by its check): 4x MSAA; a 4096 main-light shadow map; soft shadows at high quality; shadow distance 130 (was 200), cascade ends at 0.1, 0.25 and 0.55 of it; anisotropic filtering forced on at every quality level, with at least 8x (`Texture.SetGlobalAnisotropicFilteringLimits` in `MatchBoot`). SMAA is off (it blurred the textures under MSAA), and bloom uses its high-quality filtering (`LookPost.cs`). No film grain, chromatic aberration, render scale or upscaler is in the stack. The pictures of the tests render with 4x MSAA too (`FrameCapture.cs`, `Shots.cs`, `PlayMatchTests.cs`).
+  - Camera: `Run/MatchCamera.SetLens` (the browser's lens stays the default, so the oracle tests of the camera are unchanged). The Unity look uses an eye 45 degrees above the ground (was 50) and a 35-degree field of view (was 46); the person's start radius is 32, the watch radius 88.
+  - Footprints: a weathered concrete pad (`LookModels.Pad`, the grime shader) instead of the black slab; a remembered structure's pad is darker. The team colour square shows only on a selected structure, as before.
+  - Light: a warm sun 38 degrees above the horizon (the browser's: 41), from the same side; a cool fill light from the other side without shadows; ambient 1.15 times the browser's (was 1.45).
+  - A close-up picture `play/closeup.png` in the watched-match test: in the first frame with a tank within 14 units of a structure, the camera goes to the closest zoom over the pair, draws, and goes back in the same frame.
+- Not checked: menu play by hand; CI (the stubs for the new APIs, `RunHudTest`); the long diagonal shadow bands on open grass in the wide view (terrain and props belong to the map session).

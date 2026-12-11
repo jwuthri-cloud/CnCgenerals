@@ -51,7 +51,7 @@ namespace Rts.Editor
             {
                 RenderTextureDescriptor descriptor = new RenderTextureDescriptor(width, height, RenderTextureFormat.ARGB32, DEPTH_BITS, 1, RenderTextureReadWrite.Default);
                 descriptor.graphicsFormat = COLOR_FORMAT;
-                descriptor.msaaSamples = 1;
+                descriptor.msaaSamples = 4; // as the pipeline (ProjectSetup.MsaaSamples)
                 descriptor.useMipMap = false;
                 target = new RenderTexture(descriptor);
                 target.name = "Shots.Capture";

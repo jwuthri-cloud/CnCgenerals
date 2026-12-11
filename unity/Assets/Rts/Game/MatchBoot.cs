@@ -33,8 +33,14 @@ namespace Rts.Game
         public const string VIEW_CAMERA = "view.camera";
         public const string VIEW_TERRAIN = "view.terrain";
         public const string VIEW_FOG = "view.fog";
-        private const float LOOK_SUN_GAIN = 1.2f;
-        private const float LOOK_AMBIENT_GAIN = 1.45f;
+        // The light of the Unity look: a warm sun 38 degrees above the horizon (the browser's is at 41), from the same side,
+        // a cool fill from the other side without shadows, and less ambient so the shapes keep their shading.
+        private const float LOOK_SUN_GAIN = 1.3f;
+        private const float LOOK_SUN_ELEVATION_DEGREES = 38f;
+        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.87f, 0.7f);
+        private static readonly Color LOOK_FILL_COLOR = new Color(0.55f, 0.66f, 0.88f);
+        private const float LOOK_FILL_INTENSITY = 0.35f;
+        private const float LOOK_AMBIENT_GAIN = 1.15f;
         public const string VIEW_ENTITIES = "view.entities";
         public const string VIEW_RESOURCES = "view.resources";
         public const string VIEW_OVERLAY = "view.overlay";
@@ -44,8 +50,13 @@ namespace Rts.Game
         public const string VIEW_FX = "view.fx";
 
         /// The look: the camera starts closer than the browser build's radius (45 for a person, 95 for a spectator).
-        public const double LOOK_START_RADIUS = 27;
-        public const double LOOK_WATCH_RADIUS = 65;
+        /// The lens of the Unity look: the eye 45 degrees above the ground (the browser: 50) and a 35 degree field of
+        /// view (the browser: 46), so the sides of buildings and vehicles show and the near edge is less steep.
+        /// The radii keep the person's view a little closer than before and the watch view about as wide.
+        public const double LOOK_BETA_DEGREES = 45;
+        public const double LOOK_FOV_DEGREES = 35;
+        public const double LOOK_START_RADIUS = 32;
+        public const double LOOK_WATCH_RADIUS = 88;
 
         private const string ROOT_NAME = "Match";
         private const string CAMERA_NAME = "Match Camera";
@@ -115,17 +126,31 @@ namespace Rts.Game
                 if (target != null) matchCamera.targetTexture = target;
                 matchCamera.cullingMask = ~(1 << UnitIcons.ICON_LAYER);
                 lookVolume = LookPost.Make(transform, matchCamera, out lookProfile);
+                // With anisotropic filtering forced on (ProjectSetup), every texture gets at least 8x.
+                Texture.SetGlobalAnisotropicFilteringLimits(8, 16);
 
                 sunObject = MakeChild(SUN_NAME);
                 Light sun = sunObject.AddComponent<Light>();
                 sun.type = LightType.Directional;
-                sun.color = ColorOf(MatchLook.SUN_COLOR);
+                sun.color = LOOK_SUN_COLOR;
                 // The look pass: a brighter sun and sky than the browser's start values, so the whole map reads.
                 sun.intensity = (float)MatchLook.SUN_INTENSITY * LOOK_SUN_GAIN;
                 sun.shadows = LightShadows.Soft;
                 sun.shadowStrength = (float)MatchLook.SHADOW_STRENGTH;
-                Vector3 sunDirection = new Vector3((float)MatchLook.SUN_DIRECTION_X, (float)MatchLook.SUN_DIRECTION_Y, (float)MatchLook.SUN_DIRECTION_Z);
+                // The browser's sun direction across the ground, lowered to LOOK_SUN_ELEVATION_DEGREES.
+                Vector3 across = new Vector3((float)MatchLook.SUN_DIRECTION_X, 0f, (float)MatchLook.SUN_DIRECTION_Z).normalized;
+                float elevation = LOOK_SUN_ELEVATION_DEGREES * Mathf.Deg2Rad;
+                Vector3 sunDirection = across * Mathf.Cos(elevation) + Vector3.down * Mathf.Sin(elevation);
                 sunObject.transform.rotation = Quaternion.LookRotation(sunDirection, Vector3.up);
+                // The fill: a child of the sun, so it goes with it.
+                GameObject fillObject = new GameObject("Fill");
+                fillObject.transform.SetParent(sunObject.transform, false);
+                fillObject.transform.rotation = Quaternion.LookRotation(-across * 0.85f + Vector3.down * 0.5f, Vector3.up);
+                Light fill = fillObject.AddComponent<Light>();
+                fill.type = LightType.Directional;
+                fill.color = LOOK_FILL_COLOR;
+                fill.intensity = LOOK_FILL_INTENSITY;
+                fill.shadows = LightShadows.None;
 
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
                 RenderSettings.ambientSkyColor = ColorOf(MatchLook.AMBIENT_SKY) * LOOK_AMBIENT_GAIN;
@@ -270,6 +295,7 @@ namespace Rts.Game
             // MatchApp placed the camera; the look brings it closer. A camera part that is off keeps its radius.
             try
             {
+                app.camera.SetLens(LOOK_BETA_DEGREES * Math.PI / 180, LOOK_FOV_DEGREES * Math.PI / 180);
                 app.camera.SetRadius(app.viewer.HasValue ? LOOK_START_RADIUS : LOOK_WATCH_RADIUS);
             }
             catch (Exception error)
@@ -344,7 +370,8 @@ namespace Rts.Game
             return inputFrame;
         }
 
-        private void ApplyPose(CameraPose pose)
+        /// Puts the Unity camera at `pose`. Public for the close-up picture of the play-mode tests.
+        public void ApplyPose(CameraPose pose)
         {
             Vector3 eye = new Vector3((float)pose.eyeX, (float)pose.eyeY, (float)pose.eyeZ);
             Vector3 forward = new Vector3((float)pose.forwardX, (float)pose.forwardY, (float)pose.forwardZ);

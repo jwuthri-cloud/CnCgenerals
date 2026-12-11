@@ -23,6 +23,8 @@ namespace Rts.Game
             bloom.threshold.Override(0.95f);
             bloom.intensity.Override(1.3f);
             bloom.scatter.Override(0.72f);
+            // Bicubic upsampling: no blocky halo around bright pixels.
+            bloom.highQualityFiltering.Override(true);
 
             Tonemapping tonemapping = profile.Add<Tonemapping>(true);
             tonemapping.mode.Override(TonemappingMode.ACES);
@@ -41,7 +43,8 @@ namespace Rts.Game
 
             UniversalAdditionalCameraData data = camera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
-            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            // The pipeline's 4x MSAA smooths the geometry edges; SMAA on top only blurred the textures.
+            data.antialiasing = AntialiasingMode.None;
             return made;
         }
     }

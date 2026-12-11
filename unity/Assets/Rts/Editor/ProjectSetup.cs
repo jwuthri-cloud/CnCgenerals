@@ -41,12 +41,23 @@ namespace Rts.Editor
         private const string ActiveInputHandlerField = "activeInputHandler";
         private const string PostProcessDataInPackage = "/Runtime/Data/PostProcessData.asset";
 
-        /// Max Distance of the URP asset, in world units. A new asset has 50, which puts all visible
-        /// ground out of range at the watch radius. URP has no shadow distance per camera, so this value
-        /// covers the widest view: MatchCamera.MAX_RADIUS 95 at 40 degrees with a 0.8 rad vertical field
-        /// of view. The URP asset page measures this distance from the camera. At that view, flat ground
-        /// at the top corners of a 16:9 picture lies about 194 units from the camera.
-        public const float ShadowDistance = 200f;
+        /// Max Distance of the URP asset, in world units, measured from the camera. URP has no shadow distance per
+        /// camera. 130 covers the whole picture up to a radius of about 65 (the watch view of the Unity build) and
+        /// most of it at MatchCamera.MAX_RADIUS 95, where the farthest corners (about 194 units) lose their shadows.
+        /// The old 200 spread one shadow map over the widest view and gave stair-stepped edges up close.
+        public const float ShadowDistance = 130f;
+
+        /// Cascade ends as shares of ShadowDistance: 13, 32.5 and 71.5 units. At the closest zoom (radius 18) the
+        /// ground in view lies about 10 to 35 units from the camera, in the first two cascades.
+        public static readonly Vector3 Cascade4Split = new Vector3(0.1f, 0.25f, 0.55f);
+
+        /// 4x MSAA for the geometry edges, a 4096 main-light shadow map (2048 per cascade) and soft shadows at
+        /// high quality (the serialized fields m_SoftShadowsSupported and m_SoftShadowQuality; their setters are internal).
+        public const int MsaaSamples = 4;
+        public const int MainLightShadowmapResolution = 4096;
+        private const string SoftShadowsField = "m_SoftShadowsSupported";
+        private const string SoftShadowQualityField = "m_SoftShadowQuality";
+        private const string SoftShadowQualityHigh = "High";
 
         /// The browser build renders sun shadows with 4 cascades (src/render/scene.ts, SHADOW_CASCADES).
         public const int ShadowCascades = 4;
@@ -72,6 +83,11 @@ namespace Rts.Editor
                 if (QualitySettings.renderPipeline != pipeline)
                 {
                     QualitySettings.renderPipeline = pipeline;
+                }
+                // Anisotropic filtering on every texture: the ground and the models are seen at a slant.
+                if (QualitySettings.anisotropicFiltering != AnisotropicFiltering.ForceEnable)
+                {
+                    QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
                 }
             });
 
@@ -168,6 +184,35 @@ namespace Rts.Editor
             {
                 pipeline.shadowCascadeCount = ShadowCascades;
             }
+            if (pipeline.cascade4Split != Cascade4Split)
+            {
+                pipeline.cascade4Split = Cascade4Split;
+            }
+            if (pipeline.msaaSampleCount != MsaaSamples)
+            {
+                pipeline.msaaSampleCount = MsaaSamples;
+            }
+            if (pipeline.mainLightShadowmapResolution != MainLightShadowmapResolution)
+            {
+                pipeline.mainLightShadowmapResolution = MainLightShadowmapResolution;
+            }
+            using (SerializedObject serialized = new SerializedObject(pipeline))
+            {
+                SerializedProperty soft = serialized.FindProperty(SoftShadowsField);
+                SerializedProperty quality = serialized.FindProperty(SoftShadowQualityField);
+                if (soft == null || soft.propertyType != SerializedPropertyType.Boolean || quality == null || quality.propertyType != SerializedPropertyType.Enum)
+                {
+                    throw new InvalidOperationException("ProjectSetup: the URP asset has no fields " + SoftShadowsField + " and " + SoftShadowQualityField + "; turn soft shadows on by hand");
+                }
+                int high = Array.IndexOf(quality.enumNames, SoftShadowQualityHigh);
+                if (high < 0) throw new InvalidOperationException("ProjectSetup: the soft shadow quality has no member " + SoftShadowQualityHigh);
+                if (!soft.boolValue || quality.enumValueIndex != high)
+                {
+                    soft.boolValue = true;
+                    quality.enumValueIndex = high;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+            }
             return pipeline;
         }
 
@@ -202,6 +247,14 @@ namespace Rts.Editor
             if (levels != QualitySettings.count) faults.Add(levels + " of " + QualitySettings.count + " quality levels use " + PipelineAssetPath);
             if (pipeline.shadowDistance != ShadowDistance) faults.Add("shadow distance is " + pipeline.shadowDistance);
             if (pipeline.shadowCascadeCount != ShadowCascades) faults.Add("shadow cascade count is " + pipeline.shadowCascadeCount);
+            if (pipeline.cascade4Split != Cascade4Split) faults.Add("cascade splits are " + pipeline.cascade4Split);
+            if (pipeline.msaaSampleCount != MsaaSamples) faults.Add("MSAA is " + pipeline.msaaSampleCount);
+            if (pipeline.mainLightShadowmapResolution != MainLightShadowmapResolution) faults.Add("main light shadow map is " + pipeline.mainLightShadowmapResolution);
+            if (!pipeline.supportsSoftShadows) faults.Add("soft shadows are off");
+            QualitySettings.ForEach(() =>
+            {
+                if (QualitySettings.anisotropicFiltering != AnisotropicFiltering.ForceEnable) faults.Add("quality level " + QualitySettings.names[QualitySettings.GetQualityLevel()] + " has anisotropic filtering " + QualitySettings.anisotropicFiltering);
+            });
             if (PlayerSettings.companyName != CompanyName) faults.Add("company name is " + PlayerSettings.companyName);
             if (PlayerSettings.productName != ProductName) faults.Add("product name is " + PlayerSettings.productName);
             ScriptingImplementation backend = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);

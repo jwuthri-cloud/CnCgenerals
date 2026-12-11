@@ -163,7 +163,7 @@ namespace Rts.Run
             double depth = dx * forwardX + dy * forwardY + dz * forwardZ;
             if (depth <= 0) return null;
             // PerspectiveFovLH with a vertical field of view: t scales y, t / aspect scales x.
-            double t = 1.0 / Tan(CAMERA_FOV * 0.5);
+            double t = 1.0 / Tan(fov_ * 0.5);
             double aspect = clientWidth_ / InputFrame.CLIENT_HEIGHT;
             double ndcX = ((t / aspect) * (dx * rightX + dy * rightY + dz * rightZ)) / depth;
             double ndcY = (t * (dx * upX + dy * upY + dz * upZ)) / depth;
@@ -177,6 +177,23 @@ namespace Rts.Run
         }
 
         // ---- for MatchApp and the tests
+
+        /// The angle of the eye from straight up and the vertical field of view, radians. CAMERA_BETA and CAMERA_FOV
+        /// (the browser's) until SetLens; the Unity look sets a lower, narrower lens, so the sides of things show.
+        private double beta_ = CAMERA_BETA;
+        private double fov_ = CAMERA_FOV;
+
+        /// Sets the lens. beta in (0, pi/2), fov in (0, pi). Throws outside.
+        public void SetLens(double betaRadians, double fovRadians)
+        {
+            if (!(betaRadians > 0 && betaRadians < JsNumber.PI / 2) || !(fovRadians > 0 && fovRadians < JsNumber.PI))
+            {
+                throw new SimException("camera: the lens needs beta in (0, pi/2) and a field of view in (0, pi), got " + betaRadians + " and " + fovRadians);
+            }
+            beta_ = betaRadians;
+            fov_ = fovRadians;
+            Refresh();
+        }
 
         /// World units from the target to the eye.
         public double radius
@@ -214,7 +231,7 @@ namespace Rts.Run
             out_.rightX = rightX;
             out_.rightY = rightY;
             out_.rightZ = rightZ;
-            out_.fieldOfViewDegrees = (CAMERA_FOV * 180) / JsNumber.PI;
+            out_.fieldOfViewDegrees = (fov_ * 180) / JsNumber.PI;
             out_.aspect = clientWidth_ / InputFrame.CLIENT_HEIGHT;
             out_.near = CAMERA_NEAR;
             out_.far = CAMERA_FAR;
@@ -229,7 +246,7 @@ namespace Rts.Run
             if (origin.Length != 3 || direction.Length != 3) throw new SimException("camera: a ray needs arrays of 3 entries, got " + origin.Length + " and " + direction.Length);
             double ndcX = (clientX / clientWidth_) * 2 - 1;
             double ndcY = 1 - (clientY / InputFrame.CLIENT_HEIGHT) * 2;
-            double halfHeight = Tan(CAMERA_FOV * 0.5);
+            double halfHeight = Tan(fov_ * 0.5);
             double sx = ndcX * halfHeight * (clientWidth_ / InputFrame.CLIENT_HEIGHT);
             double sy = ndcY * halfHeight;
             origin[0] = eyeX;
@@ -271,8 +288,8 @@ namespace Rts.Run
         {
             double cosa = Cos(FIXED_ALPHA);
             double sina = Sin(FIXED_ALPHA);
-            double cosb = Cos(CAMERA_BETA);
-            double sinb = Sin(CAMERA_BETA);
+            double cosb = Cos(beta_);
+            double sinb = Sin(beta_);
             eyeX = target_.x + radius_ * cosa * sinb;
             eyeY = targetHeight_ + radius_ * cosb;
             eyeZ = target_.z + radius_ * sina * sinb;

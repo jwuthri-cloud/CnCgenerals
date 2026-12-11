@@ -46,6 +46,23 @@ namespace Rts.Game
             }
         }
 
+        /// A concrete pad for the footprint of a structure (a unit cube scaled to the slab): the grime shader with
+        /// dust toward its foot. A new material that the caller destroys.
+        public static Material Pad(Color colour)
+        {
+            Ready();
+            Material pad = new Material(template);
+            pad.name = "Pad";
+            pad.SetColor("_BaseColor", colour);
+            pad.SetFloat("_Metallic", 0f);
+            pad.SetFloat("_Smoothness", 0.18f);
+            pad.SetFloat("_GrimeStrength", 0.8f);
+            pad.SetFloat("_GrimeTiling", 3.5f);
+            pad.SetFloat("_DustHeight", 0.35f);
+            pad.SetFloat("_GroundOS", -0.5f);
+            return pad;
+        }
+
         /// Destroys the copies and the textures (a new match makes them again).
         public static void Dispose()
         {

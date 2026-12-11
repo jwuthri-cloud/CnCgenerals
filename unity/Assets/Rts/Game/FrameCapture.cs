@@ -15,7 +15,8 @@ namespace Rts.Game
         private const GraphicsFormat COLOR_FORMAT = GraphicsFormat.R8G8B8A8_SRGB;
         private const int DEPTH_BITS = 24;
         private const int MIP_COUNT = 1;
-        private const int MSAA_SAMPLES = 1;
+        /// As the pipeline (ProjectSetup.MsaaSamples): a render target sets the camera's MSAA. ReadPixels reads the resolved picture.
+        private const int MSAA_SAMPLES = 4;
 
         /// Draws `camera` into a new render target of width x height pixels and writes it to `pngPath`.
         /// The size must have the aspect of the camera's pixel size, because the canvas of the heads-up display
