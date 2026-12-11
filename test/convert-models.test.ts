@@ -1,7 +1,7 @@
 // tools/convert-models.mjs (docs/spike/asset-spec.md, sections 11.3, 11.6, 12.3 and 12.9): in a temporary folder with
 // small OBJ and MTL texts, the GLB layout, the ledger update, --check and every error; with a small skinned GLB, the
-// soldier recipes and their errors; then --check on the project's own files when the downloaded sources are on this
-// machine.
+// soldier recipes and their errors; with a small textured GLB, the copy recipes of section 14.2 and --only; then --check
+// on the project's own files when the downloaded sources are on this machine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bakeClip, flattenSkinned, nodeWorldMatrices, parseGlb, type GltfAnimation, type GltfAsset } from '../src/assets/gltf/index.ts';
 import { flattenStatic } from '../src/assets/gltf/geometry.ts';
-import { FLOAT, UNSIGNED_SHORT } from './helpers/glb-writer.ts';
+import { FLOAT, GltfBuilder, UNSIGNED_SHORT } from './helpers/glb-writer.ts';
 import { JOINT_PREFIX, smallSoldierBuilder } from './helpers/small-soldier.ts';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -756,6 +756,301 @@ test('convert-models: a bad soldier recipe, and a recipe that mixes both forms, 
 });
 
 // ---------------------------------------------------------------------------------------------
+// Copy recipes (section 14.2), with a small textured GLB
+
+type PngModule = { encodePng(image: { width: number; height: number; channels: number; data: Uint8Array }): Uint8Array; decodePng(bytes: Uint8Array): { width: number; height: number; channels: number; data: Uint8Array } };
+const PNG_URL = new URL('../tools/lib/png.mjs', import.meta.url).href;
+const { encodePng, decodePng } = (await import(PNG_URL)) as PngModule;
+
+const COPY_FOLDER = 'sketchfab/copy-model';
+const COPY_GLB = `${COPY_FOLDER}/model.glb`;
+const COPY_PAGE = 'https://example.org/models/copy-model';
+const COPY_OUTPUT = 'models/test-copy/model.glb';
+/** An RGB image of 8 x 4 pixels: pixel (x, y) has red 10 x, green 20 y and blue 7. */
+const BASE_PIXELS = { width: 8, height: 4, channels: 3, data: Uint8Array.from({ length: 8 * 4 * 3 }, (_, i) => [10 * (Math.floor(i / 3) % 8), 20 * Math.floor(i / 24), 7][i % 3]) };
+/** A JPEG start: SOI, then a start-of-frame marker of 16 x 16 pixels. Enough for the reader and for the size. */
+const JPEG_16 = Uint8Array.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x00, 0x10, 0x00, 0x10, 0x03, ...new Array(12).fill(0)]);
+
+type CopySource = { base?: Uint8Array; baseMime?: string; uvOnPlain?: boolean };
+
+/**
+ * Root node "Root" with child "Hull" (mesh "Hull": a textured triangle with material "Painted") and child "Extra"
+ * (mesh "Extra": a triangle with material "Plain", which has no texture but texture coordinates). "Painted" has a
+ * base colour texture (image 0), a normal texture (image 1) and a metallic-roughness texture (image 2).
+ */
+function copySourceBuilder(options: CopySource = {}): GltfBuilder {
+  const builder = new GltfBuilder();
+  builder.addImage(options.base ?? encodePng(BASE_PIXELS), options.baseMime ?? 'image/png', 'base');
+  builder.addImage(encodePng({ width: 2, height: 2, channels: 3, data: new Uint8Array(12).fill(128) }), 'image/png', 'normal');
+  builder.addImage(encodePng({ width: 2, height: 2, channels: 3, data: new Uint8Array(12).fill(64) }), 'image/png', 'roughness');
+  builder.json.textures = [{ source: 0 }, { source: 1 }, { source: 2 }];
+  builder.add('materials', {
+    name: 'Painted',
+    pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 2 } },
+    normalTexture: { index: 1 },
+  });
+  builder.add('materials', { name: 'Plain', pbrMetallicRoughness: { baseColorFactor: [0.5, 0.25, 0.125, 1] }, emissiveFactor: [0.25, 0, 0] });
+  const triangle = (material: number, z: number, uvs: boolean): Record<string, unknown> => {
+    const attributes: Record<string, number> = {
+      POSITION: builder.addAccessor({ type: 'VEC3', componentType: FLOAT, values: [0, 0, z, 1, 0, z, 0, 1, z] }),
+      NORMAL: builder.addAccessor({ type: 'VEC3', componentType: FLOAT, values: [0, 0, 1, 0, 0, 1, 0, 0, 1] }),
+    };
+    if (uvs) attributes.TEXCOORD_0 = builder.addAccessor({ type: 'VEC2', componentType: FLOAT, values: [0, 0, 1, 0, 0, 1] });
+    return { attributes, indices: builder.addAccessor({ type: 'SCALAR', componentType: UNSIGNED_SHORT, values: [0, 1, 2] }), material };
+  };
+  builder.add('meshes', { name: 'Hull', primitives: [triangle(0, 0, true)] });
+  builder.add('meshes', { name: 'Extra', primitives: [triangle(1, 1, options.uvOnPlain ?? true)] });
+  builder.add('nodes', { name: 'Root', children: [1, 2], rotation: [0, 0.6, 0, 0.8] });
+  builder.add('nodes', { name: 'Hull', mesh: 0, translation: [1, 2, 3] });
+  builder.add('nodes', { name: 'Extra', mesh: 1 });
+  builder.json.scenes = [{ nodes: [0] }];
+  builder.json.scene = 0;
+  return builder;
+}
+
+function writeCopyFolder(dir: string, options: CopySource & { change?: (recipe: Json) => void } = {}): Folder {
+  const glb = copySourceBuilder(options).toGlb();
+  const folder = { dir, incoming: join(dir, 'incoming'), assets: join(dir, 'assets'), recipes: join(dir, 'conversions.json') };
+  mkdirSync(join(folder.incoming, COPY_FOLDER), { recursive: true });
+  mkdirSync(folder.assets, { recursive: true });
+  writeFileSync(join(folder.incoming, COPY_GLB), glb);
+  const recipe: Json = {
+    id: 'test-copy',
+    source: { glb: COPY_GLB, glbSha256: sha256(glb), page: COPY_PAGE },
+    output: COPY_OUTPUT,
+    maxTextureSize: 2,
+    ledger: { ...LEDGER_FIELDS },
+  };
+  options.change?.(recipe);
+  writeFileSync(folder.recipes, JSON.stringify({ conversions: [recipe] }));
+  return folder;
+}
+
+/** Half the width and height: each pixel the rounded mean of 2 x 2 pixels, per channel. */
+function halveReference(image: { width: number; height: number; channels: number; data: Uint8Array }): { width: number; height: number; channels: number; data: Uint8Array } {
+  const width = image.width / 2;
+  const height = image.height / 2;
+  const data = new Uint8Array(width * height * image.channels);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      for (let c = 0; c < image.channels; c++) {
+        let sum = 2;
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) sum += image.data[((2 * y + dy) * image.width + 2 * x + dx) * image.channels + c];
+        data[(y * width + x) * image.channels + c] = Math.floor(sum / 4);
+      }
+    }
+  }
+  return { width, height, channels: image.channels, data };
+}
+
+function readCopy(folder: Folder): GltfAsset {
+  return parseGlb(new Uint8Array(readFileSync(join(folder.assets, COPY_OUTPUT))));
+}
+
+test('convert-models: a copy recipe keeps nodes, meshes and material factors, and only the base colour texture, halved to the limit', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir);
+    const result = convertOk(folder);
+    assert.match(
+      result.stdout,
+      /models\/test-copy\/model\.glb: 2 triangles; 2 materials; 0 skins; 0 animations; dropped meshes: none; base colour textures: 8x4 halved to 2x1; dropped 2 images, 1 normal and emissive textures, the texture coordinates of 1 untextured primitives; reader warnings of the source: metallic-roughness textures dropped; \d+ bytes; sha256 [0-9a-f]{64}/,
+    );
+    const source = parseGlb(copySourceBuilder().toGlb());
+    const copy = readCopy(folder);
+    assert.deepEqual(copy.warnings, [], 'the copy says everything that it holds');
+    assert.deepEqual(copy.nodes, source.nodes);
+    assert.deepEqual(copy.roots, source.roots);
+    assert.deepEqual(copy.materials, [
+      { ...source.materials[0], normalImage: -1 },
+      source.materials[1],
+    ]);
+    assert.deepEqual(copy.meshes[0], source.meshes[0], 'the textured primitive keeps its texture coordinates');
+    assert.deepEqual(copy.meshes[1], { ...source.meshes[1], primitives: [{ ...source.meshes[1].primitives[0], uvs: null }] });
+    assert.equal(copy.images.length, 1);
+    assert.equal(copy.images[0].name, 'base');
+    const halved = decodePng(copy.images[0].bytes);
+    assert.deepEqual([halved.width, halved.height, halved.channels], [2, 1, 3]);
+    assert.deepEqual([...halved.data], [...halveReference(halveReference(BASE_PIXELS)).data], 'two halvings of the source pixels');
+    // By hand: the first halving gives red 5, 25, 45, 65 and green 10, 50; the second red 15 and 55, green 30.
+    assert.deepEqual([...halved.data], [15, 30, 7, 55, 30, 7]);
+    assert.deepEqual(readLedger(folder).assets, [{ id: 'test-copy', file: COPY_OUTPUT, sha256: sha256(readFileSync(join(folder.assets, COPY_OUTPUT))), ...LEDGER_FIELDS }]);
+    convertOk(folder, '--check');
+  });
+});
+
+test('convert-models: a copy recipe with keepNormalMaps keeps the normal texture and its image', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir, { change: (recipe) => {
+      recipe.maxTextureSize = 8;
+      recipe.keepNormalMaps = true;
+    } });
+    assert.match(convertOk(folder).stdout, /dropped 1 images, 0 normal and emissive textures/);
+    const copy = readCopy(folder);
+    assert.deepEqual(copy.warnings, []);
+    assert.deepEqual(copy.images.map(({ name }) => name), ['base', 'normal']);
+    assert.deepEqual([copy.materials[0].baseColorImage, copy.materials[0].normalImage], [0, 1]);
+  });
+  withTempDir((dir) => {
+    const result = convert(writeCopyFolder(dir, { change: (recipe) => (recipe.keepNormalMaps = 'yes') }));
+    assert.match(result.stderr, /keepNormalMaps: must be true, or be left out, got "yes"/);
+  });
+});
+
+test('convert-models: a copy recipe copies an image that fits byte for byte, and gives the same bytes twice', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir, { change: (recipe) => (recipe.maxTextureSize = 8) });
+    assert.match(convertOk(folder).stdout, /base colour textures: 8x4 image\/png kept;/);
+    const first = readFileSync(join(folder.assets, COPY_OUTPUT));
+    assert.deepEqual(readCopy(folder).images[0].bytes, encodePng(BASE_PIXELS));
+    convertOk(folder);
+    assert.deepEqual(readFileSync(join(folder.assets, COPY_OUTPUT)), first);
+  });
+});
+
+test('convert-models: a copy recipe drops the meshes that it names; a name that matches no mesh is an error', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir, { change: (recipe) => (recipe.dropMeshes = ['Extra']) });
+    assert.match(convertOk(folder).stdout, /: 1 triangles; 2 materials; 0 skins; 0 animations; dropped meshes: "Extra";/);
+    const copy = readCopy(folder);
+    assert.deepEqual(copy.meshes.map(({ name }) => name), ['Hull']);
+    assert.deepEqual(copy.nodes.map(({ name, mesh }) => [name, mesh]), [['Root', -1], ['Hull', 0], ['Extra', -1]], 'the node keeps its place without a mesh');
+  });
+  withTempDir((dir) => {
+    assertFails(writeCopyFolder(dir, { change: (recipe) => (recipe.dropMeshes = ['Turret']) }), 'dropMeshes: "Turret" matches 0 meshes, it must match exactly one', COPY_OUTPUT);
+  });
+});
+
+test('convert-models: a copy recipe refuses a texture above the limit that it cannot halve', () => {
+  withTempDir((dir) => {
+    assertFails(writeCopyFolder(dir, { base: JPEG_16, baseMime: 'image/jpeg' }), 'image 0: 16 x 16 image/jpeg is above maxTextureSize 2, and only a PNG can be halved', COPY_OUTPUT);
+  });
+  withTempDir((dir) => {
+    const odd = encodePng({ width: 6, height: 6, channels: 3, data: new Uint8Array(108) });
+    assertFails(writeCopyFolder(dir, { base: odd }), 'image 0: 3 x 3 has an odd side and cannot be halved', COPY_OUTPUT);
+  });
+});
+
+test('convert-models: a copy source that is missing names its page; one with the wrong hash is refused', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir, { change: (recipe) => ((recipe.source as Json).glb = `${COPY_FOLDER}/missing.glb`) });
+    assertFails(folder, `source file ${join(folder.incoming, COPY_FOLDER, 'missing.glb')} not found. Download it by hand from ${COPY_PAGE} and save it as missing.glb`, COPY_OUTPUT);
+  });
+  withTempDir((dir) => {
+    assertFails(writeCopyFolder(dir, { change: (recipe) => ((recipe.source as Json).glbSha256 = 'b'.repeat(64)) }), `the recipe expects ${'b'.repeat(64)}`, COPY_OUTPUT);
+  });
+});
+
+test('convert-models: a bad copy recipe gives one line per problem', () => {
+  withTempDir((dir) => {
+    const lines = (change: (recipe: Json) => void): string[] => convert(writeCopyFolder(dir, { change })).stderr.trim().split('\n');
+    const recipes = join(dir, 'conversions.json');
+    assert.deepEqual(
+      lines((recipe) => {
+        recipe.maxTextureSize = 0;
+        recipe.dropMeshes = ['Hull', 'Hull', ''];
+      }),
+      [
+        `convert-models failed: ${recipes}: conversions[0].maxTextureSize: must be an integer from 1 to 4096, got 0`,
+        `${recipes}: conversions[0].dropMeshes[1]: "Hull" appears twice`,
+        `${recipes}: conversions[0].dropMeshes[2]: must be a non-empty string, got ""`,
+      ],
+    );
+    assert.deepEqual(lines((recipe) => (recipe.soldier = 'rifle')), [
+      `convert-models failed: ${recipes}: conversions[0]: mixes the soldier form (soldier) and the copy form (maxTextureSize); a recipe has one form`,
+    ]);
+    assert.deepEqual(lines((recipe) => (recipe.parts = [])), [
+      `convert-models failed: ${recipes}: conversions[0]: mixes the OBJ form (parts) and the copy form (maxTextureSize, source.glb, source.glbSha256, source.page); a recipe has one form`,
+    ]);
+  });
+});
+
+type WeaponPartsModule = { weaponParts(kind: string, origin: number[], turns: [string, number][]): WeaponPart[] };
+const { weaponParts } = (await import(RIG_URL)) as WeaponPartsModule;
+
+/** The small skinned soldier as a copy source; `weapon` goes into the recipe. */
+function writeArmedCopyFolder(dir: string, weapon: unknown): Folder {
+  const glb = smallSoldierBuilder().toGlb();
+  const folder = { dir, incoming: join(dir, 'incoming'), assets: join(dir, 'assets'), recipes: join(dir, 'conversions.json') };
+  mkdirSync(join(folder.incoming, COPY_FOLDER), { recursive: true });
+  mkdirSync(folder.assets, { recursive: true });
+  writeFileSync(join(folder.incoming, COPY_GLB), glb);
+  const recipe = { id: 'test-copy', source: { glb: COPY_GLB, glbSha256: sha256(glb), page: COPY_PAGE }, output: COPY_OUTPUT, maxTextureSize: 2, weapon, ledger: { ...LEDGER_FIELDS } };
+  writeFileSync(folder.recipes, JSON.stringify({ conversions: [recipe] }));
+  return folder;
+}
+
+test('convert-models: a copy recipe with a weapon adds its boxes as primitives rigid to the joint, at the place the recipe gives', () => {
+  const origin = [-0.7, 1.4, 0.05];
+  const turns: [string, number][] = [['x', 20], ['y', 10]];
+  withTempDir((dir) => {
+    const folder = writeArmedCopyFolder(dir, { kind: 'rifle', joint: `${JOINT_PREFIX}RightHand`, origin, turns });
+    assert.match(convertOk(folder).stdout, new RegExp(`weapon: rifle, 72 triangles on joint "${JOINT_PREFIX}RightHand" in mesh "Soldier";`));
+    const source = parseGlb(smallSoldierBuilder().toGlb());
+    const copy = readCopy(folder);
+    assert.deepEqual(copy.warnings, []);
+    assert.deepEqual(copy.materials.map(({ name }) => name), [...source.materials.map(({ name }) => name), 'Weapon_Gun', 'Weapon_Wood']);
+    assert.deepEqual(copy.animations, source.animations, 'the file keeps its own clips');
+    const [mesh] = copy.meshes;
+    const weapon = mesh.primitives.slice(source.meshes[0].primitives.length);
+    const expected = weaponParts('rifle', origin, turns);
+    assert.deepEqual(weapon.map(({ material }) => copy.materials[material].name), expected.map(({ name }) => name));
+    // At rest, world(joint) x inverseBind(joint) takes each weapon vertex back to the place that weaponParts gives.
+    const skin = copy.skins[0];
+    const jointNumber = skin.joints.findIndex((node) => copy.nodes[node].name === `${JOINT_PREFIX}RightHand`);
+    const world = nodeWorldMatrices(copy);
+    const jointNode = skin.joints[jointNumber];
+    let largest = 0;
+    weapon.forEach((primitive, index) => {
+      assert.ok(primitive.joints?.every((joint, i) => (i % 4 === 0 ? joint === jointNumber : joint === 0)), 'every vertex on the one joint');
+      assert.ok(primitive.weights?.every((weight, i) => weight === (i % 4 === 0 ? 1 : 0)), 'with weight 1');
+      for (let v = 0; v < primitive.positions.length / 3; v++) {
+        const p = [0, 1, 2].map((axis) => primitive.positions[v * 3 + axis]);
+        const bind = [0, 1, 2].map((row) => [0, 1, 2].reduce((sum, k) => sum + skin.inverseBindMatrices[jointNumber * 16 + k * 4 + row] * p[k], skin.inverseBindMatrices[jointNumber * 16 + 12 + row]));
+        const model = [0, 1, 2].map((row) => [0, 1, 2].reduce((sum, k) => sum + world[jointNode * 16 + k * 4 + row] * bind[k], world[jointNode * 16 + 12 + row]));
+        for (let axis = 0; axis < 3; axis++) largest = Math.max(largest, Math.abs(model[axis] - expected[index].positions[v * 3 + axis]));
+      }
+    });
+    assert.ok(largest < POSITION_TOLERANCE, `weapon vertices off by ${largest}`);
+  });
+});
+
+test('convert-models: a weapon on a joint that is not there, and a bad weapon in a recipe, are errors', () => {
+  withTempDir((dir) => {
+    assertFails(writeArmedCopyFolder(dir, { kind: 'rocket', joint: 'Nowhere', origin: [0, 1, 0], turns: [] }), 'weapon.joint "Nowhere" matches 0 nodes, it must match exactly one', COPY_OUTPUT);
+  });
+  withTempDir((dir) => {
+    const result = convert(writeArmedCopyFolder(dir, { kind: 'sword', joint: `${JOINT_PREFIX}RightHand`, origin: [0, 1], turns: [['w', 5]] }));
+    const recipes = join(dir, 'conversions.json');
+    assert.deepEqual(result.stderr.trim().split('\n'), [
+      `convert-models failed: ${recipes}: conversions[0].weapon.kind: must be one of rifle, rocket, got "sword"`,
+      `${recipes}: conversions[0].weapon.origin: must be three finite numbers, got [0,1]`,
+      `${recipes}: conversions[0].weapon.turns[0]: must be [axis, degrees] with axis x, y or z, got ["w",5]`,
+    ]);
+  });
+});
+
+test('convert-models --only converts only the recipes it names; an unknown id is an error', () => {
+  withTempDir((dir) => {
+    const folder = writeCopyFolder(dir, {
+      change: (recipe) => {
+        // A second recipe whose source is missing: --only leaves it alone.
+        writeFileSync(join(dir, 'second.json'), JSON.stringify({ ...recipe, id: 'test-missing', output: 'models/test-missing/model.glb', source: { ...(recipe.source as Json), glb: `${COPY_FOLDER}/missing.glb` } }));
+      },
+    });
+    const recipes = JSON.parse(readFileSync(folder.recipes, 'utf8')) as { conversions: Json[] };
+    recipes.conversions.push(JSON.parse(readFileSync(join(dir, 'second.json'), 'utf8')) as Json);
+    writeFileSync(folder.recipes, JSON.stringify(recipes));
+    assert.equal(convert(folder).status, 1, 'without --only the missing source stops the run');
+    convertOk(folder, '--only', 'test-copy');
+    assert.deepEqual(readLedger(folder).assets.map(({ id }) => id), ['test-copy']);
+    convertOk(folder, '--check', '--only', 'test-copy');
+    const unknown = convert(folder, '--only', 'test-copy,nothing');
+    assert.equal(unknown.status, 1);
+    assert.match(unknown.stderr, /--only: no recipe with the id "nothing"/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // The project's own files
 
 const PROJECT_INCOMING = join(ROOT, 'assets', 'incoming');
@@ -771,6 +1066,22 @@ function sourceFiles(source: ProjectSource): string[] {
 
 const projectSources = [...new Set(projectRecipes.flatMap(({ source }) => sourceFiles(source)))];
 const missingSources = projectSources.filter((source) => !existsSync(join(PROJECT_INCOMING, source)));
+
+const copyRecipeIds = (JSON.parse(readFileSync(join(ROOT, 'assets', 'conversions.json'), 'utf8')) as { conversions: Json[] }).conversions
+  .filter((recipe) => 'maxTextureSize' in recipe)
+  .map((recipe) => recipe.id as string);
+const missingCopySources = projectRecipes.filter(({ id }) => copyRecipeIds.includes(id)).flatMap(({ source }) => sourceFiles(source)).filter((source) => !existsSync(join(PROJECT_INCOMING, source)));
+
+test(
+  'convert-models --check --only passes on the project files of the copy recipes',
+  { skip: missingCopySources.length > 0 ? `the downloaded sources are not in assets/incoming (missing: ${missingCopySources.join(', ')})` : false },
+  () => {
+    assert.equal(copyRecipeIds.length, 9, `the eight Sketchfab models, the soldier twice: ${copyRecipeIds.join(', ')}`);
+    const result = spawnSync(process.execPath, [CONVERT_MODELS, '--check', '--only', copyRecipeIds.join(',')], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /convert-models: OK, 9 models match their recipes/);
+  },
+);
 
 test(
   'convert-models --check passes on the project files, the soldiers included',

@@ -198,6 +198,224 @@
         "downloaded": "2026-12-07",
         "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
       }
+    },
+    {
+      "id": "abrams-gsr19891",
+      "source": {
+        "glb": "sketchfab/a1-abrams-gsr19891/low_poly_abrams_free_model.glb",
+        "glbSha256": "0cc62ca8aa655b137f10d33ab4c8e71d4f3d5fbc25c2de5f517d350c613f0c14",
+        "page": "https://sketchfab.com/3d-models/low-poly-abrams-free-model-ee925340fd0249bfac6f766c7eb81abd"
+      },
+      "output": "models/abrams-gsr19891/abrams.glb",
+      "maxTextureSize": 512,
+      "ledger": {
+        "title": "Low Poly Abrams Free Model",
+        "author": "Lasha-Georgy Bajadze",
+        "source": "https://sketchfab.com/3d-models/low-poly-abrams-free-model-ee925340fd0249bfac6f766c7eb81abd",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates of the textured parts; the normal and metallic-roughness textures are dropped; the two base colour textures are halved from 1024 to 512 pixels. The game scales the model and mixes it with an army colour."
+      }
+    },
+    {
+      "id": "bradley-gsr19891",
+      "source": {
+        "glb": "sketchfab/a2-bradley-gsr19891/low_poly_m2_bradley_free_model.glb",
+        "glbSha256": "9c586d0c4352871ec7871a98db4a8096308695de470c96800f451e5be0023d36",
+        "page": "https://sketchfab.com/3d-models/low-poly-m2-bradley-free-model-f5fbaf2aa97641b082e8d2acc91092a3"
+      },
+      "output": "models/bradley-gsr19891/bradley.glb",
+      "maxTextureSize": 512,
+      "ledger": {
+        "title": "Low Poly M2 Bradley Free Model",
+        "author": "Lasha-Georgy Bajadze",
+        "source": "https://sketchfab.com/3d-models/low-poly-m2-bradley-free-model-f5fbaf2aa97641b082e8d2acc91092a3",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates of the textured parts; the normal and metallic-roughness textures are dropped; the two base colour textures are halved from 1024 to 512 pixels. The game scales the model and mixes it with an army colour."
+      }
+    },
+    {
+      "id": "t72-vitlabs",
+      "source": {
+        "glb": "sketchfab/a3-t72-vitlabs/t-72_main_battle_tank_-_low_poly_v1.glb",
+        "glbSha256": "cec343916d39a03f2b61bcb6626073eb9717a2ae4a20b6369a9cf8021dbe1b68",
+        "page": "https://sketchfab.com/3d-models/t-72-main-battle-tank-low-poly-v1-6299890721e14a64bede6f558ae0e4d6"
+      },
+      "output": "models/t72-vitlabs/t72.glb",
+      "maxTextureSize": 1024,
+      "dropMeshes": [
+        "Hull_LOD1_T72_Body_0",
+        "RunningGear_LOD1_T72_Wheels_0",
+        "RunningGear_LOD1_T72_Track_0",
+        "Gun_LOD1_T72_Body_0",
+        "Turret_LOD1_T72_Body_0",
+        "Hull_LOD2_T72_Body_0",
+        "RunningGear_LOD2_T72_Wheels_0",
+        "RunningGear_LOD2_T72_Track_0",
+        "Gun_LOD2_T72_Body_0",
+        "Turret_LOD2_T72_Body_0"
+      ],
+      "ledger": {
+        "title": "T-72 Main Battle Tank - Low Poly (V1)",
+        "author": "Vit Labs - VIT BIT",
+        "source": "https://sketchfab.com/3d-models/t-72-main-battle-tank-low-poly-v1-6299890721e14a64bede6f558ae0e4d6",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles of the top detail level (the two lower detail levels are left out), normals and material colours are kept, with the texture coordinates of the textured parts; the textures are kept at their size with their normal maps; the metallic-roughness and occlusion textures are dropped. The game scales the model and mixes it with an army colour."
+      },
+      "keepNormalMaps": true
+    },
+    {
+      "id": "m1-abrams-galuppo",
+      "source": {
+        "glb": "sketchfab/b1-m1-abrams-galuppo/m1_abrams.glb",
+        "glbSha256": "6c926f63b706cef80bf3ce2ccc1cf132cb26271d51f7cee9ed02310dde760a36",
+        "page": "https://sketchfab.com/3d-models/m1-abrams-d325cb49878e4776b761c30aca315c45"
+      },
+      "output": "models/m1-abrams-galuppo/m1-abrams.glb",
+      "maxTextureSize": 1024,
+      "ledger": {
+        "title": "M1 Abrams",
+        "author": "Arthur C. Galuppo",
+        "source": "https://sketchfab.com/3d-models/m1-abrams-d325cb49878e4776b761c30aca315c45",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates and the small palette texture; the KHR_materials_specular settings are dropped. The game scales the model and mixes it with an army colour."
+      }
+    },
+    {
+      "id": "t80b-galuppo",
+      "source": {
+        "glb": "sketchfab/b5-t80b-galuppo/t-80b.glb",
+        "glbSha256": "77b16f6fed06b1f08c38ed143cea3455273ca97fb2c1349603bc08d0cf89ebd0",
+        "page": "https://sketchfab.com/3d-models/t-80b-449fc951aa30435fa7149253e06c8465"
+      },
+      "output": "models/t80b-galuppo/t80b.glb",
+      "maxTextureSize": 1024,
+      "ledger": {
+        "title": "T-80B",
+        "author": "Arthur C. Galuppo",
+        "source": "https://sketchfab.com/3d-models/t-80b-449fc951aa30435fa7149253e06c8465",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates and the small palette texture; the KHR_materials_specular settings are dropped. The game scales the model and mixes it with an army colour."
+      }
+    },
+    {
+      "id": "lazar3-polyte",
+      "source": {
+        "glb": "sketchfab/b8-lazar3-polyte/low_poly_lazar_3_multipurpose_fighting_vehicle.glb",
+        "glbSha256": "39257b51399da979a46976874cf2f7b9ec756216b5d647937095297ce7bc1427",
+        "page": "https://sketchfab.com/3d-models/low-poly-lazar-3-multipurpose-fighting-vehicle-8408c2b2946d486b9cbf014c75f8686a"
+      },
+      "output": "models/lazar3-polyte/lazar3.glb",
+      "maxTextureSize": 1024,
+      "ledger": {
+        "title": "Low Poly Lazar 3 Multipurpose Fighting Vehicle",
+        "author": "Polyte",
+        "source": "https://sketchfab.com/3d-models/low-poly-lazar-3-multipurpose-fighting-vehicle-8408c2b2946d486b9cbf014c75f8686a",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept (the model has no texture); the KHR_materials_emissive_strength settings are dropped. The game scales the model and mixes it with an army colour."
+      }
+    },
+    {
+      "id": "soldier-rifle-oliveira",
+      "source": {
+        "glb": "sketchfab/c1-soldier-oliveira/low_poly_soldier_-free.glb",
+        "glbSha256": "aeb15d9a9154e6d7ca49ff13522f30ed5ac9f01edc6a908c5af9b15866ec93bc",
+        "page": "https://sketchfab.com/3d-models/low-poly-soldier-free-739772a9b0f14feeb4a4f1b45dadf4e3"
+      },
+      "output": "models/soldier-rifle-oliveira/soldier-rifle.glb",
+      "maxTextureSize": 1024,
+      "dropMeshes": [
+        "holster_soldier_0",
+        "hand_knife_soldier_0"
+      ],
+      "ledger": {
+        "title": "Low Poly Soldier -Free, with a rifle",
+        "author": "manoeldarochadeoliveira",
+        "source": "https://sketchfab.com/3d-models/low-poly-soldier-free-739772a9b0f14feeb4a4f1b45dadf4e3",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates, the skin and the five animations; two meshes are left out: a holster that the file places about 7 units below the feet, and the knife in the hand; the base colour texture is kept at 1024 pixels. This project added a rifle made of boxes that is rigid to the right hand. The game scales the model and mixes it with an army colour."
+      },
+      "weapon": {
+        "kind": "rifle",
+        "joint": "hand_R_022",
+        "origin": [
+          -0.32,
+          0.92,
+          -0.03
+        ],
+        "turns": [
+          [
+            "x",
+            20
+          ]
+        ]
+      }
+    },
+    {
+      "id": "soldier-rocket-oliveira",
+      "source": {
+        "glb": "sketchfab/c1-soldier-oliveira/low_poly_soldier_-free.glb",
+        "glbSha256": "aeb15d9a9154e6d7ca49ff13522f30ed5ac9f01edc6a908c5af9b15866ec93bc",
+        "page": "https://sketchfab.com/3d-models/low-poly-soldier-free-739772a9b0f14feeb4a4f1b45dadf4e3"
+      },
+      "output": "models/soldier-rocket-oliveira/soldier-rocket.glb",
+      "maxTextureSize": 1024,
+      "dropMeshes": [
+        "holster_soldier_0",
+        "hand_knife_soldier_0"
+      ],
+      "ledger": {
+        "title": "Low Poly Soldier -Free, with a launcher",
+        "author": "manoeldarochadeoliveira",
+        "source": "https://sketchfab.com/3d-models/low-poly-soldier-free-739772a9b0f14feeb4a4f1b45dadf4e3",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates, the skin and the five animations; two meshes are left out: a holster that the file places about 7 units below the feet, and the knife in the hand; the base colour texture is kept at 1024 pixels. This project added a rocket launcher made of boxes that is rigid to the chest. The game scales the model and mixes it with an army colour."
+      },
+      "weapon": {
+        "kind": "rocket",
+        "joint": "chest_03",
+        "origin": [
+          -0.216,
+          1.549,
+          -0.033
+        ],
+        "turns": []
+      }
+    },
+    {
+      "id": "factory-kifir",
+      "source": {
+        "glb": "sketchfab/c2-factory-kifir/factory_low-poly.glb",
+        "glbSha256": "be6441cc9b718e62de904cbe463ab8cb4c5e82b5b8745fdb90ad13bd7b7b24c6",
+        "page": "https://sketchfab.com/3d-models/factory-low-poly-7d3bc4d7ce6d48d9986a664d48f3cca1"
+      },
+      "output": "models/factory-kifir/factory.glb",
+      "maxTextureSize": 1024,
+      "ledger": {
+        "title": "Factory Low-Poly",
+        "author": "KIFIR",
+        "source": "https://sketchfab.com/3d-models/factory-low-poly-7d3bc4d7ce6d48d9986a664d48f3cca1",
+        "licence": "CC-BY-4.0",
+        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
+        "downloaded": "2026-12-07",
+        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates and the four base colour textures (JPEG, 1024 pixels, unchanged); the normal maps are kept; the metallic-roughness and occlusion textures are dropped. The game scales the model and mixes it with an army colour."
+      },
+      "keepNormalMaps": true
     }
   ]
 }

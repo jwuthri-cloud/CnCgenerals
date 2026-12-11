@@ -19,22 +19,6 @@
       "animations": { "idle": "idle" }
     },
     {
-      "id": "humvee-madtrollstudio",
-      "file": "models/humvee-madtrollstudio/humvee.glb",
-      "kind": "vehicle",
-      "lengthTiles": 1.5,
-      "yawDegrees": 90,
-      "teamColor": { "mode": "tint", "strength": 0.55 }
-    },
-    {
-      "id": "m939-truck-jtoastie",
-      "file": "models/m939-truck-jtoastie/m939-truck.glb",
-      "kind": "vehicle",
-      "lengthTiles": 1.9,
-      "yawDegrees": 90,
-      "teamColor": { "mode": "materials", "materials": ["Body", "Body2"] }
-    },
-    {
       "id": "tank-zsky",
       "file": "models/tank-zsky/tank.glb",
       "kind": "vehicle",
@@ -50,6 +34,31 @@
       "lengthTiles": 1.5,
       "yawDegrees": 0,
       "teamColor": { "mode": "materials", "materials": ["DarkGreen_Jeep"] }
+    },
+    {
+      "id": "abrams-gsr19891",
+      "file": "models/abrams-gsr19891/abrams.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.3,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
+      "id": "bradley-gsr19891",
+      "file": "models/bradley-gsr19891/bradley.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.2,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
+      "id": "t72-vitlabs",
+      "file": "models/t72-vitlabs/t72.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "parts": { "turret": "Turret" },
+      "teamColor": { "mode": "tint", "strength": 0.55 }
     },
     {
       "id": "pickup-zsky",
@@ -76,6 +85,38 @@
       "teamColor": { "mode": "materials", "materials": ["Orange_Quarter"] }
     },
     {
+      "id": "m1-abrams-galuppo",
+      "file": "models/m1-abrams-galuppo/m1-abrams.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
+      "id": "t80b-galuppo",
+      "file": "models/t80b-galuppo/t80b.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
+      "id": "lazar3-polyte",
+      "file": "models/lazar3-polyte/lazar3.glb",
+      "kind": "vehicle",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "materials", "materials": ["Tamno_Zelena.001", "Svijetlo_Zelena.001"] }
+    },
+    {
+      "id": "humvee-madtrollstudio",
+      "file": "models/humvee-madtrollstudio/humvee.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.5,
+      "yawDegrees": 90,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
+    },
+    {
       "id": "storage-zsky",
       "file": "models/storage-zsky/storage.glb",
       "kind": "building",
@@ -100,6 +141,40 @@
       "yawDegrees": 0,
       "teamColor": { "mode": "materials", "materials": ["Jacket", "Pants"] },
       "animations": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "m939-truck-jtoastie",
+      "file": "models/m939-truck-jtoastie/m939-truck.glb",
+      "kind": "vehicle",
+      "lengthTiles": 1.9,
+      "yawDegrees": 90,
+      "teamColor": { "mode": "materials", "materials": ["Body", "Body2"] }
+    },
+    {
+      "id": "soldier-rifle-oliveira",
+      "file": "models/soldier-rifle-oliveira/soldier-rifle.glb",
+      "kind": "infantry",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "tint", "strength": 0.55 },
+      "animations": { "idle": "rig|idle -loop", "walk": "rig|walk -loop", "fire": "rig|idle -loop" }
+    },
+    {
+      "id": "soldier-rocket-oliveira",
+      "file": "models/soldier-rocket-oliveira/soldier-rocket.glb",
+      "kind": "infantry",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "teamColor": { "mode": "tint", "strength": 0.55 },
+      "animations": { "idle": "rig|idle -loop", "walk": "rig|walk -loop", "fire": "rig|idle -loop" }
+    },
+    {
+      "id": "factory-kifir",
+      "file": "models/factory-kifir/factory.glb",
+      "kind": "building",
+      "lengthTiles": 3,
+      "yawDegrees": -90,
+      "teamColor": { "mode": "tint", "strength": 0.55 }
     }
   ]
 }

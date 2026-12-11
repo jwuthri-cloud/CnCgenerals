@@ -1,8 +1,8 @@
-// Layout of the asset sheet (src/render/asset-sheet/layout.ts): rows in one or two blocks, with room between two rows
-// for the label of the first and for the height of the second.
+// Layout of the asset sheet (src/render/asset-sheet/layout.ts): rows in one block, or in two blocks or more of at most
+// MAX_BLOCK_ROWS rows, with room between two rows for the label of the first and for the height of the second.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BLOCK_GAP, LABEL_DEPTH, LABEL_MARGIN, SINGLE_BLOCK_ROWS, computeLayout, type RowSize } from '../src/render/asset-sheet/layout.ts';
+import { BLOCK_GAP, LABEL_DEPTH, LABEL_MARGIN, MAX_BLOCK_ROWS, SINGLE_BLOCK_ROWS, computeLayout, type RowSize } from '../src/render/asset-sheet/layout.ts';
 
 const COLUMNS = 3;
 /** The game's camera looks down at 40 degrees from the vertical. */
@@ -17,18 +17,47 @@ function rowsOf(count: number, size: RowSize = small): RowSize[] {
   return Array.from({ length: count }, () => size);
 }
 
-test('up to five rows stand in one block on the centre line; more rows are split evenly over two blocks', () => {
+test('up to five rows stand in one block on the centre line; up to 14 rows are split evenly over two blocks', () => {
   for (const count of [1, 2, SINGLE_BLOCK_ROWS]) {
     const layout = computeLayout(rowsOf(count), 2, COLUMNS, RISE_SHARE);
     assert.deepEqual([layout.blocks, layout.rowsPerBlock], [1, count], `${count} rows`);
     assert.deepEqual(layout.rows.map((row) => row.x), rowsOf(count).map(() => 0), `${count} rows`);
   }
-  for (const [count, perBlock] of [[6, 3], [7, 4], [11, 6], [12, 6], [13, 7], [20, 10]]) {
+  for (const [count, perBlock] of [[6, 3], [7, 4], [11, 6], [12, 6], [13, 7], [14, 7]]) {
     const layout = computeLayout(rowsOf(count), 2, COLUMNS, RISE_SHARE);
     assert.deepEqual([layout.blocks, layout.rowsPerBlock, layout.rows.length], [2, perBlock, count], `${count} rows`);
     const blockOf = layout.rows.map((row) => Math.sign(row.x));
     // The first block is on the left and holds the first rows; an odd count leaves the second block one row short.
     assert.deepEqual(blockOf, [...rowsOf(perBlock).map(() => -1), ...rowsOf(count - perBlock).map(() => 1)], `${count} rows`);
+  }
+});
+
+test('more than 14 rows make a block more, each of at most seven rows; the 20 models of the sheet stand in blocks of 7, 7 and 6', () => {
+  assert.equal(MAX_BLOCK_ROWS, 7);
+  for (const [count, blocks, perBlock] of [[15, 3, 5], [20, 3, 7], [21, 3, 7], [22, 4, 6], [29, 5, 6]]) {
+    const layout = computeLayout(rowsOf(count), 2, COLUMNS, RISE_SHARE);
+    assert.deepEqual([layout.blocks, layout.rowsPerBlock, layout.rows.length], [blocks, perBlock, count], `${count} rows`);
+    const xs = [...new Set(layout.rows.map((row) => row.x))];
+    assert.equal(xs.length, blocks, `${count} rows: one x per block`);
+    const pitch = COLUMNS * layout.spacing + BLOCK_GAP;
+    xs.forEach((x, block) => assert.ok(Math.abs(x - (block - (blocks - 1) / 2) * pitch) < EPSILON, `${count} rows: block ${block} at its place`));
+    for (const [row, { x }] of layout.rows.entries()) assert.equal(x, xs[Math.floor(row / perBlock)], `${count} rows: row ${row} in its block`);
+    assert.ok(Math.abs(layout.width - (blocks * COLUMNS * layout.spacing + (blocks - 1) * BLOCK_GAP)) < EPSILON);
+  }
+  // The 20 rows of the sheet: every block starts at the far edge, and every row and label is inside the sheet.
+  const sizes = Array.from({ length: 20 }, (_, i) => (i % 3 === 0 ? tall : small));
+  const layout = computeLayout(sizes, 4, COLUMNS, RISE_SHARE);
+  for (let block = 0; block < 3; block++) {
+    const first = block * 7;
+    const top = layout.rows[first].z + sizes[first].reach + sizes[first].height * RISE_SHARE;
+    assert.ok(Math.abs(top - layout.depth / 2) < EPSILON, `block ${block} starts at the far edge`);
+    const last = Math.min(first + 6, 19);
+    for (let row = first; row < last; row++) {
+      const labelBottom = layout.rows[row].z - sizes[row].reach - LABEL_MARGIN - LABEL_DEPTH;
+      const nextTop = layout.rows[row + 1].z + sizes[row + 1].reach + sizes[row + 1].height * RISE_SHARE;
+      assert.ok(Math.abs(labelBottom - nextTop) < EPSILON, `rows ${row} and ${row + 1}`);
+    }
+    assert.ok(layout.rows[last].z - sizes[last].reach - LABEL_MARGIN - LABEL_DEPTH >= -layout.depth / 2 - EPSILON, `block ${block} ends inside`);
   }
 });
 

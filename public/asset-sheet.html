@@ -13,11 +13,16 @@
     /* Labels follow their models; they let the pointer through to the canvas, except the warning mark (tooltip). */
     #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
     .label {
-      position: absolute; left: 0; top: 0; width: max-content; max-width: 460px; text-align: center;
+      position: absolute; left: 0; top: 0; width: max-content; max-width: 320px; text-align: center; white-space: nowrap;
       padding: 3px 8px; border-radius: 4px; background: rgba(15, 19, 26, 0.72); color: #d5dce6;
       font: 11px/1.45 system-ui, sans-serif;
     }
     .label-title { font-weight: 600; color: #f1f4f8; }
+    /* The shortlist group of a model: Look A, Look B, or A and B (asset-spec section 14.3). */
+    .label-group { padding: 0 4px; border-radius: 3px; font-weight: 700; color: #1b222c; }
+    .label-group-a { background: #f2c14e; }
+    .label-group-b { background: #7fd1e8; }
+    .label-group-ab { background: #c9d1dc; }
     .label-warning {
       display: inline-block; width: 14px; border-radius: 7px; background: #e0a526; color: #1b222c;
       font-weight: 700; cursor: help; pointer-events: auto;

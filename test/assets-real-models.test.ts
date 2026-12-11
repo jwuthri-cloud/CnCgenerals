@@ -167,3 +167,56 @@ test('the two soldiers: CPU skinning with PreparedSkin.matrices gives bakeClip m
     assert.ok(largest < 1e-4, `${id}: largest difference ${largest} tiles`);
   }
 });
+
+test('the Sketchfab models (copied with fewer textures, sections 14 and 15): triangles, images, groups, no warnings', () => {
+  // The match's models keep full-size textures and their normal maps (the Unity build draws them, section 15).
+  const expected: Record<string, { triangles: number; images: number; maxPngSide: number; normals?: boolean }> = {
+    'abrams-gsr19891': { triangles: 15586, images: 2, maxPngSide: 512 },
+    'bradley-gsr19891': { triangles: 16591, images: 2, maxPngSide: 512 },
+    't72-vitlabs': { triangles: 3494, images: 6, maxPngSide: 1024, normals: true },
+    'm1-abrams-galuppo': { triangles: 1542, images: 1, maxPngSide: 64 },
+    't80b-galuppo': { triangles: 2267, images: 1, maxPngSide: 64 },
+    'lazar3-polyte': { triangles: 8675, images: 0, maxPngSide: 0 },
+    'soldier-rifle-oliveira': { triangles: 1432, images: 1, maxPngSide: 1024 },
+    'soldier-rocket-oliveira': { triangles: 1420, images: 1, maxPngSide: 1024 },
+    'factory-kifir': { triangles: 6776, images: 8, maxPngSide: 1024, normals: true },
+  };
+  for (const [id, facts] of Object.entries(expected)) {
+    const entry = entryById(id);
+    const asset = read(entry);
+    assert.deepEqual(asset.warnings, [], `${id}: the copy says everything that it holds`);
+    assert.equal(asset.images.length, facts.images, `${id}: images`);
+    assert.ok(asset.materials.every((material) => material.emissiveImage === -1 && (facts.normals === true) === (material.normalImage >= 0)), `${id}: base colour textures${facts.normals === true ? ' and normal maps' : ' only'}`);
+    // The PNG header holds the width and the height at bytes 16 and 20. The factory's four JPEG files are copied as they are (1024 pixels).
+    const pngSides = asset.images.filter((image) => image.mimeType === 'image/png').map(({ bytes }) => {
+      const view = new DataView(bytes.buffer, bytes.byteOffset);
+      return Math.max(view.getUint32(16), view.getUint32(20));
+    });
+    assert.equal(Math.max(0, ...pngSides), facts.maxPngSide, `${id}: largest PNG side`);
+    const prepared = prepare(entry);
+    assert.equal(prepared.triangles, facts.triangles, `${id}: triangles`);
+    assert.deepEqual(prepared.warnings, [], `${id}: prepared without warnings`);
+    assert.ok(prepared.groups.some((group) => group.team !== 'none'), `${id}: some group takes the army colour`);
+  }
+});
+
+test('Look A in the match (section 15): the T-72 draws its top detail level with a turret part; both soldiers have three clips and a weapon', () => {
+  const tank = preparedById('t72-vitlabs');
+  assert.deepEqual(tank.parts.map((part) => part.name), ['body', 'Turret']);
+  const turretTriangles = tank.groups.filter((group) => group.part === 1).reduce((sum, group) => sum + group.indices.length / 3, 0);
+  // Turret_LOD0 (690) and Gun_LOD0 (324): the gun turns with the turret.
+  assert.equal(turretTriangles, 1014);
+  assert.equal(tank.triangles, 3494, 'no mesh of the two lower detail levels is left');
+  // The pivot lies inside the hull's outline, near its middle: a turret that turns around a far point would swing.
+  const [pivotX, , pivotZ] = tank.parts[1].pivot;
+  assert.ok(Math.hypot(pivotX, pivotZ) < 0.25 * tank.size.length, `pivot ${tank.parts[1].pivot.join(', ')}`);
+  for (const [id, weapon] of [['soldier-rifle-oliveira', ['Weapon_Gun', 'Weapon_Wood']], ['soldier-rocket-oliveira', ['Weapon_Tube', 'Weapon_Gun']]] as const) {
+    const asset = read(entryById(id));
+    assert.deepEqual(asset.materials.slice(1).map((material) => material.name), weapon, `${id}: the weapon's materials follow the file's own`);
+    assert.ok(!asset.meshes.some((mesh) => mesh.name === 'hand_knife_soldier_0' || mesh.name === 'holster_soldier_0'), `${id}: no knife in the hand, no holster`);
+    const soldier = preparedById(id);
+    assert.deepEqual(soldier.skin?.clips.map((clip) => clip.name), ['idle', 'walk', 'fire']);
+    // The holster that the file puts 7 units below the feet is gone, so the soldier is as tall as the manifest says.
+    assert.ok(Math.abs(soldier.size.height - 1.3) < 1e-4, `${id}: height ${soldier.size.height}`);
+  }
+});

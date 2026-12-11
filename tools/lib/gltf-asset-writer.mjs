@@ -1,9 +1,9 @@
 // Writes a parsed glTF asset (the reader's GltfAsset shape, src/assets/gltf/types.ts) back to a GLB file with
-// tools/lib/glb-writer.mjs (docs/spike/asset-spec.md, section 12.3). It writes skinned, texture-free assets: nodes,
-// meshes with positions, normals, joints, weights and index lists, materials without textures, skins and animations.
-// It refuses what it cannot write instead of dropping it: an image, a material with a texture, a primitive without
-// normals, with texture coordinates or with vertex colours. A caller that wants texture coordinates gone sets them to
-// null first, so that the drop is its own decision.
+// tools/lib/glb-writer.mjs (docs/spike/asset-spec.md, sections 12.3 and 14.2). It writes nodes, meshes with
+// positions, normals, texture coordinates, joints, weights and index lists, materials with at most a base colour
+// texture and a normal texture, images, skins and animations. It refuses what it cannot write instead of dropping it:
+// an emissive texture, a primitive without normals or with vertex colours. A caller that wants a texture or texture coordinates
+// gone sets them to -1 or null first, so that the drop is its own decision.
 // Values that equal the glTF default are left out, so the reader gives them back as they were.
 // The same asset gives byte-identical files.
 
@@ -33,13 +33,15 @@ function withName(json, name) {
   return json;
 }
 
-function checkTextureFree(asset) {
-  if (asset.images.length > 0) {
-    throw new Error(`gltf-asset-writer: the asset has ${asset.images.length} image(s); this writer writes texture-free assets only`);
-  }
+function checkTextures(asset) {
   asset.materials.forEach((material, index) => {
-    for (const key of ['baseColorImage', 'normalImage', 'emissiveImage']) {
-      if (material[key] !== -1) throw new Error(`gltf-asset-writer: material ${index} "${material.name}" uses a texture (${key}); this writer writes texture-free assets only`);
+    if (material.emissiveImage !== -1) {
+      throw new Error(`gltf-asset-writer: material ${index} "${material.name}" uses a texture (emissiveImage); this writer writes base colour and normal textures only`);
+    }
+    for (const image of [material.baseColorImage, material.normalImage]) {
+      if (image !== -1 && !(Number.isInteger(image) && image >= 0 && image < asset.images.length)) {
+        throw new Error(`gltf-asset-writer: material ${index} "${material.name}" names image ${image}, the asset has ${asset.images.length}`);
+      }
     }
   });
 }
@@ -58,6 +60,9 @@ function nodeJson(node) {
 function materialJson(material) {
   const json = withName({}, material.name);
   json.pbrMetallicRoughness = { baseColorFactor: [...material.baseColor], metallicFactor: material.metallic, roughnessFactor: material.roughness };
+  // Texture i shows image i: one texture per image, without a sampler.
+  if (material.baseColorImage !== -1) json.pbrMetallicRoughness.baseColorTexture = { index: material.baseColorImage };
+  if (material.normalImage !== -1) json.normalTexture = { index: material.normalImage };
   if (!sameNumbers(material.emissive, DEFAULT_EMISSIVE)) json.emissiveFactor = [...material.emissive];
   if (material.alphaMode !== DEFAULT_ALPHA_MODE) json.alphaMode = material.alphaMode;
   if (material.alphaCutoff !== DEFAULT_ALPHA_CUTOFF) json.alphaCutoff = material.alphaCutoff;
@@ -67,7 +72,6 @@ function materialJson(material) {
 
 function primitiveJson(writer, primitive, where) {
   if (primitive.normals === null) throw new Error(`gltf-asset-writer: ${where} has no normals`);
-  if (primitive.uvs !== null) throw new Error(`gltf-asset-writer: ${where} has texture coordinates; this writer writes texture-free assets only`);
   if (primitive.colors !== null) throw new Error(`gltf-asset-writer: ${where} has vertex colours, which this writer does not write`);
   if ((primitive.joints === null) !== (primitive.weights === null)) {
     throw new Error(`gltf-asset-writer: ${where} must have both joints and weights, or neither`);
@@ -76,6 +80,7 @@ function primitiveJson(writer, primitive, where) {
     POSITION: writer.accessor(Float32Array.from(primitive.positions), 'VEC3', { target: 'vertex', bounds: true }),
     NORMAL: writer.accessor(Float32Array.from(primitive.normals), 'VEC3', { target: 'vertex' }),
   };
+  if (primitive.uvs !== null) attributes.TEXCOORD_0 = writer.accessor(Float32Array.from(primitive.uvs), 'VEC2', { target: 'vertex' });
   if (primitive.joints !== null) {
     const JointArray = primitive.joints.every((joint) => joint < BYTE_JOINT_LIMIT) ? Uint8Array : Uint16Array;
     attributes.JOINTS_0 = writer.accessor(JointArray.from(primitive.joints), 'VEC4', { target: 'vertex' });
@@ -119,12 +124,16 @@ function addList(document, key, list) {
   if (list.length > 0) document[key] = list;
 }
 
+function imageJson(writer, image) {
+  return withName({ bufferView: writer.bufferView(image.bytes), mimeType: image.mimeType }, image.name);
+}
+
 /**
- * The GLB file of a parsed, texture-free asset. `info` gives the document's `asset.generator` and `asset.copyright`.
+ * The GLB file of a parsed asset. `info` gives the document's `asset.generator` and `asset.copyright`.
  * The reader's `warnings` are not written: a caller that must not lose data checks them before.
  */
 export function writeGltfAsset(asset, info) {
-  checkTextureFree(asset);
+  checkTextures(asset);
   const writer = createGlbWriter();
   const document = {
     asset: { version: '2.0', generator: info.generator, copyright: info.copyright },
@@ -134,6 +143,8 @@ export function writeGltfAsset(asset, info) {
   addList(document, 'nodes', asset.nodes.map(nodeJson));
   addList(document, 'meshes', asset.meshes.map((mesh, index) => meshJson(writer, mesh, index)));
   addList(document, 'materials', asset.materials.map(materialJson));
+  addList(document, 'textures', asset.images.map((_, index) => ({ source: index })));
+  addList(document, 'images', asset.images.map((image) => imageJson(writer, image)));
   addList(document, 'skins', asset.skins.map((skin) => skinJson(writer, skin)));
   addList(document, 'animations', asset.animations.map((animation) => animationJson(writer, animation)));
   return writer.write(document);

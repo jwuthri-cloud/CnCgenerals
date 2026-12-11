@@ -4,6 +4,9 @@
 // match shows. The copies of an animated model play its clips: copy i plays clip i mod (number of clips). Query:
 // ?model=<id> shows one model large.
 //
+// The models of the shortlist (docs/assets/asset-shortlist.md, section 4) carry their look in their label: the
+// developer compares Look A and Look B on this page (asset-spec section 14.3).
+//
 // Rows and labels: layout.ts says where each row stands. The models are loaded first, because the room between two
 // rows depends on their sizes.
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder.js';
@@ -71,6 +74,21 @@ const MIN_START_RADIUS = 6;
 // Ground: one texture repeated per tile, grass with a faint line on two edges, so model sizes can be read in tiles.
 // The grass colours are those of the terrain bands in src/render/terrain.ts (sRGB).
 const GROUND_TEXTURE_SIZE = 16;
+
+/** The look of each shortlisted model, shown before its title; not data of the game, so it lives here. */
+const SHORTLIST_GROUPS: ReadonlyMap<string, string> = new Map([
+  ['abrams-gsr19891', 'Look A'],
+  ['bradley-gsr19891', 'Look A'],
+  ['t72-vitlabs', 'Look A'],
+  ['m1-abrams-galuppo', 'Look B'],
+  ['t80b-galuppo', 'Look B'],
+  ['lazar3-polyte', 'Look B'],
+  ['humvee-madtrollstudio', 'Look B'],
+  ['m939-truck-jtoastie', 'Look B'],
+  ['soldier-rifle-oliveira', 'A and B'],
+  ['soldier-rocket-oliveira', 'A and B'],
+  ['factory-kifir', 'A and B'],
+]);
 const GRASS = [0.4, 0.55, 0.25] as const;
 const TILE_LINE = [0.34, 0.47, 0.21] as const;
 
@@ -298,10 +316,20 @@ function placeCopies(copies: RowCopies, spin: number): void {
 
 type Label = { element: HTMLElement; anchor: Vector3 };
 
-/** The title, then the author's name, the licence and the triangle count; a failed model's error goes on a line of its own. */
+/**
+ * Two lines: the shortlist group and the title, then the author's name, the licence and the triangle count; a failed
+ * model's error replaces the second line.
+ */
 function createLabel(container: HTMLElement, row: SheetRow, anchor: Vector3): Label {
   const element = document.createElement('div');
   element.className = 'label';
+  const group = SHORTLIST_GROUPS.get(row.entry.id);
+  if (group !== undefined) {
+    const tag = document.createElement('span');
+    tag.className = `label-group label-group-${group === 'Look A' ? 'a' : group === 'Look B' ? 'b' : 'ab'}`;
+    tag.textContent = group;
+    element.append(tag, ' ');
+  }
   const title = document.createElement('span');
   title.className = 'label-title';
   title.textContent = row.title;
@@ -322,7 +350,9 @@ function createLabel(container: HTMLElement, row: SheetRow, anchor: Vector3): La
     error.textContent = `ERROR: ${row.error}`;
     element.append(error);
   } else {
-    element.append(` · ${authorName(row.author)} · ${row.licence} · ${row.model?.prepared.triangles ?? 0} triangles`);
+    const details = document.createElement('div');
+    details.textContent = `${authorName(row.author)} · ${row.licence} · ${row.model?.prepared.triangles ?? 0} triangles`;
+    element.append(details);
   }
   container.append(element);
   return { element, anchor };
@@ -341,8 +371,9 @@ function updateLabels(ctx: RenderContext, labels: readonly Label[]): void {
   }
 }
 
-function fillLegend(legend: HTMLElement): void {
-  legend.textContent = 'Columns, left to right:';
+function fillLegend(legend: HTMLElement, shortlist: boolean): void {
+  if (shortlist) legend.append('Tagged rows: the shortlist (Look A, Look B, or A and B); the match draws its tank, soldiers and factory with Look A models. ');
+  legend.append('Columns, left to right:');
   for (const { army, color } of ARMY_COLORS) {
     const item = document.createElement('span');
     item.className = 'legend-item';
@@ -418,7 +449,6 @@ async function main(): Promise<void> {
   const wanted = readModelQuery(location.search);
   const canvas = requireElement('render-canvas', HTMLCanvasElement);
   const labelLayer = requireElement('labels', HTMLDivElement);
-  fillLegend(requireElement('legend', HTMLDivElement));
 
   // The benchmark's defaults: shadows, bloom, device pixel ratio cap. The unit options are not used here.
   const ctx = createRenderContext(canvas, readOptions(''));
@@ -426,6 +456,7 @@ async function main(): Promise<void> {
   const [manifest, ledger] = await Promise.all([loadManifest(MANIFEST_URL), loadLedger(LEDGER_URL)]);
   const entries = pickModels(manifest.models, wanted);
   if (entries.length === 0) throw new Error('the manifest has no models');
+  fillLegend(requireElement('legend', HTMLDivElement), entries.some((entry) => SHORTLIST_GROUPS.has(entry.id)) && entries.length > 1);
   const rows = await Promise.all(entries.map((entry) => loadRow(ctx, entry, ledger)));
   const sizes = rowSizes(rows);
   // A model scaled by its height (a soldier) is taller than it is long, so its height bounds its length.

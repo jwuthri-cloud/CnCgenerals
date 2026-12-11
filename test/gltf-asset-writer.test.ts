@@ -1,7 +1,7 @@
 // tools/lib/gltf-asset-writer.mjs (docs/spike/asset-spec.md, sections 12.3 and 12.9): an asset written and read back
 // with parseGlb equals the input (nodes, mesh attributes, joints and weights in byte and short form, 16- and 32-bit
-// index lists, materials, skin, animations); the component types and key-time bounds in the file; the same asset
-// gives the same bytes; what the writer refuses.
+// index lists, materials, skin, animations); with a base colour texture and texture coordinates too (section 14.2);
+// the component types and key-time bounds in the file; the same asset gives the same bytes; what the writer refuses.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseGlb, type GltfAsset, type GltfMaterial, type GltfPrimitive } from '../src/assets/gltf/index.ts';
@@ -172,25 +172,55 @@ test('writeGltfAsset: the same asset gives the same bytes', () => {
   assert.deepEqual(writeGltfAsset(sampleAsset(), INFO), writeGltfAsset(sampleAsset(), INFO));
 });
 
-test('writeGltfAsset refuses images, textures, missing normals, texture coordinates, vertex colours and joints without weights', () => {
+/** The first bytes of a PNG file: enough for the reader to take it as an image. */
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/** The sample asset with two images, the second one the base colour texture of material 1, and texture coordinates on its primitive. */
+function texturedAsset(): GltfAsset {
+  const asset = sampleAsset();
+  asset.images.push(
+    { name: 'first', mimeType: 'image/png', bytes: Uint8Array.from([...PNG_SIGNATURE, 1, 2, 3]) },
+    { name: '', mimeType: 'image/png', bytes: Uint8Array.from([...PNG_SIGNATURE, 4, 5]) },
+  );
+  asset.materials[1].baseColorImage = 1;
+  asset.meshes[0].primitives[1].uvs = Float32Array.from([0, 0, 1, 0, 0.5, 1]);
+  return asset;
+}
+
+test('writeGltfAsset: an asset with a base colour texture and texture coordinates is read back equal, one texture per image', () => {
+  const asset = texturedAsset();
+  const bytes = writeGltfAsset(asset, INFO);
+  assert.deepEqual(parseGlb(bytes), asset);
+  const json = glbJson(bytes);
+  assert.deepEqual(json.textures, [{ source: 0 }, { source: 1 }]);
+  assert.equal('samplers' in json, false, 'no sampler: the reader would warn that it drops its settings');
+  const accessors = json.accessors as Accessor[];
+  const meshes = json.meshes as { primitives: { attributes: Record<string, number> }[] }[];
+  const uv = accessors[meshes[0].primitives[1].attributes.TEXCOORD_0];
+  assert.deepEqual([uv.type, uv.count], ['VEC2', 3]);
+  assert.equal('TEXCOORD_0' in meshes[0].primitives[0].attributes, false);
+});
+
+test('writeGltfAsset: a normal texture is written and read back', () => {
+  const asset = texturedAsset();
+  asset.materials[0].normalImage = 0;
+  asset.meshes[0].primitives[0].uvs = Float32Array.from([0, 0, 1, 0, 0, 1]);
+  assert.deepEqual(parseGlb(writeGltfAsset(asset, INFO)), asset);
+});
+
+test('writeGltfAsset refuses emissive textures, a missing image, missing normals, vertex colours and joints without weights', () => {
   const refuses = (change: (asset: GltfAsset) => void, message: string): void => {
     const asset = sampleAsset();
     change(asset);
     assert.throws(() => writeGltfAsset(asset, INFO), { message });
   };
   refuses(
-    (asset) => asset.images.push({ name: 'picture', mimeType: 'image/png', bytes: new Uint8Array(8) }),
-    'gltf-asset-writer: the asset has 1 image(s); this writer writes texture-free assets only',
+    (asset) => (asset.materials[0].emissiveImage = 0),
+    'gltf-asset-writer: material 0 "Plain" uses a texture (emissiveImage); this writer writes base colour and normal textures only',
   );
-  refuses(
-    (asset) => (asset.materials[1].normalImage = 0),
-    'gltf-asset-writer: material 1 "Every field" uses a texture (normalImage); this writer writes texture-free assets only',
-  );
+  refuses((asset) => (asset.materials[0].normalImage = 0), 'gltf-asset-writer: material 0 "Plain" names image 0, the asset has 0');
+  refuses((asset) => (asset.materials[0].baseColorImage = 0), 'gltf-asset-writer: material 0 "Plain" names image 0, the asset has 0');
   refuses((asset) => (asset.meshes[1].primitives[0].normals = null), 'gltf-asset-writer: mesh 1 "Static" primitive 0 has no normals');
-  refuses(
-    (asset) => (asset.meshes[0].primitives[1].uvs = new Float32Array(6)),
-    'gltf-asset-writer: mesh 0 "Skinned" primitive 1 has texture coordinates; this writer writes texture-free assets only',
-  );
   refuses(
     (asset) => (asset.meshes[0].primitives[0].colors = new Float32Array(12)),
     'gltf-asset-writer: mesh 0 "Skinned" primitive 0 has vertex colours, which this writer does not write',

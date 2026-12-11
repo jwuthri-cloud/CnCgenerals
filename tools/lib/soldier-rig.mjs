@@ -494,8 +494,8 @@ function drawnWeapon(rig, kind) {
   return { jointName: weapon.joint, joint, toRest, directionToRest, handPlaces };
 }
 
-/** The weapon as geometry that is rigid to one joint, in model space for the rest pose. */
-function weaponOf(kind, drawn) {
+/** The weapon's boxes, one part per material, with points and directions taken from the weapon's axes by `place` and `turn`. */
+function weaponGeometry(kind, place, turn) {
   const parts = [];
   for (const boxSpec of WEAPONS[kind].boxes) {
     let part = parts.find((candidate) => candidate.name === boxSpec.material.name);
@@ -505,11 +505,27 @@ function weaponOf(kind, drawn) {
     }
     const geometry = boxGeometry(boxSpec);
     const first = part.positions.length / 3;
-    for (const point of geometry.positions) part.positions.push(...drawn.toRest(point));
-    for (const normal of geometry.normals) part.normals.push(...drawn.directionToRest(normal));
+    for (const point of geometry.positions) part.positions.push(...place(point));
+    for (const normal of geometry.normals) part.normals.push(...turn(normal));
     for (const index of geometry.indices) part.indices.push(first + index);
   }
-  return { joint: drawn.joint.index, parts };
+  return parts;
+}
+
+/** The weapon as geometry that is rigid to one joint, in model space for the rest pose. */
+function weaponOf(kind, drawn) {
+  return { joint: drawn.joint.index, parts: weaponGeometry(kind, drawn.toRest, drawn.directionToRest) };
+}
+
+/**
+ * The weapon of `kind` ("rifle" or "rocket") for a skeleton that this module does not pose (asset-spec section 15.2):
+ * its boxes turned by `turns` (a list of [axis, degrees] in the weapon's axes, applied in list order) and moved to
+ * `origin`. Returns the parts in the shape of buildSoldier's `weapon.parts`.
+ */
+export function weaponParts(kind, origin, turns) {
+  if (!SOLDIER_KINDS.includes(kind)) throw new Error(`soldier rig: unknown soldier kind "${kind}" (known: ${SOLDIER_KINDS.join(', ')})`);
+  const aim = turnOf(turns);
+  return weaponGeometry(kind, (point) => add(origin, rotate(aim, point)), (direction) => rotate(aim, direction));
 }
 
 /**

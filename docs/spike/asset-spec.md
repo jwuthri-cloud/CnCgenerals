@@ -998,3 +998,200 @@ Open:
 - The jeep has no gun, and the scout car shoots (the Humvee had none either).
 - The sizes of the vehicles against the soldiers are set by eye: a soldier (1.3 tiles) is taller than a jeep (0.77).
 - The asset sheet is made for a view of 1024 x 768 or larger. My estimate, not tested: it stays readable up to about 16 models (a sheet about 50 tiles deep).
+
+## 14. Eight Sketchfab models on the asset sheet: Look A and Look B (contract, 2026-12-07)
+
+Goal: the developer chooses an art direction by eye. The asset sheet shows the 8 readable models of the shortlist ([asset-shortlist.md](../assets/asset-shortlist.md) sections 4 and 9) next to the 12 models of the library, in the game's light and in the three army colours. No unit of a match changes: `src/render/match/unit-models.ts` stays as it is.
+
+### 14.1 Source files (measured on 2026-12-07)
+
+The developer approved the download; the files were downloaded on 2026-12-07 from Sketchfab's download API as GLB files (the 1024-pixel texture variant where Sketchfab offered 4096). They lie in the git-ignored folder `assets/incoming/sketchfab/<folder>/`. Every one is CC BY 4.0 (`http://creativecommons.org/licenses/by/4.0/`). The three models by ToporEnterprise (B4, B6, B7) need `KHR_materials_pbrSpecularGlossiness`, which the reader does not implement, so they are out of scope.
+
+| # | Folder / file | Bytes | SHA-256 | Triangles | Materials | Images used as base colour (other images) | Reader warnings |
+|---|---|---|---|---|---|---|---|
+| A1 | `a1-abrams-gsr19891/low_poly_abrams_free_model.glb` | 12,947,264 | `0cc62ca8…0c614f0c14` | 15,586 | 2 | 2 PNG 1024² (2 normal, 2 metallic-roughness) | metallic-roughness textures, sampler settings, `TANGENT`, texture coordinate sets above 0 |
+| A2 | `a2-bradley-gsr19891/low_poly_m2_bradley_free_model.glb` | 13,283,232 | `9c586d0c…de0023d36` | 16,591 | 2 | 2 PNG 1024² (2 normal, 2 metallic-roughness) | as A1 |
+| A3 | `a3-t72-vitlabs/t-72_main_battle_tank_-_low_poly_v1.glb` | 4,139,684 | `cec34391…21dbe1b68` | 5,820 | 3 | 2 PNG 1024², 1 palette PNG 512² (3 normal, 2 metallic-roughness) | metallic-roughness and occlusion textures, sampler settings, `TANGENT` |
+| B1 | `b1-m1-abrams-galuppo/m1_abrams.glb` | 131,448 | `6c926f63…dde760a36` | 1,542 | 2 | 1 PNG 64² palette texture | `KHR_materials_specular`, sampler settings |
+| B5 | `b5-t80b-galuppo/t-80b.glb` | 157,408 | `77b16f6f…cf89ebd0` | 2,267 | 1 | 1 PNG 64² palette texture | as B1 |
+| B8 | `b8-lazar3-polyte/low_poly_lazar_3_multipurpose_fighting_vehicle.glb` | 726,044 | `39257b51…7bc1427` | 8,675 | 11 flat colours | none | `KHR_materials_emissive_strength` |
+| C1 | `c1-soldier-oliveira/low_poly_soldier_-free.glb` | 1,617,660 | `aeb15d9a…866ec93bc` | 1,432 | 1 | 1 PNG 1024² | sampler settings. One skin, 5 animations |
+| C2 | `c2-factory-kifir/factory_low-poly.glb` | 12,540,304 | `be6441cc…7b7b24c6` | 6,776 | 4 | 4 JPEG 1024² (4 normal, 4 metallic-roughness) | metallic-roughness and occlusion textures, sampler settings, `TANGENT` |
+
+The full hashes are in `assets/conversions.json`. Most of the bytes are textures that the game does not show (metallic-roughness, occlusion) or that it would show at a cost that the repository cannot carry (normal maps): the library is public and its model files are committed.
+
+### 14.2 A third recipe form: a GLB copied with fewer textures (`tools/convert-models.mjs`)
+
+```json
+{
+  "id": "abrams-gsr19891",
+  "source": { "glb": "sketchfab/a1-abrams-gsr19891/low_poly_abrams_free_model.glb", "glbSha256": "<hex>", "page": "https://sketchfab.com/3d-models/…" },
+  "output": "models/abrams-gsr19891/abrams.glb",
+  "maxTextureSize": 512,
+  "ledger": { "title": "Low Poly Abrams Free Model", "author": "…", "source": "<the page>", "licence": "CC-BY-4.0", "licenceUrl": "http://creativecommons.org/licenses/by/4.0/", "downloaded": "2026-12-07", "changes": "…" }
+}
+```
+
+- A recipe with `maxTextureSize` has this form; with `soldier`, the form of section 12.3; else the OBJ form of section 11.3. Keys of two forms in one recipe are an error. `source` has the keys and rules of section 12.3. `maxTextureSize` is an integer from 1 to 4096.
+- Source check as in section 12.3: the hash is compared before the file is parsed; a missing file names the page and says that the tool never downloads.
+- The tool reads the source with `parseGlb` and writes a new GLB with `tools/lib/gltf-asset-writer.mjs`. What the output keeps: every node (name, children, translation, rotation, scale, mesh, skin), the scene roots, every mesh and primitive (positions, normals, index lists, joints and weights), every material's factors (base colour, metallic, roughness, emissive, alpha mode and cutoff, double-sided), the skins and the animations.
+- What it drops, and says so in its summary line: every normal and emissive texture; every image that no material uses as its base colour texture; the texture coordinates of a primitive whose material has no base colour texture. What the reader drops already (section 3) stays dropped.
+- Base colour textures: an image whose width or height is above `maxTextureSize` is halved, with each new pixel the rounded mean of 2 x 2 old pixels (the sRGB values, not linear light), until both sides fit, and stored as a PNG (`tools/lib/png.mjs`). Only 8-bit grey, RGB or RGBA PNG files without a palette, with even sides at each step, can be halved; any other image above the limit is an error. Images that fit are copied byte for byte.
+- Optional `dropMeshes`: names of meshes to leave out. Each name must match exactly one mesh; a node that showed a dropped mesh keeps its place in the tree without a mesh or a skin; the other meshes are numbered again. Added after the first look: the soldier file holds a holster mesh about 7 units below the feet, which made the soldier a sixth of its height on the sheet (the height fit measures every vertex).
+- Errors: a vertex colour (the writer does not write them); a primitive without normals; a reader warning in the output. The tool reads its own output again and fails if the reader warns: the library file must say everything that it holds.
+- The writer (section 12.3) now writes images (`bufferView`, `mimeType`), one texture per image without a sampler, `baseColorTexture` on a material, and `TEXCOORD_0`. It still refuses a normal or emissive texture and vertex colours. A soldier recipe still sets the texture coordinates to null before it writes, so its output does not change.
+- Ledger: as in section 11.3. `changes` says what was dropped and halved, and that the game scales and colours the model.
+- New option `--only <id>[,<id>…]`: convert or check only those recipes (an unknown id is an error). The reason: in a clone the raw downloads are missing, and the 8 new sources are on one machine only; `--check --only` checks the new files where their sources are. Without `--only` the tool works as before, so `convert-models --check` in a clone fails as section 4 of the handoff says.
+
+The 8 recipes (`maxTextureSize` 512 where every base colour texture can be halved, else 1024):
+
+| # | id | Output | `maxTextureSize` |
+|---|---|---|---|
+| A1 | `abrams-gsr19891` | `models/abrams-gsr19891/abrams.glb` | 512 |
+| A2 | `bradley-gsr19891` | `models/bradley-gsr19891/bradley.glb` | 512 |
+| A3 | `t72-vitlabs` | `models/t72-vitlabs/t72.glb` | 512 |
+| B1 | `m1-abrams-galuppo` | `models/m1-abrams-galuppo/m1-abrams.glb` | 1024 (64² texture) |
+| B5 | `t80b-galuppo` | `models/t80b-galuppo/t80b.glb` | 1024 (64² texture) |
+| B8 | `lazar3-polyte` | `models/lazar3-polyte/lazar3.glb` | 1024 (no texture) |
+| C1 | `soldier-oliveira` | `models/soldier-oliveira/soldier.glb` | 512 |
+| C2 | `factory-kifir` | `models/factory-kifir/factory.glb` | 1024 (JPEG: the project has no JPEG decoder) |
+
+Gate for the shipped files: each at most about 4 MB; the sizes are reported in section 14.6.
+
+### 14.3 Manifest and sheet (as built)
+
+- `public/assets/models.json`: 8 new entries. Tanks `lengthTiles` 2.3 (as `tank-zsky`), the Bradley and the Lazar 2.2; the soldier `heightTiles` 1.3 with its clips `idle` (`rig|idle -loop`) and `walk` (`rig|walk -loop`), the file's own clips (it has no fire clip); the factory a `building` of 4 tiles (a row of four buildings with a chimney: at 3.4 tiles, the size of the radio station, its buildings looked like toys). Army colour: `tint` 0.55 for the textured models, `materials` for the Lazar (its two greens `Tamno_Zelena.001` and `Svijetlo_Zelena.001`). `yawDegrees`, set by eye against the gun of `tank-zsky`: 90 for the T-72, the M1 and the T-80B, 0 for the others, -90 for the factory (as the other buildings). No turret part: the turrets of these files are not split off (open).
+- Order of the manifest, which is the order of the sheet: three blocks of 7, 7 and 6 rows. In each block the far rows hold models of the game today and the near rows, which get the most pixels, hold the shortlist: block 1 demo tank, demo soldier, tank, jeep, then Look A (A1, A2, A3); block 2 pickup, radio station, quarter, then Look B (B1, B5, B8 and the Humvee B2); block 3 storage, both soldiers, then the truck B3 (Look B) and the two models for both looks (C1, C2).
+- `src/render/asset-sheet/page.ts`: the label of a shortlist model starts with a coloured tag, "Look A", "Look B" or "A and B" (a table in the page; the shortlist numbers are not data of the game). Labels have two lines: the tag and the title, then author, licence and triangles (one line was up to 560 pixels wide with the long titles). The legend says which rows are which.
+- `src/render/asset-sheet/layout.ts`: more than 5 rows stand in `max(2, ceil(rows / 7))` blocks (`MAX_BLOCK_ROWS` 7), rows split evenly; so up to 14 rows give two blocks as before, 20 rows give three. `LABEL_DEPTH` is 6.5 tiles (was 2.6 for one line). Two blocks of 10 rows were tried first: the sheet was so deep that the labels of the far rows filled their row pitch and hid the models, and labels of the two blocks overlapped.
+
+### 14.4 Marks
+
+Rule 1 of the handoff: national and maker's marks are removed before a model draws a unit in the game. This work edits no texture: it lists what it sees on the sheet (section 14.6) for the developer.
+
+### 14.5 Tests
+
+| File | Covers |
+|---|---|
+| `test/convert-models.test.ts` | the copy form with a small textured GLB: what is kept and dropped, a texture halved twice with the exact pixel values, an image that fits copied byte for byte and the same bytes twice, `dropMeshes`, a JPEG and an odd-sided PNG above the limit, the hash check, a missing source, a bad recipe, `--only`; `--check --only` on the 8 project files when their sources are on the machine |
+| `test/gltf-asset-writer.test.ts` | an asset with a base colour texture and texture coordinates is written and read back equal; normal and emissive textures and vertex colours are still refused |
+| `test/asset-sheet-layout.test.ts` | up to 14 rows give two blocks; 15 to 29 rows give 3 to 5 blocks of at most 7; 20 rows: every block starts at the far edge, the room of section 13.3 between rows, every label inside the sheet |
+| `test/assets-real-models.test.ts` | the new models: triangles, groups, no warnings (it reads every model of the manifest already) |
+
+Section 4 of the handoff changes: the test count, `check-assets` (20 models) and the source hash. The simulation results must not change.
+
+### 14.6 As built and checked
+
+Built by one session; not reviewed by other agents (open).
+
+Shipped files (written by `node tools/convert-models.mjs --only <the 8 ids>`; hashes in `public/assets/ledger.json`):
+
+| id | Bytes | Triangles | Textures kept |
+|---|---|---|---|
+| `abrams-gsr19891` | 1,796,900 | 15,586 | 2 PNG, 1024 halved to 512 |
+| `bradley-gsr19891` | 1,876,420 | 16,591 | 2 PNG, 1024 halved to 512 |
+| `t72-vitlabs` | 1,316,180 | 5,820 | 2 PNG halved to 512, 1 PNG 512 as it is |
+| `m1-abrams-galuppo` | 120,752 | 1,542 | 1 PNG 64 |
+| `t80b-galuppo` | 142,940 | 2,267 | 1 PNG 64 |
+| `lazar3-polyte` | 680,204 | 8,675 | none |
+| `soldier-oliveira` | 1,094,692 | 1,420 (the holster's 12 dropped) | 1 PNG, 1024 halved to 512 |
+| `factory-kifir` | 2,367,180 | 6,776 | 4 JPEG 1024 as they are |
+| **Total** | **9,395,268** | | |
+
+The 8 sources hold 45,543,044 bytes. The largest file is the factory (2.4 MB, its JPEG files cannot be halved without a JPEG decoder).
+
+Marks seen in the base colour textures (rule 1 of the handoff: to be removed before a model draws a unit; nothing was edited):
+
+- A1 Abrams: a unit emblem (an animal head) twice; bumper codes ("A-45" and "35" with a small triangle); triangle and chevron tactical marks.
+- A2 Bradley: a white star in a square with a line of small text under it (a national mark); triangle tactical marks with a "1"; a stencilled "A".
+- A3 T-72, C1 soldier, C2 factory: none seen (the T-72 at 512 pixels, the factory's four textures at 1024).
+- B1 M1 Abrams, B5 T-80B: 64-pixel palette textures, so no mark can be in them; none seen on the models.
+- B8 Lazar: flat colours, no texture; no flag or text seen up close. It is a real Serbian vehicle (shortlist section 4).
+- Names: the titles name real vehicles (Abrams, Bradley, T-72, T-80B, Lazar 3), as the Humvee and M939 labels already do. Units drawn by them need generic names (rule 1).
+
+Checked by this session on the final build (source hash `dd9e80889775`), Node 26.6:
+
+- 870 tests: 868 pass, 0 fail, 2 skipped (the two that need the raw downloads of the Zsky and J-Toastie sources). In a clone without `assets/incoming/` the new test of `--check --only` skips too: 867 pass, 3 skipped. Before: 859.
+- Both type-checks, both purity checks; `check-assets`: 20 models, 20 ledger entries, 20 files; `convert-models --check --only <the 8 ids>`: OK, 8 models; `convert-models --check` without `--only` still fails with `source file ... not found` for the first OBJ recipe, as section 4 of the handoff expects.
+- Simulation unchanged: `bench/match.ts --seed 4` gives 6,314 ticks, winner 1, final hash 2581276989; match gate 20 of 20; engine hashes `6c4ba2a8afb6…` and `19f51f1a9224…`. Watch match in the browser: `DONE: elimination, winner 1`, tick 6314, final hash 2581276989, no console error, `play-report` verdict `equal (and equals runMatch)`.
+- Asset sheet in a view of 1024 x 768 (Chromium in the app's browser pane): `DONE`, 20 models, no reader or prepare warning, no console error. A script compared the 20 label rectangles: no overlap, none outside the window, at least 27 pixels between labels side by side ([picture](evidence/asset-sheet-twenty-models-2026-12-07.jpg), scaled to 800 x 600). Each new model was also seen alone (`?model=<id>`) in its three colours, front against the tank's gun.
+
+Not checked or not done:
+
+- No pixel check under the labels (section 13.5 did one); by eye, labels hang close above the next row's models in the far rows. No check at 800 x 600.
+- At 1024 x 768 the models of the sheet are small (a tank about 30 pixels long); `?model=<id>` or the wheel shows them large. The sheet is near its limit: more models need another way to show them (my estimate).
+- The turrets of the new tanks are not split off, so they do not turn. No new model draws a unit of a match. Frame cost not measured: A1 and A2 have 15,586 and 16,591 triangles, twice the Humvee that already doubled the GPU time (spike log).
+- Normal maps are dropped on all files; the realistic look would gain from them at close range, at a cost in bytes.
+- The sizes, yaws and paint choices are set by eye; no test pins them.
+
+## 15. Look A in the match: T-72, soldier and factory (contract, 2026-12-07)
+
+The developer chose Look A (spike log, late night of 2026-12-07). The CTO session mapped the roles: tank → A3 T-72 V1 (lighter than the Abrams, no marks, a turret node of its own); rifle soldier and rocket soldier → C1 soldier, armed; factory → C2 factory. The scout car (jeep), the harvester (pickup), the headquarters and the barracks keep their models. The Abrams and the Bradley draw nothing in a match (their textures carry marks, section 14.6).
+
+### 15.1 Gate
+
+| Gate | Pass |
+|---|---|
+| Table | `UNIT_MODEL_IDS`: `vehicle_tank` → `t72-vitlabs`, `infantry_rifle` → `soldier-rifle-oliveira`, `infantry_rocket` → `soldier-rocket-oliveira`, `factory` → `factory-kifir`; the other four lines unchanged |
+| Tank | The T-72 file is drawn with its top detail level only (`*_LOD0` meshes, 3,494 triangles); its turret and gun turn to the aim around the pivot of the file's `Turret` node |
+| Soldiers | Both soldiers have the clips idle, walk and fire and a weapon rigid to a joint, made by the project's own boxes (section 12.2): the rifle in the right hand, the launcher on the right shoulder |
+| Factory | The factory fits its 3 x 3 footprint (the structures part refuses a larger model) |
+| Names | Nothing that a player reads names real hardware. The labels of the match (`TYPE_LABELS`: Tank, Rifleman, Rocket soldier, Factory, …) are already generic; the model titles show only on the developer's asset sheet |
+| Simulation | Unchanged: match of seed 4 6,314 ticks, winner 1, final hash 2581276989; match gate 20 of 20; both engine hashes; the watch match in the browser equal to Node |
+| Tests | Tests that fail without the change: the table, the T-72's parts and triangles, the weapon of the copy form, the soldiers' clips and weapon materials |
+| Look | Seen in a watch match of seed 4 at normal speed and in the benchmark scene with `models=1`; one screenshot in `docs/spike/evidence/` |
+
+### 15.2 Changes
+
+- `assets/conversions.json`, recipe `t72-vitlabs`: `dropMeshes` lists the ten `*_LOD1` and `*_LOD2` meshes. The file then holds the top detail level only. Its manifest entry gets `"parts": { "turret": "Turret" }`. The `Turret` node carries the `Gun` node, so the gun turns with it; the gun does not tilt (the game has no elevation).
+- The copy form (section 14.2) gets an optional `weapon`: `{ "kind": "rifle" | "rocket", "joint": "<node name>", "origin": [x, y, z], "turns": [["x" | "y" | "z", degrees], …] }`. The weapon's boxes are those of section 12.2 (`tools/lib/soldier-rig.mjs`, now exported as `weaponParts(kind)`) in the weapon's own axes (+z muzzle, +y up, origin at the grip or at the shoulder point). The tool turns them by `turns`, moves them to `origin` (model space of the rest pose) and adds them as skinned primitives rigid to `joint`, with one untextured material per weapon part, as section 12.3 does (`weaponPrimitives`). The joint must be in the skin's joint list. The weapon goes into the mesh of the first skinned node that uses that skin.
+- Two copy recipes from the C1 file replace `soldier-oliveira`: `soldier-rifle-oliveira` (rifle in `hand_R_022`) and `soldier-rocket-oliveira` (launcher on `chest_03`). Both drop the holster (section 14) and the knife in the hand (`hand_knife_soldier_0`). The file's own clips are used; the project writes no clip for this skeleton. Manifest: `idle` = `rig|idle -loop`, `walk` = `rig|walk -loop`, `fire` = `rig|idle -loop` (the file has no fire clip; its other clips are a jump, a knife stab and a run).
+- `factory-kifir`: `lengthTiles` 3 (the footprint).
+- `src/render/match/unit-models.ts`: the four lines of the table.
+
+### 15.3 Not in this step
+
+- Clips of the project's own for the C1 skeleton (aim, recoil, hands on the weapon): the rifle is carried in the right hand as the file's clips move it; the left hand does not hold it.
+- Health bars, rings and the hit test: they use the simulation's radius and footprint. The new models are fitted to the same lengths and heights as the models they replace (tank 2.3 tiles, soldier 1.3 tiles tall, factory the 3-tile footprint), so these marks fit as well as before; they were not changed.
+
+### 15.4 As built and checked (2026-12-07)
+
+Built by one session; not reviewed by other agents (open). This section replaces two lines of section 14.6: the T-72 file now holds 3,494 triangles (1,139,692 bytes), and `soldier-oliveira` is gone, replaced by the two armed soldiers.
+
+| Shipped file | Bytes | Triangles | Note |
+|---|---|---|---|
+| `t72-vitlabs/t72.glb` | 1,139,692 | 3,494 | top detail level; turret part 1,014 (turret 690, gun 324) |
+| `soldier-rifle-oliveira/soldier-rifle.glb` | 1,095,780 | 1,432 | body 1,360 (holster and knife dropped), rifle 72 on `hand_R_022` |
+| `soldier-rocket-oliveira/soldier-rocket.glb` | 1,094,648 | 1,420 | launcher 60 on `chest_03` |
+| `factory-kifir/factory.glb` | 2,367,180 | 6,776 | unchanged; `lengthTiles` 3 |
+
+The 21 library files hold 13,044,876 bytes; the 9 files made from the Sketchfab downloads 10,314,516.
+
+Checked on the final build (source hash `182508a4e526`), Node 26.6:
+
+- 873 tests: 871 pass, 0 fail, 2 skipped (870 before). In a clone without `assets/incoming/`: 870 pass, 3 skipped. Tests that fail on the old table: the four tests of `test/play-unit-models.test.ts` that name the table's models (now the T-72, the two armed soldiers and the factory), the T-72 tank test (its turret part), and `test/assets-real-models.test.ts` "Look A in the match" (T-72 parts and triangles, the soldiers' clips, weapon materials, height). New in `test/convert-models.test.ts`: the weapon of the copy form (each weapon vertex at the place that `weaponParts` gives, through the skin at rest, within 1e-5) and its errors.
+- Both type-checks, both purity checks, `check-assets` 21 models, `convert-models --check --only <the 9 copy recipes>` OK; without `--only` it fails with `source file ... not found` as before. The J-Toastie soldiers' clips and weapons are built by the same code as before (`weaponOf` calls the shared `weaponGeometry` with the same arguments), but their sources are not on this machine, so their bytes were not converted again.
+- Simulation unchanged: match of seed 4 6,314 ticks, winner 1, final hash 2581276989; match gate 20 of 20; engine hashes `6c4ba2a8afb6…` and `19f51f1a9224…`. Watch match in the browser on the final build: `DONE: elimination, winner 1`, tick 6314, final hash 2581276989, `state().models` lists `t72-vitlabs`, both `-oliveira` soldiers and `factory-kifir`; `play-report` `equal (and equals runMatch)`; no console error.
+- Seen at normal speed (`/play.html?watch=1&seed=4`, paused at 2:47): a blue T-72 and blue soldiers in front of the red base, the red factory on its slab ([picture](evidence/play-page-look-a-t72-soldiers-factory-2026-12-07.jpg)). Benchmark scene with `models=1`: T-72s, soldiers and jeeps, `RUNNING`, no error. Asset sheet: 21 models, `DONE`, no label overlaps another at 1024 x 768; the T-72's turret turns around its ring.
+
+Cost of a frame, Look A against the table of before (record: [look-a-render-cost-2026-12-07.json](evidence/look-a-render-cost-2026-12-07.json)). Method: the forced-frame script of section 12.10 (`unit-models-render-cost-method-2026-12-07.js`, part A, unchanged), back-to-back protocol (120 warm-up and 600 timed frames), all 500 units of `/render.html?bench=1&units=500&seconds=600&models=1`. The two arms differ only in the table (control source hash `3074b5c42e24`); order control, Look A, Look A, control, control, Look A, Look A, control, fixed. Canvas 1024 x 768 (the browser pane emulated that size), not the 2048 x 1536 of section 12.10, so the numbers do not compare with that section. The pane got 2 to 3 real animation frames per second (not in view), so the frame time on screen is not measured.
+
+| Measure (ms per frame) | Control (J-Toastie soldiers, Zsky tank) | Look A | Runs per arm |
+|---|---|---|---|
+| Frame function plus a one-pixel read, mean of run means | 5.44 (runs 5.01 to 5.79) | 3.66 (runs 3.28 to 4.01) | 4 of 600 frames |
+| Same, p95 of the runs | 6.11 to 7.84 | 3.89 to 5.30 | 4 |
+| GPU time, mean of run means | 5.85 (5.70 to 6.08) | 3.27 (2.75 to 3.59) | 4 |
+| Model triangles in one colour pass | 1,675,300 | 1,100,600 | |
+| Draw calls (last timed frame) | 98 | 98 | |
+
+- Measured: a forced frame of the scene costs 1.8 ms less with Look A (33% less); every Look A run is below every control run.
+- Inferred, not measured: most of the saving comes from the soldiers (200 x 4,8k triangles before, 200 x 1,4k now); the T-72 (3,494) is heavier than the Zsky tank (2,796). The new soldiers have 41 joints and up to 250 baked frames per clip (their idle is 8.3 s), so their animation data on the GPU is larger; it did not show in these runs.
+
+Not done or not checked:
+
+- Soldiers read as dark figures: their texture is mostly black, and the tint keeps dark parts dark (section 10.3), so the army colour shows little on them. A lighter texture or a painted part is a look decision for the developer.
+- The rifle hangs in the right hand as the file's clips move it; the left hand does not hold it; firing plays the idle clip (no recoil). The launcher lies on the shoulder; the right hand does not hold it.
+- The factory is a row of four buildings and a chimney, 3 x 0.9 tiles, on a 3 x 3 slab: much of the slab stays empty.
+- The T-72's gun does not tilt; its turret pivot is the file's `Turret` node, checked by eye and by a test that it lies near the hull's middle, not against the drawing of the ring.
+- Health bars, rings and the hit test are unchanged (section 15.3).
+- Frame time on screen, real Chrome and Safari, another machine.

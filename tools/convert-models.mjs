@@ -1,11 +1,12 @@
-// Converts downloaded models to the GLB files that the game ships (docs/spike/asset-spec.md, sections 11.3 and 12.3).
-// The recipes in assets/conversions.json say which source file makes which GLB, with the SHA-256 of every source,
-// and the ledger fields. A recipe has one of two forms: an OBJ model split into parts (a turret that turns), or a
-// skinned GLB soldier that gets the project's own clips and weapon (tools/lib/soldier-rig.mjs). The sources are
+// Converts downloaded models to the GLB files that the game ships (docs/spike/asset-spec.md, sections 11.3, 12.3 and
+// 14.2). The recipes in assets/conversions.json say which source file makes which GLB, with the SHA-256 of every source,
+// and the ledger fields. A recipe has one of three forms: an OBJ model split into parts (a turret that turns), a
+// skinned GLB soldier that gets the project's own clips and weapon (tools/lib/soldier-rig.mjs), or a GLB copied with
+// only its base colour textures, halved down to a size limit. The sources are
 // untrusted data: they are checked against their hashes before they are parsed, and never run. The tool never
 // downloads: a missing source is an error that says where to get it.
 // The same inputs give byte-identical files.
-// Usage: node tools/convert-models.mjs [--check] [--recipes <file>] [--incoming <dir>] [--assets <dir>]
+// Usage: node tools/convert-models.mjs [--check] [--only <id>[,<id>...]] [--recipes <file>] [--incoming <dir>] [--assets <dir>]
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,7 +17,8 @@ import { createGlbWriter } from './lib/glb-writer.mjs';
 import { writeGltfAsset } from './lib/gltf-asset-writer.mjs';
 import { readLedgerFile, updateLedgerFile } from './lib/ledger-file.mjs';
 import { parseMtl, parseObj } from './lib/obj-reader.mjs';
-import { SOLDIER_KINDS, buildSoldier } from './lib/soldier-rig.mjs';
+import { decodePng, encodePng } from './lib/png.mjs';
+import { SOLDIER_KINDS, buildSoldier, weaponParts } from './lib/soldier-rig.mjs';
 import { nodeWorldMatrices, parseGlb } from '../src/assets/gltf/index.ts';
 import { AssetDataError, parseLedger } from '../src/render/assets/manifest.ts';
 
@@ -32,6 +34,13 @@ const CONVERSION_KEYS = ['id', 'source', 'output', 'parts', 'ledger'];
 const SOURCE_KEYS = ['obj', 'objSha256', 'mtlSha256', 'archive', 'archiveSha256'];
 const SOLDIER_CONVERSION_KEYS = ['id', 'source', 'output', 'soldier', 'ledger'];
 const SOLDIER_SOURCE_KEYS = ['glb', 'glbSha256', 'page'];
+/** The copy form (section 14.2) has the soldier form's source keys. */
+const COPY_CONVERSION_KEYS = ['id', 'source', 'output', 'maxTextureSize', 'ledger'];
+/** Keys that a copy recipe may leave out. */
+const COPY_OPTIONAL_KEYS = ['dropMeshes', 'weapon', 'keepNormalMaps'];
+const WEAPON_KEYS = ['kind', 'joint', 'origin', 'turns'];
+const TURN_AXES = ['x', 'y', 'z'];
+const MAX_TEXTURE_SIZE_LIMIT = 4096;
 const PART_KEYS = ['name', 'pivot', 'boxes'];
 const BOX_KEYS = ['min', 'max'];
 /** The ledger fields that a recipe gives; id, file and sha256 come from the conversion itself. */
@@ -58,15 +67,15 @@ function isObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Checks that `value` is an object with exactly `keys`. Returns it, or null after adding its problems. */
-function readObject(value, path, keys, problems) {
+/** Checks that `value` is an object with exactly `keys`, and maybe `optional` keys. Returns it, or null after adding its problems. */
+function readObject(value, path, keys, problems, optional = []) {
   if (!isObject(value)) {
     problems.push(`${path}: must be an object, got ${JSON.stringify(value)}`);
     return null;
   }
   let complete = true;
   for (const key of Object.keys(value)) {
-    if (!keys.includes(key)) problems.push(`${path}.${key}: unknown key`);
+    if (!keys.includes(key) && !optional.includes(key)) problems.push(`${path}.${key}: unknown key`);
   }
   for (const key of keys) {
     if (!Object.hasOwn(value, key)) {
@@ -149,20 +158,65 @@ function isSoldierRecipe(conversion) {
   return Object.hasOwn(conversion, 'soldier');
 }
 
-/** True after adding a problem when a recipe holds keys of both forms. */
+/** A recipe of the copy form (section 14.2) has `maxTextureSize`. */
+function isCopyRecipe(conversion) {
+  return Object.hasOwn(conversion, 'maxTextureSize');
+}
+
+/** True after adding a problem when a recipe holds keys of two forms. */
 function mixesForms(conversion, path, problems) {
   const source = isObject(conversion.source) ? conversion.source : {};
   const objKeys = [
     ...(Object.hasOwn(conversion, 'parts') ? ['parts'] : []),
     ...SOURCE_KEYS.filter((key) => Object.hasOwn(source, key)).map((key) => `source.${key}`),
   ];
-  const soldierKeys = [
-    ...(Object.hasOwn(conversion, 'soldier') ? ['soldier'] : []),
-    ...SOLDIER_SOURCE_KEYS.filter((key) => Object.hasOwn(source, key)).map((key) => `source.${key}`),
-  ];
-  if (objKeys.length === 0 || soldierKeys.length === 0) return false;
-  problems.push(`${path}: mixes the OBJ form (${objKeys.join(', ')}) and the soldier form (${soldierKeys.join(', ')}); a recipe has one form`);
+  const glbSourceKeys = SOLDIER_SOURCE_KEYS.filter((key) => Object.hasOwn(source, key)).map((key) => `source.${key}`);
+  const soldierKeys = Object.hasOwn(conversion, 'soldier') ? ['soldier'] : [];
+  const copyKeys = Object.hasOwn(conversion, 'maxTextureSize') ? ['maxTextureSize'] : [];
+  if (soldierKeys.length > 0 && copyKeys.length > 0) {
+    problems.push(`${path}: mixes the soldier form (soldier) and the copy form (maxTextureSize); a recipe has one form`);
+    return true;
+  }
+  const glbKeys = [...soldierKeys, ...copyKeys, ...glbSourceKeys];
+  if (objKeys.length === 0 || glbKeys.length === 0) return false;
+  const form = copyKeys.length > 0 ? 'copy' : 'soldier';
+  problems.push(`${path}: mixes the OBJ form (${objKeys.join(', ')}) and the ${form} form (${glbKeys.join(', ')}); a recipe has one form`);
   return true;
+}
+
+/** The weapon of a copy recipe (section 15.2): kind, joint name, origin in model space and turns. */
+function readWeapon(value, path, problems) {
+  const weapon = readObject(value, path, WEAPON_KEYS, problems);
+  if (weapon === null) return;
+  if (!SOLDIER_KINDS.includes(weapon.kind)) problems.push(`${path}.kind: must be one of ${SOLDIER_KINDS.join(', ')}, got ${JSON.stringify(weapon.kind)}`);
+  readString(weapon, 'joint', path, problems);
+  readVector(weapon.origin, `${path}.origin`, problems);
+  const turns = readArray(weapon, 'turns', path, problems);
+  (turns ?? []).forEach((turn, index) => {
+    if (!Array.isArray(turn) || turn.length !== 2 || !TURN_AXES.includes(turn[0]) || typeof turn[1] !== 'number' || !Number.isFinite(turn[1])) {
+      problems.push(`${path}.turns[${index}]: must be [axis, degrees] with axis x, y or z, got ${JSON.stringify(turn)}`);
+    }
+  });
+}
+
+/** The keys of the copy form besides its source: maxTextureSize, and dropMeshes when it is there. */
+function readCopyOptions(conversion, path, problems) {
+  const value = conversion.maxTextureSize;
+  if (!Number.isInteger(value) || value < 1 || value > MAX_TEXTURE_SIZE_LIMIT) {
+    problems.push(`${path}.maxTextureSize: must be an integer from 1 to ${MAX_TEXTURE_SIZE_LIMIT}, got ${JSON.stringify(value)}`);
+  }
+  if (Object.hasOwn(conversion, 'weapon')) readWeapon(conversion.weapon, `${path}.weapon`, problems);
+  if (Object.hasOwn(conversion, 'keepNormalMaps') && conversion.keepNormalMaps !== true) {
+    problems.push(`${path}.keepNormalMaps: must be true, or be left out, got ${JSON.stringify(conversion.keepNormalMaps)}`);
+  }
+  if (!Object.hasOwn(conversion, 'dropMeshes')) return;
+  const names = readArray(conversion, 'dropMeshes', path, problems);
+  if (names === null) return;
+  if (names.length === 0) problems.push(`${path}.dropMeshes: must hold at least one mesh name, or be left out`);
+  names.forEach((name, index) => {
+    if (typeof name !== 'string' || name === '') problems.push(`${path}.dropMeshes[${index}]: must be a non-empty string, got ${JSON.stringify(name)}`);
+    else if (names.indexOf(name) !== index) problems.push(`${path}.dropMeshes[${index}]: "${name}" appears twice`);
+  });
 }
 
 function readBox(value, path, problems) {
@@ -211,16 +265,18 @@ function readSoldierKind(conversion, path, problems) {
 function readConversion(value, path, problems) {
   if (isObject(value) && mixesForms(value, path, problems)) return;
   const soldier = isObject(value) && isSoldierRecipe(value);
-  const conversion = readObject(value, path, soldier ? SOLDIER_CONVERSION_KEYS : CONVERSION_KEYS, problems);
+  const copy = isObject(value) && isCopyRecipe(value);
+  const keys = soldier ? SOLDIER_CONVERSION_KEYS : copy ? COPY_CONVERSION_KEYS : CONVERSION_KEYS;
+  const conversion = readObject(value, path, keys, problems, copy ? COPY_OPTIONAL_KEYS : []);
   if (conversion === null) return;
   const before = problems.length;
   const id = readString(conversion, 'id', path, problems);
-  (soldier ? readSoldierSource : readSource)(conversion.source, `${path}.source`, problems);
+  (soldier || copy ? readSoldierSource : readSource)(conversion.source, `${path}.source`, problems);
   const output = readRelativePath(conversion, 'output', path, problems);
   if (output !== null && id !== null && OUTPUT_PATTERN.exec(output)?.[1] !== id) {
     problems.push(`${path}.output: must be models/${id}/<name>.glb, got ${JSON.stringify(output)}`);
   }
-  (soldier ? readSoldierKind : readParts)(conversion, path, problems);
+  (soldier ? readSoldierKind : copy ? readCopyOptions : readParts)(conversion, path, problems);
   const ledger = readObject(conversion.ledger, `${path}.ledger`, RECIPE_LEDGER_KEYS, problems);
   if (ledger === null || problems.length > before) return;
   // The page's ledger rules (licence list, the fields a third-party licence needs) apply to the entry it will become.
@@ -528,16 +584,21 @@ const SKINNED_ATTRIBUTES = ['normals', 'joints', 'weights'];
 /** Numbers per skinned vertex in JOINTS_0 and WEIGHTS_0. */
 const INFLUENCES = 4;
 
-/** Reads and parses the source GLB of a soldier recipe; its hash is checked before the reader sees it. */
-function loadSoldierSource(conversion, incomingDir) {
+/** Reads and parses the source GLB of a soldier or copy recipe; its hash is checked before the reader sees it. */
+function loadGlbSource(conversion, incomingDir, hostNote = '') {
   const path = join(incomingDir, conversion.source.glb);
   const bytes = readHashedFile(
     path,
     conversion.source.glbSha256,
-    `source file ${path} not found. Download it by hand from ${conversion.source.page} (the file host refuses command-line clients) ` +
+    `source file ${path} not found. Download it by hand from ${conversion.source.page} ${hostNote}` +
       `and save it as ${basename(path)} in ${dirname(path)}. This tool never downloads.`,
   );
-  const asset = withFile(path, () => parseGlb(new Uint8Array(bytes)));
+  return { path, asset: withFile(path, () => parseGlb(new Uint8Array(bytes))) };
+}
+
+/** Reads and parses the source GLB of a soldier recipe, and checks that the conversion can take it whole. */
+function loadSoldierSource(conversion, incomingDir) {
+  const { path, asset } = loadGlbSource(conversion, incomingDir, '(the file host refuses command-line clients) ');
   return { asset, meshNode: checkSoldierSource(asset, path) };
 }
 
@@ -680,6 +741,160 @@ function convertSoldier(conversion, incomingDir) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Copies (section 14.2): a GLB with only its base colour textures, each halved until it fits maxTextureSize
+
+/** Width and height of a PNG (IHDR) or JPEG (first start-of-frame marker) file; null when they cannot be found. */
+function imageSize(image) {
+  const bytes = image.bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (image.mimeType === 'image/png') return bytes.length >= 24 ? { width: view.getUint32(16), height: view.getUint32(20) } : null;
+  let offset = 2;
+  while (offset + 9 <= bytes.length && bytes[offset] === 0xff) {
+    const marker = bytes[offset + 1];
+    // SOF0 to SOF15 without DHT (C4), JPG (C8) and DAC (CC) hold the frame size.
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { width: view.getUint16(offset + 7), height: view.getUint16(offset + 5) };
+    }
+    offset += 2 + view.getUint16(offset + 2);
+  }
+  return null;
+}
+
+/** Half the width and height: each new pixel is the rounded mean of 2 x 2 old ones, per channel (sRGB values). */
+function halve({ width, height, channels, data }) {
+  const half = { width: width / 2, height: height / 2, channels, data: new Uint8Array((width / 2) * (height / 2) * channels) };
+  for (let y = 0; y < half.height; y++) {
+    for (let x = 0; x < half.width; x++) {
+      for (let c = 0; c < channels; c++) {
+        const at = (dy, dx) => data[((2 * y + dy) * width + 2 * x + dx) * channels + c];
+        half.data[(y * half.width + x) * channels + c] = (at(0, 0) + at(0, 1) + at(1, 0) + at(1, 1) + 2) >> 2;
+      }
+    }
+  }
+  return half;
+}
+
+/** The image as it is when it fits `limit`, else halved until it fits and stored as a PNG; `what` names it in errors. */
+function fitImage(image, limit, what) {
+  const size = imageSize(image);
+  if (size === null) throw new Error(`${what}: cannot read its width and height`);
+  if (size.width <= limit && size.height <= limit) return { image, from: size, to: size };
+  if (image.mimeType !== 'image/png') throw new Error(`${what}: ${size.width} x ${size.height} ${image.mimeType} is above maxTextureSize ${limit}, and only a PNG can be halved`);
+  let pixels;
+  try {
+    pixels = decodePng(image.bytes);
+  } catch (error) {
+    throw new Error(`${what}: ${size.width} x ${size.height} is above maxTextureSize ${limit}, and it cannot be halved: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  while (pixels.width > limit || pixels.height > limit) {
+    if (pixels.width % 2 !== 0 || pixels.height % 2 !== 0) throw new Error(`${what}: ${pixels.width} x ${pixels.height} has an odd side and cannot be halved`);
+    pixels = halve(pixels);
+  }
+  return { image: { name: image.name, mimeType: 'image/png', bytes: encodePng(pixels) }, from: size, to: { width: pixels.width, height: pixels.height } };
+}
+
+/**
+ * The asset without the meshes named in `names`: each name must match exactly one mesh; the nodes that showed it keep
+ * their place in the tree without a mesh or a skin; the other meshes are numbered again.
+ */
+function dropMeshes(asset, names, path) {
+  const problems = [];
+  const dropped = new Set();
+  for (const name of names) {
+    const matches = asset.meshes.flatMap((mesh, index) => (mesh.name === name ? [index] : []));
+    if (matches.length !== 1) problems.push(`dropMeshes: "${name}" matches ${matches.length} meshes, it must match exactly one`);
+    else dropped.add(matches[0]);
+  }
+  if (problems.length > 0) throw new Error(problems.map((problem) => `${path}: ${problem}`).join('\n'));
+  const newIndex = new Map();
+  const meshes = asset.meshes.filter((_, index) => {
+    if (dropped.has(index)) return false;
+    newIndex.set(index, newIndex.size);
+    return true;
+  });
+  const nodes = asset.nodes.map((node) => {
+    if (node.mesh === -1) return node;
+    return dropped.has(node.mesh) ? { ...node, mesh: -1, skin: -1 } : { ...node, mesh: newIndex.get(node.mesh) };
+  });
+  return { ...asset, meshes, nodes };
+}
+
+/** Converts one recipe of the copy form: the GLB bytes and what the summary line reports. */
+function convertCopy(conversion, incomingDir) {
+  const loaded = loadGlbSource(conversion, incomingDir);
+  const path = loaded.path;
+  const dropNames = conversion.dropMeshes ?? [];
+  const asset = dropNames.length === 0 ? loaded.asset : dropMeshes(loaded.asset, dropNames, path);
+  const problems = [];
+  asset.meshes.forEach((mesh, m) => {
+    mesh.primitives.forEach((primitive, p) => {
+      if (primitive.normals === null) problems.push(`mesh ${m} "${mesh.name}" primitive ${p} has no normals`);
+      if (primitive.colors !== null) problems.push(`mesh ${m} "${mesh.name}" primitive ${p} has vertex colours, which the copy does not keep`);
+    });
+  });
+  if (problems.length > 0) throw new Error(problems.map((problem) => `${path}: ${problem}`).join('\n'));
+
+  // Images that a material shows as its base colour (and as its normal map with keepNormalMaps), in the source's
+  // order, with their new numbers.
+  const keepNormals = conversion.keepNormalMaps === true;
+  const shown = asset.materials.flatMap((material) => [material.baseColorImage, keepNormals ? material.normalImage : -1]);
+  const kept = [...new Set(shown.filter((image) => image >= 0))].sort((a, b) => a - b);
+  const newIndex = new Map(kept.map((image, index) => [image, index]));
+  const fitted = kept.map((image) => fitImage(asset.images[image], conversion.maxTextureSize, `${path}: image ${image}`));
+  const materials = asset.materials.map((material) => ({
+    ...material,
+    baseColorImage: material.baseColorImage < 0 ? -1 : newIndex.get(material.baseColorImage),
+    normalImage: keepNormals && material.normalImage >= 0 ? newIndex.get(material.normalImage) : -1,
+    emissiveImage: -1,
+  }));
+  const droppedTextures = asset.materials.reduce((sum, material) => sum + (material.normalImage >= 0 && !keepNormals ? 1 : 0) + (material.emissiveImage >= 0 ? 1 : 0), 0);
+  let droppedUvPrimitives = 0;
+  const meshes = asset.meshes.map((mesh) => ({
+    name: mesh.name,
+    primitives: mesh.primitives.map((primitive) => {
+      const textured = primitive.material >= 0 && (materials[primitive.material].baseColorImage >= 0 || materials[primitive.material].normalImage >= 0);
+      if (!textured && primitive.uvs !== null) droppedUvPrimitives++;
+      return textured ? primitive : { ...primitive, uvs: null };
+    }),
+  }));
+  // The weapon (section 15.2): the project's boxes as skinned primitives rigid to one joint, one material per part.
+  let weaponTriangles = 0;
+  let weaponReport = 'none';
+  if (conversion.weapon !== undefined) {
+    const { kind, joint, origin, turns } = conversion.weapon;
+    const jointNodes = asset.nodes.flatMap((node, index) => (node.name === joint ? [index] : []));
+    if (jointNodes.length !== 1) throw new Error(`${path}: weapon.joint "${joint}" matches ${jointNodes.length} nodes, it must match exactly one`);
+    if (asset.skins.length !== 1) throw new Error(`${path}: a weapon needs exactly one skin, found ${asset.skins.length}`);
+    const meshNode = asset.nodes.find((node) => node.mesh !== -1 && node.skin === 0);
+    if (meshNode === undefined) throw new Error(`${path}: a weapon needs a node that shows a mesh with the skin`);
+    const parts = weaponParts(kind, origin, turns);
+    const primitives = weaponPrimitives(asset, { joint: jointNodes[0], parts }, materials.length);
+    materials.push(...parts.map(weaponMaterial));
+    const mesh = meshes[meshNode.mesh];
+    meshes[meshNode.mesh] = { name: mesh.name, primitives: [...mesh.primitives, ...primitives] };
+    weaponTriangles = triangleCount(primitives);
+    weaponReport = `${kind}, ${weaponTriangles} triangles on joint "${joint}" in mesh "${mesh.name}"`;
+  }
+  const bytes = writeGltfAsset(
+    { ...asset, meshes, materials, images: fitted.map(({ image }) => image), warnings: [] },
+    { generator: GENERATOR, copyright: copyrightOf(conversion) },
+  );
+  const output = parseGlb(bytes);
+  if (output.warnings.length > 0) throw new Error(`the output would make the reader warn: ${output.warnings.join('; ')}`);
+
+  const textures = fitted.map(({ image, from, to }) => (from.width === to.width ? `${from.width}x${from.height} ${image.mimeType} kept` : `${from.width}x${from.height} halved to ${to.width}x${to.height}`));
+  const triangles = triangleCount(asset.meshes.flatMap((mesh) => mesh.primitives)) + weaponTriangles;
+  const summary =
+    `${conversion.output}: ${triangles} triangles; ${materials.length} materials; ${asset.skins.length} skins; ${asset.animations.length} animations; ` +
+    `dropped meshes: ${dropNames.length === 0 ? 'none' : dropNames.map((name) => JSON.stringify(name)).join(', ')}; ` +
+    (conversion.weapon === undefined ? '' : `weapon: ${weaponReport}; `) +
+    `base colour textures: ${textures.length === 0 ? 'none' : textures.join(', ')}; dropped ${asset.images.length - kept.length} images, ` +
+    `${droppedTextures} normal and emissive textures, the texture coordinates of ${droppedUvPrimitives} untextured primitives; ` +
+    `reader warnings of the source: ${asset.warnings.length === 0 ? 'none' : asset.warnings.join('; ')}; ${bytes.length} bytes; sha256 ${sha256(bytes)}`;
+  return { bytes, summary };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Command line
 
 function readOptions() {
@@ -688,12 +903,14 @@ function readOptions() {
     allowPositionals: false,
     options: {
       check: { type: 'boolean', default: false },
+      only: { type: 'string' },
       recipes: { type: 'string', default: join(projectRoot, 'assets', 'conversions.json') },
       incoming: { type: 'string', default: join(projectRoot, 'assets', 'incoming') },
       assets: { type: 'string', default: join(projectRoot, 'public', 'assets') },
     },
   });
-  return { check: values.check, recipesPath: resolve(values.recipes), incomingDir: resolve(values.incoming), assetsDir: resolve(values.assets) };
+  const only = values.only === undefined ? null : values.only.split(',');
+  return { check: values.check, only, recipesPath: resolve(values.recipes), incomingDir: resolve(values.incoming), assetsDir: resolve(values.assets) };
 }
 
 function readRecipes(path) {
@@ -731,12 +948,16 @@ function differences(results, assetsDir, ledgerPath) {
 }
 
 function main() {
-  const { check, recipesPath, incomingDir, assetsDir } = readOptions();
-  const conversions = readRecipes(recipesPath);
+  const { check, only, recipesPath, incomingDir, assetsDir } = readOptions();
+  const recipes = readRecipes(recipesPath);
+  const unknown = (only ?? []).filter((id) => !recipes.some((conversion) => conversion.id === id));
+  if (unknown.length > 0) throw new Error(`--only: no recipe with the id ${unknown.map((id) => JSON.stringify(id)).join(', ')}`);
+  const conversions = only === null ? recipes : recipes.filter((conversion) => only.includes(conversion.id));
   // Everything is converted before anything is written, so a failing recipe leaves the files as they were.
   const results = conversions.map((conversion) => {
     try {
-      const { bytes, summary } = (isSoldierRecipe(conversion) ? convertSoldier : convertObj)(conversion, incomingDir);
+      const convertOne = isSoldierRecipe(conversion) ? convertSoldier : isCopyRecipe(conversion) ? convertCopy : convertObj;
+      const { bytes, summary } = convertOne(conversion, incomingDir);
       return { conversion, bytes, summary, entry: ledgerEntry(conversion, sha256(bytes)) };
     } catch (error) {
       throw new Error(`${conversion.id}: ${error instanceof Error ? error.message : String(error)}`);

@@ -36,16 +36,19 @@ const PUBLIC = join(import.meta.dirname, '..', 'public');
 const MANIFEST_URL = '/assets/models.json';
 const PAGE_URL = 'http://localhost/play.html';
 const JEEP = 'jeep-zsky';
-const TANK = 'tank-zsky';
+/** The tank of Look A (asset-spec section 15): its Turret node turns. */
+const TANK = 't72-vitlabs';
 const PICKUP = 'pickup-zsky';
 /** Not in the match's table: the model of the manifest with the team colour mode "tint". */
 const HUMVEE = 'humvee-madtrollstudio';
-const RIFLEMAN = 'soldier-rifle-jtoastie';
-const ROCKET_SOLDIER = 'soldier-rocket-jtoastie';
+/** The soldier of Look A with the project's weapons (section 15). */
+const RIFLEMAN = 'soldier-rifle-oliveira';
+const ROCKET_SOLDIER = 'soldier-rocket-oliveira';
 const RADIO_STATION = 'radio-station-zsky';
 const QUARTER = 'quarter-zsky';
-const STORAGE = 'storage-zsky';
-const ALL_MODELS = [JEEP, TANK, PICKUP, RIFLEMAN, ROCKET_SOLDIER, RADIO_STATION, QUARTER, STORAGE];
+/** The factory of Look A (section 15). */
+const FACTORY = 'factory-kifir';
+const ALL_MODELS = [JEEP, TANK, PICKUP, RIFLEMAN, ROCKET_SOLDIER, RADIO_STATION, QUARTER, FACTORY];
 const CAPACITY = 8;
 
 const manifestJson: { models: { id: string; file: string; heightTiles?: number; animations?: Record<string, string> }[] } = JSON.parse(readFileSync(join(PUBLIC, 'assets', 'models.json'), 'utf8'));
@@ -208,7 +211,7 @@ test('the unit model table lists vehicles and soldiers by their kind and structu
     { typeId: 'infantry_rocket', modelId: ROCKET_SOLDIER, drawer: { part: 'infantry', kind: KIND_INFANTRY_ROCKET } },
     { typeId: 'headquarters', modelId: RADIO_STATION, drawer: { part: 'structure' } },
     { typeId: 'barracks', modelId: QUARTER, drawer: { part: 'structure' } },
-    { typeId: 'factory', modelId: STORAGE, drawer: { part: 'structure' } },
+    { typeId: 'factory', modelId: FACTORY, drawer: { part: 'structure' } },
   ]);
   assert.throws(() => listedModels({ vehicle_scout: JEEP, no_such_unit: PICKUP }, MATCH_UNIT_TYPES), {
     message: `unit models: "no_such_unit" (model ${PICKUP}) is not a unit type of the match`,
@@ -240,7 +243,7 @@ test('loadUnitModels loads the vehicle and infantry models by kind and the struc
   for (const model of models.infantry.values()) assert.deepEqual(model.animation?.clips.map((clip) => clip.name), ['idle', 'walk', 'fire']);
   assert.deepEqual(
     [...models.structures].map(([typeId, model]) => [typeId, model.prepared.id]),
-    [['headquarters', RADIO_STATION], ['barracks', QUARTER], ['factory', STORAGE]],
+    [['headquarters', RADIO_STATION], ['barracks', QUARTER], ['factory', FACTORY]],
   );
   for (const modelId of ALL_MODELS) assert.ok(sceneObjectsOf(ctx, modelId).length > 0, modelId);
   models.dispose();

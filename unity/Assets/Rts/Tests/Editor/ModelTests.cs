@@ -23,16 +23,18 @@ namespace Rts.Tests
     [TestFixture]
     public sealed class ModelTests
     {
-        private const string TANK_FILE = "tank-zsky/tank.glb";
-        private const string ROCKET_SOLDIER_FILE = "soldier-rocket-jtoastie/soldier-rocket.glb";
+        // The models of a match since the Look A swap (docs/spike/asset-spec.md, section 15).
+        private const string TANK_FILE = "t72-vitlabs/t72.glb";
+        private const string ROCKET_SOLDIER_FILE = "soldier-rocket-oliveira/soldier-rocket.glb";
 
         // Appendix A.6: the pivot of the node Turret in the fitted tank, in tiles, from the middle of the
         // tank on the ground, with the front along +x.
-        private static readonly Vector3 TURRET_PIVOT = new Vector3(-0.196f, 0.377f, 0.006f);
+        // Measured with the browser build's prepareModel on the same file and manifest values (yaw 0).
+        private static readonly Vector3 TURRET_PIVOT = new Vector3(-0.197f, 0.358f, 0.000f);
         private const float TURRET_TOLERANCE = 0.02f;
 
-        private const string RIGHT_HAND = "mixamorig:RightHand";
-        private const string LEFT_HAND = "mixamorig:LeftHand";
+        private const string RIGHT_HAND = "hand_R_022";
+        private const string LEFT_HAND = "hand_L_010";
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
         // read at run time with this list, so that a change of the data order shows.
@@ -98,14 +100,14 @@ namespace Rts.Tests
         }
 
         // Appendix A.2: file, triangles, fitted length x height x width in tiles, and the tolerance of the size.
-        [TestCase(TANK_FILE, 2796, 2.300, 0.811, 0.941, 0.01)]
+        [TestCase(TANK_FILE, 3494, 2.300, 0.787, 0.818, 0.01)]
         [TestCase("jeep-zsky/jeep.glb", 1942, 1.500, 0.767, 0.671, 0.01)]
         [TestCase("pickup-zsky/pickup.glb", 1820, 1.900, 0.955, 0.830, 0.01)]
-        [TestCase("radio-station-zsky/radio-station.glb", 832, 3.400, 3.252, 2.492, 0.01)]
-        [TestCase("quarter-zsky/quarter.glb", 784, 2.900, 1.103, 1.592, 0.01)]
-        [TestCase("storage-zsky/storage.glb", 1028, 2.300, 3.168, 2.300, 0.01)]
-        [TestCase("soldier-rifle-jtoastie/soldier-rifle.glb", 4829, 0.580, 1.300, 0.365, 0.05)]
-        [TestCase(ROCKET_SOLDIER_FILE, 4817, 0.756, 1.300, 0.460, 0.05)]
+        [TestCase("research-center-rudorff/research-center.glb", 1735, 4.000, 2.663, 4.000, 0.01)]
+        [TestCase("armory-rakshaan/armory.glb", 7341, 3.000, 2.058, 2.699, 0.01)]
+        [TestCase("vehicle-factory-rakshaan/vehicle-factory.glb", 7233, 1.907, 1.377, 3.000, 0.01)]
+        [TestCase("soldier-slagperch/soldier.glb", 2004, 0.567, 1.300, 0.540, 0.05)]
+        [TestCase(ROCKET_SOLDIER_FILE, 1420, 0.868, 1.300, 0.555, 0.05)]
         public void ModelBuildsWithTheTableValues(string file, int triangles, double length, double height, double width, double tolerance)
         {
             List<BuiltModel> results = ResultsOf(file);
@@ -186,7 +188,7 @@ namespace Rts.Tests
                 double leftZ = hands.leftSum / hands.leftCount;
                 if (!(rightZ < 0 && leftZ > 0))
                 {
-                    Assert.Fail("rocket soldier, front along +x: expected the right hand at z < 0 (browser build -0.124) and the left hand at z > 0 (+0.206); found right "
+                    Assert.Fail("rocket soldier, front along +x: expected the right hand at z < 0 and the left hand at z > 0; found right "
                         + N(rightZ) + " (" + hands.rightCount + " vertices), left " + N(leftZ) + " (" + hands.leftCount + " vertices)");
                 }
             }

@@ -1,12 +1,12 @@
 {
   "units": {
     "vehicle_scout": "jeep-zsky",
-    "vehicle_tank": "tank-zsky",
+    "vehicle_tank": "t72-vitlabs",
     "harvester": "pickup-zsky",
-    "infantry_rifle": "soldier-rifle-jtoastie",
-    "infantry_rocket": "soldier-rocket-jtoastie",
-    "headquarters": "radio-station-zsky",
-    "barracks": "quarter-zsky",
-    "factory": "storage-zsky"
+    "infantry_rifle": "soldier-slagperch",
+    "infantry_rocket": "soldier-rocket-oliveira",
+    "headquarters": "research-center-rudorff",
+    "barracks": "armory-rakshaan",
+    "factory": "vehicle-factory-rakshaan"
   }
 }

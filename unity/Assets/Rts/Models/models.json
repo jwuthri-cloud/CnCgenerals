@@ -58,6 +58,110 @@
       "yawDegrees": 0,
       "teamMaterials": ["Jacket", "Pants"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "t72-vitlabs",
+      "file": "t72-vitlabs/t72.glb",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0,
+      "turret": "Turret"
+    },
+    {
+      "id": "soldier-rifle-oliveira",
+      "file": "soldier-rifle-oliveira/soldier-rifle.glb",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "clips": { "idle": "rig|idle -loop", "walk": "rig|walk -loop", "fire": "rig|idle -loop" }
+    },
+    {
+      "id": "soldier-rocket-oliveira",
+      "file": "soldier-rocket-oliveira/soldier-rocket.glb",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "clips": { "idle": "rig|idle -loop", "walk": "rig|walk -loop", "fire": "rig|idle -loop" }
+    },
+    {
+      "id": "factory-kifir",
+      "file": "factory-kifir/factory.glb",
+      "lengthTiles": 3,
+      "yawDegrees": -90
+    },
+    {
+      "id": "abrams-gsr19891",
+      "file": "abrams-gsr19891/abrams.glb",
+      "lengthTiles": 2.3,
+      "yawDegrees": -90
+    },
+    {
+      "id": "bradley-gsr19891",
+      "file": "bradley-gsr19891/bradley.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": -90
+    },
+    {
+      "id": "m1-abrams-galuppo",
+      "file": "m1-abrams-galuppo/m1-abrams.glb",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0
+    },
+    {
+      "id": "t80b-galuppo",
+      "file": "t80b-galuppo/t80b.glb",
+      "lengthTiles": 2.3,
+      "yawDegrees": 0
+    },
+    {
+      "id": "lazar3-polyte",
+      "file": "lazar3-polyte/lazar3.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0
+    },
+    {
+      "id": "vehicle-factory-rakshaan",
+      "file": "vehicle-factory-rakshaan/vehicle-factory.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "armory-rakshaan",
+      "file": "armory-rakshaan/armory.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "power-generator-rakshaan",
+      "file": "power-generator-rakshaan/power-generator.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "airfield-rakshaan",
+      "file": "airfield-rakshaan/airfield.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "research-center-rudorff",
+      "file": "research-center-rudorff/research-center.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "missile-tower-rudorff",
+      "file": "missile-tower-rudorff/missile-tower.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "missile-tower-plus-rudorff",
+      "file": "missile-tower-plus-rudorff/missile-tower-plus.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "railgun-tower-rudorff",
+      "file": "railgun-tower-rudorff/railgun-tower.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "soldier-slagperch",
+      "file": "soldier-slagperch/soldier.glb",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "clips": { "idle": "Rifle_stand", "walk": "Walk", "fire": "Rifle_stand" }
     }
   ]
 }

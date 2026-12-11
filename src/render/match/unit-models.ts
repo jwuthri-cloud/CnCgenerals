@@ -1,5 +1,5 @@
-// The models that draw unit types in the match, and their loading (docs/spike/asset-spec.md, sections 10.7, 11.5 and
-// 12.7). A unit type that is not listed keeps its built-in shape. Vehicles (vehicles.ts), infantry (infantry.ts) and
+// The models that draw unit types in the match, and their loading (docs/spike/asset-spec.md, sections 10.7, 11.5,
+// 12.7 and 15: Look A for the tank, the soldiers and the factory). A unit type that is not listed keeps its built-in shape. Vehicles (vehicles.ts), infantry (infantry.ts) and
 // structures (structures.ts) can be drawn by a model.
 import type { UnitTypeDef } from '../../sim/index.ts';
 import type { RenderContext } from '../types.ts';
@@ -14,13 +14,13 @@ import type { StructureModels } from './structures.ts';
 /** The model that draws each unit type; a type that is not listed keeps its built-in shape. */
 export const UNIT_MODEL_IDS: Readonly<Record<string, string>> = {
   vehicle_scout: 'jeep-zsky',
-  vehicle_tank: 'tank-zsky',
+  vehicle_tank: 't72-vitlabs',
   harvester: 'pickup-zsky',
-  infantry_rifle: 'soldier-rifle-jtoastie',
-  infantry_rocket: 'soldier-rocket-jtoastie',
+  infantry_rifle: 'soldier-rifle-oliveira',
+  infantry_rocket: 'soldier-rocket-oliveira',
   headquarters: 'radio-station-zsky',
   barracks: 'quarter-zsky',
-  factory: 'storage-zsky',
+  factory: 'factory-kifir',
 };
 
 export type UnitModels = {
