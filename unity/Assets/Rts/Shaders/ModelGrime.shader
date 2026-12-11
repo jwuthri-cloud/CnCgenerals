@@ -57,6 +57,7 @@ Shader "Rts/ModelGrime"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_instancing
+            #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -77,6 +78,7 @@ Shader "Rts/ModelGrime"
                 float3 grimePos : TEXCOORD1;   // object position in world-sized units
                 float3 normalOS : TEXCOORD2;
                 float height : TEXCOORD3;      // world units above the model's ground
+                float fogFactor : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -92,6 +94,7 @@ Shader "Rts/ModelGrime"
                 output.grimePos = input.positionOS.xyz * scale / _GrimeTiling;
                 output.normalOS = input.normalOS;
                 output.height = (input.positionOS.y - _GroundOS) * scale.y;
+                output.fogFactor = ComputeFogFactor(position.positionCS.z);
                 return output;
             }
 
@@ -154,7 +157,9 @@ Shader "Rts/ModelGrime"
                 surface.occlusion = occlusion;
                 surface.alpha = 1;
                 surface.normalTS = half3(0, 0, 1);
-                return UniversalFragmentPBR(inputData, surface);
+                half4 color = UniversalFragmentPBR(inputData, surface);
+                color.rgb = MixFog(color.rgb, input.fogFactor);
+                return color;
             }
             ENDHLSL
         }

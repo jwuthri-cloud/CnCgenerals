@@ -101,6 +101,11 @@ namespace Rts.Game
         private OverlayView overlayView;
         private HudView hudView;
         private PropsView propsView;
+        /// The look of the map past what the simulation knows (crags, skirt, roads); made with the terrain view.
+        private MapShape mapShape;
+        /// The haze of the land past the map edge, the camera background and the scene fog: one colour, so the
+        /// world fades out instead of ending in a black void.
+        private static readonly Color HAZE = new Color(0.6f, 0.67f, 0.72f);
         private FxView fxView;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
@@ -122,7 +127,12 @@ namespace Rts.Game
                 cameraObject = MakeChild(CAMERA_NAME);
                 matchCamera = cameraObject.AddComponent<Camera>();
                 matchCamera.clearFlags = CameraClearFlags.SolidColor;
-                matchCamera.backgroundColor = ColorOf(MatchLook.SURROUND_COLOR);
+                matchCamera.backgroundColor = HAZE;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = HAZE;
+                RenderSettings.fogStartDistance = 150f;
+                RenderSettings.fogEndDistance = 430f;
                 if (target != null) matchCamera.targetTexture = target;
                 matchCamera.cullingMask = ~(1 << UnitIcons.ICON_LAYER);
                 lookVolume = LookPost.Make(transform, matchCamera, out lookProfile);
@@ -386,7 +396,14 @@ namespace Rts.Game
         /// The terrain is built once; its view is made in the first frame that has it and never changes.
         private void ApplyTerrain(FrameOutput output)
         {
-            if (terrainView == null && output.terrain != null) terrainView = new TerrainView(root.transform, output.terrain, app.map);
+            if (terrainView == null && output.terrain != null)
+            {
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+                long shapeMs = watch.ElapsedMilliseconds;
+                terrainView = new TerrainView(root.transform, output.terrain, app.map, mapShape);
+                Debug.Log("[look] map shape " + shapeMs + " ms, terrain view " + (watch.ElapsedMilliseconds - shapeMs) + " ms");
+            }
             if (terrainView != null) terrainView.Animate(clock() / MILLISECONDS_PER_SECOND);
         }
 
@@ -399,7 +416,7 @@ namespace Rts.Game
                     throw new InvalidOperationException("MatchBoot: the fog view needs the terrain data, and the terrain part is off. See the first error of the part \""
                         + PartKeys.TERRAIN + "\".");
                 }
-                fogView = new FogView(root.transform, output.terrain, output.fog);
+                fogView = new FogView(root.transform, output.terrain, output.fog, mapShape);
             }
             if (fogView != null) fogView.Apply(output.fog);
         }
@@ -433,7 +450,13 @@ namespace Rts.Game
         /// The props stand on the map of this match; they are made once, in the first frame.
         private void ApplyProps(FrameOutput output)
         {
-            if (propsView == null && output.terrain != null) propsView = new PropsView(root.transform, app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+            if (propsView == null && output.terrain != null)
+            {
+                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+                propsView = new PropsView(root.transform, mapShape);
+                Debug.Log("[look] props view " + watch.ElapsedMilliseconds + " ms, " + propsView.count + " props");
+            }
             if (propsView != null) propsView.Apply(app.sight);
         }
 
@@ -492,6 +515,7 @@ namespace Rts.Game
                 case VIEW_TERRAIN:
                     if (terrainView != null) DisposeView(view, terrainView.Dispose);
                     terrainView = null;
+                    mapShape = null;
                     break;
                 case VIEW_FOG:
                     if (fogView != null) DisposeView(view, fogView.Dispose);
