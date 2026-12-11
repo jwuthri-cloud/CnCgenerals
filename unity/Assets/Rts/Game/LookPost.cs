@@ -1,5 +1,5 @@
 // Post-processing of the match camera: bloom (so fire and flashes glow), ACES tone mapping, a muted military grade
-// (low saturation, high contrast, cool shadows, warm highlights), and a light vignette. One global URP Volume with a profile made in code.
+// (low saturation, high key, lifted shadows, warm highlights), and a light vignette. One global URP Volume with a profile made in code.
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -21,8 +21,8 @@ namespace Rts.Game
             profile = ScriptableObject.CreateInstance<VolumeProfile>();
             // Bloom only on what really glows (fire, flashes, muzzle light), not on sunlit concrete.
             Bloom bloom = profile.Add<Bloom>(true);
-            bloom.threshold.Override(1.15f);
-            bloom.intensity.Override(0.75f);
+            bloom.threshold.Override(1.35f);
+            bloom.intensity.Override(0.6f);
             bloom.scatter.Override(0.65f);
             // Bicubic upsampling: no blocky halo around bright pixels.
             bloom.highQualityFiltering.Override(true);
@@ -30,12 +30,12 @@ namespace Rts.Game
             Tonemapping tonemapping = profile.Add<Tonemapping>(true);
             tonemapping.mode.Override(TonemappingMode.ACES);
 
-            // The grade of a sunlit military desert: low saturation, high contrast, a slightly warm white balance (sand,
-            // not orange), cool deep shadows and warm, bright highlights.
+            // The grade of a sunlit military desert: low saturation, a high-key exposure, a slightly warm white balance
+            // (sand, not orange), lifted shadows (no grey murk) and warm, bright highlights.
             ColorAdjustments colour = profile.Add<ColorAdjustments>(true);
-            colour.postExposure.Override(0.85f);
-            colour.contrast.Override(22f);
-            colour.saturation.Override(-12f);
+            colour.postExposure.Override(1.1f);
+            colour.contrast.Override(12f);
+            colour.saturation.Override(-14f);
             colour.colorFilter.Override(new Color(1f, 0.98f, 0.95f));
 
             WhiteBalance balance = profile.Add<WhiteBalance>(true);
@@ -43,12 +43,12 @@ namespace Rts.Game
             balance.tint.Override(1f);
 
             ShadowsMidtonesHighlights tones = profile.Add<ShadowsMidtonesHighlights>(true);
-            tones.shadows.Override(new Vector4(0.95f, 0.98f, 1.04f, -0.03f));
+            tones.shadows.Override(new Vector4(1f, 0.99f, 1.02f, 0.06f));
             tones.midtones.Override(new Vector4(1f, 1f, 0.98f, 0f));
-            tones.highlights.Override(new Vector4(1.04f, 1.02f, 0.96f, 0.02f));
+            tones.highlights.Override(new Vector4(1.05f, 1.02f, 0.95f, 0.03f));
 
             Vignette vignette = profile.Add<Vignette>(true);
-            vignette.intensity.Override(0.24f);
+            vignette.intensity.Override(0.14f);
             vignette.smoothness.Override(0.5f);
 
             volume.sharedProfile = profile;

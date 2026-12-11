@@ -81,6 +81,46 @@ namespace Rts.Game
             layers[ALPHA].Build(right, up, decals);
         }
 
+        /// Light smoke from the base smokestacks (PropsView.chimneys), drifting with the wind; none from a stack whose
+        /// props are hidden in the fog. Call after Apply: the puffs show from the next frame. The first call fills the
+        /// plumes, so a picture taken early shows them whole.
+        public void Chimneys(List<Vector3> tops, Func<Vector3, bool> shown, float dt)
+        {
+            if (disposed || tops == null) return;
+            if (chimneyCarry == null || chimneyCarry.Length != tops.Count)
+            {
+                chimneyCarry = new float[tops.Count];
+                for (int i = 0; i < tops.Count; i++)
+                {
+                    if (shown != null && !shown(tops[i])) continue;
+                    for (float age = 0f; age < CHIMNEY_LIFE; age += 0.4f) Puff(tops[i], age);
+                }
+                return;
+            }
+            dt = Math.Min(Math.Max(dt, 0f), 0.1f);
+            for (int i = 0; i < tops.Count; i++)
+            {
+                if (shown != null && !shown(tops[i])) continue;
+                chimneyCarry[i] += CHIMNEY_RATE * dt;
+                for (; chimneyCarry[i] >= 1f; chimneyCarry[i] -= 1f) Puff(tops[i], 0f);
+            }
+        }
+
+        private const float CHIMNEY_LIFE = 7f;
+        private const float CHIMNEY_RATE = 2.5f;   // puffs per second
+        private static readonly Vector3 CHIMNEY_DRIFT = new Vector3(0.9f, 1.3f, 0.45f);
+        private float[] chimneyCarry;
+
+        /// One puff of stack smoke, `age` seconds along its way (older puffs start higher, larger and fainter).
+        private void Puff(Vector3 top, float age)
+        {
+            float k = age / CHIMNEY_LIFE;
+            Vector3 jitter = new Vector3(Next() - 0.5f, 0f, Next() - 0.5f) * 0.3f;
+            float grey = 0.78f + 0.08f * Next();
+            Emit(ALPHA, top + CHIMNEY_DRIFT * age + jitter, CHIMNEY_DRIFT + jitter, (CHIMNEY_LIFE - age) * (0.85f + 0.3f * Next()),
+                Mathf.Lerp(0.7f, 4.2f, k), 4.6f, new Color(grey, grey, grey * 0.97f, 0.42f * (1f - k)), new Color(grey, grey, grey, 0f), 0f, 0.05f);
+        }
+
         public void Dispose()
         {
             if (disposed) return;

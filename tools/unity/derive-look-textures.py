@@ -114,9 +114,24 @@ blob = Image.new('RGB', (256, 256), (22, 20, 18)); blob.putalpha(radial(256, 0.2
 burn = Image.open(os.path.join(PH, 'burned_ground_01_diff_1k.jpg')).convert('RGB').resize((512, 512), Image.LANCZOS)
 burn = Image.eval(burn, lambda v: int(v * 0.55)); burn.putalpha(radial(512, 0.2, 0.7, 3, 1.3)); save(burn, 'Decals/Scorch.png')
 disp = Image.open(os.path.join(X, 'TireTracks001_1K-JPG_Displacement.jpg')).convert('L')
-# The dents (low displacement) carry the mark; the ends fade so segments overlap.
-alpha = disp.point(lambda v: int(max(0, min(255, (150 - v) * 3.2))))
-fade = Image.linear_gradient('L').rotate(90, expand=True).resize(disp.size)
-fade = fade.point(lambda v: int(255 * min(1.0, min(v, 255 - v) / 60)))
-tracks = Image.new('RGB', disp.size, (44, 36, 28)); tracks.putalpha(ImageChops.multiply(alpha, fade)); save(tracks, 'Decals/TyreTracks.png')
+# The dents (low displacement) carry the mark, softened so the tread lugs do not read as dashes from afar. The strip
+# tiles along x (a cross-fade with itself turned half a turn), so one decal can repeat it along a whole road segment.
+alpha = disp.point(lambda v: int(max(0, min(255, (150 - v) * 2.6)))).filter(ImageFilter.GaussianBlur(3))
+w, h = alpha.size
+rolled = ImageChops.offset(alpha, w // 2, 0)
+seam = Image.new('L', (w, h)); spx = seam.load()
+for x in range(w):
+    v = int(255 * (1 - abs(x - w / 2) / (w / 2)))
+    for y in range(h): spx[x, y] = v
+alpha = Image.composite(alpha, rolled, seam)
+# The lugs, smeared along x into a continuous band with a faint tread, so the track reads as one line from afar.
+tiled = Image.new('L', (w * 3, h))
+for k in range(3): tiled.paste(alpha, (k * w, 0))
+smear = tiled.resize((96, h), Image.BILINEAR).resize((w * 3, h), Image.BICUBIC).crop((w, 0, w * 2, h))
+alpha = ImageChops.lighter(alpha.point(lambda v: int(v * 0.45)), smear.point(lambda v: int(min(255, v * 1.15))))
+# Two tracks side by side (one vehicle), each 3/8 of the strip, with a gap between.
+pair = Image.new('L', (w, h)); one = alpha.resize((w, h * 3 // 8), Image.LANCZOS)
+pair.paste(one, (0, h // 16)); pair.paste(one, (0, h - h // 16 - one.size[1])); alpha = pair
+# Faint dusty marks, not black lines: the wide view sees many of them.
+tracks = Image.new('RGB', disp.size, (74, 62, 48)); tracks.putalpha(alpha.point(lambda v: int(v * 0.5))); save(tracks, 'Decals/TyreTracks.png')
 print('ok')

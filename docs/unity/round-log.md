@@ -203,3 +203,15 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - Textures: CC0 downloads with the developer's yes (Poly Haven and ambientCG, 1K), listed with sources and sizes in `unity/Assets/Rts/Textures/Ground/README.md`; the cut-outs and decals are made by `tools/unity/derive-look-textures.py`.
 - Cost: props 26575 (was 11741; most of the new ones are grass tufts), built in about 80 ms. Batch timings, noisy on this machine: scripted match 302 frames in 3.45 s (base 0ffe8c4: 4.66 s), watch 18 frames in 1.92 s (base: 3.09 s). Measure on the Windows PC.
 - Not checked: the CI compile stubs (they lack the URP decal and renderer-feature types, as for the earlier look passes); play by hand; a discrete GPU.
+
+### Brightening rounds 5 and 6, 2026-12-11 UTC (art direction, in the worktree of the art-direction session)
+
+- Branch `claude/art-direction-realistic-ae45f2`, from `unity` at 9535870. Command: `node tools/unity/run.mjs`. Both rounds pass, every step; tests 23 of 25 (2 skipped), playtests 3 of 3. The watched match equals the oracle (winner 1, elimination, 6314 ticks, hash 2581276989).
+- Changes:
+  - Light (`Game/MatchBoot.cs`, `Game/LookPost.cs`): a high-key desert noon. Sun gain 1.95 at 42 degrees, warmer; shadow strength 0.62; a warm bounce fill; a bright warm trilight ambient instead of the browser's dark blue one; a paler haze. Exposure +1.1, contrast +12, saturation -14, lifted shadows, bloom only above 1.35, a lighter vignette.
+  - Fog of war (`Game/FogView.cs`): explored ground under a light haze (alpha about 0.2), unexplored under a blue-grey veil (about 0.42), so both read.
+  - Tyre tracks (`Game/PropsView.cs`, `tools/unity/derive-look-textures.py`): one unbroken strip along each road, cut in pieces of at most 6 units that follow the ground, the texture carried on from piece to piece. The texture tiles along the road, shows two faint dusty tracks, and its tread is smeared so it does not read as dashes from afar.
+  - Units and camera (`Game/LookModels.cs`, `Game/MatchBoot.cs`): vehicles 0.92 and infantry 0.74 (were 0.76 and 0.6); the watch view at radius 72 (was 88). Visual only.
+  - Base dressing (`Game/PropsView.cs`, `Game/FxView.cs`): around each start base, a ring of low concrete barriers at 18.5 units (gaps at roads, crystal fields and water), two helipads with a painted H, and a concrete smokestack with light smoke drifting in the wind (made in code, no downloads).
+- Cost: props 26667 (were 26575). Batch timings: scripted match 302 frames in 3.95 s, watch 18 frames in 2.06 s.
+- Not checked: the smokestacks and most of the barrier rings are outside every test picture (the log counts 2 stacks); play by hand; the CI compile stubs.

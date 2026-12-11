@@ -1,7 +1,8 @@
 // The dressing of the map, made in code (no model files) and placed by rule from MapShape, never by hand:
 // woods and crags on the ridges (the land units cannot enter), a forest band at the map edge, deep woods on the land
 // past the edge, lone bushes and stones on open ground, ruined walls near the roads, burnt wrecks by the roadside and
-// in craters, and fences along the main road. Everything keeps clear of the roads, the start bases and the crystal
+// in craters, fences along the main road, and around each start base a ring of concrete barriers, two helipads and a
+// smokestack (FxView draws its smoke). Everything keeps clear of the roads, the start bases and the crystal
 // fields. The same map gives the same dressing (a hash, no random source).
 //
 // The realistic look: leaves are a CC0 leaf photo cut out on soft crowns (Rts/Foliage), rocks, wrecks and ruined
@@ -25,25 +26,25 @@ namespace Rts.Game
     {
         // The materials.
         private const int TRUNK = 0, LEAF_DARK = 1, LEAF_LIGHT = 2, LEAF_AUTUMN = 3, LEAF_OLIVE = 4, ROCK = 5, ROCK_DARK = 6,
-                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, GRASS = 12, NEEDLE = 13, MATERIALS = 14;
+                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, GRASS = 12, NEEDLE = 13, PAINT = 14, MATERIALS = 15;
         private static readonly Color[] COLOURS =
         {
             new Color(0.3f, 0.21f, 0.14f), new Color(0.13f, 0.27f, 0.12f), new Color(0.27f, 0.42f, 0.16f),
             new Color(0.58f, 0.42f, 0.15f), new Color(0.3f, 0.34f, 0.15f), new Color(0.5f, 0.48f, 0.44f), new Color(0.33f, 0.31f, 0.29f),
             new Color(0.62f, 0.58f, 0.5f), new Color(0.11f, 0.1f, 0.09f), new Color(0.27f, 0.17f, 0.11f), new Color(0.42f, 0.32f, 0.2f),
-            new Color(0.4f, 0.37f, 0.33f), new Color(0.3f, 0.36f, 0.18f), new Color(0.12f, 0.22f, 0.14f),
+            new Color(0.4f, 0.37f, 0.33f), new Color(0.3f, 0.36f, 0.18f), new Color(0.12f, 0.22f, 0.14f), new Color(0.86f, 0.82f, 0.68f),
         };
         /// Per material: the look material it uses (-1: flat colour on Lit) and the tint of the photo.
         private static readonly int[] LOOK_KIND =
         {
             -1, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.ROCK, LookMaterials.ROCK,
-            LookMaterials.CONCRETE, LookMaterials.ROCK, LookMaterials.ROCK, -1, -1, LookMaterials.GRASS, LookMaterials.CANOPY,
+            LookMaterials.CONCRETE, LookMaterials.ROCK, LookMaterials.ROCK, -1, -1, LookMaterials.GRASS, LookMaterials.CANOPY, -1,
         };
         private static readonly Color[] LOOK_TINT =
         {
             Color.white, new Color(0.5f, 0.58f, 0.46f), new Color(0.74f, 0.78f, 0.58f), new Color(0.92f, 0.74f, 0.46f), new Color(0.72f, 0.72f, 0.5f),
             new Color(0.92f, 0.9f, 0.86f), new Color(0.62f, 0.6f, 0.57f), new Color(0.95f, 0.92f, 0.86f), new Color(0.2f, 0.19f, 0.18f),
-            new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.95f, 0.95f, 0.85f), new Color(0.5f, 0.6f, 0.5f),
+            new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.95f, 0.95f, 0.85f), new Color(0.5f, 0.6f, 0.5f), Color.white,
         };
         /// Grass tufts are drawn only this close to the camera (world units): past it they are a few pixels.
         private const float GRASS_DISTANCE = 110f;
@@ -51,8 +52,10 @@ namespace Rts.Game
         // The kinds of prop (one mesh each).
         private const int PINE_DARK = 0, PINE_LIGHT = 1, LEAFY_LIGHT = 2, LEAFY_DARK = 3, LEAFY_AUTUMN = 4, DEAD_TREE = 5,
                           BUSH = 6, ROCK_BIG = 7, ROCK_FLAT = 8, WALL = 9, WALL_CORNER = 10, WRECK = 11, FENCE = 12,
-                          LOG = 13, GRASS_TUFT = 14, KINDS = 15;
+                          LOG = 13, GRASS_TUFT = 14, BARRIER = 15, HELIPAD = 16, STACK = 17, KINDS = 18;
 
+        /// The height of a smokestack's top above its foot.
+        private const float STACK_TOP = 10f;
         private const int CHUNK = 8;
         private const int REGION = 64;
         /// Lit shaders send two matrices per instance: at most 511 instances per draw.
@@ -72,6 +75,8 @@ namespace Rts.Game
         private Vector3? eye;
         /// The ground decals (tyre tracks along the roads, scorch in old craters); empty without decals.
         private readonly List<GameObject> decals = new List<GameObject>();
+        /// The tops of the base smokestacks (world), for the smoke of FxView.
+        public readonly List<Vector3> chimneys = new List<Vector3>();
         private bool disposed;
 
         private sealed class Region
@@ -108,6 +113,7 @@ namespace Rts.Game
                 PlaceDecals(parent);
                 PlaceRuins();
                 PlaceRoadside();
+                PlaceBases();
                 PlaceSkirt();
             }
             catch
@@ -175,6 +181,13 @@ namespace Rts.Game
             }
             if (dirty) Refresh();
             Draw();
+        }
+
+        /// True when the props at world point `at` show (their chunk is explored, or `at` is past the map edge).
+        public bool Shown(Vector3 at)
+        {
+            if (at.x < 0 || at.z < 0 || at.x >= shape.width || at.z >= shape.height) return true;
+            return chunkShown[((int)at.z / CHUNK) * chunkColumns + (int)at.x / CHUNK];
         }
 
         private bool Explored(Sight sight, int x0, int y0)
@@ -345,32 +358,40 @@ namespace Rts.Game
             }
         }
 
-        /// Tyre tracks every few units along the roads (each a little off the centre line, turned with the road), and
-        /// scorch in the larger old craters. Decals stay put; they ignore the fog of war (the fog sheet covers them).
+        /// Tyre tracks along the roads: one unbroken strip per road, a little off the centre line, cut into pieces of at
+        /// most TRACK_PIECE so each piece follows the ground, with the tiling texture carried on from piece to piece.
+        /// Scorch in the larger old craters. Decals stay put; they ignore the fog of war (the fog sheet covers them).
+        private const float TRACK_PIECE = 6f;
+        private const float TRACK_REPEAT = 4.4f;   // world units per repeat of the tyre texture
         private void PlaceDecals(Transform parent)
         {
             for (int r = 0; r < shape.roads.Count; r++)
             {
                 List<Vector2> road = shape.roads[r];
-                float carry = 2f;   // from the start of the segment to the next mark
+                float side = (H(r, 71) - 0.5f) * 0.8f;
+                float along = H(r, 70) * TRACK_REPEAT;   // the texture runs on along the road
                 for (int i = 0; i + 1 < road.Count; i++)
                 {
                     Vector2 a = road[i], b = road[i + 1];
                     float step = (b - a).magnitude;
                     if (step <= 0) continue;
                     Vector2 dir = (b - a) / step, across = new Vector2(-dir.y, dir.x);
-                    float t = carry;
-                    for (; t < step; t += 4.2f)
+                    // The texture's long side (x) along the road.
+                    float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg - 90f;
+                    int pieces = Mathf.CeilToInt(step / TRACK_PIECE);
+                    float piece = step / pieces;
+                    for (int k = 0; k < pieces; k++)
                     {
-                        int seed = r * 7919 + i * 31 + (int)(t * 10);
-                        if (H(seed, 70) < 0.35f) continue;
-                        Vector2 at = a + dir * t + across * (H(seed, 71) - 0.5f) * 1.6f;
+                        Vector2 at = a + dir * (piece * (k + 0.5f)) + across * side;
                         if (!shape.InMap((int)at.x, (int)at.y)) continue;
-                        // The texture's long side (x) along the road.
-                        float yaw = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg - 90f + (H(seed, 72) - 0.5f) * 8f;
-                        Decal(parent, LookMaterials.DECAL_TRACKS, at, yaw, 4.4f, 1.1f);
+                        // A little overlap at each end hides the joins at road bends.
+                        float length = piece + 0.3f;
+                        DecalProjector projector = Decal(parent, LookMaterials.DECAL_TRACKS, at, yaw, length, 1.6f);
+                        if (projector == null) continue;
+                        projector.uvScale = new Vector2(length / TRACK_REPEAT, 1f);
+                        projector.uvBias = new Vector2((along + piece * k - 0.15f) / TRACK_REPEAT, 0f);
                     }
-                    carry = t - step;
+                    along += step;
                 }
             }
             for (int i = 0; i < shape.craters.Count; i++)
@@ -381,14 +402,15 @@ namespace Rts.Game
             }
         }
 
-        private void Decal(Transform parent, int kind, Vector2 at, float yaw, float width, float length)
+        private DecalProjector Decal(Transform parent, int kind, Vector2 at, float yaw, float width, float length)
         {
-            // A shallow box, 0.35 above the ground to 0.85 below, so units on the road are hardly painted.
-            DecalProjector projector = LookModels.Decal(parent, kind, width, length, 0f, 1.2f);
-            if (projector == null) return;
+            // A shallow box, 0.35 above the ground to 1.25 below, so units on the road are hardly painted.
+            DecalProjector projector = LookModels.Decal(parent, kind, width, length, 0f, 1.6f);
+            if (projector == null) return null;
             projector.transform.localPosition = new Vector3(at.x, shape.Height(at.x, at.y) + 0.35f, at.y);
             projector.transform.localRotation = Quaternion.Euler(90f, yaw, 0f);
             decals.Add(projector.gameObject);
+            return projector;
         }
 
         /// Grass tufts in patches over the open grass, off the roads and clear of bases and crystal fields.
@@ -507,6 +529,71 @@ namespace Rts.Game
                 Vector3 c = shape.craters[i];
                 if (c.z > 1.4f && H(i, 60) < 0.4f) Add(WRECK, c.x, c.y, 360f * H(i, 61), Vector3.one * 0.95f, 0.25f);
             }
+        }
+
+        /// The dressing of each start base, just outside the ground kept clear for its buildings: a ring of low concrete
+        /// barriers with gaps (roads, crystal fields, water, a few at random), two helipads and a smokestack.
+        private const float BARRIER_RING = 18.5f;
+        private void PlaceBases()
+        {
+            for (int bi = 0; bi < shape.bases.Count; bi++)
+            {
+                Vector2 c = shape.bases[bi];
+                int n = Mathf.RoundToInt(2f * Mathf.PI * BARRIER_RING / 2.2f);
+                for (int i = 0; i < n; i++)
+                {
+                    float a = i * 2f * Mathf.PI / n;
+                    Vector2 at = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * BARRIER_RING;
+                    int tx = (int)at.x, tz = (int)at.y;
+                    if (!Fits(at, 1.2f) || shape.roadDistance[tz * shape.width + tx] < 3.5f || H(bi * 977 + i, 81) < 0.12f) continue;
+                    // The barrier's long side (x) along the ring.
+                    Add(BARRIER, at.x, at.y, -a * Mathf.Rad2Deg - 90f, Vector3.one, 0.04f);
+                }
+                // Helipads and the stack: the first sites round the ring, a little further out, that are flat and free.
+                float start = 360f * H(bi, 80);
+                int pads = 0;
+                float lastPad = -999f;
+                bool stack = false;
+                for (int k = 0; k < 24 && (pads < 2 || !stack); k++)
+                {
+                    float deg = start + k * 15f;
+                    float a = deg * Mathf.Deg2Rad;
+                    Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                    if (pads < 2 && deg - lastPad >= 45f)
+                    {
+                        Vector2 at = c + dir * 23.5f;
+                        if (Fits(at, 3.2f) && Flat(at, 2.4f) && shape.roadDistance[(int)at.y * shape.width + (int)at.x] > 4f)
+                        {
+                            Add(HELIPAD, at.x, at.y, -deg, Vector3.one, 0.06f);
+                            pads++;
+                            lastPad = deg;
+                            continue;
+                        }
+                    }
+                    if (!stack && deg - lastPad >= 30f)
+                    {
+                        Vector2 at = c + dir * 26f;
+                        if (Fits(at, 2.2f) && Flat(at, 1.4f) && shape.roadDistance[(int)at.y * shape.width + (int)at.x] > 3f)
+                        {
+                            Add(STACK, at.x, at.y, -deg, Vector3.one, 0.1f);
+                            chimneys.Add(new Vector3(at.x, shape.Height(at.x, at.y) - 0.1f + STACK_TOP, at.y));
+                            stack = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// The ground within `half` of `at` rises or falls less than 0.5 and stays in the map.
+        private bool Flat(Vector2 at, float half)
+        {
+            float h0 = shape.Height(at.x, at.y);
+            for (int k = 0; k < 4; k++)
+            {
+                Vector2 p = at + new Vector2(k < 2 ? -half : half, k % 2 == 0 ? -half : half);
+                if (!shape.InMap((int)p.x, (int)p.y) || Mathf.Abs(shape.Height(p.x, p.y) - h0) > 0.5f) return false;
+            }
+            return true;
         }
 
         private bool Fits(Vector2 at, float margin)
@@ -665,6 +752,24 @@ namespace Rts.Game
             Box(b[FENCE], DEADWOOD, new Vector3(0, 0.32f, 0), new Vector3(1.5f, 0.07f, 0.04f));
             // A fallen log.
             Box(b[LOG], TRUNK, new Vector3(0, 0.12f, 0), new Vector3(1.6f, 0.22f, 0.22f));
+            // A low concrete barrier 1.9 long (x): a wide foot and a narrow top.
+            Box(b[BARRIER], STONE, new Vector3(0, 0.18f, 0), new Vector3(1.9f, 0.36f, 0.62f));
+            Box(b[BARRIER], STONE, new Vector3(0, 0.52f, 0), new Vector3(1.9f, 0.32f, 0.3f));
+            // A helipad: a concrete slab 4.4 wide with a painted border and an H.
+            Box(b[HELIPAD], STONE, new Vector3(0, 0.08f, 0), new Vector3(4.4f, 0.16f, 4.4f));
+            for (int e = 0; e < 4; e++)
+            {
+                float o = (e < 2 ? -1f : 1f) * 1.95f;
+                Box(b[HELIPAD], PAINT, e % 2 == 0 ? new Vector3(o, 0.17f, 0) : new Vector3(0, 0.17f, o), e % 2 == 0 ? new Vector3(0.12f, 0.02f, 3.9f) : new Vector3(3.9f, 0.02f, 0.12f));
+            }
+            Box(b[HELIPAD], PAINT, new Vector3(-0.65f, 0.17f, 0), new Vector3(0.26f, 0.02f, 1.9f));
+            Box(b[HELIPAD], PAINT, new Vector3(0.65f, 0.17f, 0), new Vector3(0.26f, 0.02f, 1.9f));
+            Box(b[HELIPAD], PAINT, new Vector3(0, 0.17f, 0), new Vector3(1.04f, 0.02f, 0.26f));
+            // A smokestack: a concrete plinth, a tapering stack, a soot band and a dark cap at STACK_TOP.
+            Box(b[STACK], STONE, new Vector3(0, 0.6f, 0), new Vector3(2.2f, 1.2f, 2.2f));
+            Prism(b[STACK], STONE, new Vector3(0, 1.2f, 0), 0.6f, STACK_TOP - 1.9f, 10, 0f, 0.78f);
+            Prism(b[STACK], BURNT, new Vector3(0, STACK_TOP - 0.7f, 0), 0.475f, 0.7f, 10, 0f, 0.98f);
+            Prism(b[STACK], BURNT, new Vector3(0, STACK_TOP, 0), 0.47f, 0.01f, 10, 0f, 0f);
             for (int k = 0; k < KINDS; k++) meshes[k] = b[k].Make("Prop " + k, out kindMaterials[k]);
         }
 

@@ -33,16 +33,19 @@ namespace Rts.Game
         public const string VIEW_CAMERA = "view.camera";
         public const string VIEW_TERRAIN = "view.terrain";
         public const string VIEW_FOG = "view.fog";
-        // The light of the Unity look: a strong, bright sun low enough (35 degrees) for long crisp shadows, from the
-        // browser's side, deep shadows (high contrast, as in a desert noon), a weak cool fill from the other side
-        // without shadows, and less ambient so the shapes keep their shading. Ambient occlusion grounds the rest.
-        private const float LOOK_SUN_GAIN = 1.55f;
-        private const float LOOK_SUN_ELEVATION_DEGREES = 35f;
-        private const float LOOK_SHADOW_STRENGTH = 0.78f;
-        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.94f, 0.84f);
-        private static readonly Color LOOK_FILL_COLOR = new Color(0.55f, 0.66f, 0.88f);
-        private const float LOOK_FILL_INTENSITY = 0.22f;
-        private const float LOOK_AMBIENT_GAIN = 1.05f;
+        // The light of the Unity look: a bright, high-key desert noon. A strong warm sun high enough (42 degrees) for
+        // crisp shadows that still reach out, lifted shadows (strength 0.62), a warm bounce fill from the other side
+        // without shadows, and a bright warm sky ambient, so shadowed ground stays sand and not grey murk.
+        private const float LOOK_SUN_GAIN = 1.95f;
+        private const float LOOK_SUN_ELEVATION_DEGREES = 42f;
+        private const float LOOK_SHADOW_STRENGTH = 0.62f;
+        private static readonly Color LOOK_SUN_COLOR = new Color(1f, 0.92f, 0.78f);
+        private static readonly Color LOOK_FILL_COLOR = new Color(0.86f, 0.8f, 0.7f);
+        private const float LOOK_FILL_INTENSITY = 0.3f;
+        // Trilight ambient (sRGB values, as RenderSettings takes them): a pale sky from above, sand bounce from the sides and below.
+        private static readonly Color LOOK_AMBIENT_SKY = new Color(0.62f, 0.68f, 0.76f);
+        private static readonly Color LOOK_AMBIENT_EQUATOR = new Color(0.6f, 0.56f, 0.5f);
+        private static readonly Color LOOK_AMBIENT_GROUND = new Color(0.46f, 0.4f, 0.33f);
         public const string VIEW_ENTITIES = "view.entities";
         public const string VIEW_RESOURCES = "view.resources";
         public const string VIEW_OVERLAY = "view.overlay";
@@ -54,11 +57,11 @@ namespace Rts.Game
         /// The look: a high, wide battlefield view, the classic strategy camera. The eye 52 degrees above the ground
         /// (the browser: 50) with a 38 degree field of view (the browser: 46): the sides of buildings and vehicles still
         /// show, and a whole base and the ground around it fit on screen. The person's start radius 44 (the browser:
-        /// 45); the watch view as before.
+        /// 45); the watch view 72 (was 88), close enough that tanks read at a glance.
         public const double LOOK_BETA_DEGREES = 52;
         public const double LOOK_FOV_DEGREES = 38;
         public const double LOOK_START_RADIUS = 44;
-        public const double LOOK_WATCH_RADIUS = 88;
+        public const double LOOK_WATCH_RADIUS = 72;
 
         private const string ROOT_NAME = "Match";
         private const string CAMERA_NAME = "Match Camera";
@@ -107,7 +110,7 @@ namespace Rts.Game
         private MapShape mapShape;
         /// The haze of the land past the map edge, the camera background and the scene fog: one colour, so the
         /// world fades out instead of ending in a black void.
-        private static readonly Color HAZE = new Color(0.62f, 0.68f, 0.73f);
+        private static readonly Color HAZE = new Color(0.74f, 0.76f, 0.76f);
         private FxView fxView;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
@@ -167,9 +170,9 @@ namespace Rts.Game
                 fill.shadows = LightShadows.None;
 
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-                RenderSettings.ambientSkyColor = ColorOf(MatchLook.AMBIENT_SKY) * LOOK_AMBIENT_GAIN;
-                RenderSettings.ambientEquatorColor = ColorOf(MatchLook.AMBIENT_EQUATOR) * LOOK_AMBIENT_GAIN;
-                RenderSettings.ambientGroundColor = ColorOf(MatchLook.AMBIENT_GROUND) * LOOK_AMBIENT_GAIN;
+                RenderSettings.ambientSkyColor = LOOK_AMBIENT_SKY;
+                RenderSettings.ambientEquatorColor = LOOK_AMBIENT_EQUATOR;
+                RenderSettings.ambientGroundColor = LOOK_AMBIENT_GROUND;
 
                 // The frame for the reader, and the empty frame while the input view is off.
                 inputFrame = new InputFrame();
@@ -274,12 +277,6 @@ namespace Rts.Game
         private static double RealClockMs()
         {
             return Time.realtimeSinceStartupAsDouble * MILLISECONDS_PER_SECOND;
-        }
-
-        /// A colour 0xRRGGBBAA (sRGB bytes) as a Unity colour.
-        private static Color ColorOf(uint rgba)
-        {
-            return new Color32((byte)(rgba >> 24), (byte)(rgba >> 16), (byte)(rgba >> 8), (byte)rgba);
         }
 
         private GameObject MakeChild(string name)
@@ -459,7 +456,7 @@ namespace Rts.Game
                 if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 propsView = new PropsView(root.transform, mapShape);
-                Debug.Log("[look] props view " + watch.ElapsedMilliseconds + " ms, " + propsView.count + " props");
+                Debug.Log("[look] props view " + watch.ElapsedMilliseconds + " ms, " + propsView.count + " props, " + propsView.chimneys.Count + " smokestacks");
             }
             if (propsView != null) propsView.Apply(app.sight, matchCamera);
         }
@@ -470,6 +467,7 @@ namespace Rts.Game
             float dt = lastFrameMs < 0 ? 0f : (float)((nowMs - lastFrameMs) / MILLISECONDS_PER_SECOND);
             lastFrameMs = nowMs;
             fxView.Apply(output, matchCamera, dt);
+            if (propsView != null) fxView.Chimneys(propsView.chimneys, propsView.Shown, dt);
         }
 
         private void ApplyHud(FrameOutput output)

@@ -11,7 +11,7 @@ namespace Rts.Editor
     public sealed class GroundTextureImport : AssetPostprocessor
     {
         /// Raised when the settings below change, so Unity imports the textures again.
-        public override uint GetVersion() { return 2; }
+        public override uint GetVersion() { return 3; }
 
         private void OnPreprocessTexture()
         {
@@ -19,6 +19,8 @@ namespace Rts.Editor
             TextureImporter importer = (TextureImporter)assetImporter;
             importer.textureType = assetPath.Contains("_Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
             importer.wrapMode = assetPath.StartsWith(LookAssets.DECAL_TEXTURES) ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+            // The tyre tracks tile along the road (u) and stop at their sides (v).
+            if (assetPath.EndsWith("TyreTracks.png")) { importer.wrapModeU = TextureWrapMode.Repeat; importer.wrapModeV = TextureWrapMode.Clamp; }
             if (assetPath.EndsWith(".png"))
             {
                 importer.alphaSource = TextureImporterAlphaSource.FromInput;

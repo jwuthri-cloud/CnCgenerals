@@ -103,20 +103,20 @@ namespace Rts.Game
         private void Upload(FogTexture fog)
         {
             WorldViewParts.CheckTexels(fog.pixels, width, height, "FogView", "Rts.Run.FogTexture.pixels");
-            // The look: not black but a cool haze. Ground out of sight but explored keeps most of its light and loses
-            // its colour; unexplored ground stays readable under a dark blue veil. The sim's alphas: 0, 172, 248.
+            // The look: not black but a light cool haze. Ground out of sight but explored stays clearly readable, only
+            // dimmed and paler; unexplored ground is darker under a blue-grey veil. The sim's alphas: 0, 172, 248.
             if (hazed == null || hazed.Length != fog.pixels.Length) hazed = new byte[fog.pixels.Length];
             for (int i = 0; i < hazed.Length; i += 4)
             {
                 int a = fog.pixels[i + 3];
-                // Darkness 0..1 of the sim's alpha, mapped to the haze: explored about 0.28, unexplored about 0.52.
+                // Darkness 0..1 of the sim's alpha, mapped to the haze: explored about 0.2, unexplored about 0.42.
                 float t = a / 255f;
-                float alpha = t < 0.68f ? t * 0.42f : 0.28f + (t - 0.68f) / 0.3f * 0.24f;
+                float alpha = t < 0.68f ? t * 0.295f : 0.2f + (t - 0.68f) / 0.3f * 0.22f;
                 float mix = Mathf.Clamp01((t - 0.6f) / 0.38f);
                 // The texture is linear data, so the sRGB haze colours are stored as linear values.
-                hazed[i] = Linear(Mathf.Lerp(62f, 10f, mix));
-                hazed[i + 1] = Linear(Mathf.Lerp(72f, 16f, mix));
-                hazed[i + 2] = Linear(Mathf.Lerp(90f, 28f, mix));
+                hazed[i] = Linear(Mathf.Lerp(96f, 30f, mix));
+                hazed[i + 1] = Linear(Mathf.Lerp(104f, 36f, mix));
+                hazed[i + 2] = Linear(Mathf.Lerp(118f, 50f, mix));
                 hazed[i + 3] = (byte)Mathf.Clamp(alpha * 255f, 0f, 255f);
             }
             texture.SetPixelData(hazed, 0, 0);

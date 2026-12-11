@@ -24,9 +24,9 @@ namespace Rts.Game
 
         /// The look scale of units against the buildings (visual only: rules, rings and bars keep their sizes). The
         /// model sizes of models.json make a soldier as tall as half a tank is long; these bring them nearer to life.
-        /// A tank ends up a little over a third of a headquarters' width.
-        public const float VEHICLE_LOOK_SCALE = 0.76f;
-        public const float INFANTRY_LOOK_SCALE = 0.6f;
+        /// A tank ends up about two fifths of a headquarters' width, so it still reads at the wide view.
+        public const float VEHICLE_LOOK_SCALE = 0.92f;
+        public const float INFANTRY_LOOK_SCALE = 0.74f;
         /// The light sand of the retone (hue, saturation share, value: the brightness is lifted toward 0.8) and how
         /// much colour the rest loses.
         private static readonly Vector4 OLIVE = new Vector4(0.11f, 0.32f, 0.82f, 1f);
