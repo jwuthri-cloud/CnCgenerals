@@ -128,8 +128,8 @@ namespace Rts.Run
                 double y = ground.HeightAt(barX, barZ) + barLifts[typeIndex];
                 AddQuad(out_, barX, y, barZ, 0, fullWidth + OverlayStyle.UNIT_BAR_BORDER, OverlayStyle.UNIT_BAR_THICKNESS + OverlayStyle.UNIT_BAR_BORDER,
                     OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY);
-                AddQuad(out_, barX, y, barZ, shift, width, OverlayStyle.UNIT_BAR_THICKNESS,
-                    Min(1, 2 * (1 - fraction)), Min(1, 2 * fraction), OverlayStyle.BAR_BLUE);
+                double[] colour = OverlayStyle.HealthColour(fraction);
+                AddQuad(out_, barX, y, barZ, shift, width, OverlayStyle.UNIT_BAR_THICKNESS, colour[0], colour[1], colour[2]);
             }
         }
 
@@ -161,7 +161,8 @@ namespace Rts.Run
                 if (structure.hp < type.maxHp || building)
                 {
                     double fraction = Min(1, Max(0, (double)structure.hp / type.maxHp));
-                    AddStructureBar(out_, centerX, barY, centerZ, barWidth, fraction, Min(1, 2 * (1 - fraction)), Min(1, 2 * fraction), OverlayStyle.BAR_BLUE);
+                    double[] health = OverlayStyle.HealthColour(fraction);
+                    AddStructureBar(out_, centerX, barY, centerZ, barWidth, fraction, health[0], health[1], health[2]);
                 }
                 if (building)
                 {

@@ -41,6 +41,8 @@ namespace Rts.Tests.Play
     {
         public const int WIDTH = 1920;              // the picture size of the test round (run.mjs)
         public const int HEIGHT = 1080;
+        public const int LARGE_WIDTH = 2560;        // the size of the one larger picture (LargePicture)
+        public const int LARGE_HEIGHT = 1440;
         public const int WATCH_SEED = 4;            // the seed of the watched match and of the projection check
         public const string MAP = "spike-crossing";
         public const int WATCH_TIMEOUT_MS = 900000;      // 15 minutes
@@ -239,6 +241,11 @@ namespace Rts.Tests.Play
             List<ReportJson> shots = new List<ReportJson>();
             int nextPicture = 0;
             int seenFrames = boot.frames;
+            // The mean wall time of a frame, without the frames that wrote a picture: the cost of the match and its display.
+            double frameSeconds = 0;
+            int timedFrames = 0;
+            float frameStart = Time.realtimeSinceStartup;
+            bool pictureFrame = false;
             if (seenFrames != 1)
             {
                 run.Fail("MatchBoot ran " + seenFrames + " frames before the first step of the test; the script must see every frame");
@@ -260,6 +267,7 @@ namespace Rts.Tests.Play
                     shot.AddText("picture", "play/" + name);
                     shots.Add(shot);
                     nextPicture++;
+                    pictureFrame = true;
                 }
                 if (script.failure != null)
                 {
@@ -280,7 +288,14 @@ namespace Rts.Tests.Play
                     }
                     break;
                 }
+                frameStart = Time.realtimeSinceStartup;
                 yield return null;
+                if (!pictureFrame)
+                {
+                    frameSeconds += Time.realtimeSinceStartup - frameStart;
+                    timedFrames++;
+                }
+                pictureFrame = false;
                 if (boot.app == null)
                 {
                     run.Fail("MatchApp.Frame threw after frame " + output.frame + "; see the log");
@@ -295,6 +310,7 @@ namespace Rts.Tests.Play
                 if (!script.done) script.Observe(boot.app, boot.lastOutput);
             }
             Picture(run, "scripted-end.png");
+            if (boot.app != null) yield return LargePicture("scripted-end-1440.png");
 
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
@@ -304,6 +320,7 @@ namespace Rts.Tests.Play
             run.details.AddText("step", script.step);
             run.details.AddTexts("log", script.log);
             run.details.AddObjects("shots", shots);
+            run.details.AddNumber("frameMs", timedFrames == 0 ? 0 : Math.Round(1000 * frameSeconds / timedFrames, 3));
         }
 
         // ---- test 3
@@ -663,6 +680,33 @@ namespace Rts.Tests.Play
         {
             FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), name));
             run.pictures.Add("play/" + name);
+        }
+
+        /// A picture at LARGE_WIDTH x LARGE_HEIGHT into unity/Report/play/<name>, to check the HUD at a larger size. It is
+        /// not listed: the round checks the listed pictures at 1920 x 1080. The camera draws into a target of that size
+        /// for two frames first, so the canvas scaler lays the HUD out and draws its text for it.
+        private IEnumerator LargePicture(string name)
+        {
+            Camera camera = boot.matchCamera;
+            RenderTexture previous = camera.targetTexture;
+            RenderTextureDescriptor descriptor = new RenderTextureDescriptor(LARGE_WIDTH, LARGE_HEIGHT, RenderTextureFormat.ARGB32, DEPTH_BITS, 1, RenderTextureReadWrite.Default);
+            descriptor.graphicsFormat = COLOR_FORMAT;
+            descriptor.msaaSamples = 4;
+            RenderTexture large = new RenderTexture(descriptor);
+            large.Create();
+            camera.targetTexture = large;
+            yield return null;
+            yield return null;
+            try
+            {
+                if (boot.app != null) FrameCapture.WritePng(camera, LARGE_WIDTH, LARGE_HEIGHT, Path.Combine(PlayFolder(), name));
+            }
+            finally
+            {
+                camera.targetTexture = previous;
+                large.Release();
+                UnityEngine.Object.Destroy(large);
+            }
         }
 
         /// The errors that MatchBoot logged, and the parts of the match that are switched off. A logged error is a fault.

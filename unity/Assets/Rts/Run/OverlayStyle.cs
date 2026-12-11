@@ -23,10 +23,10 @@ namespace Rts.Run
 
         // rings.ts
         public const int MAX_SELECTION_MARKS = 256; // rings.ts:16
-        public static readonly double[] SELECTION_COLOR = { 0.35, 0.82, 1 }; // the team blue of the console (the browser: 0.35, 1, 0.45)
-        public const double RING_THICKNESS = 0.07; // rings.ts:19 (share of the diameter)
+        public static readonly double[] SELECTION_COLOR = { 0.96, 0.92, 0.80 }; // new: the warm white of the glass HUD (the browser: 0.35, 1, 0.45)
+        public const double RING_THICKNESS = 0.045; // new: a thin line (rings.ts:19 has 0.07; share of the diameter)
         public const double RING_LIFT = 0.08; // rings.ts:21
-        public const double SQUARE_LINE = 0.05; // rings.ts:23 (share of the side)
+        public const double SQUARE_LINE = 0.028; // new: a thin line (rings.ts:23 has 0.05; share of the side)
         public const double SQUARE_LIFT = 0.04; // rings.ts:24
         // ghost.ts
         public static readonly double[] GHOST_OK = { 0.3, 0.95, 0.4 }; // ghost.ts:12
@@ -40,26 +40,35 @@ namespace Rts.Run
         public const double MARKER_START_DIAMETER = 1.8; // markers.ts:15
         public const double MARKER_END_SCALE = 0.35; // markers.ts:17 (share of the start diameter at the end)
         public const double MARKER_LIFT = 0.1; // markers.ts:19
-        public const double MARKER_THICKNESS = 0.09; // markers.ts:37 (share of the diameter)
-        public static readonly double[] MARKER_MOVE = { 0.35, 1, 0.45 }; // markers.ts:24
+        public const double MARKER_THICKNESS = 0.06; // new: thinner (markers.ts:37 has 0.09; share of the diameter)
+        public static readonly double[] MARKER_MOVE = { 0.97, 0.80, 0.45 }; // new: the HUD amber, lighter (markers.ts:24 is green)
         public static readonly double[] MARKER_ATTACK = { 1, 0.3, 0.22 }; // markers.ts:25
         // health-bars.ts, feed.ts. The width and lift tables are Float32Array in the TypeScript: float constants,
         // read as double.
         public const int FULL_HP = 255; // health-bars.ts:21, feed.ts:29
-        public const double UNIT_BAR_THICKNESS = 0.16; // health-bars.ts:22
-        public const double UNIT_BAR_BORDER = 0.06; // health-bars.ts:24
-        public const double BAR_BACKING_GREY = 0.08; // health-bars.ts:25, structures.ts:54
+        public const double UNIT_BAR_THICKNESS = 0.1; // new: a thin bar (health-bars.ts:22 has 0.16)
+        public const double UNIT_BAR_BORDER = 0.05; // new (health-bars.ts:24 has 0.06)
+        public const double BAR_BACKING_GREY = 0.05; // new: darker (health-bars.ts:25, structures.ts:54 have 0.08)
         public const double BAR_BLUE = 0.08; // health-bars.ts:154, structures.ts:157
         public const float BAR_WIDTH_INFANTRY = 0.9f, BAR_WIDTH_SCOUT = 1.5f, BAR_WIDTH_TANK = 1.9f, BAR_WIDTH_HARVESTER = 1.7f; // health-bars.ts:38-42
         public const float BAR_LIFT_INFANTRY = 1.4f, BAR_LIFT_SCOUT = 1.5f, BAR_LIFT_TANK = 1.7f, BAR_LIFT_HARVESTER = 1.6f; // health-bars.ts:43-47
+        /// new: the colour of a health bar by its fraction, as in the HUD (Hud.HealthColor): mint above 60 %, amber
+        /// above 30 %, red below. The browser fades from green through yellow to red.
+        public static double[] HealthColour(double fraction)
+        {
+            return fraction > 0.6 ? HEALTH_GOOD : fraction > 0.3 ? HEALTH_HURT : HEALTH_LOW;
+        }
+        private static readonly double[] HEALTH_GOOD = { 0.56, 0.85, 0.65 };
+        private static readonly double[] HEALTH_HURT = { 0.94, 0.65, 0.23 };
+        private static readonly double[] HEALTH_LOW = { 0.90, 0.28, 0.23 };
         // structures.ts
         public const double GROW_START = 0.15; // structures.ts:47
         public const double STRUCTURE_BAR_WIDTH_PER_TILE = 0.8; // structures.ts:51
-        public const double STRUCTURE_BAR_THICKNESS = 0.2; // structures.ts:52
-        public const double STRUCTURE_BAR_BORDER = 0.06; // structures.ts:53
+        public const double STRUCTURE_BAR_THICKNESS = 0.13; // new: thinner (structures.ts:52 has 0.2)
+        public const double STRUCTURE_BAR_BORDER = 0.05; // new (structures.ts:53 has 0.06)
         public const double STRUCTURE_BAR_LIFT = 0.5; // structures.ts:55
         public const double PROGRESS_BAR_DROP = 0.3; // structures.ts:57
-        public static readonly double[] PROGRESS_COLOR = { 0.95, 0.78, 0.22 }; // structures.ts:58
+        public static readonly double[] PROGRESS_COLOR = { 0.94, 0.65, 0.23 }; // new: the HUD amber (structures.ts:58 is yellow)
         // particles.ts and play-page.ts (kept), and the look of the first version (new)
         public const int EFFECT_SLOTS = 8; // play-page.ts:53
         public const double RELOCATE_INTERVAL_MS = 250; // particles.ts:19

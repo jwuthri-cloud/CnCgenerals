@@ -42,6 +42,50 @@ namespace Rts.Game
             Make(HudSkin.Units, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => TrooperGlyph(x, y, 96));
             Make(HudSkin.Clock, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => ClockGlyph(x, y, 96));
             Make(HudSkin.Chevron, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => ChevronGlyph(x, y, 96));
+
+            // The glass HUD, at two texels per client unit: a 48-unit box with 16-unit borders and 8-unit cut corners.
+            Make(HudSkin.Glass, 96, 96, 32, FINE_PIXELS_PER_UNIT, (x, y) => GlassAt(x, y, 96));
+            Make(HudSkin.Edge, 96, 96, 32, FINE_PIXELS_PER_UNIT, (x, y) => HairAt(x, y, 96));
+            Make(HudSkin.Facet, 96, 96, 32, FINE_PIXELS_PER_UNIT, (x, y) => Grey(1f, Mathf01(Chamfer(x + 0.5f, y + 0.5f, 96, 96, CHAMFER))));
+            Make(HudSkin.Chip, 32, 32, 10, FINE_PIXELS_PER_UNIT, (x, y) => Grey(1f, Mathf01(Rounded(x + 0.5f, y + 0.5f, 32, 32, 6f))));
+            Make(HudSkin.ShadeUp, 4, 64, 0, PIXELS_PER_UNIT, (x, y) => { float t = 1f - y / 63f; return new Color(1, 1, 1, t * t); });
+            Make(HudSkin.Light, SIZE, SIZE, 24, PIXELS_PER_UNIT, (x, y) => GlowAt(x, y));
+        }
+
+        /// The cut of the two chamfered corners of Glass, Edge and Facet, in texels.
+        private const float CHAMFER = 16f;
+
+        /// The mask of the frosted glass: alpha is the shape; red is the sheen, strongest along the top edge and a
+        /// little along the other edges.
+        private static Color GlassAt(int x, int y, int size)
+        {
+            float d = Chamfer(x + 0.5f, y + 0.5f, size, size, CHAMFER);
+            float sheen = 0.8f * Mathf01(1f - (y - 1f) / 22f) + 0.35f * Mathf01(1f - (d - 1f) / 4f);
+            return new Color(Mathf01(sheen), 0, 0, Mathf01(d));
+        }
+
+        /// A hairline one client unit wide along the outline of the glass shape.
+        private static Color HairAt(int x, int y, int size)
+        {
+            float d = Chamfer(x + 0.5f, y + 0.5f, size, size, CHAMFER);
+            return Grey(1f, Mathf01(Math.Min(d - 0.5f, 2.5f - d) + 0.5f));
+        }
+
+        /// Distance in texels into a box whose top-left and bottom-right corners are cut at 45 degrees; negative outside.
+        private static float Chamfer(float px, float py, float width, float height, float cut)
+        {
+            float d = Math.Min(Math.Min(px, py), Math.Min(width - px, height - py));
+            d = Math.Min(d, (px + py - cut) * 0.70710678f);
+            return Math.Min(d, (width - px + height - py - cut) * 0.70710678f);
+        }
+
+        /// Distance in texels into a box with round corners of `radius`; negative outside.
+        private static float Rounded(float px, float py, float width, float height, float radius)
+        {
+            float dx = Math.Abs(px - width / 2f) - (width / 2f - radius);
+            float dy = Math.Abs(py - height / 2f) - (height / 2f - radius);
+            float ox = Math.Max(dx, 0f), oy = Math.Max(dy, 0f);
+            return radius - (float)Math.Sqrt(ox * ox + oy * oy) - Math.Min(Math.Max(dx, dy), 0f);
         }
 
         /// The sprite of a skin, and how the Image draws it. Flat gives null: a plain rectangle.
@@ -64,6 +108,7 @@ namespace Rts.Game
                 case HudSkin.Units:
                 case HudSkin.Clock:
                 case HudSkin.Chevron:
+                case HudSkin.ShadeUp:
                     return Image.Type.Simple;
                 default: return Image.Type.Sliced;
             }

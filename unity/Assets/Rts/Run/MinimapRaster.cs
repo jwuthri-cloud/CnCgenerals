@@ -66,6 +66,7 @@ namespace Rts.Run
             this.nodes = nodes;
             this.unitTypes = unitTypes;
             tileColours = MinimapBase(map);
+            Retone(tileColours);
             // minimap.ts:205-207. MinimapBase has checked the map size, so the product fits an int.
             if (tileColours.Length != map.width * map.height * 4)
             {
@@ -79,6 +80,40 @@ namespace Rts.Run
             size = 0;
             pixels = new byte[0];
             version = 0;
+        }
+
+        /// The tactical look of the HUD: the tile colours of MinimapBase become a desert duotone, from dark umber
+        /// through sand to pale sand by their lightness, grass a little darker and olive; water becomes a deep slate.
+        /// Team colours, nodes and the camera outline are painted later and keep their colours.
+        private static void Retone(byte[] rgba)
+        {
+            for (int i = 0; i < rgba.Length; i += 4)
+            {
+                double r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+                double l = (0.3 * r + 0.59 * g + 0.11 * b) / 255;
+                double outR, outG, outB;
+                if (b > r + 20 && b >= g)
+                {
+                    double k = 0.8 + 0.5 * l;
+                    outR = 30 * k; outG = 50 * k; outB = 56 * k;
+                }
+                else
+                {
+                    double t = Max(0, Min(1, (l - 0.12) / 0.55));
+                    double lo = Min(1, t * 2), hi = Max(0, t * 2 - 1);
+                    outR = 72 + (146 - 72) * lo + (204 - 146) * hi;
+                    outG = 60 + (124 - 60) * lo + (186 - 124) * hi;
+                    outB = 44 + (90 - 44) * lo + (148 - 90) * hi;
+                    double grass = Max(0, Min(1, (g - (r + b) / 2) / 60));
+                    double shade = 1 - 0.3 * grass;
+                    outR = outR * shade - 6 * grass;
+                    outG = outG * shade + 3 * grass;
+                    outB = outB * shade - 4 * grass;
+                }
+                rgba[i] = (byte)Max(0, Min(255, Round(outR)));
+                rgba[i + 1] = (byte)Max(0, Min(255, Round(outG)));
+                rgba[i + 2] = (byte)Max(0, Min(255, Round(outB)));
+            }
         }
 
         /// Paints base, fog, nodes, structures, units and the camera outline, in that order (minimap.ts:117-127).
