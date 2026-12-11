@@ -1,16 +1,16 @@
 # Game design, milestone 1
 
-Date: 2026-12-09. Status: draft for the developer. No code. All numbers are **first guesses** for the first balance pass (section 9).
+Date: 2026-12-09, Iraq added 2026-12-11. Status: draft for the developer. No code. All numbers are **first guesses** for the first balance pass (section 9).
 
 Sources: [reference-game-study.md](../research/reference-game-study.md) ("Twelve patterns to keep", "Ten pitfalls to avoid" and Part B), [handoff.md](../handoff.md) section 7, [match-spec.md](../spike/match-spec.md) (today's rules and data), and on the branch `unity`: `docs/unity/README.md` and `docs/unity/unity-layer.md`.
 
 ## 0. Scope and rules
 
-**Milestone 1** is a skirmish: one person against one computer player, on a two-player map. The developer chose these systems on 2026-12-09: three distinct factions (USA, China, Soviet); a power grid, damage-type counters and upgrades; unit veterancy, player rank and rank powers; aircraft and anti-air; superweapons. This document adds the two that the chosen systems need: capture points and a computer player that obeys fog of war.
+**Milestone 1** is a skirmish: one person against one computer player, on a two-player map. The developer chose these systems on 2026-12-09: three distinct factions (USA, China, Soviet), and on 2026-12-11 a fourth, Iraq; a power grid, damage-type counters and upgrades; unit veterancy, player rank and rank powers; aircraft and anti-air; superweapons. This document adds the two that the chosen systems need: capture points and a computer player that obeys fog of war.
 
 **Originality (handoff section 7, rule 1).** The study gives patterns; this document takes only patterns. Every name, unit, faction design and number here is the project's own. Two checks keep it so:
 
-1. No name, unit, ability or number is copied from the reference game, its expansion, any mod of them (a Zero Hour mod on the developer's machine is off limits and was not opened), or other games of the same series. Red Alert has a Soviet side, so its names count too. Names avoided on purpose: Barracks, War Factory, Airfield, Command Center, Power Plant, Flak Track, Heavy Tank, Medium Tank, Rifle Infantry, every reference unit and power name.
+1. No name, unit, ability or number is copied from the reference game, its expansion, any mod of them (a Zero Hour mod on the developer's machine is off limits and was not opened), or other games of the same series. Red Alert has a Soviet side, so its names count too. Names avoided on purpose: Barracks, War Factory, Airfield, Airstrip, Command Center, Power Plant, Flak Track, Heavy Tank, Medium Tank, Light Tank, Rifle Infantry, Technical, Tank Hunter, Tunnel, Buggy, Raider, Ore Truck, every reference unit and power name. For Iraq also: no ballistic-missile superweapon or missile-launcher truck (the reference game gave its insurgent-style faction both), and no real Iraqi unit, formation, weapon or operation name.
 2. Units drawn from real hardware get generic names, and their models carry no national or maker's marks (asset-shortlist section 6).
 
 Before names freeze, one agent checks every name of section 2 against the reference game, its mods and the Red Alert games, and lists clashes. The names below are **working names** (question Q9).
@@ -21,25 +21,29 @@ Before names freeze, one agent checks every name of section 2 against the refere
 
 **Recommendation: an alternate near future, 2041.** In this timeline the Soviet Union did not break up in 1991. It reformed late, kept its heavy industry, its army and its old doctrine, and by the 2030s it is a third great power next to the United States and China. This answers open question 3 of [tech-stack-decision.md](../research/tech-stack-decision.md): an alternate timeline, not a period setting. A period setting (a 1980s war) would rule out the modern look, drones and present-day hardware that the developer asked for; a "new Soviet Union" born after 2000 would need a long invented history. One change in 1991 explains the faction in one sentence.
 
-**Why they fight.** Kolvara is a fictional land-locked republic in the high steppe where the three powers meet. It holds the world's largest field of rare-earth ores (the magnets of every motor, turbine and missile of 2041) and the glacier rivers of the region. In 2041 its government falls. Each power sends a "stabilisation force" to protect its contracts and its border. Incidents between the three forces grow into a limited war that is fought **only in Kolvara**: nuclear deterrence holds, so no side strikes another's homeland, and the superweapons are conventional theatre weapons.
+**Why they fight.** Kolvara is a fictional land-locked republic in the high steppe where the three great powers meet. It holds the world's largest field of rare-earth ores (the magnets of every motor, turbine and missile of 2041) and the glacier rivers of the region. In 2041 its government falls. Each power sends a "stabilisation force" to protect its contracts and its border.
 
-**Why this setting (study pitfall 10).** Real nations as factions caused a ban, a censored edition and lasting criticism for the reference game. This setting keeps the developer's three nations but adds a light fictional layer: a fictional country as the only battlefield, no real city, no real leader or person, no real event after 1991, original emblems instead of national flags, and no side shown as evil. Each force follows orders to hold ground; the briefing text treats all three the same way.
+**Iraq.** Iraq's state rail and oil engineers built and run the Southern Corridor, the railway and pipeline that carry Kolvara's ores and fuel south toward the sea, and they know the dry steppe roads better than any foreign army. When the government falls, Iraq sends its own stabilisation force, a regular national army under its general staff, to protect the corridor and its workers. Emblem: two rivers meeting under a chevron, in sand and teal; no flag, eagle, star or script of the real state.
+
+Incidents between the four forces grow into a limited war that is fought **only in Kolvara**: nuclear deterrence holds, so no side strikes another's homeland, and the superweapons are conventional theatre weapons.
+
+**Why this setting (study pitfall 10).** Real nations as factions caused a ban, a censored edition and lasting criticism for the reference game. This setting keeps the developer's four nations but adds a light fictional layer: a fictional country as the only battlefield, no real city, no real leader or person, no real event after 1991, original emblems instead of national flags, and no side shown as evil. Each force follows orders to hold ground; the briefing text treats all four the same way.
 
 **Tone (default, question Q1):** grounded near-future military, clean and readable, a little stylised to match the look. No gore, no civilians in the fight, no atrocities.
 
 ## 2. Factions
 
-### 2.1 One stat model, three ways to do each job
+### 2.1 One stat model, four ways to do each job
 
-All three factions share one stat model (study pattern 4): one damage table, one veterancy table, one bonus channel, one power rule. They differ in **which mechanism does each core job**.
+All four factions share one stat model (study pattern 4): one damage table, one veterancy table, one bonus channel, one power rule. They differ in **which mechanism does each core job**.
 
-| Job | USA: Reach | China: Scale | Soviet: Steel |
-|---|---|---|---|
-| Identity | Few, expensive, precise units. Air power and research | Many cheap units. Mass production, drones, a big power grid | Heavy armour and artillery. Tough buildings, no power grid, units that harden in battle |
-| Power | Small Fuel Cell Arrays. **Grace timer:** a deficit has no effect for its first 20 s | Large Grid Stations. **Surplus bonus:** supply at 150% of demand or more gives +15% production speed | **No power layer.** Every structure has its own generator. Immune to power raids and to the penalty; its structures cost more |
-| Income | Cargo Hauler: medium load, fast. **Contracts:** capture points pay USA 50% more | Ore Loader: small load, cheap, quick to fill. **Refining Line** upgrade: +25% per delivery | Ore Carrier: large load, slow, armoured. **Deep Drill:** a structure on a resource node that pays a small income forever, also after the node is empty |
-| Repair | **Repair Truck:** a support vehicle that repairs own vehicles near it | **Production learning:** no field repair; losses are cheap to replace (see unit growth) | **Field repair:** vehicles and infantry repair themselves out of combat, up to 50% of max HP |
-| Unit growth | **Research:** four player upgrades, the most of any faction | **Production learning:** every 5 units of one type trained cut that type's cost by 4%, down to −20% | **Hardening:** units gain veterancy from damage they survive, not only from kills |
+| Job | USA: Reach | China: Scale | Soviet: Steel | Iraq: Stride |
+|---|---|---|---|---|
+| Identity | Few, expensive, precise units. Air power and research | Many cheap units. Mass production, drones, a big power grid | Heavy armour and artillery. Tough buildings, no power grid, units that harden in battle | The fastest units. Wheeled raids, forward bases, power on wheels, crews that learn together |
+| Power | Small Fuel Cell Arrays. **Grace timer:** a deficit has no effect for its first 20 s | Large Grid Stations. **Surplus bonus:** supply at 150% of demand or more gives +15% production speed | **No power layer.** Every structure has its own generator. Immune to power raids and to the penalty; its structures cost more | **Mobile power:** no power structure. Generator Trucks give +45 while they have stood still for 3 s, 0 while moving. Power can follow the army, and a raid must hunt it |
+| Income | Cargo Hauler: medium load, fast. **Contracts:** capture points pay USA 50% more | Ore Loader: small load, cheap, quick to fill. **Refining Line** upgrade: +25% per delivery | Ore Carrier: large load, slow, armoured. **Deep Drill:** a structure on a resource node that pays a small income forever, also after the node is empty | Ore Runner: small load, the fastest harvester. **Any depot:** every complete Iraq structure is a drop-off, so a cheap Forward Post next to a node shortens every trip |
+| Repair | **Repair Truck:** a support vehicle that repairs own vehicles near it | **Production learning:** no field repair; losses are cheap to replace (see unit growth) | **Field repair:** vehicles and infantry repair themselves out of combat, up to 50% of max HP | **Recovery:** no field repair; a destroyed Iraq vehicle returns 25% of its cost |
+| Unit growth | **Research:** four player upgrades, the most of any faction | **Production learning:** every 5 units of one type trained cut that type's cost by 4%, down to −20% | **Hardening:** units gain veterancy from damage they survive, not only from kills | **Shared lessons:** when an Iraq unit earns kill XP, every other own armed unit within 4 tiles gains 25% of it |
 
 Each faction mechanism is one data flag or one small rule, so the shared code stays one code path (study pattern 11, pitfall 3).
 
@@ -110,13 +114,36 @@ The Soviet force is the old army with new tools: the toughest tanks and building
 | Structure | Gun Emplacement | Unpowered defence, ground only |
 | Superweapon | Siege Cannon | A giant gun: three shells that cover a wide area |
 
-Sizes: USA 8 units and 8 structures; China 7 and 8; Soviet 7 and 8. Each has 1 or 2 aircraft and 1 superweapon. Tech order for all three: Headquarters → infantry building → vehicle building → air building and tech building (both need the vehicle building) → superweapon (needs the tech building). Power structures and defences need only the Headquarters.
+### 2.5 Iraq: Stride
+
+The Iraq force fights the way it learned on the corridor roads: fast wheeled columns, power that moves with them and depots wherever the trucks stop. It wins by being where the enemy is not, and it trades badly in a head-on fight against heavy armour.
+
+| Kind | Working name | Role |
+|---|---|---|
+| Unit | Ore Runner | Harvester, 200 per load, the fastest |
+| Unit | Patrol Soldier | Basic infantry, the fastest on foot |
+| Unit | Launcher Crew | Anti-tank infantry, ground only |
+| Unit | Fast Attack Car | Fast wheeled raider with a machine gun, long sight |
+| Unit | Cavalry Tank | Main battle tank: the fastest tank, lighter gun |
+| Unit | Air Defence Truck | Long-range anti-air missiles, air only |
+| Unit | Generator Truck | Gives power while parked; no weapon |
+| Aircraft | Ground Attack Jet | Cannon jet, four bursts per sortie, rearms on its pad |
+| Structure | Headquarters | Starting building, drop-off, trains Ore Runner and Generator Truck, gives +20 power |
+| Structure | Forward Post | Small cheap drop-off that extends the build range; does not count for survival |
+| Structure | Infantry Camp | Trains infantry |
+| Structure | Motor Pool | Trains vehicles |
+| Structure | Jet Apron | Trains aircraft; 4 jet pads |
+| Structure | Staff College | Upgrades; needed for the superweapon |
+| Structure | Gun Post | Powered defence, ground only, quick to build |
+| Superweapon | Reserve Depot | Calls a veteran battle group to an own Headquarters or Forward Post |
+
+Sizes: USA 8 units and 8 structures; China 7 and 8; Soviet 7 and 8; Iraq 8 and 8. Each has 1 or 2 aircraft and 1 superweapon. Iraq's power unit, the Generator Truck, is trained at the Headquarters, so it takes the place of a power structure in the tech order. Tech order for all four: Headquarters → infantry building → vehicle building → air building and tech building (both need the vehicle building) → superweapon (needs the tech building). Power structures, defences and the Iraq Forward Post need only the Headquarters.
 
 ## 3. Shared systems
 
 ### 3.1 Power grid: a clamped penalty
 
-USA and China only (study pattern 3). Each player has two integers: **supply** (sum of complete power structures, and the USA Headquarters) and **demand** (sum of complete consumers). A structure counts only when complete. Supply 0 and demand 0 is no deficit (study's edge-case pitfall).
+USA, China and Iraq (study pattern 3). Each player has two integers: **supply** (sum of complete power structures, the USA and Iraq Headquarters, and Iraq Generator Trucks that have stood still for 3 s) and **demand** (sum of complete consumers). A structure counts only when complete. Supply 0 and demand 0 is no deficit (study's edge-case pitfall).
 
 | State | Condition | Production speed | Switched off |
 |---|---|---|---|
@@ -127,6 +154,7 @@ USA and China only (study pattern 3). Each player has two integers: **supply** (
 - "Production speed" applies to every queue, construction, upgrade research and nothing else. It never reaches 0, so a player can always rebuild (pattern 3).
 - USA grace: when supply first drops below demand, a 20 s timer starts; the penalty applies only when it runs out. Power back to normal resets the timer. The HUD shows it.
 - Integer rule: each queue keeps a progress counter that gains the speed percent (100, 75, 60 or 115) per tick and advances one build tick per 100.
+- Iraq Generator Truck: its supply drops to 0 the tick it starts to move and comes back 3 s (90 ticks) after it stops. The HUD marks parked and moving trucks.
 - The switch-off list is short and the HUD lists it in the power tooltip, so the real effect is visible (pitfall 5).
 
 ### 3.2 Damage types and armour
@@ -162,6 +190,9 @@ Player-wide, bought in the tech building, paid at order, refunded on cancel, one
 | Soviet | Thick Armour | 1,500 | 45 s | Heavy armour class +20% max HP |
 | Soviet | Heavy Shells | 1,500 | 45 s | Cannon and Blast weapons +12% damage |
 | Soviet | Field Kits | 800 | 30 s | Field repair cap 50% → 75% |
+| Iraq | High-Output Generators | 600 | 20 s | Generator Truck +15 power |
+| Iraq | All-Terrain Tyres | 1,000 | 30 s | Vehicles +10% speed |
+| Iraq | Rangefinders | 1,200 | 40 s | Cannon weapons +1 tile range |
 
 A max-HP upgrade keeps each unit's health ratio.
 
@@ -175,6 +206,7 @@ Two tracks fed by the same kills (study pattern 6).
 - Levels: Seasoned, Proven, Ace at 1×, 3× and 6× the unit's own cost in XP. One kill can skip a level.
 - Each level: +15% max HP and +12% damage (bonus channel). A promotion heals 25% of max HP, so a promotion in a fight is felt (a deliberate choice, study pitfall on promotion).
 - Soviet hardening: a Soviet unit also gains XP = damage it takes × its cost ÷ (2 × its max HP). Surviving one full health bar of damage is worth half a level 1.
+- Iraq shared lessons: when an Iraq unit earns kill XP, every other own unit with a weapon within 4 tiles of the victim gains 25% of that XP (rounded down). A shared gain never passes XP on again.
 - Shown as 1 to 3 chevrons over the unit and on its card.
 
 **Player rank.** The player earns **merit** = the cost of every enemy unit and structure that the player's forces destroy.
@@ -202,6 +234,10 @@ Each faction has 4 powers; each costs 1 point, so a player owns at most 3 of the
 | Soviet | Field Promotion | 2 | 330 s | Up to 6 selected units gain one level |
 | Soviet | Smoke Screen | 3 | 230 s | For 20 s, tiles within 6 tiles of a point are never "seen now" by the caster's enemies, so units inside cannot be targeted from outside |
 | Soviet | Armoured Reserve | 4 | 330 s | 2 Breakthrough Tanks appear at the Headquarters |
+| Iraq | Double Shift | 2 | 180 s | All own harvesters gather and unload at double speed for 45 s |
+| Iraq | Route Survey | 2 | 150 s | Every enemy harvester is seen for 15 s, wherever it is |
+| Iraq | Field Workshop | 3 | 220 s | Own units within 5 tiles of a seen point regain 50% of max HP over 5 s |
+| Iraq | Raid Doctrine | 4 | 300 s | For 25 s, all own units +40% damage against harvesters and structures |
 
 Area powers must target a point the player sees now or remembers (a known structure). The computer player obeys the same rule.
 
@@ -209,23 +245,24 @@ Area powers must target a point the player sees now or remembers (a known struct
 
 - **Air layer.** An aircraft has the armour class Air, flies in a straight line, ignores blocked tiles and ground units, and is pushed apart only by other aircraft. It can be hit only by weapons with the flag *air* or *both*. Flight height is drawn, not simulated.
 - **Helicopters** (USA Attack Helicopter, Soviet Assault Helicopter) hover, stay in the field and have unlimited ammunition. They are built at any air building and need no pad.
-- **Jets** (USA Strike Jet, China Strike Drone) have a clip. Each jet owns one pad of its air building; a jet can be ordered only while a pad is free (USA Flight Line 3 pads, China Drone Hangar 5). After its clip is empty or its target dies, it flies home and rearms on the pad: 10 s for a full clip, less for a partial one. A jet on its pad is inside the building: it cannot be hit and dies with the building. A jet whose building is lost flies to another own air building with a free pad; with none, it circles the Headquarters and cannot rearm until a pad is free. (No slow death in milestone 1.)
-- **Anti-air by faction.** USA: Missile Team, Missile Battery. China: AA Missile Carrier. Soviet: AA Gun Track. Aircraft cannot hit aircraft in milestone 1.
+- **Jets** (USA Strike Jet, China Strike Drone, Iraq Ground Attack Jet) have a clip. Each jet owns one pad of its air building; a jet can be ordered only while a pad is free (USA Flight Line 3 pads, China Drone Hangar 5, Iraq Jet Apron 4). After its clip is empty or its target dies, it flies home and rearms on the pad: 10 s for a full clip, less for a partial one. A jet on its pad is inside the building: it cannot be hit and dies with the building. A jet whose building is lost flies to another own air building with a free pad; with none, it circles the Headquarters and cannot rearm until a pad is free. (No slow death in milestone 1.)
+- **Anti-air by faction.** USA: Missile Team, Missile Battery. China: AA Missile Carrier. Soviet: AA Gun Track. Iraq: Air Defence Truck. Aircraft cannot hit aircraft in milestone 1.
 - No flares, lasers or jamming in milestone 1, and no "cannot be hit" window (study air pitfall).
 
 ### 3.6 Superweapons
 
 One per faction (section 2), **at most one per player**, built only after the tech building.
 
-- **Charge.** First charge 320 s after the building is complete; after each use, 280 s. The countdown pauses while its owner is Short or in Blackout (USA, China).
+- **Charge.** First charge 320 s after the building is complete; after each use, 280 s. The countdown pauses while its owner is Short or in Blackout (USA, China, Iraq).
 - **Public.** Every player sees every superweapon's countdown in the top bar, hears a warning at 60 s and at 10 s, and sees the building through fog from the moment it is placed (study pattern 7). It reveals only its own footprint.
-- **Use.** The owner targets any point; the effect starts after a 3 s warning marker that every player sees.
+- **Use.** The owner targets any point; the effect starts after a 3 s warning marker that every player sees. Exception: the Iraq Reserve Depot targets one of its owner's own Headquarters or Forward Posts.
 
 | Superweapon | Effect |
 |---|---|
 | Glide Strike Silo (USA) | 1,400 Blast within 2.5 tiles. Destroys most structures in the circle; a Headquarters survives |
 | Swarm Launcher (China) | 24 munitions over 12 s. Each hits a seeded enemy unit (not structure) within 8 tiles of the target for 120 Rocket |
 | Siege Cannon (Soviet) | 3 shells, 4 s apart, each 500 Blast within 3 tiles, at seeded points within 3 tiles of the target |
+| Reserve Depot (Iraq) | 3 Cavalry Tanks, 2 Launcher Crews and 1 Air Defence Truck appear next to the chosen own structure, each already Seasoned. Units over the unit cap are not created. Worth about 3,700 credits; it wins by tempo, not by destroying a base |
 
 - **Match option** `superweapons`: `on` (default, question Q5) or `off`. With `off` the superweapon structures are not in any build menu and the computer player ignores them.
 
@@ -261,7 +298,7 @@ Today the fog is computed in the play layer (`src/play/sight.ts`) for drawing on
 4. **Power:** it keeps supply ≥ demand + one consumer, and builds a power structure before a consumer that would cause a deficit.
 5. **Counters:** it counts the armour classes of enemy units it has seen in the last 120 s, and weights its training choice toward the unit with the best damage percent against that mix (a dot product with the armour table).
 6. **Capture points:** early, one infantry unit to each neutral point within 25 tiles of its Headquarters; later it retakes lost points.
-7. **Powers and superweapon:** buys powers in data order; casts an area power at the visible or remembered spot that maximises enemy value in the circle (a coarse grid search over what it knows); casts economy powers when ready.
+7. **Powers and superweapon:** buys powers in data order; casts an area power at the visible or remembered spot that maximises enemy value in the circle (a coarse grid search over what it knows); casts economy powers when ready. As Iraq it fires the Reserve Depot at its own Forward Post or Headquarters nearest to the nearest known enemy structure, and keeps Generator Trucks parked inside its base.
 8. **Recovery:** it rebuilds a lost Headquarters, production building or power structure when credits allow (study pitfall: a rebuild budget of 0 kills the late game).
 9. **Difficulty:** one level in milestone 1 (question Q7). Levels later change behaviour, never unit stats.
 
@@ -269,7 +306,7 @@ Today the fog is computed in the play layer (`src/play/sight.ts`) for drawing on
 
 ### 3.9 Survival
 
-A player is out when no structure that **counts for survival** is left. Counting: Headquarters, production buildings, tech buildings, superweapons, power structures. Not counting: defences, Deep Drill, capture points. This keeps a beaten player from hiding a cheap building (study pitfall 8).
+A player is out when no structure that **counts for survival** is left. Counting: Headquarters, production buildings, tech buildings, superweapons, power structures. Not counting: defences, Deep Drill, Forward Post, Generator Trucks (units), capture points. Iraq has no power structure, so its count is Headquarters, production, tech and superweapon buildings. This keeps a beaten player from hiding a cheap building (study pitfall 8).
 
 ## 4. Starting numbers (first guesses)
 
@@ -303,10 +340,18 @@ Units of measure as in the code: time in seconds (× 30 = ticks), speed in fixed
 | Soviet | Salvo Track | 1,100 | 16 | 260 | light | 64 | 7 | 90 Blast, 14, 150, G | indirect, splash 2, min range 5 |
 | Soviet | AA Gun Track | 700 | 11 | 360 | light | 80 | 8 | 10 Flak, 7, 6, GA | |
 | Soviet | Assault Helicopter | 1,600 | 22 | 650 | air | 100 | 9 | 45 Rocket, 6, 30, G | helicopter |
+| Iraq | Ore Runner | 550 | 10 | 350 | light | 110 | 5 | — | load 200, gather 60 ticks |
+| Iraq | Patrol Soldier | 110 | 5 | 90 | infantry | 58 | 7 | 11 Bullet, 5, 15, G | |
+| Iraq | Launcher Crew | 260 | 7 | 85 | infantry | 48 | 7 | 50 Rocket, 6, 55, G | |
+| Iraq | Fast Attack Car | 400 | 8 | 170 | light | 160 | 9 | 9 Bullet, 5, 9, G | |
+| Iraq | Cavalry Tank | 850 | 13 | 420 | heavy | 88 | 8 | 65 Cannon, 7, 40, G | |
+| Iraq | Air Defence Truck | 650 | 10 | 230 | light | 104 | 10 | 45 Rocket, 10, 35, A | |
+| Iraq | Generator Truck | 450 | 9 | 300 | light | 90 | 5 | — | +45 power after 3 s parked, 0 while moving |
+| Iraq | Ground Attack Jet | 1,200 | 18 | 260 | air | 280 | 9 | 40 Cannon, 5, 10, G | jet, clip 4 |
 
 ### 4.2 Structures
 
-Footprint in tiles. Power: + supply, − demand. Soviet structures have no power value.
+Footprint in tiles. Power: + supply, − demand. Soviet structures have no power value. Iraq supply comes from the Headquarters and Generator Trucks (4.1).
 
 | Faction | Structure | Cost | Build s | HP | Footprint | Power | Notes |
 |---|---|---|---|---|---|---|---|
@@ -334,17 +379,33 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 | Soviet | Deep Drill | 1,200 | 25 | 1,000 | 2 × 2 | — | footprint must cover a resource node; 15 credits every 2 s; that node can no longer be harvested |
 | Soviet | Gun Emplacement | 700 | 15 | 1,600 | 2 × 2 | — | 60 Cannon, 8, 40, G |
 | Soviet | Siege Cannon | 4,500 | 90 | 3,000 | 4 × 4 | — | |
+| Iraq | Headquarters | 3,000 | 60 | 3,000 | 4 × 4 | +20 | drop-off; trains Ore Runner and Generator Truck |
+| Iraq | Forward Post | 350 | 10 | 700 | 2 × 2 | −5 | drop-off; extends the build range; needs only the Headquarters |
+| Iraq | Infantry Camp | 450 | 12 | 1,000 | 3 × 3 | −10 | drop-off |
+| Iraq | Motor Pool | 1,100 | 22 | 1,600 | 3 × 3 | −20 | drop-off |
+| Iraq | Jet Apron | 1,200 | 25 | 1,300 | 4 × 4 | −20 | drop-off; 4 jet pads |
+| Iraq | Staff College | 1,300 | 28 | 1,300 | 3 × 3 | −30 | drop-off |
+| Iraq | Gun Post | 550 | 12 | 1,000 | 2 × 2 | −20 | drop-off; 50 Cannon, 7, 35, G; powered |
+| Iraq | Reserve Depot | 4,500 | 90 | 2,500 | 4 × 4 | −60 | drop-off |
 
 ### 4.3 Sanity checks on the guesses (estimates, not measured)
 
-- **Income per harvester**, nodes 8 to 10 tiles away: Cargo Hauler about 1,700 credits per minute, Ore Loader about 1,100, Ore Carrier about 2,000. Cost per credit-per-minute: China 0.31 (cheapest, most units to raid), USA 0.41, Soviet 0.50 (most robust). A Pump Station (600 per minute, USA 900) is worth about half a harvester for USA and China and a third for the Soviet.
-- **Power:** a full USA base (one of each structure, two Missile Batteries) needs 190 and has 30 + 40 per Fuel Cell Array, so 4 arrays. A full China base needs the same 190: 2 Grid Stations cover it, 3 give the surplus bonus (285 or more).
+- **Income per harvester**, nodes 8 to 10 tiles away: Cargo Hauler about 1,700 credits per minute, Ore Loader about 1,100, Ore Carrier about 2,000, Ore Runner about 1,500 (more with a Forward Post next to the node). Cost per credit-per-minute: China 0.31 (cheapest, most units to raid), Iraq 0.37, USA 0.41, Soviet 0.50 (most robust). A Pump Station (600 per minute, USA 900) is worth about half a harvester for USA and China and a third for the Soviet.
+- **Power:** a full USA base (one of each structure, two Missile Batteries) needs 190 and has 30 + 40 per Fuel Cell Array, so 4 arrays. A full China base needs the same 190: 2 Grid Stations cover it, 3 give the surplus bonus (285 or more). A full Iraq base (one of each structure, two Gun Posts, one Forward Post) needs 185 and has 20 + 45 per parked Generator Truck, so 4 trucks (1,800 credits, as China's 2 Grid Stations).
 - **Match length:** with 3,000 start credits a superweapon is complete at about minute 10 to 12 and fires first at about minute 16 to 17. The target is a 20 to 25 minute match (question Q4).
 - **Counters:** Strike Tank against Line Tank, both firing from the start: the Strike Tank wins with about 30% HP left. Rocket Trooper against Strike Tank: 40 × 175% = 70 per 1.5 s, so 5 troopers kill it with their second volley; its gun does 15 per shot to infantry (Cannon 20%) and needs about 7 s per trooper.
+- **Iraq against Soviet armour:** Cavalry Tank against Breakthrough Tank loses with the Soviet tank near 60% HP; it takes about four Cavalry Tanks (3,400) to beat two Breakthrough Tanks (2,800). Iraq should win on raids and position, not head-on.
+
+### 4.4 Four factions in a 1v1 milestone (balance note)
+
+- **More pairings.** Four factions give 16 ordered pairings (10 without order, 4 of them mirrors) instead of 9. The CI matrix of slices 3 and 11 grows by about 78%: 16 × 10 seeds in slice 3, 16 × 20 = 320 matches in slice 11.
+- **More ways to be broken.** Each faction must now hold 35% to 65% against three others, not two. Iraq adds a new axis (speed and raids) that hits the slow Soviet economy and China's cheap harvesters hardest; Gun Posts and Missile Batteries are its counter. The intended edges: Iraq raids well against China and the Soviet, trades badly into Soviet armour head-on, and is even with the USA.
+- **AI load.** One more data set of build order, army mix, upgrades and powers, and two new AI habits (park Generator Trucks; aim the Reserve Depot at a forward structure).
+- **Cost to the milestone.** Iraq adds one roster (8 units, 8 structures) to art, AI data and tests, but no new shared system: its four mechanisms are flags on systems the other three already need.
 
 ## 5. Data and code shape (constraints for the slices)
 
-- **Data.** One file per faction (`src/data/factions/usa.ts`, `china.ts`, `soviet.ts`) with one shared shape and strict validation (unknown or unused keys fail, study pitfall 2). Shared tables (damage types, armour, veterancy levels, power rule, rank thresholds) live in one shared file. Faction mechanisms are flags in the faction file (`powerModel: 'grace' | 'surplus' | 'none'`, and so on), not copied code.
+- **Data.** One file per faction (`src/data/factions/usa.ts`, `china.ts`, `soviet.ts`, `iraq.ts`) with one shared shape and strict validation (unknown or unused keys fail, study pitfall 2). Shared tables (damage types, armour, veterancy levels, power rule, rank thresholds) live in one shared file. Faction mechanisms are flags in the faction file (`powerModel: 'grace' | 'surplus' | 'none' | 'mobile'`, `dropOff: 'listed' | 'anyStructure'`, and so on), not copied code.
 - **Simulation.** Integers only, no new allowed `Math` member, fixed iteration order (handoff rule 5). Percent math in integers, as in the damage formula today. Seeded points (swarm, siege shells) use the world's seeded generator.
 - **Determinism checks.** Each slice that changes rules writes the golden fixtures again on purpose and says so in the spike log. The half-turn symmetry tests stay green for every slice (they need the faction choice mirrored, so symmetry tests run mirror matches: same faction on both sides).
 - **Today's four test units** (`infantry_rifle`, `infantry_rocket`, `vehicle_scout`, `vehicle_tank`) stay as the fixture data of the existing tests until slice 3 replaces the match data.
@@ -359,15 +420,15 @@ Assumption (question Q10): new screen work (HUD panels, marks, rings) is written
 |---|---|---|---|---|
 | 1 | **Vision in the simulation; AI obeys fog** | Per-player vision grid in `src/sim/` (seen now, remembered, 2 s linger), remembered structure snapshots, query functions. `src/play/sight.ts` reads it instead of computing its own. `src/ai/` reads enemies only through it; scouting rule. Units with `indirect` may acquire from owner vision (no such unit yet) | Port to `Rts.Core`. `Rts.Run` fog texture and remembered structures read the simulation's grid. No `Rts.Game` change | The AI-target test (3.8 rule 1) passes over 50 seeds; the AI still wins or loses every seed (no stall) |
 | 2 | **Damage types, armour, target flags** | New 5 × 5 table and target flags (G, A, GA) in the shared data; weapon validation. Existing four units move to the new types | Port. `Rts.Run` overlay: "ineffective" mark; card text "weak against". Model slots unchanged | Table tests; fight-time tests for one right and one wrong counter |
-| 3 | **Three factions, ground forces** | Faction files (harvesters, infantry, ground vehicles, Headquarters, infantry and vehicle buildings) and faction per player in the match config. Harvester shapes. Production learning (China), field repair (Soviet), Repair Truck (USA). AI build order and army mix from faction data. Defeat rule of 3.9 | Port. Faction choice in the match config and the start screen. Model slots for every new type (placeholders allowed: `UnitVisual.placeholder`); ledger entries for real models. Command bar shows each faction's buttons | All 9 faction pairings end in CI over 10 seeds each; each faction's mechanism has a unit test |
-| 4 | **Power grid and defences** | Power structures, supply and demand, the clamped penalty, switch-offs, USA grace, China surplus, Soviet none. Structures may carry a weapon (defences); powered flag. Production progress in percent. AI power rule | Port. HUD power bar with grace timer and tooltip; minimap off when Short; defences drawn as structures with a turret slot | Power tests for each state and the 0/0 edge; an AI-vs-AI match where a raid on power is visible in the log |
+| 3 | **Four factions, ground forces** | Faction files (harvesters, infantry, ground vehicles, Headquarters, infantry and vehicle buildings) and faction per player in the match config. Harvester shapes. Production learning (China), field repair (Soviet), Repair Truck (USA), recovery refund, any-structure drop-off and shared lessons (Iraq). AI build order and army mix from faction data. Defeat rule of 3.9 | Port. Faction choice in the match config and the start screen. Model slots for every new type (placeholders allowed: `UnitVisual.placeholder`); ledger entries for real models. Command bar shows each faction's buttons | All 16 faction pairings end in CI over 10 seeds each; each faction's mechanism has a unit test |
+| 4 | **Power grid and defences** | Power structures, supply and demand, the clamped penalty, switch-offs, USA grace, China surplus, Soviet none, Iraq Generator Trucks (parked-only supply). Structures may carry a weapon (defences); powered flag. Production progress in percent. AI power rule | Port. HUD power bar with grace timer and tooltip; minimap off when Short; defences drawn as structures with a turret slot | Power tests for each state and the 0/0 edge; an AI-vs-AI match where a raid on power is visible in the log |
 | 5 | **Capture points** | Map object kind, capture order and progress, income, Radar Mast reveal, USA bonus. `make-map` places points symmetrically. AI capture rule | Port. Capture order cursor, progress ring, owner colour, models for Pump Station and Radar Mast | Capture tests (pause, reset, enemy point); maps regenerate byte-identical for the same arguments |
-| 6 | **Tech buildings and upgrades** | Research Lab, Planning Bureau, Engineering Bureau; upgrade queue; bonus channel; Refining Line; Deep Drill. AI upgrade order | Port. Upgrade buttons with exact effect text; research progress on the building | Each upgrade changes exactly the number its text names (one test per upgrade) |
-| 7 | **Veterancy** | XP, levels, promotion heal, Soviet hardening, bonus channel | Port. Chevrons over units and on cards; promotion effect | XP tests incl. level skip and hardening |
+| 6 | **Tech buildings and upgrades** | Research Lab, Planning Bureau, Engineering Bureau, Staff College; upgrade queue; bonus channel; Refining Line; Deep Drill. AI upgrade order | Port. Upgrade buttons with exact effect text; research progress on the building | Each upgrade changes exactly the number its text names (one test per upgrade) |
+| 7 | **Veterancy** | XP, levels, promotion heal, Soviet hardening, Iraq shared lessons, bonus channel | Port. Chevrons over units and on cards; promotion effect | XP tests incl. level skip and hardening |
 | 8 | **Aircraft and anti-air** | Air movement layer, air armour, target flags enforced, helicopters, then jets with pads, clip and rearm; air buildings. AI builds and uses aircraft | Port. Flight height and bank in poses (`Rts.Run`), helicopter and jet models, pad slots on air buildings | Air tests (pads full, building lost, rearm time); AA counters aircraft in fight-time tests |
-| 9 | **Player rank and powers** | Merit, ranks, points, 12 powers, player cooldowns, targeting rule (seen or remembered point). AI buys and casts powers (grid search) | Port. Rank panel, power buttons with cooldowns, targeting cursor and circle, warning markers | One test per power; AI casts only on known targets |
-| 10 | **Superweapons** | 3 superweapons, one per player, charge and pause, public reveal and timers, warnings, `superweapons` option. AI builds and fires | Port. Countdown in the top bar for all players, warning texts, target marker, the three effects | Countdown and pause tests; with `off` no superweapon can be built |
-| 11 | **Balance pass** | AI-vs-AI matrix: 9 pairings × 20 seeds; match length and win rates. Tune section 4 numbers | Playtest rounds in Unity (round log) | Every pairing wins between 35% and 65% for each side; median length within the target |
+| 9 | **Player rank and powers** | Merit, ranks, points, 16 powers, player cooldowns, targeting rule (seen or remembered point). AI buys and casts powers (grid search) | Port. Rank panel, power buttons with cooldowns, targeting cursor and circle, warning markers | One test per power; AI casts only on known targets |
+| 10 | **Superweapons** | 4 superweapons, one per player, charge and pause, public reveal and timers, warnings, `superweapons` option. AI builds and fires | Port. Countdown in the top bar for all players, warning texts, target marker, the four effects | Countdown and pause tests; with `off` no superweapon can be built |
+| 11 | **Balance pass** | AI-vs-AI matrix: 16 pairings × 20 seeds; match length and win rates. Tune section 4 numbers | Playtest rounds in Unity (round log) | Every pairing wins between 35% and 65% for each side; median length within the target |
 
 Why this order: slice 1 removes the worst pitfall (a cheating AI) while there is the least code to change, and slices 3 and 8 need its team vision. Slice 2 comes before the factions so that their rosters are written once against the final table. Slices 4 to 7 add one system each on top of playable factions. Aircraft (8) come before powers (9) because two powers spawn aircraft. Superweapons (10) come last because they depend on tech buildings, power and vision.
 
@@ -382,20 +443,22 @@ Each question has a default. Work goes on with the default until the developer a
 | # | Question | Default |
 |---|---|---|
 | Q1 | Tone and realism: grounded near-future military, or louder and pulpier? | Grounded, clean, a little stylised; no gore, no civilians |
-| Q2 | Setting: alternate 2041 where the Soviet Union survived 1991, war only in the fictional Kolvara? | Yes |
-| Q3 | Names on screen: the nation names "USA", "China", "Soviet Union" with original emblems and no real flags, or fictional bloc names over them? | Nation names, original emblems, no flags |
+| Q2 | Setting: alternate 2041 where the Soviet Union survived 1991, war only in the fictional Kolvara, Iraq there to guard the ore corridor it runs? | Yes |
+| Q3 | Names on screen: the nation names "USA", "China", "Soviet Union", "Iraq" with original emblems and no real flags, or fictional bloc names over them? | Nation names, original emblems, no flags |
 | Q4 | Target match length against the computer player? | 20 to 25 minutes |
 | Q5 | Superweapons on or off by default in a skirmish? | On, one per player |
-| Q6 | Faction signature styles: USA = Reach (air, research, precision), China = Scale (mass, drones, big grid), Soviet = Steel (heavy armour, artillery, no grid, hardening)? | As written |
+| Q6 | Faction signature styles: USA = Reach (air, research, precision), China = Scale (mass, drones, big grid), Soviet = Steel (heavy armour, artillery, no grid, hardening), Iraq = Stride (speed, mobile power, forward depots, shared XP)? | As written |
 | Q7 | Computer player difficulty levels in milestone 1? | One level |
 | Q8 | Keep building within a range of own structures in milestone 1, or add builder units now? | Keep the build range |
 | Q9 | Unit names: plain working names as here, or flavour code names (to be checked for clashes)? | Working names until the clash check |
 | Q10 | New screen parts only in the Unity build, with the TypeScript side as the rules oracle? | Yes |
 | Q11 | Infantry as single soldiers (as today) or small squads? | Single soldiers |
 | Q12 | Start credits 3,000, fixed, or a setting? | Fixed at 3,000 |
+| Q13 | Iraq superweapon: a battle group called to a forward structure (Reserve Depot), or a strike like the other three? | Reserve Depot, kept clear of any missile superweapon |
+| Q14 | Iraq in the first faction slice (slice 3), or added after slice 10 so the first three factions settle first? | Slice 3, with the other three |
 
 ## 9. Limits
 
 - Every number in sections 3 and 4 is a first guess, worked out on paper. None was played or simulated. The balance pass (slice 11) sets them.
 - The income, power and fight-time estimates of section 4.3 are hand calculations from the table.
-- The name clash check of section 0 has not run yet.
+- The name clash check of section 0 has not run yet. The Iraq names were checked only by hand (Ore Truck was dropped as a Red Alert name); the agent check must cover them too.
