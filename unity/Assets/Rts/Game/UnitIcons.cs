@@ -13,6 +13,8 @@ namespace Rts.Game
     {
         public const int ICON_LAYER = 31;
         private const int SIZE = 512;
+        /// The samples per pixel of the draw; the result is resolved into the mip-mapped picture.
+        private const int MSAA_SAMPLES = 8;
         private const string FIT_NODE = "Fit"; // Rts.Editor.ModelPipeline.FIT_NODE
         private static readonly Vector3 STAGE = new Vector3(0, -2000, 0);
         private static readonly Color TEAM = new Color32(0x3D, 0x8B, 0xFF, 0xFF);
@@ -124,14 +126,18 @@ namespace Rts.Game
             icon.filterMode = FilterMode.Trilinear;
             icon.anisoLevel = 4;
             icon.Create();
+            // Draw with MSAA into a temporary target, then resolve it into the picture, which makes its mips.
+            RenderTexture drawn = RenderTexture.GetTemporary(SIZE, SIZE, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, MSAA_SAMPLES);
             RenderPipeline.StandardRequest request = new RenderPipeline.StandardRequest();
             if (RenderPipeline.SupportsRenderRequest(camera, request))
             {
-                request.destination = icon;
+                request.destination = drawn;
                 // The first draw after a shader compile can be wrong (round 3): draw twice.
                 RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderPipeline.SubmitRenderRequest(camera, request);
+                Graphics.Blit(drawn, icon);
             }
+            RenderTexture.ReleaseTemporary(drawn);
             for (int i = 0; i < lights.Length; i++) lights[i].enabled = false;
             unit.SetActive(false);
             Object.Destroy(unit);

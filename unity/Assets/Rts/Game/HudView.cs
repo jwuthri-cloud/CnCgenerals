@@ -299,9 +299,9 @@ namespace Rts.Game
             if (minimapTexture == null || minimapSize != raster.size)
             {
                 if (minimapTexture != null) Object.Destroy(minimapTexture);
-                // RGBA32, no mip chain, sRGB (linear = false).
-                minimapTexture = new Texture2D(raster.size, raster.size, TextureFormat.RGBA32, false, false);
-                minimapTexture.filterMode = FilterMode.Bilinear;
+                // RGBA32 with a mip chain (the raster has two texels per client unit), sRGB (linear = false).
+                minimapTexture = new Texture2D(raster.size, raster.size, TextureFormat.RGBA32, true, false);
+                minimapTexture.filterMode = FilterMode.Trilinear;
                 minimapTexture.wrapMode = TextureWrapMode.Clamp;
                 minimapSize = raster.size;
                 minimapUploaded = false;
@@ -309,7 +309,7 @@ namespace Rts.Game
             if (!minimapUploaded || minimapVersion != raster.version)
             {
                 minimapTexture.SetPixelData(raster.pixels, 0, 0);
-                minimapTexture.Apply(false, false);
+                minimapTexture.Apply(true, false);
                 minimapVersion = raster.version;
                 minimapUploaded = true;
             }

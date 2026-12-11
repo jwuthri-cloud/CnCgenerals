@@ -89,7 +89,9 @@ namespace Rts.Game
 
         private void Make(HudSkin skin, int width, int height, float border, float pixelsPerUnit, Func<int, int, Color> texel)
         {
-            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, false, false);
+            // A mip chain: the skins and glyphs are drawn smaller than their texels (two texels per client unit,
+            // glyphs of 96 texels in boxes of 11 to 20 units), and without mips the shrink aliases.
+            Texture2D texture = new Texture2D(width, height, TextureFormat.RGBA32, true, false);
             Color32[] pixels = new Color32[width * height];
             // Row 0 of the data is the bottom row of the texture; the functions take y from the top.
             for (int y = 0; y < height; y++)
@@ -98,8 +100,8 @@ namespace Rts.Game
             }
             texture.SetPixelData(pixels, 0, 0);
             texture.wrapMode = TextureWrapMode.Clamp;
-            texture.filterMode = FilterMode.Bilinear;
-            texture.Apply(false, true);
+            texture.filterMode = FilterMode.Trilinear;
+            texture.Apply(true, true);
             textures[(int)skin] = texture;
             sprites[(int)skin] = Sprite.Create(texture, new Rect(0, 0, width, height), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0,
                 SpriteMeshType.FullRect, new Vector4(border, border, border, border));
