@@ -30,7 +30,10 @@ namespace Rts.Game
             if (fog == null) throw new System.InvalidOperationException("FogView: the fog texture is null. MatchBoot makes the view only when FrameOutput.fog is set.");
             try
             {
-                material = MatchResources.CopyMaterial(MatchMaterials.FOG);
+                // The soft-edged fog shader when the look assets have it, else the plain Sprites material.
+                material = LookMaterials.TryMake(LookMaterials.FOG_SOFT);
+                if (material != null) material.renderQueue = MatchMaterials.RENDER_QUEUES[MatchMaterials.FOG];
+                else material = MatchResources.CopyMaterial(MatchMaterials.FOG);
                 // The texels carry their own haze colour and strength (see Upload), so the tint is plain white.
                 material.SetColor("_Color", Color.white);
 

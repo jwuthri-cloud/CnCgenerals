@@ -18,11 +18,13 @@ namespace Rts.Game
         public const int GROUND = 3;   // Rts/GroundSplat; its textures are set by LookAssets (editor), so only the saved asset has them
         public const int MODEL = 4;    // Rts/ModelGrime; LookModels sets its grime textures at run time
         public const int WATER = 5;    // Rts/Water; TerrainView sets its height and wave textures at run time
-        public const int COUNT = 6;
+        public const int FOG_SOFT = 6; // Rts/FogSoft; FogView sets its texture at run time
+        public const int COUNT = 7;
         public const string GROUND_SHADER = "Rts/GroundSplat";
         public const string WATER_SHADER = "Rts/Water";
+        public const string FOG_SHADER = "Rts/FogSoft";
 
-        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime", "Water" };
+        public static readonly string[] NAMES = { "FxAdditive", "FxAlpha", "Prop", "GroundSplat", "ModelGrime", "Water", "FogSoft" };
 
         /// The saved ground material with its textures, or null when LookAssets did not make it.
         public static Material LoadGround()
@@ -55,11 +57,11 @@ namespace Rts.Game
         /// A new material of the kind, set up from its shader. Null when the shader is missing. MatchAssets saves these.
         public static Material Create(int kind)
         {
-            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : kind == WATER ? WATER_SHADER : PARTICLES);
+            Shader shader = Shader.Find(kind == PROP ? LIT : kind == GROUND ? GROUND_SHADER : kind == MODEL ? LookModels.SHADER : kind == WATER ? WATER_SHADER : kind == FOG_SOFT ? FOG_SHADER : PARTICLES);
             if (shader == null) return null;
             Material m = new Material(shader);
             m.name = NAMES[kind];
-            if (kind == GROUND || kind == MODEL || kind == WATER) return m;
+            if (kind == GROUND || kind == MODEL || kind == WATER || kind == FOG_SOFT) return m;
             if (kind == PROP)
             {
                 m.SetFloat("_Smoothness", 0.15f);
