@@ -42,7 +42,7 @@ namespace Rts.Play
             // sequence: with humanPlayer null the session is exactly the match of createMatch.
             // C#: int == int? is false when humanPlayer is null, as `===` against null in JS.
             AiFactory playerFactory = ai => ai.player == humanPlayer ? IdlePlayer(ai.player) : createAi(ai);
-            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks }, playerFactory);
+            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent }, playerFactory);
             WorldState world = match.world;
             if (world.capacity > MAX_CAPACITY)
             {
@@ -187,6 +187,8 @@ namespace Rts.Play
         public Dictionary<string, string> mapSources; // TS Readonly<Record<string, string>>; the type MapFileModule.ReadMapSources returns; lookup only
         public int? humanPlayer; // player index, or null = no human (the session is then exactly CreateMatch)
         public long maxTicks; // CreateMatch checks [1, MAX_SAFE_INTEGER]; long as MatchOptions.maxTicks
+        /// The setting "Resources per deposit"; null = 100. The replay file does not carry it yet.
+        public int? resourcePercent;
     }
 
     /// TS: the object literal of createSession; its closures become methods, the captured state becomes private fields.

@@ -16,6 +16,8 @@ export type SessionOptions = {
   mapSources: Readonly<Record<string, string>>;
   humanPlayer: number | null;
   maxTicks: number;
+  /** The setting "Resources per deposit" (src/match/setup.ts); absent = 100. The replay file does not carry it yet. */
+  resourcePercent?: number;
 };
 
 export type Session = {
@@ -38,7 +40,7 @@ const MAX_CAPACITY = 65_535;
 const UINT32_MAX = 0xffff_ffff;
 
 export function createSession(options: SessionOptions, createAi: AiFactory): Session {
-  const { seed, map, mapSources, humanPlayer, maxTicks } = options;
+  const { seed, map, mapSources, humanPlayer, maxTicks, resourcePercent } = options;
   if (humanPlayer !== null) requireInteger(humanPlayer, 0, map.players.length - 1, 'session humanPlayer');
   if (MATCH_UNIT_TYPES.length > MAX_TYPES) {
     throw new Error(`session: the match data has ${MATCH_UNIT_TYPES.length} types; a snapshot holds at most ${MAX_TYPES}`);
@@ -47,7 +49,7 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
   // The human player's slot gets a player that never acts, so that createMatch keeps its call
   // sequence: with humanPlayer null the session is exactly the match of createMatch.
   const playerFactory: AiFactory = (ai) => (ai.player === humanPlayer ? idlePlayer(ai.player) : createAi(ai));
-  const match = createMatch({ seed, map, maxTicks }, playerFactory);
+  const match = createMatch({ seed, map, maxTicks, resourcePercent }, playerFactory);
   const { world } = match;
   if (world.capacity > MAX_CAPACITY) {
     throw new Error(`session: world capacity ${world.capacity} is above ${MAX_CAPACITY}; a snapshot holds 16-bit entity indices`);

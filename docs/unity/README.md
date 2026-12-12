@@ -155,8 +155,10 @@ The settings of the match are on the component `MatchBoot` of the object `Match`
 | `seed` | 1 | 0 or more. A watched match with the same seed plays the same way each time |
 | `watch` | off | Off: you play the first army against the computer player, with fog of war. On: two computer players fight and you watch, without fog of war |
 | `speed` | 1 | 1, 2 or 4. When you watch, also 8, or -1 for the highest speed |
+| `resourcePercent` | 100 | 10 to 400: "Resources per deposit", the share of the map's amount in each resource node. 100 is the map's own amounts. The setup screen starts at this value |
 
 - Save the scene, then use the menu or the Play button.
+- The match scene first shows the setup screen: "Resources per deposit" with `<` `>` (or the arrow keys, 10% a step) and the presets Scarce 25, Low 50, Normal 100, High 200. Start match (or Enter) starts the match with the other settings of the table.
 - A value that is not allowed stops the start. The Console then shows the error.
 - The step `match` of the next test round makes the scene again, with the default settings.
 - "Play again" on the end screen starts a new match with the next seed and the same settings.

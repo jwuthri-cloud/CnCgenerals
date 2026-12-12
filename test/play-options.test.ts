@@ -9,6 +9,7 @@ test('an empty query gives the defaults of play-spec section 13', () => {
     speed: 1,
     fog: true,
     map: 'spike-crossing',
+    resources: 100,
     shadows: true,
     bloom: true,
     maxDpr: 2,
@@ -17,17 +18,24 @@ test('an empty query gives the defaults of play-spec section 13', () => {
 });
 
 test('every parameter is read', () => {
-  assert.deepEqual(readPlayOptions('?seed=4294967295&speed=4&fog=0&map=other-map-2&shadows=0&bloom=0&maxDpr=0.25&models=0'), {
+  assert.deepEqual(readPlayOptions('?seed=4294967295&speed=4&fog=0&map=other-map-2&resources=25&shadows=0&bloom=0&maxDpr=0.25&models=0'), {
     seed: 4294967295,
     watch: false,
     speed: 4,
     fog: false,
     map: 'other-map-2',
+    resources: 25,
     shadows: false,
     bloom: false,
     maxDpr: 0.25,
     models: false,
   });
+});
+
+test('resources: a whole percent from 10 to 400', () => {
+  assert.equal(readPlayOptions('resources=10').resources, 10);
+  assert.equal(readPlayOptions('resources=400').resources, 400);
+  for (const bad of ['9', '401', '50.5', '-5', 'x', '']) assert.throws(() => readPlayOptions(`resources=${bad}`), /resources/);
 });
 
 test('models: 1 by default, 0 draws built-in shapes only', () => {

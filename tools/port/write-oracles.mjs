@@ -2,6 +2,7 @@
 //
 //   dotnet/oracle/engine-hashes.jsonl        the output of bench/engine-hashes.mjs (20 seeds, 335 hashes each)
 //   dotnet/oracle/engine-match-hashes.jsonl  the output of bench/engine-match-hashes.mjs (20 matches)
+//   dotnet/oracle/engine-match-resources.jsonl  the match of seed 4 with the setting "Resources per deposit" at 25%
 //   dotnet/oracle/unit/cases.txt             inputs and results of small pure functions
 //   dotnet/oracle/trace/scenario-seed1.txt   the world hash after every tick of the scenario of seed 1
 //   dotnet/oracle/trace/match-seed4.txt      the world hash after every tick of the match of seed 4
@@ -61,6 +62,24 @@ function engineMatchHashes() {
     }
     const { winner, reason, ticks, finalHash } = match.result();
     text += JSON.stringify({ seed, winner, reason, ticks, finalHash, hashes }) + '\n';
+  }
+  return text;
+}
+
+/** The parity check of a non-default match setting: the same line form plus resourcePercent. */
+const RESOURCE_PARITY = [{ seed: 4, resourcePercent: 25 }];
+
+function engineMatchResources() {
+  let text = '';
+  for (const { seed, resourcePercent } of RESOURCE_PARITY) {
+    const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS, resourcePercent }, createAiPlayer);
+    const hashes = [];
+    while (!match.over) {
+      match.step();
+      if (match.world.tick % MATCH_HASH_INTERVAL_TICKS === 0) hashes.push(hashWorld(match.world));
+    }
+    const { winner, reason, ticks, finalHash } = match.result();
+    text += JSON.stringify({ seed, resourcePercent, winner, reason, ticks, finalHash, hashes }) + '\n';
   }
   return text;
 }
@@ -233,6 +252,7 @@ function sha12(text) {
 const files = [
   ['dotnet/oracle/engine-hashes.jsonl', engineHashes],
   ['dotnet/oracle/engine-match-hashes.jsonl', engineMatchHashes],
+  ['dotnet/oracle/engine-match-resources.jsonl', engineMatchResources],
   ['dotnet/oracle/unit/cases.txt', unitCases],
   ['dotnet/oracle/trace/scenario-seed1.txt', () => scenarioTrace(1)],
   ['dotnet/oracle/trace/match-seed4.txt', () => matchTrace(4)],

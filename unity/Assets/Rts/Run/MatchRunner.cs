@@ -89,6 +89,7 @@ namespace Rts.Run
                     mapSources = sources,
                     humanPlayer = config.viewer,
                     maxTicks = ProtocolModule.PLAY_MAX_TICKS,
+                    resourcePercent = config.resourcePercent,
                 },
                 Rts.Ai.IndexModule.CreateAiPlayer);
             QueueSnapshot();

@@ -307,7 +307,7 @@ async function main(): Promise<void> {
 
   haltMatch = () => worker.post({ kind: 'pause', paused: true });
   // The match waits, paused, until the page draws: a person loses no game time while the scene loads.
-  worker.post({ kind: 'start', seed: options.seed, mapJson, humanPlayer: viewer, speed: options.speed });
+  worker.post({ kind: 'start', seed: options.seed, mapJson, humanPlayer: viewer, speed: options.speed, resourcePercent: options.resources });
   worker.post({ kind: 'pause', paused: true });
   // The models load while the paused match sends its first snapshot. A model that fails to load stops the page:
   // drawing built-in shapes instead would hide the failure.

@@ -7,7 +7,8 @@ import { hashWorld, isMatchOver, step, winnerTeam, type World } from '../sim/ind
 import type { MatchMap } from './map-file.ts';
 import { setupMatchWorld } from './setup.ts';
 
-export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number };
+/** resourcePercent: the setting "Resources per deposit" (setup.ts); absent = 100, the map's own amounts. */
+export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number; resourcePercent?: number };
 export type AiPlayer = { readonly player: number; think(world: World): void };
 export type AiFactory = (options: { player: number; seed: number }) => AiPlayer;
 export type MatchResult = {
@@ -47,10 +48,10 @@ export function aiSeed(matchSeed: number, player: number): number {
 }
 
 export function createMatch(options: MatchOptions, createAi: AiFactory): Match {
-  const { seed, map, maxTicks } = options;
+  const { seed, map, maxTicks, resourcePercent } = options;
   requireInteger(seed, 0, UINT32_MAX, 'seed');
   requireInteger(maxTicks, 1, Number.MAX_SAFE_INTEGER, 'maxTicks');
-  const world = setupMatchWorld(seed, map);
+  const world = setupMatchWorld(seed, map, resourcePercent);
   const players = map.players.map((_, player) => createCheckedAi(createAi, player, aiSeed(seed, player)));
   let over = false;
 
