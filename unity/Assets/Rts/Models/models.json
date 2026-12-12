@@ -514,6 +514,14 @@
       "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-attack-helicopter-codex",
+      "file": "usa-attack-helicopter-codex/attack-helicopter.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
