@@ -55,6 +55,8 @@ tools/unity/sync-assets.mjs       copies the models and the maps of the browser 
 
 The game draws every unit type and structure type with a model. Two JSON files under `unity/Assets/Rts/Models/` decide which one:
 
+The free-source buildings (CC0 and CC-BY downloads) were removed on 2026-12-11; Codex buildings replace them: the headquarters uses `hq-codex`, and the barracks and the factory are team-coloured boxes until their Codex models come.
+
 **`models.json`**: one entry per model file.
 
 ```json

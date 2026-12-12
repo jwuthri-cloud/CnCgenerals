@@ -61,42 +61,6 @@
       "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The turret, its gun and the parts on it are split off as a node of their own so that the turret can turn. The game scales the model and paints one of its materials in an army colour."
     },
     {
-      "id": "radio-station-zsky",
-      "file": "models/radio-station-zsky/radio-station.glb",
-      "sha256": "7c3c44704059933b44ea1be5136f021e9c9449e83ab5d67670766f1a44358170",
-      "title": "Radio Station",
-      "author": "Zsky (https://www.patreon.com/Zsky)",
-      "source": "https://opengameart.org/content/military-base-pack",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-07",
-      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-    },
-    {
-      "id": "quarter-zsky",
-      "file": "models/quarter-zsky/quarter.glb",
-      "sha256": "3fe16057bf86ac697a7fb790531f672432b0405903a705ac3a7b1f2c94b8bfbd",
-      "title": "Quarter",
-      "author": "Zsky (https://www.patreon.com/Zsky)",
-      "source": "https://opengameart.org/content/military-base-pack",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-07",
-      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-    },
-    {
-      "id": "storage-zsky",
-      "file": "models/storage-zsky/storage.glb",
-      "sha256": "9f95ffa3969a19bf202c18c1475eb06eb2b68fcd83c91e9a6b7f9f9fd8bf3695",
-      "title": "Storage",
-      "author": "Zsky (https://www.patreon.com/Zsky)",
-      "source": "https://opengameart.org/content/military-base-pack",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-07",
-      "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-    },
-    {
       "id": "soldier-rifle-jtoastie",
       "file": "models/soldier-rifle-jtoastie/soldier-rifle.glb",
       "sha256": "57244bc158c91df7c03893a649b78721a56c7b464bc92c0615a4539cd86f3d01",
@@ -178,7 +142,7 @@
       "licence": "own",
       "licenceUrl": "",
       "downloaded": "",
-      "changes": "Style pilot, not drawn yet: a copy is in unity/Assets/Rts/Models/hq-codex/, listed in models.json, mapped to no structure."
+      "changes": "A copy is in unity/Assets/Rts/Models/hq-codex/; the Unity build draws the USA headquarters with it. Not in the browser manifest."
     },
     {
       "id": "abrams-gsr19891",
@@ -253,18 +217,6 @@
       "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept (the model has no texture); the KHR_materials_emissive_strength settings are dropped. The game scales the model and mixes it with an army colour."
     },
     {
-      "id": "factory-kifir",
-      "file": "models/factory-kifir/factory.glb",
-      "sha256": "3e62dd65b57241a96fbf5e3c0ba124b2401a79e20f433e9b1b1946b8b7f2da22",
-      "title": "Factory Low-Poly",
-      "author": "KIFIR",
-      "source": "https://sketchfab.com/3d-models/factory-low-poly-7d3bc4d7ce6d48d9986a664d48f3cca1",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-07",
-      "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates and the four base colour textures (JPEG, 1024 pixels, unchanged); the normal maps are kept; the metallic-roughness and occlusion textures are dropped. The game scales the model and mixes it with an army colour."
-    },
-    {
       "id": "soldier-rifle-oliveira",
       "file": "models/soldier-rifle-oliveira/soldier-rifle.glb",
       "sha256": "3935780d9100d4514695fa0c40981622558df80bed979e3d98111c98853f496d",
@@ -287,102 +239,6 @@
       "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
       "downloaded": "2026-12-07",
       "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates, the skin and the five animations; two meshes are left out: a holster that the file places about 7 units below the feet, and the knife in the hand; the base colour texture is kept at 1024 pixels. This project added a rocket launcher made of boxes that is rigid to the chest. The game scales the model and mixes it with an army colour."
-    },
-    {
-      "id": "vehicle-factory-rakshaan",
-      "file": "models/vehicle-factory-rakshaan/vehicle-factory.glb",
-      "sha256": "7c4cf4242381848a7655d9eee7f6370579db3801f4961f16589a6b9f0c62ad1d",
-      "title": "Vehicle_Factory",
-      "author": "rakshaan",
-      "source": "https://sketchfab.com/3d-models/vehicle-factory-62c4768df1334909a3d206dcf610ea7e",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/vehicle-factory-rakshaan/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "armory-rakshaan",
-      "file": "models/armory-rakshaan/armory.glb",
-      "sha256": "f03c93c8b034417cffe7f72ef39ecbd6923d15f01baf27b9ff9f31f0af9665d9",
-      "title": "Armory",
-      "author": "rakshaan",
-      "source": "https://sketchfab.com/3d-models/armory-207b3acf92174ff599a51c3d44eceac0",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/armory-rakshaan/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "power-generator-rakshaan",
-      "file": "models/power-generator-rakshaan/power-generator.glb",
-      "sha256": "87adf2c8d34a4fe56b7e84987bca2dc437a4f7d76c2fdf4b33f9088b14126f3d",
-      "title": "Power Generator",
-      "author": "rakshaan",
-      "source": "https://sketchfab.com/3d-models/power-generator-545f4033c2044ec9919d746e7c750e7d",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/power-generator-rakshaan/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "airfield-rakshaan",
-      "file": "models/airfield-rakshaan/airfield.glb",
-      "sha256": "7c808656fa11b510343a6b6863cb05b1937f78dfa0504b55759d8b5868bf93e8",
-      "title": "Airfield base",
-      "author": "rakshaan",
-      "source": "https://sketchfab.com/3d-models/airfield-base-f77e37ea3db44ff5afdc92a1554c1e71",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/airfield-rakshaan/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "research-center-rudorff",
-      "file": "models/research-center-rudorff/research-center.glb",
-      "sha256": "0f3506f999e2b37b47b55cabff462f44932c23b16da331c813bf1ecf68469ece",
-      "title": "ResearchCenter_Building001",
-      "author": "ChristianRudorff",
-      "source": "https://sketchfab.com/3d-models/researchcenter-building001-ecfa6e9201d94a04b04b4fdd67e418e9",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/research-center-rudorff/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "missile-tower-rudorff",
-      "file": "models/missile-tower-rudorff/missile-tower.glb",
-      "sha256": "901fa031b7f52082b74f8e20dbb1a0b0a5c3e30353cea356c60501f6fafd2ab9",
-      "title": "MissileTower_Building002",
-      "author": "ChristianRudorff",
-      "source": "https://sketchfab.com/3d-models/missiletower-building002-9e0b1bcc84734c69a21e9c865fcfc172",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/missile-tower-rudorff/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "missile-tower-plus-rudorff",
-      "file": "models/missile-tower-plus-rudorff/missile-tower-plus.glb",
-      "sha256": "7d47251fd9d2b4340bb0b0c1729996a7eb28a3e7c75a91535c906dfbd16c484d",
-      "title": "MissileTower1+_Building003",
-      "author": "ChristianRudorff",
-      "source": "https://sketchfab.com/3d-models/missiletower1-building003-20de54c68e3d4f3cb0bb7bdc69ac6c36",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/missile-tower-plus-rudorff/). The game scales the model and puts a ring in the army colour under it."
-    },
-    {
-      "id": "railgun-tower-rudorff",
-      "file": "models/railgun-tower-rudorff/railgun-tower.glb",
-      "sha256": "5857a28b141793c9a0f3143dc1241391b492e8798d5ce7dca0314b3609e64396",
-      "title": "RailgunTower_Building004",
-      "author": "ChristianRudorff",
-      "source": "https://sketchfab.com/3d-models/railguntower-building004-4f473647f4154c6e9250f178daaeaa7c",
-      "licence": "CC-BY-4.0",
-      "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-      "downloaded": "2026-12-10",
-      "changes": "Downloaded from Sketchfab as GLB with textures at 1024 pixels at most; the file is not changed. Only the Unity build draws it (a copy is in unity/Assets/Rts/Models/railgun-tower-rudorff/). The game scales the model and puts a ring in the army colour under it."
     },
     {
       "id": "soldier-slagperch",

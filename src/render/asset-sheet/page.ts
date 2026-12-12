@@ -87,7 +87,6 @@ const SHORTLIST_GROUPS: ReadonlyMap<string, string> = new Map([
   ['m939-truck-jtoastie', 'Look B'],
   ['soldier-rifle-oliveira', 'A and B'],
   ['soldier-rocket-oliveira', 'A and B'],
-  ['factory-kifir', 'A and B'],
 ]);
 const GRASS = [0.4, 0.55, 0.25] as const;
 const TILE_LINE = [0.34, 0.47, 0.21] as const;

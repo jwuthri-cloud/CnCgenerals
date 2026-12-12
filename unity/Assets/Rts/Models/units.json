@@ -5,8 +5,6 @@
     "harvester": "hauler-codex",
     "infantry_rifle": "usa-infantry-codex",
     "infantry_rocket": "soldier-rocket-oliveira",
-    "headquarters": "research-center-rudorff",
-    "barracks": "armory-rakshaan",
-    "factory": "vehicle-factory-rakshaan"
+    "headquarters": "hq-codex"
   }
 }

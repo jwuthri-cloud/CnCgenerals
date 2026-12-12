@@ -57,69 +57,6 @@
       }
     },
     {
-      "id": "radio-station-zsky",
-      "source": {
-        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/RadioStation.obj",
-        "objSha256": "1768dcc409deb108b54f094cf0790fa4753c19050eda490a37fd34ee13dfdc64",
-        "mtlSha256": "bfc80a4cefe6c5a3659d8c940d63c6919119507e57c5e2a97119580be3b08346",
-        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
-        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
-      },
-      "output": "models/radio-station-zsky/radio-station.glb",
-      "parts": [],
-      "ledger": {
-        "title": "Radio Station",
-        "author": "Zsky (https://www.patreon.com/Zsky)",
-        "source": "https://opengameart.org/content/military-base-pack",
-        "licence": "CC-BY-4.0",
-        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "downloaded": "2026-12-07",
-        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-      }
-    },
-    {
-      "id": "quarter-zsky",
-      "source": {
-        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/Quarter.obj",
-        "objSha256": "a8738ffb0d456ef9e052574064494cbff42b6d6fce0f1354c0a07b30e7429d36",
-        "mtlSha256": "9a81c70aa27374fb3e47a3b58895e5403836580cda36d17741bbc6df8ff0c0d0",
-        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
-        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
-      },
-      "output": "models/quarter-zsky/quarter.glb",
-      "parts": [],
-      "ledger": {
-        "title": "Quarter",
-        "author": "Zsky (https://www.patreon.com/Zsky)",
-        "source": "https://opengameart.org/content/military-base-pack",
-        "licence": "CC-BY-4.0",
-        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "downloaded": "2026-12-07",
-        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-      }
-    },
-    {
-      "id": "storage-zsky",
-      "source": {
-        "obj": "zsky-military-base-pack/extracted/Military_Base/OBJ/Storage.obj",
-        "objSha256": "9efca3e6f7b32813fc2d46bc8b57bcb79689c8d5ccedb98c7e13c8435e400ea4",
-        "mtlSha256": "046f35da24964caea7ee0c6a103eeef229822f78bd1484798d08b11d658677e0",
-        "archive": "https://opengameart.org/sites/default/files/military_base.zip",
-        "archiveSha256": "d205090aa84763ea22dec5ba614171f954206e9f93b2a1780c702745a149bfa5"
-      },
-      "output": "models/storage-zsky/storage.glb",
-      "parts": [],
-      "ledger": {
-        "title": "Storage",
-        "author": "Zsky (https://www.patreon.com/Zsky)",
-        "source": "https://opengameart.org/content/military-base-pack",
-        "licence": "CC-BY-4.0",
-        "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
-        "downloaded": "2026-12-07",
-        "changes": "Converted from the pack's OBJ and MTL files to GLB by tools/convert-models.mjs: same triangles, normals and colours; texture coordinates dropped (the model has no texture). The game scales the model and paints one of its materials in an army colour."
-      }
-    },
-    {
       "id": "soldier-rifle-jtoastie",
       "source": {
         "glb": "soldier-jtoastie/soldier.glb",
@@ -396,26 +333,6 @@
         ],
         "turns": []
       }
-    },
-    {
-      "id": "factory-kifir",
-      "source": {
-        "glb": "sketchfab/c2-factory-kifir/factory_low-poly.glb",
-        "glbSha256": "be6441cc9b718e62de904cbe463ab8cb4c5e82b5b8745fdb90ad13bd7b7b24c6",
-        "page": "https://sketchfab.com/3d-models/factory-low-poly-7d3bc4d7ce6d48d9986a664d48f3cca1"
-      },
-      "output": "models/factory-kifir/factory.glb",
-      "maxTextureSize": 1024,
-      "ledger": {
-        "title": "Factory Low-Poly",
-        "author": "KIFIR",
-        "source": "https://sketchfab.com/3d-models/factory-low-poly-7d3bc4d7ce6d48d9986a664d48f3cca1",
-        "licence": "CC-BY-4.0",
-        "licenceUrl": "http://creativecommons.org/licenses/by/4.0/",
-        "downloaded": "2026-12-07",
-        "changes": "Downloaded from Sketchfab as GLB and rebuilt as a GLB by tools/convert-models.mjs: nodes, triangles, normals and material colours are kept, with the texture coordinates and the four base colour textures (JPEG, 1024 pixels, unchanged); the normal maps are kept; the metallic-roughness and occlusion textures are dropped. The game scales the model and mixes it with an army colour."
-      },
-      "keepNormalMaps": true
     }
   ]
 }

@@ -18,9 +18,7 @@ export const UNIT_MODEL_IDS: Readonly<Record<string, string>> = {
   harvester: 'pickup-zsky',
   infantry_rifle: 'soldier-rifle-oliveira',
   infantry_rocket: 'soldier-rocket-oliveira',
-  headquarters: 'radio-station-zsky',
-  barracks: 'quarter-zsky',
-  factory: 'factory-kifir',
+  // The free-source buildings were removed on 2026-12-11: the structures keep their built-in shapes.
 };
 
 export type UnitModels = {
