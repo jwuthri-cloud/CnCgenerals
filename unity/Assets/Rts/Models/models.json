@@ -307,6 +307,57 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "soviet-muster-hall-codex",
+      "file": "soviet-muster-hall-codex/muster-hall.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-tank-works-codex",
+      "file": "soviet-tank-works-codex/tank-works.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-gun-emplacement-codex",
+      "file": "soviet-gun-emplacement-codex/gun-emplacement.glb",
+      "lengthTiles": 2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-rotor-pad-codex",
+      "file": "soviet-rotor-pad-codex/rotor-pad.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-engineering-bureau-codex",
+      "file": "soviet-engineering-bureau-codex/engineering-bureau.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-crypto-farm-codex",
+      "file": "soviet-crypto-farm-codex/crypto-farm.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-siege-cannon-codex",
+      "file": "soviet-siege-cannon-codex/siege-cannon.glb",
+      "lengthTiles": 4,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "iraq-harvester-codex",
       "file": "iraq-harvester-codex/harvester.glb",
       "lengthTiles": 2.1,
