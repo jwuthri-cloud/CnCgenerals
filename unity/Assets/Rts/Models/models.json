@@ -294,6 +294,14 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "soviet-siege-cannon-codex",
+      "file": "soviet-siege-cannon-codex/siege-cannon.glb",
+      "lengthTiles": 4,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "iraq-harvester-codex",
       "file": "iraq-harvester-codex/harvester.glb",
       "lengthTiles": 2.1,
