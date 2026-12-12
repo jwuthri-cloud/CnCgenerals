@@ -95,6 +95,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "hauler-codex",
+      "file": "hauler-codex/hauler.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "abrams-gsr19891",
       "file": "abrams-gsr19891/abrams.glb",
       "lengthTiles": 2.3,
