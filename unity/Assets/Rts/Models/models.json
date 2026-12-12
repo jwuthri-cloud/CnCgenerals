@@ -152,6 +152,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-swarm-launcher-codex",
+      "file": "china-swarm-launcher-codex/swarm-launcher.glb",
+      "lengthTiles": 4,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
