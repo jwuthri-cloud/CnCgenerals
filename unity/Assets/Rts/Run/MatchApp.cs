@@ -34,6 +34,13 @@ namespace Rts.Run
         public Hud hud { get; }
         public MatchFeed feed { get; }          // null when the feed failed at start
 
+        /// The drawn top of each structure type's model (0 = not known yet): the bars sit above it, not above the
+        /// height table of the old built-in models.
+        public void SetStructureTops(float[] tops)
+        {
+            if (overlay != null) overlay.SetStructureTops(tops);
+        }
+
         /// Whether the overlay draws its own shot and death billboards (true by default). A display driver with its
         /// own effects turns them off.
         public void ShowOverlayEffects(bool shown)

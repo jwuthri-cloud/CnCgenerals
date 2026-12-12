@@ -60,9 +60,9 @@ last frame equals the first. `tools/art/inspect-glb.mjs` reports 0 triangles for
 - `line-up/v1/`: the first line-up, with the first Iraq soldier (tan, boonie hat).
 - `line-up/`: the four side by side (left to right in `rts50.png`: Iraq, Soviet, China, USA), from
   `tools/art/render_views.py` (front34, side, top, rts50).
-- `line-up/rts-zoom.png`: the four at the RTS angle, about twice game size; the back row has the neutral grey
+- `line-up/v2/rts-zoom.png`: the four at the RTS angle, about twice game size; the back row has the neutral grey
   `TeamColor`, the front row a red army colour tinted as `UnitVisual.SetTeamColor` does.
-- `line-up/rts-game-size.png`: the same at game size (about 40 pixels per tile).
+- `line-up/v2/rts-game-size.png`: the same at game size (about 40 pixels per tile).
   Both from `tools/art/render_lineup_rts.py`.
 - `<army>/preview.png`: Codex's own preview, with a small copy at about 60 pixels.
 
@@ -78,3 +78,38 @@ Weak points:
   set the Iraq soldier apart.
 - China's helmet band is thin; its army colour reads mainly from the armbands.
 - The clips are not checked in a match yet (the Unity round checks the import, not the look of the animation).
+
+## Round 2: all twelve infantry, the same size (GPT-6.3 Astra)
+
+The developer asked for every infantry soldier of the milestone-1 rosters (phase 1) and for all soldiers to be the
+same size; the Soviet one was 1.36 tiles tall and about 0.60 wide.
+
+- **Same size:** every soldier now has `heightTiles` 1.30 in `models.json`. A Codex revision of the Motor Rifleman
+  (`docs/art/briefs/soviet-infantry-v2.md`) trimmed the shoulder plates, vest and pack: 0.461 wide, 1.30 tall.
+  `tools/art/render_lineup_rts.py` now scales every model to 1.30 tiles, as the game does.
+- **Eight new soldiers**, one Codex run each (`gpt-6.3-astra`, reasoning xhigh, all in parallel, about 25–40
+  minutes). Each run started from its army's rifle-soldier script (`docs/art/briefs/<unit>.md`), so the three
+  soldiers of an army share the body, uniform and rig and differ by weapon and kit.
+- `infantry_rocket` now uses the USA Missile Team (it used the Oliveira rocket soldier); the model test table and
+  the hand test follow it. The other new soldiers are in `models.json` for the per-army rosters to come.
+
+| Model | Weapon and kit | Triangles | W × D × H (tiles) | GLB | Tokens in / out |
+|---|---|---|---|---|---|
+| `usa-missile-team-codex` | long guided-missile tube on the shoulder | 5,978 | 0.454 × 1.024 × 1.30 | 728 KB | 3.92 M / 19.6 k |
+| `usa-long-rifle-codex` | very long scoped rifle, wide-brim hat | 5,926 | 0.612 × 0.955 × 1.30 | 741 KB | 3.55 M / 23.6 k |
+| `china-rocket-trooper-codex` | compact rocket tube with a square sight | 5,985 | 0.439 × 0.808 × 1.30 | 590 KB | 3.80 M / 21.3 k |
+| `china-mortar-crew-codex` | light mortar with a round base plate; kneels to fire | 5,994 | 0.499 × 0.710 × 1.30 | 605 KB | 4.11 M / 22.8 k |
+| `soviet-rocket-gunner-codex` | launcher with a pointed warhead, spare warheads on the pack | 5,986 | 0.493 × 1.212 × 1.30 | 654 KB | 4.12 M / 21.8 k |
+| `soviet-assault-gunner-codex` | short drum launcher at the hip, closed visor | 5,960 | 0.494 × 0.985 × 1.30 | 637 KB | 4.83 M / 22.9 k |
+| `iraq-launcher-crew-codex` | flared launcher tube, round bag across the chest | 5,910 | 0.475 × 0.909 × 1.30 | 900 KB | 6.94 M / 27.7 k |
+| `iraq-recovery-crew-codex` | toolbox and big wrench; `fire` is the repair action | 5,938 | 0.625 × 0.640 × 1.30 | 989 KB | 4.25 M / 24.8 k |
+| `soviet-infantry-codex` (revision 2) | slimmer Motor Rifleman | 5,939 | 0.461 × 0.934 × 1.30 | 637 KB | 3.16 M / 16.5 k |
+
+All have 17 bones (the mortar crew 20), the clips `idle` 48, `walk` 24 and `fire` 12 frames at 24 fps, the five
+materials and one 1024 atlas. The scripts were read before use: like round 1, they write only in their own folder
+and only start Blender again on themselves to check the export.
+
+Pictures: `line-up/all-infantry-zoom.png` and `line-up/all-infantry-game-size.png`, left to right USA (Rifleman,
+Missile Team, Long Rifle), China (Rifle Trooper, Rocket Trooper, Mortar Crew), Soviet (Motor Rifleman, Rocket
+Gunner, Assault Gunner), Iraq (Patrol Soldier, Launcher Crew, Recovery Crew). The line-up of round 1 is in
+`line-up/v1/` and `line-up/v2/`.

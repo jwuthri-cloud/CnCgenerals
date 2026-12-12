@@ -19,6 +19,7 @@ for o in list(bpy.data.objects):
 ARMY = Vector((0.80, 0.16, 0.12))
 tint = Vector((0.24, 0.25, 0.22)).lerp(ARMY, 0.62)
 SPACING = 1.1
+HEIGHT = 1.30  # ponytail: the game scales every soldier to its heightTiles, 1.30 for all of them
 for row, tinted in ((0, False), (1, True)):
     for i, path in enumerate(files):
         before, acts = set(bpy.data.objects), set(bpy.data.actions)
@@ -30,6 +31,7 @@ for row, tinted in ((0, False), (1, True)):
                 o.animation_data.action = idle[0]
             if o.parent is None:
                 o.location = ((i - (len(files) - 1) / 2) * SPACING, -row * 1.6, 0)
+                root = o
             if tinted and o.type == 'MESH':
                 for slot in o.material_slots:
                     if slot.material and slot.material.name.split('.')[0] == 'TeamColor':
@@ -43,6 +45,11 @@ for row, tinted in ((0, False), (1, True)):
                         if src:
                             nt.links.new(src, mul.inputs['A'])
                         nt.links.new(mul.outputs['Result'], bsdf.inputs['Base Color'])
+        scene.frame_set(0)
+        dg = bpy.context.evaluated_depsgraph_get()
+        top = max((o.evaluated_get(dg).matrix_world @ v.co).z
+                  for o in new if o.type == 'MESH' for v in o.evaluated_get(dg).data.vertices)
+        root.scale = (HEIGHT / top,) * 3
 scene.frame_set(0)
 
 bpy.ops.mesh.primitive_plane_add(size=200)
