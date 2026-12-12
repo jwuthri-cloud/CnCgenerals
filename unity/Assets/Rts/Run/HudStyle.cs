@@ -83,11 +83,7 @@ namespace Rts.Run
         /// The screen margin of the floating panels, the gap between them, and the height of the bottom dock.
         public const double EDGE = 16, DOCK_GAP = 12, DOCK_HEIGHT = 214;
         /// The top strip: its distance from the top edge and its height.
-        public const double TOP_Y = 6, TOP_HEIGHT = 40;
-        /// The letterbox: a black film bar at the top (the strips sit in it) and one at the bottom (the dock sits in it,
-        /// DOCK_INSET from its edges). Together about 2.39:1 on a 16:9 screen.
-        public const double BAR_TOP = 52, DOCK_INSET = 12, BAR_BOTTOM = DOCK_HEIGHT + 2 * DOCK_INSET;
-        public const uint LETTERBOX = 0x050506FF, LETTERBOX_LINE = 0xFFFFFF16;
+        public const double TOP_Y = 14, TOP_HEIGHT = 40;
         /// Alert pings: their life, the time before another ping near the same place, and how near is near (minimap units).
         public const double PING_MS = 2400, PING_GAP_MS = 5000, PING_NEAR = 24;
         /// The names of the armour classes of units.json, by index.
