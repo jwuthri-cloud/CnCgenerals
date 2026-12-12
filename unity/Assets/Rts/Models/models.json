@@ -559,6 +559,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-strike-jet-codex",
+      "file": "usa-strike-jet-codex/strike-jet.glb",
+      "lengthTiles": 2.1,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
