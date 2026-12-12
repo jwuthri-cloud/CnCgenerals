@@ -20,8 +20,8 @@ namespace Rts.Port.Tests
         private const double EPSILON = 1e-9;
         private const double WIDTH = 1920;
         private const string RUNNING = "RUNNING";
-        private const int BARRACKS = 1;   // type index of "barracks" in the match data (headquarters 0, factory 2)
-        private const int HARVESTER = 3;  // type index of "harvester" in the match data
+        private const int BARRACKS = 1;   // type index of "usa_training_ground" in the match data (headquarters 0, factory 2)
+        private const int HARVESTER = 3;  // type index of "usa_cargo_hauler" in the match data
 
         public static void Run(string root, Report report)
         {
@@ -132,9 +132,9 @@ namespace Rts.Port.Tests
             // Width 488, height 138: x0 = 1920 - 8 - 488 = 1424, y0 = 1080 - 8 - 138 = 934.
             CheckRegion(report, "person: command bar", hud.FindRegion("panel:command"), 1424, 934, 488, 138);
             // Grid at 1424 + 193 = 1617, 934 + 9 = 943; columns 97 apart.
-            CheckButton(report, "person: headquarters button", hud.FindRegion("build:headquarters"), 1617, 943, false);
-            CheckButton(report, "person: barracks button", hud.FindRegion("build:barracks"), 1714, 943, true);
-            CheckButton(report, "person: factory button", hud.FindRegion("build:factory"), 1811, 943, false);
+            CheckButton(report, "person: headquarters button", hud.FindRegion("build:usa_headquarters"), 1617, 943, false);
+            CheckButton(report, "person: barracks button", hud.FindRegion("build:usa_training_ground"), 1714, 943, true);
+            CheckButton(report, "person: factory button", hud.FindRegion("build:usa_vehicle_plant"), 1811, 943, false);
             // Title at (1424 + 9 + 9, 943 + 8).
             CheckText(report, "person: selection title", frame, "Nothing selected", 1442, 951, 158, 17, HudStyle.TEXT_BRIGHT);
             // A disabled button fades: the label "Headquarters" has alpha (255 * 55 + 50) / 100 = 140.
@@ -465,7 +465,7 @@ namespace Rts.Port.Tests
         {
             Person person = new Person(start);
             Hud hud = person.hud;
-            int[] headquarters = person.OwnRows("headquarters");
+            int[] headquarters = person.OwnRows("usa_headquarters");
             if (headquarters.Length != 1) throw new InvalidOperationException("the start snapshot should hold one headquarters of player 0, got " + headquarters.Length);
             person.controller.LeftClick(new Hit { kind = "entity", row = headquarters[0] }, false);
             HudFrame frame = hud.Build(0, WIDTH, RUNNING);
@@ -475,12 +475,12 @@ namespace Rts.Port.Tests
             // natural = 8 + 17 + 5 + 42 + 8 = 80. lineH = max(120, 80, 125) = 125, so the grid rows set the height.
             // Bar height 125 + 18 = 143: y0 = 1080 - 8 - 143 = 929; selection and grid top 929 + 9 = 938.
             CheckRegion(report, "structure: command bar height from two grid rows", hud.FindRegion("panel:command"), 1424, 929, 488, 143);
-            HudRegion train = hud.FindRegion("train:harvester");
+            HudRegion train = hud.FindRegion("train:usa_cargo_hauler");
             CheckRegion(report, "structure: train button first", train, 1617, 938, 92, 60);
-            report.Check(train != null && train.action == "train" && train.typeId == "harvester" && train.enabled, "structure: train button state",
+            report.Check(train != null && train.action == "train" && train.typeId == "usa_cargo_hauler" && train.enabled, "structure: train button state",
                 train == null ? "no region" : "action " + train.action + ", type " + train.typeId + ", enabled " + train.enabled);
             // The fourth entry starts the second row: 938 + 60 + 5 = 1003.
-            CheckButton(report, "structure: factory button on the second row", hud.FindRegion("build:factory"), 1617, 1003, false);
+            CheckButton(report, "structure: factory button on the second row", hud.FindRegion("build:usa_vehicle_plant"), 1617, 1003, false);
 
             // Title at (1442, 938 + 8); lines from 938 + 8 + 17 + 5 = 968; the bar 16 + 2 below the line top.
             CheckText(report, "structure: title", frame, "Headquarters", 1442, 946, 158, 17, HudStyle.TEXT_BRIGHT);
@@ -504,7 +504,7 @@ namespace Rts.Port.Tests
         {
             Person person = new Person(start);
             Hud hud = person.hud;
-            person.controller.BoxSelect(new int[] { person.OwnRows("harvester")[0] }, false);
+            person.controller.BoxSelect(new int[] { person.OwnRows("usa_cargo_hauler")[0] }, false);
             person.controller.StartAttackMove();
             HudFrame frame = hud.Build(0, WIDTH, RUNNING);
 
@@ -533,11 +533,11 @@ namespace Rts.Port.Tests
 
             // No lines; natural = 8 + 17 + 5 + 77 + 8 = 115 < 120: the bar keeps 138, grid top 943, hint at 943 + 120 - 80 = 983.
             CheckRegion(report, "place: command bar", hud.FindRegion("panel:command"), 1424, 934, 488, 138);
-            CheckText(report, "place: hint", frame, "Place the Barracks: left click to build, hold Shift to build more. Right click or Esc cancels.",
+            CheckText(report, "place: hint", frame, "Place the Training Ground: left click to build, hold Shift to build more. Right click or Esc cancels.",
                 1442, 983, 158, 72, HudStyle.DIM);
 
             // The active barracks button at (1714, 943): full colours and a blue border of 2.
-            int barracks = IndexOfText(frame, "Barracks");
+            int barracks = IndexOfText(frame, "Training Ground");
             CheckItem(report, "place: active label", ItemAt(frame, barracks), 1721, 948, 64, 26, HudStyle.TEXT_BRIGHT);
             CheckItem(report, "place: active button fill", ItemAt(frame, barracks - 5), 1714, 943, 92, 60, HudStyle.BUTTON_BG);
             CheckItem(report, "place: active button top border", ItemAt(frame, barracks - 4), 1714, 943, 92, 2, HudStyle.BLUE);
@@ -553,7 +553,7 @@ namespace Rts.Port.Tests
             CheckText(report, "place: disabled detail", frame, "3000 \u00B7 60 s", 1624, 974, 78, 13, 0xF2C14E8C);
             CheckText(report, "place: disabled reason", frame, "Not enough credits", 1623, 987, 82, 12, 0xE08A7E8C);
             CheckText(report, "place: disabled hotkey", frame, "Z", 1691, 947, 12, 11, 0x8793A38C);
-            CheckText(report, "place: reason of the third button", frame, "Needs Barracks", 1817, 987, 82, 12, 0xE08A7E8C);
+            CheckText(report, "place: reason of the third button", frame, "Needs Training Ground", 1817, 987, 82, 12, 0xE08A7E8C);
         }
 
         /// Only a left press inside the grid holds the grid; a press on the selection panel or a right press does not.
@@ -834,7 +834,7 @@ namespace Rts.Port.Tests
                 List<int> rows = new List<int>();
                 for (int row = 0; row < snapshot.count; row++)
                 {
-                    if (snapshot.owner[row] == 0 && start.types[snapshot.typeIndex[row]].id == "harvester") rows.Add(row);
+                    if (snapshot.owner[row] == 0 && start.types[snapshot.typeIndex[row]].id == "usa_cargo_hauler") rows.Add(row);
                 }
                 if (rows.Count != 2) throw new InvalidOperationException("the start snapshot should hold two harvesters of player 0, got " + rows.Count);
                 controller.BoxSelect(rows.ToArray(), false);

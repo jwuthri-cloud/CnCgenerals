@@ -17,6 +17,9 @@ namespace Rts.Sim
         // WORLD_BRAND (unique symbol): no C# twin (conventions 4.1). ToState only checks for null.
         // NO_TYPES: one shared empty list, used for every type without a build or structure block.
         private static readonly int[] NO_TYPES = new int[0];
+        public const int NO_FACTION = -1;
+        /// The mechanisms of a player without a faction: all off.
+        private static readonly FactionDef NO_MECHANISMS = new FactionDef();
 
         /// Validates the config and builds a world on a copy of it, so that later changes to
         /// the caller's objects cannot reach the simulation.
@@ -31,6 +34,11 @@ namespace Rts.Sim
             UnitTypeTable types = BuildTypeTable(own.unitTypes);
             ResourceNode[] resources = own.resources ?? new ResourceNode[0];
             int startCredits = own.startCredits ?? 0;
+            FactionDef[] factions = own.factions ?? new FactionDef[0];
+            int[] playerFactionIndex = new int[players];
+            for (int p = 0; p < players; p++) playerFactionIndex[p] = own.playerFactions != null ? own.playerFactions[p] : NO_FACTION;
+            FactionDef[] playerFaction = new FactionDef[players];
+            for (int p = 0; p < players; p++) playerFaction[p] = playerFactionIndex[p] == NO_FACTION ? NO_MECHANISMS : factions[playerFactionIndex[p]];
             // TS: Int32Array.from(resources, (node) => node.tileX) and its twins, and
             // Int32Array.from(own.armorTable.flat()). They are written here, before the object
             // initializer, because C# has no loop inside an initializer; they are pure copies that
@@ -78,6 +86,7 @@ namespace Rts.Sim
                 resourceTileX = resourceTileX,
                 resourceTileY = resourceTileY,
                 resourceAmount = resourceAmount,
+                xp = new int[capacity],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -85,7 +94,7 @@ namespace Rts.Sim
                 armorPercent = armorPercent,
                 armorClasses = own.armorTable[0].Length,
                 playerCount = players,
-                matchRules = types.anyStructure || types.anyHarvester || resources.Length > 0 || startCredits > 0,
+                matchRules = types.anyStructure || types.anyHarvester || resources.Length > 0 || startCredits > 0 || factions.Length > 0,
                 order = new byte[capacity],
                 goalX = new int[capacity],
                 goalY = new int[capacity],
@@ -104,6 +113,12 @@ namespace Rts.Sim
                 harvestTimer = new int[capacity],
                 harvestNode = Js.Filled(capacity, NO_NODE),
                 harvestDock = Js.Filled(capacity, NO_ENTITY),
+                lastCombatTick = new int[capacity],
+                killer = Js.Filled(capacity, NO_ENTITY),
+                playerFaction = playerFaction,
+                playerFactionIndex = playerFactionIndex,
+                // players <= 255 and types <= 65535: below 2^24.
+                trained = new int[players * own.unitTypes.Length],
                 ownedStructure = new byte[players],
                 liveStructures = new int[players],
                 nodeAtTile = NodeTileIndex(map, resources),
@@ -171,6 +186,13 @@ namespace Rts.Sim
             }
             if (config.startCredits != null) copy.startCredits = config.startCredits;
             if (config.maxUnitsPerPlayer != null) copy.maxUnitsPerPlayer = config.maxUnitsPerPlayer;
+            if (config.factions != null)
+            {
+                FactionDef[] factions = new FactionDef[config.factions.Length];
+                for (int f = 0; f < factions.Length; f++) factions[f] = CopyFaction(config.factions[f]);
+                copy.factions = factions;
+            }
+            if (config.playerFactions != null) copy.playerFactions = Js.Copy(config.playerFactions);
             return copy;
         }
 
@@ -193,6 +215,9 @@ namespace Rts.Sim
                         targets = weapon.targets,
                         range = weapon.range,
                         cooldownTicks = weapon.cooldownTicks,
+                        minRange = weapon.minRange,
+                        splash = weapon.splash,
+                        indirect = weapon.indirect,
                     };
             UnitTypeDef copy = new UnitTypeDef
             {
@@ -204,6 +229,9 @@ namespace Rts.Sim
                 sight = def.sight,
                 weapon = weaponCopy,
             };
+            if (def.faction != null) copy.faction = def.faction;
+            if (def.vehicle != null) copy.vehicle = def.vehicle;
+            if (def.repair != null) copy.repair = new RepairDef { range = def.repair.range, hpPerSecond = def.repair.hpPerSecond, single = def.repair.single };
             if (def.structure != null) copy.structure = CopyStructure(def.structure);
             if (def.harvester != null) copy.harvester = CopyHarvester(def.harvester);
             if (def.build != null) copy.build = CopyBuild(def.build);
@@ -212,7 +240,23 @@ namespace Rts.Sim
 
         private static StructureDef CopyStructure(StructureDef def)
         {
-            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces) };
+            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces), survival = def.survival };
+        }
+
+        private static FactionDef CopyFaction(FactionDef f)
+        {
+            return new FactionDef
+            {
+                learningEvery = f.learningEvery,
+                learningPercent = f.learningPercent,
+                learningMaxPercent = f.learningMaxPercent,
+                fieldRepairCapPercent = f.fieldRepairCapPercent,
+                fieldRepairDelayTicks = f.fieldRepairDelayTicks,
+                fieldRepairPercentPerSecond = f.fieldRepairPercentPerSecond,
+                refundPercent = f.refundPercent,
+                sharedXpPercent = f.sharedXpPercent,
+                sharedXpRadius = f.sharedXpRadius,
+            };
         }
 
         private static HarvesterDef CopyHarvester(HarvesterDef def)
@@ -274,6 +318,15 @@ namespace Rts.Sim
                 targets = new int[count],
                 range = new int[count],
                 cooldownTicks = new int[count],
+                minRange = new int[count],
+                splash = new int[count],
+                indirect = new byte[count],
+                faction = Js.Filled(count, NO_FACTION),
+                isVehicle = new byte[count],
+                repairRange = new int[count],
+                repairHp = new int[count],
+                repairSingle = new byte[count],
+                survival = new byte[count],
                 isStructure = new byte[count],
                 footprint = new int[count],
                 isDropOff = new byte[count],
@@ -303,12 +356,24 @@ namespace Rts.Sim
                     table.targets[t] = def.weapon.targets;
                     table.range[t] = def.weapon.range;
                     table.cooldownTicks[t] = def.weapon.cooldownTicks;
+                    table.minRange[t] = def.weapon.minRange ?? 0;
+                    table.splash[t] = def.weapon.splash ?? 0;
+                    table.indirect[t] = (byte)(def.weapon.indirect == true ? 1 : 0);
+                }
+                if (def.faction != null) table.faction[t] = def.faction.Value;
+                if (def.vehicle == true) table.isVehicle[t] = 1;
+                if (def.repair != null)
+                {
+                    table.repairRange[t] = def.repair.range;
+                    table.repairHp[t] = def.repair.hpPerSecond;
+                    table.repairSingle[t] = (byte)(def.repair.single ? 1 : 0);
                 }
                 if (def.structure != null)
                 {
                     table.isStructure[t] = 1;
                     table.footprint[t] = def.structure.footprint;
                     table.isDropOff[t] = (byte)(def.structure.dropOff ? 1 : 0);
+                    table.survival[t] = (byte)(def.structure.survival == false ? 0 : 1);
                     table.edgeRadius[t] = def.radius;
                     maxEdgeRadius = Js.Max(maxEdgeRadius, def.radius);
                 }
@@ -424,6 +489,9 @@ namespace Rts.Sim
             state.harvestTimer[index] = 0;
             state.harvestNode[index] = NO_NODE;
             state.harvestDock[index] = NO_ENTITY;
+            state.xp[index] = 0;
+            state.lastCombatTick[index] = state.tick;
+            state.killer[index] = NO_ENTITY;
             return index;
         }
 
@@ -511,6 +579,16 @@ namespace Rts.Sim
         public int[] targets; // armor class bit mask
         public int[] range;
         public int[] cooldownTicks;
+        public int[] minRange;
+        public int[] splash;
+        public byte[] indirect;
+        /// Faction index of the type, or NO_FACTION.
+        public int[] faction;
+        public byte[] isVehicle;
+        public int[] repairRange; // 0 = not a repair unit
+        public int[] repairHp;
+        public byte[] repairSingle;
+        public byte[] survival; // a structure that counts for survival (section 3.9)
         /// Largest radius of a type that is not a structure: the reach of separation.
         public int maxRadius;
         public byte[] isStructure;
@@ -560,6 +638,7 @@ namespace Rts.Sim
         public int[] resourceTileX; // per resource node
         public int[] resourceTileY;
         public int[] resourceAmount; // credits left; 0 = empty
+        public int[] xp; // per entity; experience from kills (milestone-1 section 3.4)
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -603,7 +682,17 @@ namespace Rts.Sim
         public int[] harvestTimer; // gather ticks left
         public int[] harvestNode; // node of the trip, or NO_NODE
         public int[] harvestDock; // drop-off structure of the trip, or NO_ENTITY
+        /// The last tick the entity fired or was hit (field repair waits for calm).
+        public int[] lastCombatTick;
+        /// Per-tick scratch: the entity whose hit brought this one to 0 hit points this tick, or NO_ENTITY.
+        public int[] killer;
         // Private per-player fields.
+        /// Faction mechanisms of each player (all 0 without factions).
+        public FactionDef[] playerFaction;
+        /// Faction index of each player, or NO_FACTION.
+        public int[] playerFactionIndex;
+        /// Units of each type trained by each player, at player * typeCount + type (production learning).
+        public int[] trained;
         /// 1 once the player has owned a structure (section 4.8).
         public byte[] ownedStructure;
         /// Live structures, complete or under construction.

@@ -29,16 +29,41 @@ namespace Rts.Matches
         private const int EXIT_RING_LIMIT = 3;
         private const int HALF_TILE = FP_ONE >> 1;
 
-        /// Creates the world of a match: player p plays on team p, every player gets a complete start
-        /// structure at its start tile and MATCH_START.harvesterCount harvesters next to it.
-        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap, int resourcePercent = RESOURCE_PERCENT_DEFAULT)
+        /// Every player of a match plays the default faction unless the match names one per player.
+        public static string[] DefaultFactions(int players = MATCH_PLAYER_COUNT)
         {
+            string[] factions = new string[players];
+            for (int p = 0; p < players; p++) factions[p] = DEFAULT_FACTION;
+            return factions;
+        }
+
+        /// The faction indices of faction ids, one per player; throws on a wrong count or an unknown id.
+        public static int[] PlayerFactionIndices(string[] factions, int players)
+        {
+            if (factions == null || factions.Length != players)
+            {
+                throw new SimException("match setup: expected one faction per player (" + players + "), got " + (factions == null ? "null" : string.Join(",", factions)));
+            }
+            int[] indices = new int[factions.Length];
+            for (int p = 0; p < factions.Length; p++) indices[p] = FactionIndex(factions[p]);
+            return indices;
+        }
+
+        /// Creates the world of a match: player p plays on team p with faction factions[p], gets a
+        /// complete start structure of its faction at its start tile and MATCH_START.harvesterCount
+        /// harvesters of its faction next to it. factions: null = DefaultFactions().
+        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap, int resourcePercent = RESOURCE_PERCENT_DEFAULT, string[] factions = null)
+        {
+            if (factions == null) factions = DefaultFactions();
             if (matchMap.players.Length != MATCH_PLAYER_COUNT)
             {
                 throw new SimException(
                     "match setup: map \"" + matchMap.name + "\" has " + matchMap.players.Length
                     + " players; a match needs exactly " + MATCH_PLAYER_COUNT);
             }
+            int[] playerFactions = PlayerFactionIndices(factions, matchMap.players.Length);
+            FactionDef[] mechanisms = new FactionDef[MATCH_FACTIONS.Length];
+            for (int f = 0; f < mechanisms.Length; f++) mechanisms[f] = MATCH_FACTIONS[f].mechanisms;
             int[] playerTeams = new int[matchMap.players.Length];
             for (int player = 0; player < playerTeams.Length; player++) playerTeams[player] = player;
             WorldState world = CreateWorld(new SimConfig
@@ -51,6 +76,8 @@ namespace Rts.Matches
                 resources = ScaleResources(matchMap.resources, resourcePercent),
                 startCredits = MATCH_START.credits,
                 maxUnitsPerPlayer = MATCH_START.maxUnitsPerPlayer,
+                factions = mechanisms,
+                playerFactions = playerFactions,
             });
             // Every start structure is placed before any harvester, so no harvester can stand on
             // the footprint of a structure that is placed later.
@@ -58,7 +85,7 @@ namespace Rts.Matches
             for (int player = 0; player < matchMap.players.Length; player++)
             {
                 MatchMapPlayer start = matchMap.players[player];
-                structures[player] = SpawnStructure(world, MATCH_START.structure, player, start.tileX, start.tileY);
+                structures[player] = SpawnStructure(world, MATCH_FACTIONS[playerFactions[player]].startStructure, player, start.tileX, start.tileY);
             }
             byte[] blocked = BlockedTiles(world);
             for (int player = 0; player < structures.Length; player++)
@@ -70,7 +97,8 @@ namespace Rts.Matches
                     blocked[tile] = 1;
                     int width = world.config.map.width;
                     // tile >= 0 and width >= 1: plain division is Math.floor here.
-                    SpawnUnit(world, MATCH_START.harvester, player, TileCentre(tile % width), TileCentre(tile / width));
+                    int harvester = MATCH_FACTIONS[playerFactions[player]].startHarvester;
+                    SpawnUnit(world, harvester, player, TileCentre(tile % width), TileCentre(tile / width));
                 }
             }
             return world;

@@ -884,7 +884,7 @@ namespace Rts.Port.Tests
             bool same = ids.Length == Types.Length;
             for (int i = 0; same && i < ids.Length; i++) same = ids[i] == Types[i].id;
             Expect(f, same, "typeIds are the ids of MATCH_UNIT_TYPES in order, got " + string.Join(",", ids));
-            Expect(f, same && ids[TypeIndex("barracks")] == "barracks" && ids[TypeIndex("vehicle_tank")] == "vehicle_tank", "typeIds by type index");
+            Expect(f, same && ids[TypeIndex("usa_training_ground")] == "usa_training_ground" && ids[TypeIndex("usa_strike_tank")] == "usa_strike_tank", "typeIds by type index");
             // types.ts:18 (KIND_COUNT = 5) and play-page.ts:52 (FEED_CAPACITY = 192).
             Expect(f, MatchFeed.KIND_COUNT == 5, "KIND_COUNT is 5, got " + MatchFeed.KIND_COUNT);
             Expect(f, MatchFeed.INITIAL_CAPACITY == 192 && rig.feed.units.id.Length == 192 && rig.feed.structures.id.Length == 192,
@@ -906,7 +906,7 @@ namespace Rts.Port.Tests
             // feed.ts:112-119 reads the target's row. With one row, target row 1 is outside the snapshot: a SimException.
             // MatchView.PositionOf also throws a SimException for this row, so this check pins the type, not the guard.
             Rig target = new Rig(10, 0, null, new ResourceNode[0]);
-            target.Push(0, "-", Entity(1, "vehicle_tank", 0, 2.5, 2.5, ConstantsModule.STATE_ATTACKING, 0, 400, 1, 0), 0);
+            target.Push(0, "-", Entity(1, "usa_strike_tank", 0, 2.5, 2.5, ConstantsModule.STATE_ATTACKING, 0, 400, 1, 0), 0);
             ExpectThrow(f, "a target row equal to the row count", () => target.feed.Update(1, 0));
         }
 
@@ -932,10 +932,10 @@ namespace Rts.Port.Tests
         {
             int moving = ConstantsModule.STATE_MOVING;
             Rig rig = new Rig(10, 30, null, new ResourceNode[0]);
-            rig.Push(0, "-", Entity(1, "vehicle_scout", 0, 2.5, 2.5, moving, 1020, 160, -1, 0) + ";" + Entity(2, "vehicle_scout", 0, 4.5, 2.5, moving, 4, 160, -1, 0)
-                + ";" + Entity(3, "vehicle_tank", 1, 6.5, 2.5, moving, 0, 400, -1, 0), 0);
-            rig.Push(3, "-", Entity(1, "vehicle_scout", 0, 2.5, 2.5, moving, 4, 160, -1, 0) + ";" + Entity(2, "vehicle_scout", 0, 4.5, 2.5, moving, 1020, 160, -1, 0)
-                + ";" + Entity(3, "vehicle_tank", 1, 6.5, 2.5, moving, 512, 400, -1, 0), 100);
+            rig.Push(0, "-", Entity(1, "usa_recon_car", 0, 2.5, 2.5, moving, 1020, 160, -1, 0) + ";" + Entity(2, "usa_recon_car", 0, 4.5, 2.5, moving, 4, 160, -1, 0)
+                + ";" + Entity(3, "usa_strike_tank", 1, 6.5, 2.5, moving, 0, 400, -1, 0), 0);
+            rig.Push(3, "-", Entity(1, "usa_recon_car", 0, 2.5, 2.5, moving, 4, 160, -1, 0) + ";" + Entity(2, "usa_recon_car", 0, 4.5, 2.5, moving, 1020, 160, -1, 0)
+                + ";" + Entity(3, "usa_strike_tank", 1, 6.5, 2.5, moving, 512, 400, -1, 0), 100);
             FeedUnits u = rig.feed.units;
             double[] v = new double[3];
             // 1020 -> 4 at alpha 0.5: 1020 + 8 * 0.5 = 1024, which wraps to 0: yaw 0 (-0 allowed).
@@ -957,7 +957,7 @@ namespace Rts.Port.Tests
 
             // Facing 256 points to +z (contract 7.2): yaw -90.
             Rig single = new Rig(10, 30, null, new ResourceNode[0]);
-            single.Push(0, "-", Entity(1, "vehicle_scout", 0, 2.5, 2.5, moving, 256, 160, -1, 0), 0);
+            single.Push(0, "-", Entity(1, "usa_recon_car", 0, 2.5, 2.5, moving, 256, 160, -1, 0), 0);
             single.feed.Update(1, 0);
             Near(f, single.feed.units.yawDegrees[0], -90, 0, "facing 256");
             FeedGeometry.Rotate(RotationOf(single.feed.units, 0), 1, 0, 0, v);
@@ -972,8 +972,8 @@ namespace Rts.Port.Tests
             // Row 0: a tank at (2, 2), facing 0, its target at (2, 5): aim PI / 2, turret -90 degrees.
             // Row 1: a rifleman at (6, 2) facing 512 (-x) who fires at row 2 at (8, 2): the body turns to aim 0.
             // Row 2: an idle rifleman of the other side.
-            rig.Push(0, "-", Entity(1, "vehicle_tank", 0, 2, 2, attacking, 0, 400, 3, 0) + ";" + Entity(2, "infantry_rifle", 0, 6, 2, attacking, 512, 100, 2, 0)
-                + ";" + Entity(3, "infantry_rifle", 1, 8, 2, idle, 0, 100, -1, 0) + ";" + Entity(4, "infantry_rifle", 1, 2, 5, idle, 0, 50, -1, 0), 0);
+            rig.Push(0, "-", Entity(1, "usa_strike_tank", 0, 2, 2, attacking, 0, 480, 3, 0) + ";" + Entity(2, "usa_rifleman", 0, 6, 2, attacking, 512, 100, 2, 0)
+                + ";" + Entity(3, "usa_rifleman", 1, 8, 2, idle, 0, 100, -1, 0) + ";" + Entity(4, "usa_rifleman", 1, 2, 5, idle, 0, 50, -1, 0), 0);
             rig.feed.Update(1, 16.5);
             FeedUnits u = rig.feed.units;
             double[] v = new double[3];
@@ -1001,7 +1001,7 @@ namespace Rts.Port.Tests
             // A flat map at height step 50: every corner is 5.0 world units.
             Rig rig = new Rig(12, 50, null, new ResourceNode[] { new ResourceNode { tileX = 4, tileY = 4, amount = 1000 } });
             // A barracks (footprint 3, 450 build ticks) at tile (2, 3), 225 ticks left, 600 of 1200 hit points.
-            rig.Push(0, "250", "7,1," + TypeIndex("barracks") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,225,0,0,-", 0);
+            rig.Push(0, "250", "7,1," + TypeIndex("usa_training_ground") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,225,0,0,-", 0);
             rig.feed.Update(1, 0);
             FeedStructures s = rig.feed.structures;
             Expect(f, s.count == 1, "one structure");
@@ -1024,7 +1024,7 @@ namespace Rts.Port.Tests
             Near(f, r.amount[0], 0.25, 0, "node amount");
             Near(f, r.yawDegrees[0], 0.39081773115321994 * 360, 0, "node turn = SlotPhase(0) * 360");
             // Emptied while in view: explored, remembered amount 0, not shown.
-            rig.Push(1, "0", "7,1," + TypeIndex("barracks") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,0,0,0,-", 100);
+            rig.Push(1, "0", "7,1," + TypeIndex("usa_training_ground") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,0,0,0,-", 100);
             rig.feed.Update(1, 0);
             Expect(f, !r.shown[0], "an emptied node is not shown");
             // A node no longer shown goes back to scale PILE_MIN_SCALE = 0.35 (resources.ts:27) and amount 0.
@@ -1043,11 +1043,11 @@ namespace Rts.Port.Tests
             for (int j = 0; j < 200; j++)
             {
                 if (j > 0) entities.Append(';');
-                entities.Append(Entity(300 + j, "barracks", j % 2, 1.5 + j % 20, 1.5 + j / 20, ConstantsModule.STATE_IDLE, 0, 600 + j, -1, 0));
+                entities.Append(Entity(300 + j, "usa_training_ground", j % 2, 1.5 + j % 20, 1.5 + j / 20, ConstantsModule.STATE_IDLE, 0, 600 + j, -1, 0));
             }
             for (int i = 0; i < 300; i++)
             {
-                entities.Append(';').Append(Entity(i, "infantry_rifle", i % 2, 0.5 + i % 30, 0.5 + i / 30, ConstantsModule.STATE_MOVING, i, 100, -1, 0));
+                entities.Append(';').Append(Entity(i, "usa_rifleman", i % 2, 0.5 + i % 30, 0.5 + i / 30, ConstantsModule.STATE_MOVING, i, 100, -1, 0));
             }
             rig.Push(0, "-", entities.ToString(), 0);
             rig.feed.Update(1, 0);
@@ -1072,8 +1072,8 @@ namespace Rts.Port.Tests
         /// turretYawDegrees are all 0, so a mix-up of these three arrays does not show here.
         private static void ExpectGrownValues(List<string> f, FeedUnits u, FeedStructures s)
         {
-            int rifle = TypeIndex("infantry_rifle");
-            int barracks = TypeIndex("barracks");
+            int rifle = TypeIndex("usa_rifleman");
+            int barracks = TypeIndex("usa_training_ground");
             uint[] team = { 0x2F6FE4FFu, 0xD8433AFFu };
             List<int> wrongUnits = new List<int>();
             for (int i = 0; i < u.count; i++)
@@ -1162,8 +1162,8 @@ namespace Rts.Port.Tests
             // No snapshot yet: nothing is drawn.
             rig.feed.Update(1, 0);
             Expect(f, rig.feed.units.count == 0 && rig.feed.structures.count == 0 && !rig.feed.resources.shown[0], "nothing before the first snapshot");
-            rig.Push(0, "100", Entity(1, "infantry_rifle", 0, 3.5, 3.5, ConstantsModule.STATE_IDLE, 0, 100, -1, 0) + ";"
-                + "2,1," + TypeIndex("factory") + ",0," + (5 * 1024 + 1536) + "," + (5 * 1024 + 1536) + ",0,0,1800,-1,0,0,0,-", 0);
+            rig.Push(0, "100", Entity(1, "usa_rifleman", 0, 3.5, 3.5, ConstantsModule.STATE_IDLE, 0, 100, -1, 0) + ";"
+                + "2,1," + TypeIndex("usa_vehicle_plant") + ",0," + (5 * 1024 + 1536) + "," + (5 * 1024 + 1536) + ",0,0,1800,-1,0,0,0,-", 0);
             rig.feed.Update(1, 0);
             Expect(f, rig.feed.units.count == 1 && rig.feed.structures.count == 1 && rig.feed.resources.shown[0], "one of each before Clear");
             rig.feed.Clear();

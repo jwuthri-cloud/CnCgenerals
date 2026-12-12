@@ -36,14 +36,30 @@ namespace Rts.Tests
         private const string RIGHT_HAND = "hand.R";
         private const string LEFT_HAND = "hand.L";
 
+        // The match types that the real units.json leaves to a plain box (UnitVisual.placeholder): the units of
+        // milestone-1 slice 3 that have no model yet.
+        private static readonly string[] BOX_TYPE_IDS =
+        {
+            "usa_repair_truck", "usa_missile_car", "usa_guided_howitzer", "china_drone_launcher",
+            "china_aa_missile_carrier", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_fighting_track",
+            "iraq_fast_attack_car", "iraq_wheel_gun",
+        };
+
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
         // read at run time with this list, so that a change of the data order shows.
-        // The match types that the real units.json leaves to a plain box (none since the Codex buildings came).
-        private static readonly string[] BOX_TYPE_IDS = { };
-
         private static readonly string[] MATCH_TYPE_IDS =
         {
-            "headquarters", "barracks", "factory", "harvester", "infantry_rifle", "infantry_rocket", "vehicle_scout", "vehicle_tank",
+            "usa_headquarters", "usa_training_ground", "usa_vehicle_plant", "usa_cargo_hauler",
+            "usa_rifleman", "usa_missile_team", "usa_recon_car", "usa_strike_tank",
+            "usa_repair_truck", "usa_long_rifle", "usa_missile_car", "usa_guided_howitzer",
+            "china_headquarters", "china_infantry_hall", "china_vehicle_works", "china_ore_loader",
+            "china_rifle_trooper", "china_rocket_trooper", "china_drone_launcher", "china_line_tank",
+            "china_aa_missile_carrier", "china_mortar_crew", "soviet_headquarters", "soviet_muster_hall",
+            "soviet_tank_works", "soviet_ore_carrier", "soviet_motor_rifleman", "soviet_rocket_gunner",
+            "soviet_breakthrough_tank", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_assault_gunner",
+            "soviet_fighting_track", "iraq_headquarters", "iraq_infantry_camp", "iraq_motor_pool",
+            "iraq_ore_runner", "iraq_patrol_soldier", "iraq_launcher_crew", "iraq_fast_attack_car",
+            "iraq_cavalry_tank", "iraq_air_defence_truck", "iraq_recovery_crew", "iraq_wheel_gun",
         };
 
         // Where the prefabs live (contract, section 5): the asset folder and the Resources path of the game.
@@ -206,7 +222,7 @@ namespace Rts.Tests
         {
             Rts.Game.ModelManifest lists = Rts.Game.ModelManifest.Parse(
                 "{\"models\": [{\"id\": \"m\", \"file\": \"m/m.glb\"}]}",
-                "{\"units\": {\"zz_extra\": \"m\", \"vehicle_tank\": \"m\"}}");
+                "{\"units\": {\"zz_extra\": \"m\", \"usa_strike_tank\": \"m\"}}");
             List<string> matchIds = new List<string>();
             foreach (Rts.Sim.UnitTypeDef type in Rts.Data.MatchDataModule.MATCH_UNIT_TYPES) matchIds.Add(type.id);
             List<string> expected = new List<string>(matchIds);
@@ -214,7 +230,7 @@ namespace Rts.Tests
 
             List<string> faults = new List<string>();
             CompareLists(faults, "MatchDataModule.MATCH_UNIT_TYPES", new List<string>(MATCH_TYPE_IDS), matchIds);
-            CompareLists(faults, "TypesToBuild(lists with zz_extra and vehicle_tank)", expected, Rts.Editor.ModelPipeline.TypesToBuild(lists));
+            CompareLists(faults, "TypesToBuild(lists with zz_extra and usa_strike_tank)", expected, Rts.Editor.ModelPipeline.TypesToBuild(lists));
             CompareLists(faults, "TypesToBuild(null)", matchIds, Rts.Editor.ModelPipeline.TypesToBuild(null));
             if (faults.Count > 0) Assert.Fail(string.Join("\n", faults.ToArray()));
         }

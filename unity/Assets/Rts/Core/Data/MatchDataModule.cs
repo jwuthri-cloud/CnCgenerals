@@ -1,8 +1,10 @@
 // Port of src/data/match-data.ts (docs/unity/port-conventions.md).
-// Type definitions of the match (docs/spike/match-spec.md, section 5): one set of
-// types for both players, with structures, a harvester and build blocks.
-// The raw data names other types by id; validation turns ids into type indices
-// and returns the shape the simulation takes. The numbers are spike placeholders.
+// The match data (docs/design/milestone-1.md, section 5): the shared damage table of
+// src/data/index.ts, the match constants, and the four faction files of src/data/factions/,
+// which share one shape. Validation is strict: an unknown or missing key fails, and so does a
+// type that no structure of its faction produces. The result is one list of unit types for the
+// simulation (all factions, faction by faction, in file order), and per faction its mechanisms
+// (as the simulation's FactionDef), its start types and the computer player's plan.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -23,32 +25,39 @@ namespace Rts.Data
         private const int MAX_GATHER_TICKS = 100000;
         private const int MAX_START_CREDITS = 1000000000;
         private const int MAX_UNITS_CAP = 10000;
+        private const int MAX_WEIGHT = 100;
+        private const int MAX_TICKS = 100000;
 
-        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "unitTypes", "start" };
-        private static readonly string[] UNIT_KEYS =
-        {
-            "id",
-            "armorClass",
-            "maxHp",
-            "radius",
-            "speed",
-            "sight",
-            "weapon",
-            "structure",
-            "harvester",
-            "build",
-        };
-        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "produces" };
+        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "factions" };
+        private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
+        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "ai" };
+        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "sharedLessons" };
+        private static readonly string[] LEARNING_KEYS = { "everyUnits", "percent", "maxPercent" };
+        private static readonly string[] FIELD_REPAIR_KEYS = { "capPercent", "delayTicks", "percentPerSecond" };
+        private static readonly string[] SHARED_LESSONS_KEYS = { "percent", "radius" };
+        private static readonly string[] FACTION_START_KEYS = { "structure", "harvester" };
+        private static readonly string[] TYPE_KEYS =
+            { "id", "name", "armorClass", "maxHp", "radius", "speed", "sight", "weapon", "structure", "harvester", "repair", "build" };
+        private static readonly string[] WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks", "minRange", "splash", "indirect" };
+        private static readonly string[] BASE_WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks" };
+        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "survival", "produces" };
         private static readonly string[] HARVESTER_KEYS = { "capacity", "gatherTicks" };
+        private static readonly string[] REPAIR_KEYS = { "range", "hpPerSecond", "targets" };
         private static readonly string[] BUILD_KEYS = { "cost", "ticks", "requires" };
-        private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "structure", "harvester", "harvesterCount" };
+        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix" };
+        private static readonly string[] DROP_OFF_RULES = { "listed", "any_structure" };
+        private static readonly string[] REPAIR_TARGETS = { "all", "one" };
+        private const string INFANTRY_CLASS = "infantry";
+        private const string STRUCTURE_CLASS = "structure";
 
-        // TS combatUnit: not ported (conventions section 10.7). A combat unit of src/data/index.ts with its
-        // values unchanged, ready for a build block; the generator has already applied it to the text below.
-
-        // TS: the RAW_MATCH_DATA literal, written as JSON text by tools/port/write-raw-data.mjs
-        // (conventions sections 4.4 and 10.7).
+        // TS: the RAW_MATCH_DATA literal (with the four faction files), written as JSON text by
+        // tools/port/write-raw-data.mjs (conventions sections 4.4 and 10.7).
         public static readonly JsonValue RAW_MATCH_DATA = JsonValue.Parse(RawDataGenerated.RAW_MATCH_DATA_JSON);
+
+        private static bool IsNull(JsonValue value)
+        {
+            return value != null && value.kind == JsonKind.Null;
+        }
 
         private static bool ExpectBoolean(JsonValue value, string path)
         {
@@ -56,60 +65,158 @@ namespace Rts.Data
             return value.boolValue;
         }
 
-        /// A possibly empty list of distinct type ids, turned into type indices.
-        private static int[] ExpectTypeIdList(JsonValue value, string path, string[] typeIds)
+        private static string ExpectText(JsonValue value, string path)
+        {
+            if (value == null || value.kind != JsonKind.String || value.stringValue.Length == 0 || value.stringValue.Trim() != value.stringValue)
+            {
+                throw Fail(path, "expected a non-empty trimmed text");
+            }
+            return value.stringValue;
+        }
+
+        /// A possibly empty list of distinct ids of `allowed`, turned into indices of `allowed`.
+        private static int[] ExpectIdList(JsonValue value, string path, string[] allowed)
         {
             if (value == null || value.kind != JsonKind.Array)
             {
-                throw Fail(path, "expected an array, got " + (value != null && value.kind == JsonKind.Null ? "null" : "another value"));
+                throw Fail(path, "expected an array, got " + (IsNull(value) ? "null" : "another value"));
             }
             List<JsonValue> entries = value.items;
             int[] indices = new int[entries.Count];
-            for (int i = 0; i < entries.Count; i++)
-            {
-                indices[i] = ExpectNameIndex(entries[i], path + "[" + i + "]", typeIds);
-            }
+            for (int i = 0; i < entries.Count; i++) indices[i] = ExpectNameIndex(entries[i], path + "[" + i + "]", allowed);
             for (int i = 0; i < indices.Length; i++)
             {
-                int index = indices[i];
-                if (IndexOf(indices, index) != i) throw Fail(path + "[" + i + "]", "duplicate id \"" + typeIds[index] + "\"");
+                if (IndexOf(indices, indices[i]) != i) throw Fail(path + "[" + i + "]", "duplicate id \"" + allowed[indices[i]] + "\"");
             }
             return indices;
         }
 
-        private static StructureDef ValidateStructure(JsonValue value, string path, string[] typeIds)
+        private static FactionDef ValidateMechanisms(JsonValue value, string path, out bool anyStructureDropOff)
         {
-            if (value != null && value.kind == JsonKind.Null) return null;
-            JsonValue structure = ExpectRecord(value, path, STRUCTURE_KEYS);
+            JsonValue raw = ExpectRecord(value, path, MECHANISM_KEYS);
+            int dropOff = ExpectNameIndex(raw.Get("dropOff"), path + ".dropOff", DROP_OFF_RULES);
+            JsonValue learning = IsNull(raw.Get("productionLearning")) ? null : ExpectRecord(raw.Get("productionLearning"), path + ".productionLearning", LEARNING_KEYS);
+            JsonValue repair = IsNull(raw.Get("fieldRepair")) ? null : ExpectRecord(raw.Get("fieldRepair"), path + ".fieldRepair", FIELD_REPAIR_KEYS);
+            JsonValue lessons = IsNull(raw.Get("sharedLessons")) ? null : ExpectRecord(raw.Get("sharedLessons"), path + ".sharedLessons", SHARED_LESSONS_KEYS);
+            // An object initializer runs in text order, the order of the TypeScript literal.
+            FactionDef def = new FactionDef
+            {
+                learningEvery = learning == null ? 0 : ExpectInteger(learning.Get("everyUnits"), path + ".productionLearning.everyUnits", 1, MAX_UNITS_CAP),
+                learningPercent = learning == null ? 0 : ExpectInteger(learning.Get("percent"), path + ".productionLearning.percent", 1, 100),
+                learningMaxPercent = learning == null ? 0 : ExpectInteger(learning.Get("maxPercent"), path + ".productionLearning.maxPercent", 1, 100),
+                fieldRepairCapPercent = repair == null ? 0 : ExpectInteger(repair.Get("capPercent"), path + ".fieldRepair.capPercent", 1, 100),
+                fieldRepairDelayTicks = repair == null ? 0 : ExpectInteger(repair.Get("delayTicks"), path + ".fieldRepair.delayTicks", 0, MAX_TICKS),
+                fieldRepairPercentPerSecond = repair == null ? 0 : ExpectInteger(repair.Get("percentPerSecond"), path + ".fieldRepair.percentPerSecond", 1, 100),
+                refundPercent = ExpectInteger(raw.Get("recoveryRefundPercent"), path + ".recoveryRefundPercent", 0, 100),
+                sharedXpPercent = lessons == null ? 0 : ExpectInteger(lessons.Get("percent"), path + ".sharedLessons.percent", 1, 100),
+                sharedXpRadius = lessons == null ? 0 : ExpectInteger(lessons.Get("radius"), path + ".sharedLessons.radius", 1, MAX_DISTANCE),
+            };
+            anyStructureDropOff = DROP_OFF_RULES[dropOff] == "any_structure";
+            return def;
+        }
+
+        /// The shared weapon of src/data/index.ts plus minimum range, splash and indirect fire (section 3.2).
+        private static WeaponDef ValidateFactionWeapon(JsonValue value, string path, TypeNames names)
+        {
+            if (IsNull(value)) return null;
+            JsonValue raw = ExpectRecord(value, path, WEAPON_KEYS);
+            JsonValue baseRecord = JsonValue.Object();
+            foreach (string key in BASE_WEAPON_KEYS) baseRecord.Set(key, raw.Get(key));
+            WeaponDef weapon = ValidateWeapon(baseRecord, path, names.damageTypes, names.armorClasses);
+            weapon.minRange = ExpectInteger(raw.Get("minRange"), path + ".minRange", 0, weapon.range - 1);
+            weapon.splash = ExpectInteger(raw.Get("splash"), path + ".splash", 0, MAX_RADIUS);
+            weapon.indirect = ExpectBoolean(raw.Get("indirect"), path + ".indirect");
+            return weapon;
+        }
+
+        private static RepairDef ValidateRepair(JsonValue value, string path)
+        {
+            if (IsNull(value)) return null;
+            JsonValue raw = ExpectRecord(value, path, REPAIR_KEYS);
+            return new RepairDef
+            {
+                range = ExpectInteger(raw.Get("range"), path + ".range", 1, MAX_DISTANCE),
+                hpPerSecond = ExpectInteger(raw.Get("hpPerSecond"), path + ".hpPerSecond", 1, MAX_HP),
+                single = REPAIR_TARGETS[ExpectNameIndex(raw.Get("targets"), path + ".targets", REPAIR_TARGETS)] == "one",
+            };
+        }
+
+        private static StructureDef ValidateStructure(JsonValue value, string path, string[] typeIds, bool anyStructureDropOff)
+        {
+            if (IsNull(value)) return null;
+            JsonValue raw = ExpectRecord(value, path, STRUCTURE_KEYS);
+            // With the faction's 'any_structure' rule every structure is a drop-off, so the structure leaves it to the faction.
+            if (anyStructureDropOff && !IsNull(raw.Get("dropOff"))) throw Fail(path + ".dropOff", "the faction makes every structure a drop-off; expected null");
             return new StructureDef
             {
-                footprint = ExpectInteger(structure.Get("footprint"), path + ".footprint", 1, MAX_FOOTPRINT),
-                dropOff = ExpectBoolean(structure.Get("dropOff"), path + ".dropOff"),
-                produces = ExpectTypeIdList(structure.Get("produces"), path + ".produces", typeIds),
+                footprint = ExpectInteger(raw.Get("footprint"), path + ".footprint", 1, MAX_FOOTPRINT),
+                dropOff = anyStructureDropOff ? true : ExpectBoolean(raw.Get("dropOff"), path + ".dropOff"),
+                produces = ExpectIdList(raw.Get("produces"), path + ".produces", typeIds),
+                survival = ExpectBoolean(raw.Get("survival"), path + ".survival"),
             };
         }
 
         private static HarvesterDef ValidateHarvester(JsonValue value, string path)
         {
-            if (value != null && value.kind == JsonKind.Null) return null;
-            JsonValue harvester = ExpectRecord(value, path, HARVESTER_KEYS);
+            if (IsNull(value)) return null;
+            JsonValue raw = ExpectRecord(value, path, HARVESTER_KEYS);
             return new HarvesterDef
             {
-                capacity = ExpectInteger(harvester.Get("capacity"), path + ".capacity", 1, MAX_CAPACITY),
-                gatherTicks = ExpectInteger(harvester.Get("gatherTicks"), path + ".gatherTicks", 1, MAX_GATHER_TICKS),
+                capacity = ExpectInteger(raw.Get("capacity"), path + ".capacity", 1, MAX_CAPACITY),
+                gatherTicks = ExpectInteger(raw.Get("gatherTicks"), path + ".gatherTicks", 1, MAX_GATHER_TICKS),
             };
         }
 
         private static BuildDef ValidateBuild(JsonValue value, string path, string[] typeIds)
         {
-            if (value != null && value.kind == JsonKind.Null) return null;
-            JsonValue build = ExpectRecord(value, path, BUILD_KEYS);
+            JsonValue raw = ExpectRecord(value, path, BUILD_KEYS);
             return new BuildDef
             {
-                cost = ExpectInteger(build.Get("cost"), path + ".cost", 0, MAX_COST),
-                ticks = ExpectInteger(build.Get("ticks"), path + ".ticks", 1, MAX_BUILD_TICKS),
-                requires = ExpectTypeIdList(build.Get("requires"), path + ".requires", typeIds),
+                cost = ExpectInteger(raw.Get("cost"), path + ".cost", 0, MAX_COST),
+                ticks = ExpectInteger(raw.Get("ticks"), path + ".ticks", 1, MAX_BUILD_TICKS),
+                requires = ExpectIdList(raw.Get("requires"), path + ".requires", typeIds),
             };
+        }
+
+        /// One type of a faction; indices in `produces` and `requires` are local to the faction until shifted by the caller.
+        private static UnitTypeDef ValidateType(JsonValue value, string path, TypeNames names, string[] typeIds, int faction, bool anyStructureDropOff, out string name)
+        {
+            JsonValue raw = ExpectRecord(value, path, TYPE_KEYS);
+            StructureDef structure = ValidateStructure(raw.Get("structure"), path + ".structure", typeIds, anyStructureDropOff);
+            HarvesterDef harvester = ValidateHarvester(raw.Get("harvester"), path + ".harvester");
+            RepairDef repair = ValidateRepair(raw.Get("repair"), path + ".repair");
+            WeaponDef weapon = ValidateFactionWeapon(raw.Get("weapon"), path + ".weapon", names);
+            int armorClass = ExpectNameIndex(raw.Get("armorClass"), path + ".armorClass", names.armorClasses);
+            bool isStructureClass = names.armorClasses[armorClass] == STRUCTURE_CLASS;
+            if ((structure != null) != isStructureClass) throw Fail(path + ".armorClass", "a structure, and only a structure, has the armour class \"structure\"");
+            UnitTypeDef def = new UnitTypeDef
+            {
+                id = ExpectName(raw.Get("id"), path + ".id"),
+                armorClass = armorClass,
+                maxHp = ExpectInteger(raw.Get("maxHp"), path + ".maxHp", 1, MAX_HP),
+                radius = ExpectRadius(raw.Get("radius"), path + ".radius", structure),
+                speed = structure == null ? ExpectInteger(raw.Get("speed"), path + ".speed", 1, MAX_SPEED) : ExpectZero(raw.Get("speed"), path + ".speed"),
+                sight = ExpectInteger(raw.Get("sight"), path + ".sight", 1, MAX_DISTANCE),
+                weapon = weapon,
+                faction = faction,
+            };
+            // A direct-fire weapon acquires within sight, so a longer range could never be used.
+            if (weapon != null && weapon.indirect != true && weapon.range > def.sight)
+            {
+                throw Fail(path + ".weapon.range", "range " + weapon.range + " exceeds sight " + def.sight + "; only an indirect weapon may outrange its sight");
+            }
+            if (harvester != null && (structure != null || weapon != null || repair != null))
+            {
+                throw Fail(path + ".harvester", "a harvester is a unit without a weapon or a repair block");
+            }
+            if (repair != null && structure != null) throw Fail(path + ".repair", "a structure does not repair");
+            if (structure == null && names.armorClasses[armorClass] != INFANTRY_CLASS) def.vehicle = true;
+            if (repair != null) def.repair = repair;
+            if (structure != null) def.structure = structure;
+            if (harvester != null) def.harvester = harvester;
+            def.build = ValidateBuild(raw.Get("build"), path + ".build", typeIds);
+            name = ExpectText(raw.Get("name"), path + ".name");
+            return def;
         }
 
         /// A structure's radius is half its footprint side, so that range to its edge works.
@@ -125,10 +232,8 @@ namespace Rts.Data
             return radius;
         }
 
-        private static int ExpectSpeed(JsonValue value, string path, StructureDef structure)
+        private static int ExpectZero(JsonValue value, string path)
         {
-            if (structure == null) return ExpectInteger(value, path, 1, MAX_SPEED);
-            // TS: value !== 0
             if (!(value != null && value.kind == JsonKind.Number && value.isInteger && value.intValue == 0))
             {
                 throw Fail(path, "a structure needs speed 0");
@@ -136,110 +241,134 @@ namespace Rts.Data
             return 0;
         }
 
-        private static UnitTypeDef ValidateMatchUnitType(JsonValue value, string path, TypeNames names)
+        /// Local type references: produces names units, requires names structures; every unit is produced by a structure.
+        private static void CheckFactionReferences(UnitTypeDef[] types, string path)
         {
-            JsonValue unit = ExpectRecord(value, path, UNIT_KEYS);
-            StructureDef structure = ValidateStructure(unit.Get("structure"), path + ".structure", names.typeIds);
-            HarvesterDef harvester = ValidateHarvester(unit.Get("harvester"), path + ".harvester");
-            BuildDef build = ValidateBuild(unit.Get("build"), path + ".build", names.typeIds);
-            // An object initializer runs in text order, the order of the TypeScript literal.
-            UnitTypeDef unitType = new UnitTypeDef
+            byte[] produced = new byte[types.Length];
+            for (int i = 0; i < types.Length; i++)
             {
-                id = ExpectName(unit.Get("id"), path + ".id"),
-                armorClass = ExpectNameIndex(unit.Get("armorClass"), path + ".armorClass", names.armorClasses),
-                maxHp = ExpectInteger(unit.Get("maxHp"), path + ".maxHp", 1, MAX_HP),
-                radius = ExpectRadius(unit.Get("radius"), path + ".radius", structure),
-                speed = ExpectSpeed(unit.Get("speed"), path + ".speed", structure),
-                sight = ExpectInteger(unit.Get("sight"), path + ".sight", 1, MAX_DISTANCE),
-                weapon = ValidateWeapon(unit.Get("weapon"), path + ".weapon", names.damageTypes, names.armorClasses),
-            };
-            if (unitType.weapon != null && unitType.weapon.range > unitType.sight)
-            {
-                throw Fail(path + ".weapon.range", "range " + unitType.weapon.range + " exceeds sight " + unitType.sight);
-            }
-            if (harvester != null)
-            {
-                if (structure != null) throw Fail(path + ".harvester", "a structure cannot be a harvester");
-                if (unitType.weapon != null) throw Fail(path + ".harvester", "a harvester cannot have a weapon");
-            }
-            // The simulation treats a missing optional block and an absent field alike.
-            if (structure != null) unitType.structure = structure;
-            if (harvester != null) unitType.harvester = harvester;
-            if (build != null) unitType.build = build;
-            return unitType;
-        }
-
-        /// Ids of the unit types, read before full validation so that types can name each other.
-        private static string[] ReadTypeIds(List<JsonValue> entries)
-        {
-            string[] ids = new string[entries.Count];
-            for (int i = 0; i < entries.Count; i++)
-            {
-                ids[i] = ExpectName(ExpectRecord(entries[i], "unitTypes[" + i + "]", UNIT_KEYS).Get("id"), "unitTypes[" + i + "].id");
-            }
-            for (int i = 0; i < ids.Length; i++)
-            {
-                string id = ids[i];
-                if (IndexOf(ids, id) != i) throw Fail("unitTypes[" + i + "].id", "duplicate id \"" + id + "\"");
-            }
-            return ids;
-        }
-
-        private static void CheckTypeReferences(UnitTypeDef[] unitTypes)
-        {
-            for (int i = 0; i < unitTypes.Length; i++)
-            {
-                UnitTypeDef unitType = unitTypes[i];
-                if (unitType.structure != null)
+                if (types[i].structure != null)
                 {
-                    int[] produces = unitType.structure.produces;
+                    int[] produces = types[i].structure.produces;
                     for (int j = 0; j < produces.Length; j++)
                     {
-                        int target = produces[j];
-                        string path = "unitTypes[" + i + "].structure.produces[" + j + "]";
-                        if (unitTypes[target].structure != null) throw Fail(path, unitTypes[target].id + " is a structure");
-                        if (unitTypes[target].build == null) throw Fail(path, unitTypes[target].id + " has no build block");
+                        int t = produces[j];
+                        if (types[t].structure != null) throw Fail(path + ".types[" + i + "].structure.produces[" + j + "]", types[t].id + " is a structure");
+                        produced[t] = 1;
                     }
                 }
-                if (unitType.build != null)
+                int[] requires = types[i].build.requires;
+                for (int j = 0; j < requires.Length; j++)
                 {
-                    int[] requires = unitType.build.requires;
-                    for (int j = 0; j < requires.Length; j++)
-                    {
-                        int target = requires[j];
-                        if (unitTypes[target].structure == null)
-                        {
-                            throw Fail("unitTypes[" + i + "].build.requires[" + j + "]", unitTypes[target].id + " is not a structure");
-                        }
-                    }
+                    int t = requires[j];
+                    if (types[t].structure == null) throw Fail(path + ".types[" + i + "].build.requires[" + j + "]", types[t].id + " is not a structure");
                 }
+            }
+            for (int i = 0; i < types.Length; i++)
+            {
+                if (types[i].structure == null && produced[i] == 0) throw Fail(path + ".types[" + i + "]", "no structure of the faction produces " + types[i].id + "; an unused type");
             }
         }
 
-        private static MatchStart ValidateStart(JsonValue value, UnitTypeDef[] unitTypes)
+        private static bool IsArmyType(UnitTypeDef type)
+        {
+            return type.structure == null && type.harvester == null;
+        }
+
+        private static FactionData ValidateFaction(JsonValue value, string path, TypeNames names, int offset, int faction, List<string> usedIds,
+            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight)
+        {
+            JsonValue raw = ExpectRecord(value, path, FACTION_KEYS);
+            string id = ExpectName(raw.Get("id"), path + ".id");
+            string name = ExpectText(raw.Get("name"), path + ".name");
+            bool anyStructureDropOff;
+            FactionDef mechanisms = ValidateMechanisms(raw.Get("mechanisms"), path + ".mechanisms", out anyStructureDropOff);
+            List<JsonValue> entries = ExpectNonEmptyArray(raw.Get("types"), path + ".types");
+            string[] typeIds = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++)
+            {
+                typeIds[i] = ExpectName(ExpectRecord(entries[i], path + ".types[" + i + "]", TYPE_KEYS).Get("id"), path + ".types[" + i + "].id");
+            }
+            for (int i = 0; i < typeIds.Length; i++)
+            {
+                if (!typeIds[i].StartsWith(id + "_", StringComparison.Ordinal))
+                {
+                    throw Fail(path + ".types[" + i + "].id", "expected an id that starts with \"" + id + "_\", got \"" + typeIds[i] + "\"");
+                }
+                if (usedIds.Contains(typeIds[i])) throw Fail(path + ".types[" + i + "].id", "duplicate id \"" + typeIds[i] + "\"");
+                usedIds.Add(typeIds[i]);
+            }
+            UnitTypeDef[] local = new UnitTypeDef[entries.Count];
+            string[] localNames = new string[entries.Count];
+            for (int i = 0; i < entries.Count; i++) local[i] = ValidateType(entries[i], path + ".types[" + i + "]", names, typeIds, faction, anyStructureDropOff, out localNames[i]);
+            CheckFactionReferences(local, path);
+
+            JsonValue start = ExpectRecord(raw.Get("start"), path + ".start", FACTION_START_KEYS);
+            int startStructure = ExpectNameIndex(start.Get("structure"), path + ".start.structure", typeIds);
+            int startHarvester = ExpectNameIndex(start.Get("harvester"), path + ".start.harvester", typeIds);
+            StructureDef hq = local[startStructure].structure;
+            if (hq == null || !hq.dropOff || !Includes(hq.produces, startHarvester))
+            {
+                throw Fail(path + ".start.structure", typeIds[startStructure] + " must be a drop-off structure that trains the start harvester");
+            }
+            if (local[startHarvester].harvester == null) throw Fail(path + ".start.harvester", typeIds[startHarvester] + " is not a harvester");
+
+            JsonValue ai = ExpectRecord(raw.Get("ai"), path + ".ai", AI_KEYS);
+            int[] buildOrder = ExpectIdList(ai.Get("buildOrder"), path + ".ai.buildOrder", typeIds);
+            for (int k = 0; k < buildOrder.Length; k++)
+            {
+                int t = buildOrder[k];
+                if (local[t].structure == null || t == startStructure) throw Fail(path + ".ai.buildOrder[" + k + "]", typeIds[t] + " is not a structure to build");
+            }
+            List<string> armyIds = new List<string>();
+            for (int t = 0; t < local.Length; t++)
+            {
+                if (IsArmyType(local[t])) armyIds.Add(typeIds[t]);
+            }
+            JsonValue mix = ExpectRecord(ai.Get("armyMix"), path + ".ai.armyMix", armyIds.ToArray());
+            localWeight = new int[local.Length];
+            for (int t = 0; t < local.Length; t++)
+            {
+                localWeight[t] = IsArmyType(local[t]) ? ExpectInteger(mix.Get(typeIds[t]), path + ".ai.armyMix." + typeIds[t], 0, MAX_WEIGHT) : 0;
+            }
+
+            // Shift the local indices to indices of the whole type list.
+            int[] types = new int[local.Length];
+            for (int t = 0; t < local.Length; t++)
+            {
+                UnitTypeDef type = local[t];
+                if (type.structure != null)
+                {
+                    for (int k = 0; k < type.structure.produces.Length; k++) type.structure.produces[k] += offset;
+                }
+                for (int k = 0; k < type.build.requires.Length; k++) type.build.requires[k] += offset;
+                types[t] = t + offset;
+                unitTypes.Add(type);
+                typeNames.Add(localNames[t]);
+            }
+            for (int k = 0; k < buildOrder.Length; k++) buildOrder[k] += offset;
+            return new FactionData
+            {
+                id = id,
+                name = name,
+                mechanisms = mechanisms,
+                startStructure = startStructure + offset,
+                startHarvester = startHarvester + offset,
+                types = types,
+                buildOrder = buildOrder,
+            };
+        }
+
+        private static MatchStart ValidateStart(JsonValue value)
         {
             JsonValue start = ExpectRecord(value, "start", START_KEYS);
-            string[] typeIds = new string[unitTypes.Length];
-            for (int i = 0; i < unitTypes.Length; i++) typeIds[i] = unitTypes[i].id;
             int maxUnitsPerPlayer = ExpectInteger(start.Get("maxUnitsPerPlayer"), "start.maxUnitsPerPlayer", 1, MAX_UNITS_CAP);
-            // An object initializer runs in text order, the order of the TypeScript literal.
-            MatchStart result = new MatchStart
+            return new MatchStart
             {
                 credits = ExpectInteger(start.Get("credits"), "start.credits", 0, MAX_START_CREDITS),
                 maxUnitsPerPlayer = maxUnitsPerPlayer,
-                structure = ExpectNameIndex(start.Get("structure"), "start.structure", typeIds),
-                harvester = ExpectNameIndex(start.Get("harvester"), "start.harvester", typeIds),
                 harvesterCount = ExpectInteger(start.Get("harvesterCount"), "start.harvesterCount", 0, maxUnitsPerPlayer),
             };
-            if (unitTypes[result.structure].structure == null)
-            {
-                throw Fail("start.structure", typeIds[result.structure] + " is not a structure");
-            }
-            if (unitTypes[result.harvester].harvester == null)
-            {
-                throw Fail("start.harvester", typeIds[result.harvester] + " is not a harvester");
-            }
-            return result;
         }
 
         public static MatchData ValidateMatchData(JsonValue raw)
@@ -248,16 +377,41 @@ namespace Rts.Data
             string[] damageTypes = ExpectUniqueNames(data.Get("damageTypes"), "damageTypes");
             string[] armorClasses = ExpectUniqueNames(data.Get("armorClasses"), "armorClasses");
             int[][] armorTable = ValidateArmorTable(data.Get("armorTable"), damageTypes, armorClasses);
-            List<JsonValue> entries = ExpectNonEmptyArray(data.Get("unitTypes"), "unitTypes");
-            TypeNames names = new TypeNames { damageTypes = damageTypes, armorClasses = armorClasses, typeIds = ReadTypeIds(entries) };
-            UnitTypeDef[] unitTypes = new UnitTypeDef[entries.Count];
-            for (int i = 0; i < entries.Count; i++)
+            if (!Includes(armorClasses, INFANTRY_CLASS) || !Includes(armorClasses, STRUCTURE_CLASS))
             {
-                unitTypes[i] = ValidateMatchUnitType(entries[i], "unitTypes[" + i + "]", names);
+                throw Fail("armorClasses", "expected the classes \"" + INFANTRY_CLASS + "\" and \"" + STRUCTURE_CLASS + "\"");
             }
-            CheckTypeReferences(unitTypes);
-            MatchStart start = ValidateStart(data.Get("start"), unitTypes);
-            return new MatchData { damageTypes = damageTypes, armorClasses = armorClasses, armorTable = armorTable, unitTypes = unitTypes, start = start };
+            MatchStart start = ValidateStart(data.Get("start"));
+            TypeNames names = new TypeNames { damageTypes = damageTypes, armorClasses = armorClasses };
+            List<string> usedIds = new List<string>();
+            List<string> factionIds = new List<string>();
+            List<UnitTypeDef> unitTypes = new List<UnitTypeDef>();
+            List<string> typeNames = new List<string>();
+            List<JsonValue> entries = ExpectNonEmptyArray(data.Get("factions"), "factions");
+            FactionData[] factions = new FactionData[entries.Count];
+            int[][] localWeights = new int[entries.Count][];
+            for (int f = 0; f < entries.Count; f++)
+            {
+                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f]);
+                if (factionIds.Contains(factions[f].id)) throw Fail("factions[" + f + "].id", "duplicate faction id \"" + factions[f].id + "\"");
+                factionIds.Add(factions[f].id);
+            }
+            for (int f = 0; f < factions.Length; f++)
+            {
+                int[] armyWeight = new int[unitTypes.Count];
+                for (int t = 0; t < localWeights[f].Length; t++) armyWeight[factions[f].types[t]] = localWeights[f][t];
+                factions[f].armyWeight = armyWeight;
+            }
+            return new MatchData
+            {
+                damageTypes = damageTypes,
+                armorClasses = armorClasses,
+                armorTable = armorTable,
+                unitTypes = unitTypes.ToArray(),
+                start = start,
+                factions = factions,
+                typeNames = typeNames.ToArray(),
+            };
         }
 
         // Must stay textually AFTER the key arrays and RAW_MATCH_DATA: C# runs static initializers in text order.
@@ -265,6 +419,19 @@ namespace Rts.Data
         public static readonly UnitTypeDef[] MATCH_UNIT_TYPES = MATCH_DATA.unitTypes;
         public static readonly int[][] MATCH_ARMOR_TABLE = MATCH_DATA.armorTable;
         public static readonly MatchStart MATCH_START = MATCH_DATA.start;
+        public static readonly FactionData[] MATCH_FACTIONS = MATCH_DATA.factions;
+        public static readonly string[] MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
+        /// The faction ids in data order: "usa", "china", "soviet", "iraq".
+        public static readonly string[] FACTION_IDS = FactionIds();
+        /// The faction of every player when a match names none.
+        public const string DEFAULT_FACTION = "usa";
+
+        private static string[] FactionIds()
+        {
+            string[] ids = new string[MATCH_FACTIONS.Length];
+            for (int f = 0; f < ids.Length; f++) ids[f] = MATCH_FACTIONS[f].id;
+            return ids;
+        }
 
         public static int MatchTypeIndex(string id)
         {
@@ -280,19 +447,39 @@ namespace Rts.Data
             if (index < 0) throw new SimException("unknown match type id \"" + id + "\"");
             return index;
         }
+
+        public static int FactionIndex(string id)
+        {
+            int index = IndexOf(FACTION_IDS, id);
+            if (index < 0) throw new SimException("unknown faction id \"" + id + "\"; expected one of " + string.Join(", ", FACTION_IDS));
+            return index;
+        }
     }
 
-    /// How each player starts a match. Type fields are type indices.
+    /// Match constants: the same for every faction (section 4).
     public sealed class MatchStart
     {
         public int credits;
         public int maxUnitsPerPlayer;
-        public int structure; // one complete structure of this type at the player's start tile
-        public int harvester; // harvesterCount units of this type next to it
-        public int harvesterCount;
+        public int harvesterCount; // start harvesters of the player's faction next to its start structure
     }
 
-    /// TS: MatchData = UnitData & { start: MatchStart }. Its own sealed class with the fields of UnitData
+    /// One faction, validated. Type fields are type indices of MatchData.unitTypes. Callers only read it.
+    public sealed class FactionData
+    {
+        public string id;
+        public string name;
+        public FactionDef mechanisms;
+        public int startStructure;
+        public int startHarvester;
+        /// The faction's types, ascending.
+        public int[] types;
+        /// The computer player's plan: structures to build in order, and a training weight per type index (0 = never).
+        public int[] buildOrder;
+        public int[] armyWeight;
+    }
+
+    /// TS: MatchData = UnitData & { start, factions, typeNames }. Its own sealed class with the fields of UnitData
     /// (conventions section 10.8); it does not inherit.
     public sealed class MatchData
     {
@@ -301,13 +488,15 @@ namespace Rts.Data
         public int[][] armorTable; // [damageType][armorClass] -> percent
         public UnitTypeDef[] unitTypes;
         public MatchStart start;
+        public FactionData[] factions;
+        /// The name shown for each type, by type index.
+        public string[] typeNames;
     }
 
-    /// TS: type TypeNames (not exported).
+    /// TS: type Names (not exported).
     internal sealed class TypeNames
     {
         public string[] damageTypes;
         public string[] armorClasses;
-        public string[] typeIds;
     }
 }

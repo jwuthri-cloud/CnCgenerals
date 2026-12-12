@@ -1,5 +1,5 @@
 // Port of src/sim/step.ts (docs/unity/port-conventions.md).
-// One simulation tick, in the order of match contract section 4.9 (step 12: vision).
+// One simulation tick, in the order of match contract section 4.9 (repairs after the deaths; last: vision).
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -11,6 +11,7 @@ using static Rts.Sim.GroundModule;
 using static Rts.Sim.HarvestersModule;
 using static Rts.Sim.MovementModule;
 using static Rts.Sim.ProductionModule;
+using static Rts.Sim.RepairModule;
 using static Rts.Sim.SpatialModule;
 using static Rts.Sim.TargetingModule;
 using static Rts.Sim.VisionModule;
@@ -39,6 +40,7 @@ namespace Rts.Sim
             ResolveCombat(state);
             MoveUnits(state);
             RemoveDead(state);
+            ApplyRepairs(state);
             ApplyDefeat(state);
             // Plain int: a checked build throws only after 2^31 - 1 ticks.
             state.tick += 1;

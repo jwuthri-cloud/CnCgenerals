@@ -40,6 +40,15 @@ namespace Rts.Sim
             return TrainCheck(state, player, structure, typeIndex);
         }
 
+        /// What `player` pays now to train `typeIndex` (its build cost less production learning).
+        public static int UnitCost(WorldState world, int player, int typeIndex)
+        {
+            WorldState state = ToState(world);
+            RequirePlayer(state, player, "unitCost");
+            RequireTypeIndex(state, typeIndex, "unitCost");
+            return TrainCost(state, player, typeIndex);
+        }
+
         /// The entity index the entity aims at, or -1.
         public static int EntityTarget(WorldState world, int entity)
         {

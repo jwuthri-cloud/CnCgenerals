@@ -78,6 +78,17 @@ namespace Rts.Game
         /// The setting "Resources per deposit", in percent of the map's amounts (10 to 400; 100 = the map's own).
         /// MatchSetupScreen starts at this value.
         public int resourcePercent = Rts.Matches.SetupModule.RESOURCE_PERCENT_DEFAULT;
+        /// The factions of player 0 (the person) and player 1, as faction ids ("usa", "china", "soviet", "iraq").
+        /// Both empty: the session's default (MatchConfig.factions null). MatchSetupScreen starts at these values.
+        public string faction = "";
+        public string enemyFaction = "";
+
+        /// The factions of the Inspector values: null when both are empty, else both ("usa" for an empty one).
+        public string[] InspectorFactions()
+        {
+            if (faction == "" && enemyFaction == "") return null;
+            return new[] { faction == "" ? Rts.Data.MatchDataModule.DEFAULT_FACTION : faction, enemyFaction == "" ? Rts.Data.MatchDataModule.DEFAULT_FACTION : enemyFaction };
+        }
 
         /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
         [NonSerialized] public MatchBootOptions options;
@@ -130,7 +141,7 @@ namespace Rts.Game
             {
                 MatchConfig config = options != null && options.config != null
                     ? options.config
-                    : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent);
+                    : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent, InspectorFactions());
                 clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;

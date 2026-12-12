@@ -44,8 +44,10 @@ namespace Rts.Sim
             RequireInt(config.seed, 0, UINT32_MAX, "config.seed");
             ValidateMap(config.map);
             int armorClasses = ValidateArmorTable(config.armorTable);
-            ValidateUnitTypes(config.unitTypes, config.armorTable.Length, armorClasses);
+            int factionCount = ValidateFactions(config);
+            ValidateUnitTypes(config.unitTypes, config.armorTable.Length, armorClasses, factionCount);
             ValidatePlayerTeams(config.playerTeams);
+            if (config.playerFactions != null) ValidatePlayerFactions(config.playerFactions, config.playerTeams.Length, factionCount);
             if (config.maxEntities.HasValue)
             {
                 RequireInt(config.maxEntities.Value, 1, MAX_ENTITIES_LIMIT, "config.maxEntities");
@@ -109,7 +111,7 @@ namespace Rts.Sim
             return columns;
         }
 
-        private static void ValidateUnitTypes(UnitTypeDef[] types, int damageTypes, int armorClasses)
+        private static void ValidateUnitTypes(UnitTypeDef[] types, int damageTypes, int armorClasses, int factionCount)
         {
             if (types == null || types.Length == 0 || types.Length > 65535)
             {
@@ -132,6 +134,10 @@ namespace Rts.Sim
                 RequireInt(type.sight, 0, MAX_MAP_SIDE << 10, label + ".sight");
                 // TS: an undefined weapon (not null) reaches validateWeapon and throws; C# has only null.
                 if (type.weapon != null) ValidateWeapon(type.weapon, damageTypes, armorClasses, label + ".weapon");
+                // Without factions in the config a type's faction restricts nothing, so it only needs to be a faction index.
+                if (type.faction != null) RequireInt(type.faction.Value, 0, factionCount > 0 ? factionCount - 1 : MAX_PLAYERS - 1, label + ".faction");
+                // TS: typeof type.vehicle !== 'boolean' throws. A C# bool? is always a boolean: no check.
+                if (type.repair != null) ValidateRepair(type, type.repair, label);
                 if (type.structure != null)
                 {
                     ValidateStructure(type, type.structure, label);
@@ -170,6 +176,7 @@ namespace Rts.Sim
             RequireObject(structure, label + ".structure");
             int footprint = RequireInt(structure.footprint, 1, MAX_FOOTPRINT, label + ".structure.footprint");
             // TS: typeof structure.dropOff !== 'boolean' throws. A C# bool field is always a boolean: no check.
+            // The same for structure.survival (bool?).
             RequireInt(type.speed, 0, 0, label + ".speed (a structure does not move)");
             int radius = (footprint * FP_ONE) >> 1; // footprint <= 8: at most 4096
             RequireInt(type.radius, radius, radius, label + ".radius (footprint * 512 for a structure)");
@@ -253,6 +260,59 @@ namespace Rts.Sim
             RequireInt(weapon.targets, 1, (1 << armorClasses) - 1, label + ".targets");
             RequireInt(weapon.range, 1, MAX_MAP_SIDE << 10, label + ".range");
             RequireInt(weapon.cooldownTicks, 1, 65535, label + ".cooldownTicks");
+            if (weapon.minRange != null) RequireInt(weapon.minRange.Value, 0, weapon.range, label + ".minRange");
+            if (weapon.splash != null) RequireInt(weapon.splash.Value, 0, MAX_RADIUS, label + ".splash");
+            // TS: typeof weapon.indirect !== 'boolean' throws. A C# bool? is always a boolean: no check.
+        }
+
+        /// A unit (not a structure) without a weapon; range and hit points per second at least 1.
+        private static void ValidateRepair(UnitTypeDef type, RepairDef repair, string label)
+        {
+            RequireObject(repair, label + ".repair");
+            if (type.structure != null) throw new SimException(label + ": a structure does not repair");
+            RequireInt(repair.range, 1, MAX_MAP_SIDE << 10, label + ".repair.range");
+            RequireInt(repair.hpPerSecond, 1, 1000000, label + ".repair.hpPerSecond");
+            // TS: typeof repair.single !== 'boolean' throws. A C# bool is always a boolean: no check.
+        }
+
+        /// Factions and player factions come together; every mechanism value is a non-negative integer, percents at most 100. Returns the count.
+        private static int ValidateFactions(SimConfig config)
+        {
+            if ((config.factions == null) != (config.playerFactions == null))
+            {
+                throw new SimException("config.factions and config.playerFactions must be given together");
+            }
+            if (config.factions == null) return 0;
+            if (config.factions.Length == 0 || config.factions.Length > MAX_PLAYERS)
+            {
+                throw new SimException("config.factions must list 1 to " + MAX_PLAYERS + " factions");
+            }
+            for (int f = 0; f < config.factions.Length; f++)
+            {
+                FactionDef faction = config.factions[f];
+                string label = "config.factions[" + f + "]";
+                RequireObject(faction, label);
+                // The order and bounds of FACTION_KEYS in validate.ts.
+                RequireInt(faction.learningEvery, 0, INT32_MAX, label + ".learningEvery");
+                RequireInt(faction.learningPercent, 0, 100, label + ".learningPercent");
+                RequireInt(faction.learningMaxPercent, 0, 100, label + ".learningMaxPercent");
+                RequireInt(faction.fieldRepairCapPercent, 0, 100, label + ".fieldRepairCapPercent");
+                RequireInt(faction.fieldRepairDelayTicks, 0, INT32_MAX, label + ".fieldRepairDelayTicks");
+                RequireInt(faction.fieldRepairPercentPerSecond, 0, 100, label + ".fieldRepairPercentPerSecond");
+                RequireInt(faction.refundPercent, 0, 100, label + ".refundPercent");
+                RequireInt(faction.sharedXpPercent, 0, 100, label + ".sharedXpPercent");
+                RequireInt(faction.sharedXpRadius, 0, MAX_MAP_SIDE << 10, label + ".sharedXpRadius");
+            }
+            return config.factions.Length;
+        }
+
+        private static void ValidatePlayerFactions(int[] playerFactions, int players, int factionCount)
+        {
+            if (playerFactions.Length != players)
+            {
+                throw new SimException("config.playerFactions must list one faction per player (" + players + ")");
+            }
+            for (int p = 0; p < playerFactions.Length; p++) RequireInt(playerFactions[p], 0, factionCount - 1, "config.playerFactions[" + p + "]");
         }
 
         private static void ValidatePlayerTeams(int[] teams)

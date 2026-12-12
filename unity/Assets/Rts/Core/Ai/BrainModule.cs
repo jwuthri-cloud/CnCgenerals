@@ -76,6 +76,7 @@ namespace Rts.Ai
             int player = options.player;
             uint seed = options.seed;
             StartTile[] starts = options.starts;
+            Rts.Data.FactionData faction = options.faction;
             // TS also refuses a player that is not an integer; an int always is.
             if (player < 0)
             {
@@ -113,13 +114,13 @@ namespace Rts.Ai
                 seenEnemyStructure = false,
                 scout = NONE,
             };
-            return new AiBrain(player, profile, (world, issue) => Think(state, starts, world, issue));
+            return new AiBrain(player, profile, (world, issue) => Think(state, starts, faction, world, issue));
         }
 
-        private static void Think(BrainState state, StartTile[] starts, WorldState world, IssueCommand issue)
+        private static void Think(BrainState state, StartTile[] starts, Rts.Data.FactionData faction, WorldState world, IssueCommand issue)
         {
             // Binds before the tick filter, as the TS does: the first call binds (and may throw) on any tick.
-            BoundWorld bound = BindWorld(state, starts, world);
+            BoundWorld bound = BindWorld(state, starts, faction, world);
             int tick = world.tick;
             if (tick < state.player || (tick - state.player) % THINK_INTERVAL != 0) return;
             if (tick == state.lastThinkTick)
@@ -148,7 +149,7 @@ namespace Rts.Ai
         }
 
         /// The first think binds the brain to its world; a later think with another world is an error.
-        private static BoundWorld BindWorld(BrainState state, StartTile[] starts, WorldState world)
+        private static BoundWorld BindWorld(BrainState state, StartTile[] starts, Rts.Data.FactionData faction, WorldState world)
         {
             if (state.bound != null)
             {
@@ -168,7 +169,7 @@ namespace Rts.Ai
             {
                 throw new SimException("computer player: " + starts.Length + " start tiles for a world of " + config.playerTeams.Length + " players");
             }
-            Roles roles = FindRoles(config.unitTypes);
+            Roles roles = FindRoles(config.unitTypes, faction);
             // The start tile is the top-left tile of a headquarters footprint.
             int half = (roles.footprint[roles.headquartersType] * FP_ONE) >> 1;
             // TS: Int32Array.from(starts, ...). A map tile times 1024 plus a half footprint stays below 2^23: int.
@@ -214,6 +215,7 @@ namespace Rts.Ai
             throw new SimException("computer player " + player + ": owns no structure when it first thinks");
         }
 
+        /// The faction's army weight of each type times the doctrine's weight of its producer's place in the build order.
         private static int[] DoctrineWeights(string doctrine, Roles roles)
         {
             int[] weights = new int[roles.typeCount];
@@ -222,9 +224,11 @@ namespace Rts.Ai
             {
                 int category = roles.category[t];
                 if (category == NONE) continue;
-                if (doctrine == "mixed") weights[t] = MIXED_WEIGHT;
-                else if (doctrine == "infantry") weights[t] = category == 0 ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
-                else weights[t] = category == last ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+                int doctrineWeight = PLAIN_WEIGHT;
+                if (doctrine == "mixed") doctrineWeight = MIXED_WEIGHT;
+                else if (doctrine == "infantry" ? category == 0 : category == last) doctrineWeight = FAVOURED_WEIGHT;
+                // Both factors are at most 100: the product fits an int.
+                weights[t] = doctrineWeight * roles.armyWeight[t];
             }
             return weights;
         }

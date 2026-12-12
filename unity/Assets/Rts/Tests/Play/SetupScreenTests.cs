@@ -1,5 +1,5 @@
-// The match setup screen (Rts.Game.MatchSetupScreen): it shows the setting "Resources per deposit", a preset changes
-// it, and Start match hands MatchBoot a config with that value. Writes unity/Report/play/setup-screen.png (not listed
+// The match setup screen (Rts.Game.MatchSetupScreen): it shows the setting "Resources per deposit" and the factions,
+// a preset and the faction keys change them, and Start match hands MatchBoot a config with those values. Writes unity/Report/play/setup-screen.png (not listed
 // in a states file, so the round does not check it): the picture of the setting for a person.
 using System;
 using System.Collections;
@@ -38,6 +38,9 @@ namespace Rts.Tests.Play
                 yield return null;
                 if (screen.percent != 100) Assert.Fail("the screen starts at " + screen.percent + "%, expected the Inspector default 100%");
                 screen.SetPercent(50);
+                if (screen.faction != 0 || screen.enemyFaction != 0) Assert.Fail("the screen starts at factions " + screen.faction + ", " + screen.enemyFaction + ", expected 0 (usa) for both");
+                screen.SetFaction(2);
+                screen.SetEnemyFaction(1);
                 yield return null;
                 yield return null;
                 string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Report", "play");
@@ -47,6 +50,11 @@ namespace Rts.Tests.Play
                 if (boot.options == null || boot.options.config == null || boot.options.config.resourcePercent != 50)
                 {
                     Assert.Fail("Start match did not give MatchBoot a config with 50%");
+                }
+                string[] factions = boot.options.config.factions;
+                if (factions == null || factions.Length != 2 || factions[0] != "soviet" || factions[1] != "china")
+                {
+                    Assert.Fail("Start match did not give MatchBoot the factions soviet and china");
                 }
                 // The match itself is not started here: PlayMatchTests covers MatchBoot.
                 boot.enabled = false;

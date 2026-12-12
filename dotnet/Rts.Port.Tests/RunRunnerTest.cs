@@ -29,10 +29,12 @@ namespace Rts.Port.Tests
         private const int FREE_TILE_X = 21;
         private const int FREE_TILE_Y = 16;
         // The watched match of seed 4 (dotnet/oracle/play/session-watch.txt, its last "replay result" line);
-        // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411): docs/unity/round-log.md.
+        // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411),
+        // and slice 3 again (four factions; a watched match plays the oracle pairing, USA against China; it was 1, 12006,
+        // 1639972452): docs/unity/round-log.md.
         private const int WATCH_WINNER = 1;
-        private const int WATCH_TICKS = 12006;
-        private const uint WATCH_FINAL_HASH = 1639972452;
+        private const int WATCH_TICKS = 7501;
+        private const uint WATCH_FINAL_HASH = 2388238927;
 
         public static void Run(string root, Report report)
         {
@@ -428,7 +430,7 @@ namespace Rts.Port.Tests
         private static void StartHold(Report report, JsonValue mapJson)
         {
             MatchRunner runner = PersonRunner(mapJson, 0);
-            Expect(report, "runner: start hold: first Pump", EventsText(runner.Pump(0)), "snapshot tick=0 over=false count=6 credits=2500,2500");
+            Expect(report, "runner: start hold: first Pump", EventsText(runner.Pump(0)), "snapshot tick=0 over=false count=6 credits=3000,3000");
             report.Check(runner.holding && !runner.paused, "runner: start hold: state", "holding " + runner.holding + ", paused " + runner.paused);
             // Held for 4983 ms. Without the hold, each of these Pumps would run about one tick (33 ms at 30 ticks per second).
             int delivered = 0;
@@ -438,7 +440,7 @@ namespace Rts.Port.Tests
             runner.ReleaseHold(5000);
             report.Check(!runner.holding, "runner: start hold: released", "holding " + runner.holding);
             Expect(report, "runner: start hold: 33 ms after the release", EventsText(runner.Pump(5033)), "-");
-            Expect(report, "runner: start hold: 34 ms after the release", EventsText(runner.Pump(5034)), "snapshot tick=1 over=false count=6 credits=2500,2500");
+            Expect(report, "runner: start hold: 34 ms after the release", EventsText(runner.Pump(5034)), "snapshot tick=1 over=false count=6 credits=3000,3000");
         }
 
         private static void PauseWhileHeld(Report report, JsonValue mapJson)
@@ -453,7 +455,7 @@ namespace Rts.Port.Tests
             report.Check(runner.paused && !runner.holding, "runner: pause while held: state", "paused " + runner.paused + ", holding " + runner.holding);
             // Unpaused at 10000: floor(34 * 30 / 1000) = 1 tick at 10034.
             runner.SetPaused(false, 10000);
-            Expect(report, "runner: pause while held: unpaused", EventsText(runner.Pump(10034)), "snapshot tick=1 over=false count=6 credits=2500,2500");
+            Expect(report, "runner: pause while held: unpaused", EventsText(runner.Pump(10034)), "snapshot tick=1 over=false count=6 credits=3000,3000");
             report.Check(!runner.stopped, "runner: pause while held: no error", "error " + runner.error);
         }
 
@@ -462,7 +464,7 @@ namespace Rts.Port.Tests
             TraceClock clock = new TraceClock { step = 1 };
             MatchRunner runner = new MatchRunner(MatchConfig.Create(4, MAP, true, ProtocolModule.SPEED_MAX, null), mapJson, clock.Read, 1000);
             clock.At(1000);
-            Expect(report, "runner: max budget: held", EventsText(runner.Pump(1000)), "snapshot tick=0 over=false count=6 credits=2500,2500");
+            Expect(report, "runner: max budget: held", EventsText(runner.Pump(1000)), "snapshot tick=0 over=false count=6 credits=3000,3000");
             // The budget ends at 2000 + 12. The reads give 2001 to 2011 (11 ticks), then 2012, which is not below it.
             runner.ReleaseHold(2000);
             clock.At(2000);
@@ -481,7 +483,7 @@ namespace Rts.Port.Tests
             runner.Probe(5, BARRACKS, FREE_TILE_X, FREE_TILE_Y);
             report.Check(first.Count == count, "runner: queued events first: the handed list stays", first.Count + " events, expected " + count);
             // The probe of the call comes before the snapshot of the wake (floor(34 * 30 / 1000) = 1 tick).
-            Expect(report, "runner: queued events first: order", EventsText(runner.Pump(34)), "probe 5 null | snapshot tick=1 over=false count=6 credits=2500,2500");
+            Expect(report, "runner: queued events first: order", EventsText(runner.Pump(34)), "probe 5 null | snapshot tick=1 over=false count=6 credits=3000,3000");
         }
 
         private static void WatchedToTheEnd(Report report, JsonValue mapJson)
@@ -509,8 +511,8 @@ namespace Rts.Port.Tests
             report.Check(last.Count == 3 && ReferenceEquals(last[1].result, result) && ReferenceEquals(last[2].replay, runner.finalReplay),
                 "runner: watched: the events hold the kept objects", EventsText(last));
             ReplayFile replay = runner.finalReplay;
-            // 12006 / 300 = 40 interval hashes; no person, so no command.
-            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 40,
+            // 7501 / 300 = 25 interval hashes; no person, so no command.
+            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 25,
                 "runner: watched: final replay", replay == null ? "null" : ReplayFields(replay));
             Expect(report, "runner: watched: no event after the end", EventsText(runner.Pump(ms)), "-");
             // An intent after the end is ignored before anything else, even in a watched match.

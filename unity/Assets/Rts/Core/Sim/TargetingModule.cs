@@ -6,7 +6,9 @@ using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.SpatialModule;
+using static Rts.Sim.VisionModule;
 using static Rts.Sim.WorldModule;
+using static Rts.Sim.CombatModule;
 
 namespace Rts.Sim
 {
@@ -25,7 +27,9 @@ namespace Rts.Sim
         /// Armed entities not on a move order drop a target that left their sight, forget an ignored
         /// target that left their sight, and search on their staggered tick when they have no
         /// target. Dead targets were already cleared in the death step. A structure under
-        /// construction does nothing.
+        /// construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
+        /// as its range, at what its owner sees now; it drops a target its owner no longer sees, and
+        /// a target inside its minimum range.
         public static void AcquireTargets(WorldState state)
         {
             byte[] alive = state.alive;
@@ -43,7 +47,7 @@ namespace Rts.Sim
                 if (alive[i] != 1 || order[i] == ORDER_MOVE || constructionLeft[i] > 0) continue;
                 int type = typeIndex[i];
                 if (types.hasWeapon[type] != 1) continue;
-                int sight = types.sight[type];
+                int sight = AcquireReach(state, type);
                 int ignored = ignoredTarget[i];
                 if (ignored != NO_ENTITY && DistSq(x[i], y[i], x[ignored], y[ignored]) > ReachSq(state, sight, ignored))
                 {
@@ -52,7 +56,7 @@ namespace Rts.Sim
                 int current = target[i];
                 if (current != NO_ENTITY)
                 {
-                    if (DistSq(x[i], y[i], x[current], y[current]) <= ReachSq(state, sight, current)) continue;
+                    if (CanKeep(state, i, type, current, sight)) continue;
                     SetTarget(state, i, NO_ENTITY);
                 }
                 // Both sides of % are >= 0, so C# % equals JS %.
@@ -60,7 +64,22 @@ namespace Rts.Sim
             }
         }
 
-        /// The nearest live enemy of `i` (centre distance) within sight, measured to the edge of a
+        /// How far the type looks for targets: its weapon range when indirect, else its sight.
+        private static int AcquireReach(WorldState state, int type)
+        {
+            return state.types.indirect[type] == 1 ? state.types.range[type] : state.types.sight[type];
+        }
+
+        /// A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now.
+        private static bool CanKeep(WorldState state, int i, int type, int j, int reach)
+        {
+            long d = DistSq(state.x[i], state.y[i], state.x[j], state.y[j]);
+            if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d)) return false;
+            return state.types.indirect[type] != 1 || SeesUnitNow(state, state.owner[i], j);
+        }
+
+        /// The nearest live enemy of `i` (centre distance) within sight (an indirect weapon: within range,
+        /// seen by its owner now, and not inside its minimum range), measured to the edge of a
         /// structure, whose armor class the weapon's target mask allows; ties go to the lower index.
         /// The target the unit gave up chasing is skipped
         /// unless it is inside weapon range. Scans only the layers of other teams in the acquisition
@@ -80,9 +99,10 @@ namespace Rts.Sim
             int layers = grid.layers;
             byte[] layerOf = grid.layerOf;
             int type = typeIndex[i];
-            int sight = types.sight[type];
+            int sight = AcquireReach(state, type);
             int range = types.range[type];
             int targets = types.targets[type];
+            bool indirect = types.indirect[type] == 1;
             int ignored = state.ignoredTarget[i];
             int ownLayer = layerOf[owner[i]];
             int px = x[i];
@@ -111,6 +131,8 @@ namespace Rts.Sim
                             if (d > ReachSq(state, sight, j)) continue;
                             if (((targets >> types.armorClass[typeIndex[j]]) & 1) == 0) continue;
                             if (j == ignored && d > ReachSq(state, range, j)) continue;
+                            if (TooClose(state, type, j, d)) continue;
+                            if (indirect && !SeesUnitNow(state, owner[i], j)) continue;
                             best = j;
                             bestDistSq = d;
                         }

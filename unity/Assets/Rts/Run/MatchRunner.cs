@@ -90,6 +90,7 @@ namespace Rts.Run
                     humanPlayer = config.viewer,
                     maxTicks = ProtocolModule.PLAY_MAX_TICKS,
                     resourcePercent = config.resourcePercent,
+                    factions = config.factions,
                 },
                 Rts.Ai.IndexModule.CreateAiPlayer);
             QueueSnapshot();

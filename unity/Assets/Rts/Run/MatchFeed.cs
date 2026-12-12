@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using Rts.Sim;
 using Rts.Play;
+using Rts.Data;
 using static Rts.Play.JsNumber;
 using static Rts.Run.FootprintModule;
 
@@ -237,18 +238,27 @@ namespace Rts.Run
             for (int i = 0; i < resources.count; i++) { resources.shown[i] = false; resources.spent[i] = false; }
         }
 
-        /// The feed kind of a type id (feed.ts:21-27, kindOfTypeId), or KIND_NONE.
+        /// The feed kind of a type id of the match data (feed.ts kindOfTypeId), or KIND_NONE for a structure or an
+        /// unknown id. The kind follows the role (feed.ts builtInKind): harvesters, rocket infantry, other infantry,
+        /// heavy vehicles (tanks), other vehicles (cars).
         public static int KindOfTypeId(string typeId)
         {
-            switch (typeId)
+            UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
+            for (int t = 0; t < types.Length; t++)
             {
-                case "infantry_rifle": return KIND_INFANTRY_RIFLE;
-                case "infantry_rocket": return KIND_INFANTRY_ROCKET;
-                case "vehicle_scout": return KIND_VEHICLE_SCOUT;
-                case "vehicle_tank": return KIND_VEHICLE_TANK;
-                case "harvester": return KIND_VEHICLE_HARVESTER;
-                default: return KIND_NONE;
+                UnitTypeDef type = types[t];
+                if (type.id != typeId) continue;
+                if (type.structure != null) return KIND_NONE;
+                if (type.harvester != null) return KIND_VEHICLE_HARVESTER;
+                string armour = MatchDataModule.MATCH_DATA.armorClasses[type.armorClass];
+                if (armour == "infantry")
+                {
+                    bool rocket = type.weapon != null && MatchDataModule.MATCH_DATA.damageTypes[type.weapon.damageType] == "rocket";
+                    return rocket ? KIND_INFANTRY_ROCKET : KIND_INFANTRY_RIFLE;
+                }
+                return armour == "heavy" ? KIND_VEHICLE_TANK : KIND_VEHICLE_SCOUT;
             }
+            return KIND_NONE;
         }
 
         /// id * 2^32 + serial: one key per entity across slot reuse. Exact in a long for every int id.

@@ -11,6 +11,8 @@ using static Rts.Sim.HashModule;
 using static Rts.Sim.DefeatModule;
 using static Rts.Sim.VisionModule;
 using static Rts.Matches.SetupModule;
+using Rts.Data;
+using static Rts.Data.MatchDataModule;
 
 namespace Rts.Matches
 {
@@ -45,16 +47,27 @@ namespace Rts.Matches
             }
         }
 
+        /// The factions of the parity matches (the oracle files, bench/engine-match-hashes.mjs): player 0
+        /// FACTION_IDS[seed mod 4], player 1 FACTION_IDS[floor(seed / 4) mod 4], so seeds 1 to 16 cover all
+        /// 16 pairings. Seed 4, the match the Unity round watches, is USA against China.
+        public static string[] OraclePairing(long seed)
+        {
+            // seed >= 0 (a match seed): C# % and / equal JS % and Math.floor here.
+            return new string[] { FACTION_IDS[(int)(seed % 4)], FACTION_IDS[(int)(seed / 4 % 4)] };
+        }
+
         public static Match CreateMatch(MatchOptions options, AiFactory createAi)
         {
             long seed = options.seed;
             MatchMap map = options.map;
             long maxTicks = options.maxTicks;
+            string[] factions = options.factions ?? DefaultFactions(map.players.Length);
             RequireInteger(seed, 0, UINT32_MAX, "seed");
             RequireInteger(maxTicks, 1, MAX_SAFE_INTEGER, "maxTicks");
             uint matchSeed = (uint)seed; // in [0, UINT32_MAX] after the check
             // TS: an absent resourcePercent takes the default of setupMatchWorld.
-            WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT);
+            WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT, factions);
+            int[] factionOf = PlayerFactionIndices(factions, map.players.Length);
             // Vision of tick 0, so that the first thinks see what the start structures see.
             UpdateVision(world);
             StartTile[] starts = new StartTile[map.players.Length];
@@ -67,7 +80,7 @@ namespace Rts.Matches
             AiPlayer[] players = new AiPlayer[map.players.Length];
             for (int player = 0; player < players.Length; player++)
             {
-                players[player] = CreateCheckedAi(createAi, new AiOptions { player = player, seed = AiSeed(matchSeed, player), starts = starts });
+                players[player] = CreateCheckedAi(createAi, new AiOptions { player = player, seed = AiSeed(matchSeed, player), starts = starts, faction = MATCH_FACTIONS[factionOf[player]] });
             }
             return new Match(world, players, maxTicks, matchSeed);
         }
@@ -164,6 +177,8 @@ namespace Rts.Matches
         public long maxTicks; // checked in [1, Number.MAX_SAFE_INTEGER]
         /// The setting "Resources per deposit" (SetupModule); null = 100, the map's own amounts.
         public int? resourcePercent;
+        /// The faction id of each player ("usa", "china", "soviet", "iraq"); null = every player "usa".
+        public string[] factions;
     }
 
     /// TS: AiPlayer = { readonly player: number; think(world: World): void }.
@@ -187,6 +202,8 @@ namespace Rts.Matches
         public int player;
         public uint seed; // an AiSeed result, unsigned 32-bit
         public StartTile[] starts; // by player index
+        /// The player's faction, whose data holds the computer player's build order and army mix.
+        public FactionData faction;
     }
 
     /// TS: AiFactory = (options: AiOptions) => AiPlayer.

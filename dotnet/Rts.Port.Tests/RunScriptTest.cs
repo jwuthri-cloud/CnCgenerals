@@ -21,7 +21,7 @@ namespace Rts.Port.Tests
 
         // The step table of the scripted person (the class comment and the constants of ScriptedPerson): the move
         // order goes to the ground point (24, 18); the barracks goes to tile (22, 10), whose centre for a footprint
-        // of 3 is (23.5, 11.5); the train button is "train:harvester".
+        // of 3 is (23.5, 11.5); the train button is "train:usa_cargo_hauler".
         private const double MOVE_X = 24;
         private const double MOVE_Z = 18;
         private const int BUILD_TILE_X = 22;
@@ -31,7 +31,7 @@ namespace Rts.Port.Tests
         /// The centre of tile (22, 13) for a footprint of 3. The TypeScript buildRefusal of a barracks there is null
         /// from tick 0 to tick 600 of seed 4.
         private const double OTHER_CENTRE_Z = 14.5;
-        private const string TRAIN_KEY = "train:harvester";
+        private const string TRAIN_KEY = "train:usa_cargo_hauler";
         /// The move target of the replay may differ from (24, 18) by the error of the ground pick (0.25 / 256 world
         /// units, picking.ts) and the fixed point (1 / 1024).
         private const double MOVE_TOLERANCE = 0.01;
@@ -224,8 +224,8 @@ namespace Rts.Port.Tests
         private static void CheckReplayCommands(MatchApp app, ReplayFile replay, Report report, string name)
         {
             Snapshot latest = app.view.latest;
-            List<int> harvesters = OwnIds(latest, MatchDataModule.MATCH_START.harvester);
-            List<int> headquarters = OwnIds(latest, MatchDataModule.MatchTypeIndex("headquarters"));
+            List<int> harvesters = OwnIds(latest, MatchDataModule.MATCH_FACTIONS[0].startHarvester);
+            List<int> headquarters = OwnIds(latest, MatchDataModule.MatchTypeIndex("usa_headquarters"));
             List<string> texts = new List<string>();
             foreach (Command command in replay.commands) texts.Add(Lines.CommandText(command));
             string detail = string.Join("; ", texts);
@@ -243,11 +243,11 @@ namespace Rts.Port.Tests
             report.Check(moveOk, name + ": replay move of both harvesters to (24, 18)", detail + "; own harvesters " + string.Join(",", harvesters));
             Command build = commands[1];
             bool buildOk = build.type == "build" && build.player == MatchConfig.HUMAN_PLAYER
-                && build.typeIndex == MatchDataModule.MatchTypeIndex("barracks") && build.tileX == BUILD_TILE_X && build.tileY == BUILD_TILE_Y;
+                && build.typeIndex == MatchDataModule.MatchTypeIndex("usa_training_ground") && build.tileX == BUILD_TILE_X && build.tileY == BUILD_TILE_Y;
             report.Check(buildOk, name + ": replay build of a barracks at tile (22, 10)", detail);
             Command train = commands[2];
             bool trainOk = train.type == "train" && train.player == MatchConfig.HUMAN_PLAYER && headquarters.Count == 1
-                && train.structure == headquarters[0] && train.typeIndex == MatchDataModule.MATCH_START.harvester;
+                && train.structure == headquarters[0] && train.typeIndex == MatchDataModule.MATCH_FACTIONS[0].startHarvester;
             report.Check(trainOk, name + ": replay train of a harvester at the headquarters", detail + "; own headquarters " + string.Join(",", headquarters));
         }
 
@@ -269,7 +269,7 @@ namespace Rts.Port.Tests
         /// the frames follow from the step frames of CheckStepFrames.
         private static void CheckChangedRuns(MapFileBytes files, Report report)
         {
-            int barracks = MatchDataModule.MatchTypeIndex("barracks");
+            int barracks = MatchDataModule.MatchTypeIndex("usa_training_ground");
 
             // A pause key in frame 1: after frame 1 the start step wants no pause. C# writes the bool true as "True".
             ChangedRun run = PlayChanged(files, false, p =>
@@ -364,7 +364,7 @@ namespace Rts.Port.Tests
                 if (p.step == "select-hq") MovePointer(p.input, GroundPixel(p.app, BARRACKS_CENTRE_X, BARRACKS_CENTRE_Z));
             });
             ExpectFailureAfter(report, "script changed: the barracks selected", run,
-                "select-hq: selection structure headquarters / selection structure ", ":barracks", "build-click", 2);
+                "select-hq: selection structure usa_headquarters / selection structure ", ":usa_training_ground", "build-click", 2);
 
             // The app sees no left button in the train step: no train intent.
             run = PlayChanged(files, false, p =>
@@ -492,7 +492,7 @@ namespace Rts.Port.Tests
             Snapshot latest = app.view.latest;
             for (int row = 0; row < latest.count; row++)
             {
-                if (latest.owner[row] != MatchConfig.HUMAN_PLAYER || latest.typeIndex[row] != MatchDataModule.MATCH_START.harvester) continue;
+                if (latest.owner[row] != MatchConfig.HUMAN_PLAYER || latest.typeIndex[row] != MatchDataModule.MATCH_FACTIONS[0].startHarvester) continue;
                 double x = ConvertModule.ToWorld(latest.x[row]);
                 double z = ConvertModule.ToWorld(latest.y[row]);
                 return app.camera.Project(x, app.camera.HeightAt(x, z) + PICK_HEIGHT, z);
