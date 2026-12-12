@@ -18,10 +18,10 @@ namespace Rts.Game
         private const int ADD = 0;
         private const int ALPHA = 1;
         // The cells of the 2 x 2 texture atlas.
-        private const int DISC = 0;    // a soft round glow
-        private const int CLOUD = 1;   // a puff with a broken edge and inner shading
-        private const int STREAK = 2;  // a thin line, stretched along the particle's motion
-        private const int STAR = 3;    // a four-point flash
+        public const int DISC = 0;    // a soft round glow
+        public const int CLOUD = 1;   // a puff with a broken edge and inner shading
+        public const int STREAK = 2;  // a thin line, stretched along the particle's motion
+        public const int STAR = 3;    // a four-point flash
         private const float STRETCH_SECONDS = 0.035f;  // a streak is as long as its path in this time
 
         private readonly Layer[] layers = new Layer[2];
@@ -119,6 +119,55 @@ namespace Rts.Game
             float grey = 0.78f + 0.08f * Next();
             Emit(ALPHA, top + CHIMNEY_DRIFT * age + jitter, CHIMNEY_DRIFT + jitter, (CHIMNEY_LIFE - age) * (0.85f + 0.3f * Next()),
                 Mathf.Lerp(0.7f, 4.2f, k), 4.6f, new Color(grey, grey, grey * 0.97f, 0.42f * (1f - k)), new Color(grey, grey, grey, 0f), 0f, 0.05f);
+        }
+
+        // ---- scripted effects (SuperweaponFx): the same particles, driven by the caller's clock instead of a match frame.
+
+        /// Steps the particles by `dt` seconds and draws them for `camera`.
+        public void Run(Camera camera, float dt)
+        {
+            if (disposed || camera == null) return;
+            Step(Math.Min(Math.Max(dt, 0f), 0.1f));
+            layers[ADD].Build(camera.transform.right, camera.transform.up, null);
+            layers[ALPHA].Build(camera.transform.right, camera.transform.up, decals);
+        }
+
+        /// The death explosion of a unit of `size` world units (fireballs, smoke, debris, sparks, dust ring, shock ring, scorch).
+        public void Blast(Vector3 at, float size) { Explode(at, size, false); }
+
+        /// A shell impact: fire, dirt, sparks and a small scorch.
+        public void Hit(Vector3 at, float size) { Impact(at, size, true); }
+
+        /// One additive particle (fire, light); `cell` is DISC, CLOUD, STREAK or STAR.
+        public void Glow(Vector3 at, Vector3 velocity, float life, float size0, float size1, Color colour0, Color colour1, int cell)
+        {
+            Emit(ADD, at, velocity, life, size0, size1, colour0, colour1, 0f, 0f, cell);
+        }
+
+        /// One alpha-blended puff (smoke, dust).
+        public void Smoke(Vector3 at, Vector3 velocity, float life, float size0, float size1, Color colour0, Color colour1, float gravity, float drag)
+        {
+            Emit(ALPHA, at, velocity, life, size0, size1, colour0, colour1, gravity, drag);
+        }
+
+        /// A flat ring of light on the ground that grows from size0 to size1 and fades.
+        public void Ring(Vector3 at, float size0, float size1, float life, Color colour) { AddDecal(at, size0, size1, life, colour, ADD); }
+
+        /// A dark mark on the ground that stays for `life` seconds.
+        public void Scorch(Vector3 at, float size, float life, Color colour) { AddDecal(at, size, size, life, colour, ALPHA); }
+
+        /// A number in [0, 1) of the effects' own seeded source.
+        public float Random01() { return Next(); }
+
+        /// Removes every particle, mark, fire and shot.
+        public void Clear()
+        {
+            if (disposed) return;
+            layers[ADD].Clear();
+            layers[ALPHA].Clear();
+            decals.Clear();
+            emitters.Clear();
+            shots.Clear();
         }
 
         public void Dispose()
@@ -552,6 +601,8 @@ namespace Rts.Game
                 Add(at, Vector3.zero, lifeSeconds, s0, s1, c0, c1, 0, 0, 0, 0, DISC);
                 flat[count - 1] = true;
             }
+
+            public void Clear() { count = 0; }
 
             public void Step(float dt)
             {
