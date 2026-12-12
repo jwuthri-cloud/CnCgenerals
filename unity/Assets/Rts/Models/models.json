@@ -103,6 +103,12 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-hq-codex",
+      "file": "china-hq-codex/hq.glb",
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-harvester-codex",
       "file": "china-harvester-codex/harvester.glb",
       "lengthTiles": 1.8,

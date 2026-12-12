@@ -3,7 +3,7 @@
 #   blender -b --factory-startup --python tools/art/render_views.py -- OUT_DIR MODEL.glb[:LENGTH[:YAW]] [MODEL2.glb[:LENGTH[:YAW]] ...]
 # Each model is scaled so its longer horizontal side is LENGTH (default: unchanged), set on the ground,
 # turned YAW degrees about the up axis (Blender z, to face a file's front like the others),
-# and the models are placed in a row along -x. Writes front34.png, side.png, top.png and rts50.png.
+# and the models are placed in a row along -x. Nodes named Scaffold or Rubble are left out. Writes front34.png, side.png, top.png and rts50.png.
 # ponytail: one fixed light rig and camera set; add per-model framing when a review needs it.
 import math
 import os
@@ -35,6 +35,11 @@ for spec in specs:
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
+    # A building's Scaffold and Rubble nodes are state looks the game hides: leave them out of the views.
+    for o in [o for o in new if o.name.split('.')[0] in ('Scaffold', 'Rubble')]:
+        for c in [o] + list(o.children_recursive):
+            new.remove(c)
+            bpy.data.objects.remove(c)
     roots = [o for o in new if o.parent is None or o.parent not in new]
     pivot = bpy.data.objects.new('pivot_' + os.path.basename(path), None)
     scene.collection.objects.link(pivot)
