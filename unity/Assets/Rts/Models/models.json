@@ -185,6 +185,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-harvester-codex",
+      "file": "iraq-harvester-codex/harvester.glb",
+      "lengthTiles": 2.1,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
