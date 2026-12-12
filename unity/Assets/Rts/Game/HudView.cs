@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Rendering.Universal;
 using Rts.Run;
 
 namespace Rts.Game
@@ -38,6 +39,11 @@ namespace Rts.Game
         private readonly List<Slot> slots = new List<Slot>();
         private readonly HudSkins skins = new HudSkins();
         private readonly UnitIcons icons;
+        /// The materials of the glass HUD: frosted glass (Rts/HudGlass), added light (Rts/HudLight) and the camera feed
+        /// of the live portrait (Rts/HudFeed). Every other item draws with the default UI material.
+        private readonly Material glass;
+        private readonly Material light;
+        private readonly Material feed;
         private Texture2D minimapTexture;
         private int minimapSize;
         private bool minimapUploaded;
@@ -55,6 +61,12 @@ namespace Rts.Game
             font = LoadFont("Medium");
             fontSemiBold = LoadFont("SemiBold");
             fontBold = LoadFont("Bold");
+
+            glass = MakeMaterial("Rts/HudGlass");
+            light = MakeMaterial("Rts/HudLight");
+            feed = MakeMaterial("Rts/HudFeed");
+            // The glass blurs the opaque picture of the scene: the camera must make it.
+            camera.GetUniversalAdditionalCameraData().requiresColorTexture = true;
 
             icons = new UnitIcons(parent);
             root = new GameObject(CANVAS_NAME, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
@@ -124,6 +136,9 @@ namespace Rts.Game
             minimapTexture = null;
             skins.Dispose();
             icons.Dispose();
+            Object.Destroy(glass);
+            Object.Destroy(light);
+            Object.Destroy(feed);
         }
 
         /// The slot of item `index`, made on first use. A slot whose kind differs is replaced by a new object.
@@ -168,10 +183,10 @@ namespace Rts.Game
                     text.fontStyle = FontStyle.Normal; // the weight is the font file, never a made-up bold
                     text.supportRichText = false;
                     text.verticalOverflow = VerticalWrapMode.Overflow;
-                    // A drop shadow keeps the text readable over the map and the panels, as if engraved in the metal.
+                    // A soft shadow one unit down keeps the text readable where the glass is light.
                     Shadow shadow = obj.AddComponent<Shadow>();
-                    shadow.effectColor = new Color(0f, 0f, 0f, 0.9f);
-                    shadow.effectDistance = new Vector2(1f, -1.5f);
+                    shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+                    shadow.effectDistance = new Vector2(0f, -1f);
                     slot.text = text;
                     slot.graphic = text;
                     break;
@@ -226,6 +241,7 @@ namespace Rts.Game
                 {
                     slot.image.sprite = skins.SpriteOf(item.skin);
                     slot.image.type = HudSkins.TypeOf(item.skin);
+                    slot.image.material = item.skin == HudSkin.Glass ? glass : item.skin == HudSkin.Light ? light : null;
                     HudSkins.Configure(slot.image, item.skin);
                     slot.skin = item.skin;
                 }
@@ -264,6 +280,7 @@ namespace Rts.Game
             {
                 Texture texture;
                 Rect uv;
+                Material material = null;
                 if (item.image == MINIMAP_IMAGE)
                 {
                     texture = MinimapTexture(minimap);
@@ -274,14 +291,22 @@ namespace Rts.Game
                     texture = icons.Get(item.image.Substring(Hud.ICON_PREFIX.Length));
                     uv = PLAIN_UV;
                 }
+                else if (item.image != null && item.image.StartsWith(Hud.LIVE_PREFIX, System.StringComparison.Ordinal))
+                {
+                    // Drawn again every few frames in place, so the texture object stays the same.
+                    texture = icons.Live(item.image.Substring(Hud.LIVE_PREFIX.Length));
+                    uv = PLAIN_UV;
+                    material = feed;
+                }
                 else
                 {
-                    throw new System.InvalidOperationException("HudView: unknown image \"" + item.image + "\"; the HUD frame knows \"" + MINIMAP_IMAGE + "\" and \"" + Hud.ICON_PREFIX + "<typeId>\"");
+                    throw new System.InvalidOperationException("HudView: unknown image \"" + item.image + "\"; the HUD frame knows \"" + MINIMAP_IMAGE + "\", \"" + Hud.ICON_PREFIX + "<typeId>\" and \"" + Hud.LIVE_PREFIX + "<typeId>\"");
                 }
                 if (!ReferenceEquals(slot.texture, texture))
                 {
                     slot.raw.texture = texture;
                     slot.raw.uvRect = uv;
+                    slot.raw.material = material;
                     slot.texture = texture;
                 }
             }
@@ -314,6 +339,14 @@ namespace Rts.Game
                 minimapUploaded = true;
             }
             return minimapTexture;
+        }
+
+        /// A material of a HUD shader of Assets/Rts/Shaders; throws when the shader is missing.
+        private static Material MakeMaterial(string shaderName)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null) throw new System.InvalidOperationException("HudView: the shader " + shaderName + " is missing; it is in unity/Assets/Rts/Shaders/");
+            return new Material(shader) { name = shaderName };
         }
 
         /// A font of the HUD from Resources; throws when it is missing.

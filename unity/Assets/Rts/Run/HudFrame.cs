@@ -15,7 +15,10 @@ namespace Rts.Run
     /// with bolts, clear inside), Recess (a sunken dark glass screen), Key (a machined button), KeyDown (the same,
     /// pushed in), Sweep (a clock wipe that covers HudItem.fill of the box), Ring (a circle line), Shade (a soft
     /// black falloff, top dark). Glyphs, drawn in the box: Credits, Units, Clock, Chevron.
-    public enum HudSkin { Flat, Panel, Frame, Button, Bar, Glow, Plate, Bezel, Recess, Key, KeyDown, Sweep, Ring, Shade, Credits, Units, Clock, Chevron }
+    /// The glass HUD: Glass (frosted glass that blurs the scene behind it, with two cut corners), Edge (the hairline
+    /// outline of that shape, clear inside), Facet (the same shape, solid), Chip (a small rounded box), ShadeUp (a soft
+    /// black falloff, dark at the top), Light (the Glow sprite as added light, bright enough to bloom).
+    public enum HudSkin { Flat, Panel, Frame, Button, Bar, Glow, Plate, Bezel, Recess, Key, KeyDown, Sweep, Ring, Shade, Credits, Units, Clock, Chevron, Glass, Edge, Facet, Chip, ShadeUp, Light }
 
     /// The nine places of a text in its box. The names are those of UnityEngine.TextAnchor; HudView maps them by a switch.
     public enum HudAlign { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
@@ -31,7 +34,7 @@ namespace Rts.Run
         public bool bold;                  // Text: weight 600 or more in play.css
         public HudAlign align;             // Text
         public bool wrap;                  // Text: true = word wrap inside the width; false = one line that may run past the box
-        public string image;               // Image: "minimap", or "icon:<typeId>" (a picture of the type's model); null otherwise
+        public string image;               // Image: "minimap", "icon:<typeId>" (a still picture of the type's model) or "live:<typeId>" (a turning model in a camera-feed look); null otherwise
         public HudSkin skin;               // Rect: how it is drawn; Flat otherwise
         public double fill;                // Rect with skin Sweep: the covered share, 0 to 1; 0 otherwise
     }

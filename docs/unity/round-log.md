@@ -215,3 +215,17 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - Base dressing (`Game/PropsView.cs`, `Game/FxView.cs`): around each start base, a ring of low concrete barriers at 18.5 units (gaps at roads, crystal fields and water), two helipads with a painted H, and a concrete smokestack with light smoke drifting in the wind (made in code, no downloads).
 - Cost: props 26667 (were 26575). Batch timings: scripted match 302 frames in 3.95 s, watch 18 frames in 2.06 s.
 - Not checked: the smokestacks and most of the barrier rings are outside every test picture (the log counts 2 stacks); play by hand; the CI compile stubs.
+
+### Cinematic HUD rounds, 2026-12-11 UTC (HUD session)
+
+- Branch `claude/hud-cinematic`, from `unity` at 60d1b4c. Command: `node tools/unity/run.mjs`. The last full round passes, every step; tests 23 of 25 (2 skipped), playtests 3 of 3. The watched match equals the oracle (winner 1, elimination, 6314 ticks, hash 2581276989). One round in between failed on a shader include (`SRGBToLinear` needs `Color.hlsl`), fixed.
+- Changes:
+  - The console is gone. The HUD is thin floating panels of frosted glass (`Shaders/HudGlass.shader`): each pixel blurs URP's opaque picture of the scene (16 taps on a golden-angle spiral, turned per pixel), darkened and mixed with a neutral tint, with faint scan lines, grain and a top sheen. Hairline edges, two cut corners, amber brackets on the two square ones. The match camera asks for the opaque texture.
+  - One accent, amber, over warm white and greys; Barlow Condensed with tracked small labels and tabular figures (one cell per character).
+  - Motion: the panels ease in, the credits count to their value and their changes drop and fade, the speed light slides, keys light and lift under the pointer and sink when pressed, the selection text slides in and the portrait flashes on a change, the tooltip eases in, the minimap has a sweeping scan line.
+  - The selection portrait is live: the type's model turns on the icon stage, drawn again every 2 frames (512 texels, MSAA 8), shown as a camera feed (`Shaders/HudFeed.shader`: half desaturated, colour fringe, scan lines, rolling band, vignette, LIVE mark, time code).
+  - The minimap's tile colours become a desert duotone (`MinimapRaster.Retone`); team colours, nodes and the camera outline keep theirs.
+  - In the world: thinner selection rings and squares in warm white, thinner health bars in the HUD's mint, amber and red, an amber move marker and build progress (`OverlayStyle`, `HealthBars`). The dotnet port tests compare these with the browser oracles and will flag them, as they already do for the earlier look passes.
+  - The scripted test writes one more picture at 2560 x 1440 (`scripted-end-1440.png`, not listed, so the round's 1920 x 1080 check is untouched) and the mean wall time of its frames without picture frames (`frameMs` in `scripted.json`).
+- Cost: interleaved runs of the playtests, old HUD 10.4, 14.2, 7.0 ms a frame; new HUD 9.6, 12.6, 9.6 ms. No change within the noise of this machine.
+- Not checked: play by hand; a discrete GPU; the Game view of the editor on a Retina screen; the CI compile stubs.

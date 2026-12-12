@@ -41,8 +41,8 @@ namespace Rts.Run
         // The bottom console (client units). It spans the screen: the minimap on the left, the selection in the
         // middle, the command card of CARD_COLUMNS x CARD_ROWS square buttons on the right.
         public const double CONSOLE_HEIGHT = 240, CONSOLE_TRIM_HEIGHT = 3, CONSOLE_PAD = 8, CONSOLE_GAP = 10;
-        public const double MINIMAP_SIDE = 204;
-        public const double CARD_COLUMNS = 5, CARD_ROWS = 3, CARD_CELL = 62, CARD_GAP = 6, CARD_PAD = 6;
+        public const double MINIMAP_SIDE = 176;
+        public const double CARD_COLUMNS = 5, CARD_ROWS = 3, CARD_CELL = 60, CARD_GAP = 6, CARD_PAD = 11;
         public const double PORTRAIT_SIDE = 150, PORTRAIT_GAP = 14, SELECTION_TEXT_PAD = 12;
         public const double TOP_PANEL_HEIGHT = 38, CLOCK_WIDTH = 150, FEED_WIDTH = 300, FEED_HEIGHT = 26, FEED_GAP = 4;
         public const double MINIMAP_PAD = 6;
@@ -61,25 +61,29 @@ namespace Rts.Run
         public const double END_HEAD_HEIGHT = 21, END_ROW_HEIGHT = 24, END_COLUMN_0 = 100, END_COLUMN_1 = 100, END_COLUMN_2 = 120;
         public const double END_BUTTON_WIDTH = 110, END_BUTTON_HEIGHT = 31, END_BUTTON_MARGIN = 6, END_CELL_PAD = 10;
 
-        // The console look: deep steel-blue panels with a cyan edge light, glassy buttons, gold resources.
-        public const uint PANEL_BG = 0x0A1424F2, PANEL_LINE = 0x46C8FFB0;
-        public const uint TEXT = 0xCFE3F2FF, TEXT_BRIGHT = 0xF2FAFFFF, DIM = 0x7F97ADFF, WHITE = 0xFFFFFFFF;
-        public const uint BLUE = 0x3D8BFFFF, RED = 0xE4483CFF, GOLD = 0xFFC94AFF, GREEN = 0x45E07AFF;
-        public const uint BUTTON_BG = 0x16304CFF, SELECTION_BG = 0x08101CE6, BAR_TRACK = 0x0B1A2AFF, REASON = 0xFF8A7AFF;
-        public const uint CONSOLE_BG = 0x070E1AF5, CONSOLE_TRIM = 0x46C8FFE0, HOVER_GLOW = 0x7FE0FF66, ACTIVE_GLOW = 0x5FB2FFB0;
-        public const uint PORTRAIT_BG = 0x0B1622FF, HOTKEY_BG = 0x000000A0;
-        public const int DISABLED_PERCENT = 55;
-        public const uint MESSAGE_LINE = 0xD8433A99, END_BACKDROP = 0x080A0E8C, STATUS_BG = 0x0F131ABF;
-        // The armoured console: gunmetal plates (tints of HudSkin.Plate and Bezel, which are grey), dark glass screens,
-        // machined keys, labels engraved in light steel, and one faction accent for lights, brackets and active keys.
-        public const uint METAL = 0x6A7480FF, METAL_RAISED = 0x87929EFF, SCREEN = 0x2C3D4EFF, SOCKET = 0x55606EFF;
-        public const uint KEY_FACE = 0x5A6470FF, KEY_HOVER = 0x77838FFF, KEY_OFF = 0x353B43FF;
-        public const uint ENGRAVE = 0x9AABBDFF, RANK_OFF = 0x3A4553FF;
-        /// The faction accent: steel blue for the USA. ponytail: one faction plays today; a table by faction when the
-        /// simulation has factions (China red, Soviet amber).
-        public const uint ACCENT = 0x5CB8FFFF;
-        /// How far the minimap and command housings rise above the console; the width of a bezel.
-        public const double HOUSING_RISE = 14, BEZEL = 12;
+        // The glass HUD: thin panels of frosted glass that float over the battlefield, hairline edges, warm white
+        // type on neutral greys, and one restrained accent, amber, for what is live, chosen or yours to act on.
+        // Health and alerts keep their own colours (mint, amber, red).
+        public const uint INK = 0xF1ECE2FF, INK_DIM = 0xB4AEA2FF, INK_FAINT = 0x7F7A70FF, WHITE = 0xFFFFFFFF;
+        public const uint ACCENT = 0xF0A63AFF, ACCENT_TEXT = 0xF7C374FF;
+        public const uint RED = 0xE5483BFF, MINT = 0x8ED8A6FF, GOLD = 0xF3C164FF;
+        /// The tint of the glass (the shader mixes it with the blurred scene), its hairline, and a stronger hairline.
+        public const uint GLASS = 0x0A0C0EFF, HAIR = 0xFFFFFF30, HAIR_STRONG = 0xFFFFFF5C;
+        /// Faces of keys and cells: plain, under the pointer, disabled; the track of a bar; an empty socket.
+        public const uint FACE = 0x1B1E22D0, FACE_HOVER = 0x2B2F34E6, FACE_OFF = 0x121416B0, TRACK = 0xFFFFFF1A, SOCKET = 0xFFFFFF0C;
+        /// The soft shadow under a floating panel.
+        public const uint DROP = 0x0000005C;
+        public const uint REASON = 0xFF9A7AFF, END_BACKDROP = 0x05060899, STATUS_BG = 0x0F131ABF;
+        public const uint DRAG_LINE = 0xF6EEDCC0, DRAG_FILL = 0xF6EEDC14;
+        public const uint MINIMAP_SURROUND = 0x0C0D0EFF, MINIMAP_NODE = 0xCDEFF5FF, MINIMAP_OUTLINE = 0xFFFFFFE6;
+        /// Old names that dotnet/Rts.Port.Tests/RunHudTest.cs still compiles against (that test checks the browser
+        /// layout and is out of date). ponytail: drop them when the test is rewritten for the glass HUD.
+        public const uint TEXT = INK_DIM, TEXT_BRIGHT = INK, DIM = INK_FAINT, BLUE = 0x3D8BFFFF, GREEN = MINT;
+        public const uint BUTTON_BG = FACE, PANEL_BG = GLASS, PANEL_LINE = HAIR;
+        /// The screen margin of the floating panels, the gap between them, and the height of the bottom dock.
+        public const double EDGE = 16, DOCK_GAP = 12, DOCK_HEIGHT = 214;
+        /// The top strip: its distance from the top edge and its height.
+        public const double TOP_Y = 14, TOP_HEIGHT = 40;
         /// Alert pings: their life, the time before another ping near the same place, and how near is near (minimap units).
         public const double PING_MS = 2400, PING_GAP_MS = 5000, PING_NEAR = 24;
         /// The names of the armour classes of units.json, by index.
@@ -96,8 +100,6 @@ namespace Rts.Run
             { "vehicle_scout", "Fast armed car for scouting. Strong against infantry." },
             { "vehicle_tank", "Main battle tank. Heavy armour; its shells break vehicles and structures." },
         };
-        public const uint DRAG_LINE = 0x6EFF8CE6, DRAG_FILL = 0x6EFF8C1F;
-        public const uint MINIMAP_SURROUND = 0x0D1117FF, MINIMAP_NODE = 0xF2C14EFF, MINIMAP_OUTLINE = 0xFFFFFFE6;
 
         /// World units between the camera and the HUD canvas: twice MatchCamera.CAMERA_NEAR, so the canvas lies past
         /// the near plane and in front of the world.
