@@ -102,7 +102,7 @@ namespace Rts.Tests
         // Appendix A.2: file, triangles, fitted length x height x width in tiles, and the tolerance of the size.
         [TestCase(TANK_FILE, 19804, 2.300, 0.809, 0.893, 0.01)]
         [TestCase("humvee-madtrollstudio/humvee.glb", 8148, 1.500, 0.640, 0.865, 0.01)]
-        [TestCase("m939-truck-jtoastie/m939-truck.glb", 9938, 1.900, 0.799, 0.698, 0.01)]
+        [TestCase("hauler-codex/hauler.glb", 15805, 2.200, 0.899, 0.955, 0.01)]
         [TestCase("research-center-rudorff/research-center.glb", 1735, 4.000, 2.663, 4.000, 0.01)]
         [TestCase("armory-rakshaan/armory.glb", 7341, 3.000, 2.058, 2.699, 0.01)]
         [TestCase("vehicle-factory-rakshaan/vehicle-factory.glb", 7233, 1.907, 1.377, 3.000, 0.01)]

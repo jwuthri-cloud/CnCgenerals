@@ -3,7 +3,7 @@
 #   blender -b --factory-startup --python tools/art/render_views.py -- OUT_DIR MODEL.glb[:LENGTH[:YAW]] [MODEL2.glb[:LENGTH[:YAW]] ...]
 # Each model is scaled so its longer horizontal side is LENGTH (default: unchanged), set on the ground,
 # turned YAW degrees about the up axis (Blender z, to face a file's front like the others),
-# and the models are placed in a row along -x. Writes front34.png, side.png, top.png and rts50.png.
+# and the models are placed in a row along -x. Nodes named in HIDE (comma list, env) are left out. Writes front34.png, side.png, top.png and rts50.png.
 # ponytail: one fixed light rig and camera set; add per-model framing when a review needs it.
 import math
 import os
@@ -13,6 +13,7 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index('--') + 1:]
+HIDE = set(filter(None, os.environ.get('HIDE', '').split(',')))  # node names to leave out, e.g. HIDE=Scaffold,Rubble
 out_dir, specs = args[0], args[1:]
 os.makedirs(out_dir, exist_ok=True)
 
@@ -35,6 +36,10 @@ for spec in specs:
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
+    for o in [o for o in new if o.name.split('.')[0] in HIDE]:  # whole subtree of a hidden node
+        for c in [o, *o.children_recursive]:
+            new.remove(c)
+            bpy.data.objects.remove(c)
     roots = [o for o in new if o.parent is None or o.parent not in new]
     pivot = bpy.data.objects.new('pivot_' + os.path.basename(path), None)
     scene.collection.objects.link(pivot)
