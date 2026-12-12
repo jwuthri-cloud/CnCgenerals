@@ -295,6 +295,13 @@
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "usa-training-ground-codex",
+      "file": "usa-training-ground-codex/training-ground.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
