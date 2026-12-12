@@ -84,7 +84,7 @@ Weak points:
 The developer asked for every infantry soldier of the milestone-1 rosters (phase 1) and for all soldiers to be the
 same size; the Soviet one was 1.36 tiles tall and about 0.60 wide.
 
-- **Same size:** every soldier now has `heightTiles` 1.30 in `models.json`. A Codex revision of the Motor Rifleman
+- **Same size:** every soldier then had `heightTiles` 1.30 in `models.json` (0.70 since round 3, below). A Codex revision of the Motor Rifleman
   (`docs/art/briefs/soviet-infantry-v2.md`) trimmed the shoulder plates, vest and pack: 0.461 wide, 1.30 tall.
   `tools/art/render_lineup_rts.py` now scales every model to 1.30 tiles, as the game does.
 - **Eight new soldiers**, one Codex run each (`gpt-6.3-astra`, reasoning xhigh, all in parallel, about 25–40
@@ -113,3 +113,14 @@ Pictures: `line-up/all-infantry-zoom.png` and `line-up/all-infantry-game-size.pn
 Missile Team, Long Rifle), China (Rifle Trooper, Rocket Trooper, Mortar Crew), Soviet (Motor Rifleman, Rocket
 Gunner, Assault Gunner), Iraq (Patrol Soldier, Launcher Crew, Recovery Crew). The line-up of round 1 is in
 `line-up/v1/` and `line-up/v2/`.
+
+## Round 3: soldiers 0.7 tiles tall in the game
+
+The developer found the soldiers bigger than the tanks. The files keep their size (1.30 tiles, the sizes in the
+tables above), but `models.json` now fits all twelve to `heightTiles` 0.7. In a match the Unity build also draws
+every unit at a look scale (`LookModels`: 0.74 for infantry, 0.92 for vehicles), so a soldier is drawn 0.52 tiles
+tall next to a tank drawn 0.74 tall: 70 % of the tank, the usual RTS exaggeration. 0.6 (drawn 0.44, 60 %) was the
+first value tried; 0.7 is closer to the aim of three quarters of the tank and keeps the soldiers easier to see and
+select. The infantry health bar (`OverlayStyle.BAR_LIFT_INFANTRY`) went from 1.4 to 1.0 tiles to keep its gap above
+the head. Picking (a point 0.6 tiles up, 16 pixels around) and the HUD portraits (framed on the model's bounds) need
+no change.

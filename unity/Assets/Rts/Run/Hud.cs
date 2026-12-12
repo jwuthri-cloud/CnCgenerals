@@ -21,6 +21,7 @@ namespace Rts.Run
         public Sight sight;
         public Controller controller;    // null in watch mode
         public CameraControl camera;     // the MatchCamera: LookAt, ViewCorners
+        public MatchCamera projector;    // the same camera: world to client points, for the army badges; may be null
         public MapRender map;
         public ResourceNode[] nodes;     // in the order of the map file
         public UnitTypeDef[] unitTypes;
@@ -158,6 +159,18 @@ namespace Rts.Run
         private readonly long[] armyKeys = new long[ARMY_COUNT];
         private readonly string[] armyCountText = new string[ARMY_COUNT];
         private readonly string[] armyText = new string[ARMY_COUNT];
+        private readonly string[] armyIcon = new string[ARMY_COUNT];   // ICON_PREFIX + the main type id; null when empty
+        private readonly double[] armyHealth = new double[ARMY_COUNT]; // mean health share of the army, 0..1
+        private int lastRecallGroup;
+        private double lastRecallMs = double.NegativeInfinity;
+        private const double DOUBLE_RECALL_MS = 380;
+        private const int EVENT_LIMIT = 4;
+        private const double EVENT_MS = 6000, EVENT_WIDTH = 280, EVENT_HEIGHT = 28, ATTACK_EVENT_GAP_MS = 8000;
+        private static readonly string[] KEY_EVENTS = { "event:0", "event:1", "event:2", "event:3" };
+        private const string ACTION_EVENT = "event";
+        private readonly List<HudEvent> events = new List<HudEvent>();
+        private HashSet<long> lastBuilding = new HashSet<long>(), nextBuilding = new HashSet<long>();
+        private double lastAttackEventMs = double.NegativeInfinity;
         private readonly List<double> selectedHealth = new List<double>();
 
         // Motion: the time of the first and of the last Build, the step of this one, the offset and opacity that new
@@ -341,8 +354,10 @@ namespace Rts.Run
             regionCount = 0;
             commandRegionStart = 0;
             commandRegionEnd = 0;
+            if (deps.controller != null && deps.projector != null) ArmyBadges(clientWidth);
             LayOutTopBar(clientWidth);
             LayOutMinimap(side);
+            if (deps.viewer != null) LayOutEvents();
             if (deps.controller != null) LayOutCommandBar(clientWidth);
             LayOutMessages(clientWidth);
             if (endResult != null) LayOutEnd(clientWidth);
@@ -468,7 +483,8 @@ namespace Rts.Run
             HudRegion region = regions[index];
             if (region.key == key && region.enabled)
             {
-                if (region.action == ACTION_RECALL_GROUP) RequireController().RecallGroup(region.group);
+                if (region.action == ACTION_RECALL_GROUP) RecallArmy(region.group);
+                else if (region.action == ACTION_EVENT) { if (region.group < events.Count) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
                 else Run(region.action, region.speed, region.typeId);
             }
         }
@@ -483,6 +499,31 @@ namespace Rts.Run
 
         /// Brings the command grid up to date, then presses the enabled button that shows this letter (input.ts:182-187).
         /// False with no controller, while the grid is behind the controller, with no such button, or when it is disabled.
+        /// Selects army `group` (1 to 9), as its digit key does. The same army again within DOUBLE_RECALL_MS also
+        /// centres the camera on it.
+        public void RecallArmy(int group)
+        {
+            Controller controller = RequireController();
+            controller.RecallGroup(group);
+            bool twice = group == lastRecallGroup && nowMs - lastRecallMs <= DOUBLE_RECALL_MS;
+            lastRecallGroup = group;
+            lastRecallMs = twice ? double.NegativeInfinity : nowMs;
+            if (!twice) return;
+            Snapshot snapshot = LatestSnapshot();
+            EntityRef[] refs = controller.GroupOf(group);
+            double sx = 0, sz = 0;
+            int n = 0;
+            for (int i = 0; i < refs.Length; i++)
+            {
+                int row = deps.view.RowOf(refs[i]);
+                if (row < 0) continue;
+                sx += ConvertModule.ToWorld(snapshot.x[row]);
+                sz += ConvertModule.ToWorld(snapshot.y[row]);
+                n++;
+            }
+            if (n > 0) deps.camera.LookAt(sx / n, sz / n);
+        }
+
         public bool PressHotkey(string letter)
         {
             if (letter == null) throw new SimException("match HUD: the hotkey letter must not be null");
@@ -625,21 +666,25 @@ namespace Rts.Run
                 EntityRef[] refs = controller.GroupOf(g + 1);
                 armyTypeCounts.Clear();
                 int count = 0, mainType = -1, mainCount = 0;
+                double health = 0;
                 for (int i = 0; i < refs.Length; i++)
                 {
                     int row = deps.view.RowOf(refs[i]);
                     if (row < 0) continue;
                     count++;
                     int type = snapshot.typeIndex[row];
+                    health += Max(0, Min(1, snapshot.hp[row] / (double)Js.Max(1, deps.unitTypes[type].maxHp)));
                     int seen;
                     armyTypeCounts.TryGetValue(type, out seen);
                     armyTypeCounts[type] = ++seen;
                     if (seen > mainCount) { mainCount = seen; mainType = type; }
                 }
+                armyHealth[g] = count == 0 ? 0 : health / count;
                 long key = count == 0 ? 0 : ((long)count << 40) | ((long)armyTypeCounts.Count << 20) | (uint)mainType;
                 if (key == armyKeys[g] && armyCountText[g] != null) continue;
                 armyKeys[g] = key;
                 armyCountText[g] = count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " unit" : " units");
+                armyIcon[g] = count == 0 ? null : ICON_PREFIX + deps.unitTypes[mainType].id;
                 armyText[g] = count == 0 ? "Empty"
                     : armyTypeCounts.Count == 1 ? TypeLabel(mainType)
                     : TypeLabel(mainType) + " +" + (armyTypeCounts.Count - 1).ToString(CultureInfo.InvariantCulture);
@@ -683,22 +728,84 @@ namespace Rts.Run
             }
             int viewer = deps.viewer.Value;
             minimapLayout.size = side;
+            bool primed = lastHp.Count > 0;
             nextHp.Clear();
+            nextBuilding.Clear();
             for (int row = 0; row < snapshot.count; row++)
             {
                 if (snapshot.owner[row] != viewer) continue;
                 long key = ((long)snapshot.id[row] << 32) | snapshot.serial[row];
                 int hp = snapshot.hp[row];
                 nextHp[key] = hp;
+                int typeIndex = snapshot.typeIndex[row];
+                bool structure = deps.unitTypes[typeIndex].structure != null;
+                double wx = ConvertModule.ToWorld(snapshot.x[row]), wz = ConvertModule.ToWorld(snapshot.y[row]);
+                if (snapshot.constructionLeft[row] > 0) nextBuilding.Add(key);
+                else if (lastBuilding.Contains(key)) AddEvent(TypeLabel(typeIndex) + " complete", MINT, wx, wz, now);
                 int before;
-                if (!lastHp.TryGetValue(key, out before) || hp >= before) continue;
-                double[] at = MinimapModelModule.WorldToMinimap(minimapLayout, ConvertModule.ToWorld(snapshot.x[row]), ConvertModule.ToWorld(snapshot.y[row]));
+                if (!lastHp.TryGetValue(key, out before))
+                {
+                    if (primed && !structure) AddEvent(TypeLabel(typeIndex) + " ready", INK, wx, wz, now);
+                    continue;
+                }
+                if (hp >= before) continue;
+                double[] at = MinimapModelModule.WorldToMinimap(minimapLayout, wx, wz);
                 if (NearPing(at[0], at[1], now)) continue;
                 pings.Add(new Ping { x = at[0], y = at[1], startMs = now });
+                if (now - lastAttackEventMs >= ATTACK_EVENT_GAP_MS)
+                {
+                    lastAttackEventMs = now;
+                    AddEvent(structure ? "Base under attack" : "Units under attack", RED, wx, wz, now);
+                }
             }
             Dictionary<long, int> swap = lastHp;
             lastHp = nextHp;
             nextHp = swap;
+            HashSet<long> buildingSwap = lastBuilding;
+            lastBuilding = nextBuilding;
+            nextBuilding = buildingSwap;
+        }
+
+        /// A line of the event feed above the minimap; the oldest goes past EVENT_LIMIT.
+        private void AddEvent(string text, uint colour, double x, double z, double now)
+        {
+            if (events.Count == EVENT_LIMIT) events.RemoveAt(0);
+            events.Add(new HudEvent { text = text, colour = colour, x = x, z = z, startMs = now });
+        }
+
+        /// The event feed: glass lines above the minimap, newest at the bottom; they slide in and fade out after
+        /// EVENT_MS. A click centres the camera on the place of the event.
+        private void LayOutEvents()
+        {
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                if (nowMs - events[i].startMs >= EVENT_MS) events.RemoveAt(i);
+            }
+            double y = DockTop() - 10;
+            for (int i = events.Count - 1; i >= 0; i--)
+            {
+                HudEvent e = events[i];
+                double age = nowMs - e.startMs;
+                double enter = Ease(e.startMs, 220);
+                double alpha = Min(enter, Min(1, (EVENT_MS - age) / 600));
+                y -= EVENT_HEIGHT + 5;
+                Motion(-18 * (1 - enter), 0, alpha);
+                bool hover = Hovered(EDGE, y, EVENT_WIDTH, EVENT_HEIGHT);
+                GlassPanel(EDGE, y, EVENT_WIDTH, EVENT_HEIGHT, null, false);
+                if (hover) AddSkin(EDGE, y, EVENT_WIDTH, EVENT_HEIGHT, 0xFFFFFF10, HudSkin.Chip);
+                AddRect(EDGE + 1, y + 6, 2, EVENT_HEIGHT - 12, e.colour);
+                AddText(EDGE + 12, y, EVENT_WIDTH - 20, EVENT_HEIGHT, hover ? WHITE : INK, e.text, FONT_HUD, true, HudAlign.MiddleLeft, false);
+                AddRegion(KEY_EVENTS[i], ACTION_EVENT, EDGE, y, EVENT_WIDTH, EVENT_HEIGHT).group = i;
+            }
+            Still();
+        }
+
+        private sealed class HudEvent
+        {
+            public string text;
+            public uint colour;
+            public double x, z;    // world units: where a click looks
+            public double startMs;
         }
 
         private bool NearPing(double x, double y, double now)
@@ -1377,17 +1484,48 @@ namespace Rts.Run
                 bool hover = filled && Hovered(cx, cy, cw, ch);
                 double light = HoverOf(KEY_ARMIES[g], hover);
                 AddSkin(cx, cy, cw, ch, filled ? Mix(FACE, FACE_HOVER, light) : FACE_OFF, HudSkin.Chip);
-                if (filled) AddRect(cx + 8, cy + ch - 2, cw - 16, 1.5, Fade(ACCENT, (int)(45 + 55 * light)));
-                AddText(cx + 8, cy, 24, ch, filled ? ACCENT_TEXT : INK_FAINT, CHARACTERS['1' + g], FONT_STAT, true, HudAlign.MiddleCenter, false);
+                if (filled)
+                {
+                    // The mean health of the army, a thin bar along the bottom in its health colour.
+                    AddRect(cx + 8, cy + ch - 3, cw - 16, 2, 0xFFFFFF14);
+                    AddRect(cx + 8, cy + ch - 3, (cw - 16) * armyHealth[g], 2, HealthColor(armyHealth[g]));
+                }
+                AddText(cx + 6, cy, 22, ch, filled ? ACCENT_TEXT : INK_FAINT, CHARACTERS['1' + g], FONT_STAT, true, HudAlign.MiddleCenter, false);
                 if (armyText[g] == null) continue;
                 if (!filled)
                 {
                     AddText(cx + 40, cy, cw - 48, ch, INK_FAINT, ASSIGN_HINTS[g], FONT_LABEL, false, HudAlign.MiddleLeft, false);
                     continue;
                 }
-                AddText(cx + 40, cy + ch / 2 - 18, cw - 48, 18, INK, armyText[g], FONT_HUD, true, HudAlign.MiddleLeft, false);
-                AddText(cx + 40, cy + ch / 2, cw - 48, 16, INK_DIM, armyCountText[g], FONT_LABEL, false, HudAlign.MiddleLeft, false);
+                double icon = ch - 12;
+                AddSkin(cx + 32, cy + 5, icon, icon, 0x00000060, HudSkin.Chip);
+                if (armyIcon[g] != null) AddImage(cx + 32, cy + 5, icon, icon, armyIcon[g], Mix(0xD4D4D4FF, WHITE, light));
+                double tx = cx + 38 + icon;
+                AddText(tx, cy + ch / 2 - 18, cx + cw - 6 - tx, 18, INK, armyText[g], FONT_HUD, true, HudAlign.MiddleLeft, false);
+                AddText(tx, cy + ch / 2, cx + cw - 6 - tx, 16, INK_DIM, armyCountText[g], FONT_LABEL, false, HudAlign.MiddleLeft, false);
                 AddRegion(KEY_ARMIES[g], ACTION_RECALL_GROUP, cx, cy, cw, ch).group = g + 1;
+            }
+        }
+
+        /// Over each unit of an army, a small chip with the army's digit, drawn under the panels. From the latest
+        /// snapshot, so a moving unit's chip trails it by up to a tick.
+        private void ArmyBadges(double screenWidth)
+        {
+            Snapshot snapshot = LatestSnapshot();
+            for (int g = 0; g < ARMY_COUNT; g++)
+            {
+                EntityRef[] refs = deps.controller.GroupOf(g + 1);
+                for (int i = 0; i < refs.Length; i++)
+                {
+                    int row = deps.view.RowOf(refs[i]);
+                    if (row < 0) continue;
+                    double wx = ConvertModule.ToWorld(snapshot.x[row]), wz = ConvertModule.ToWorld(snapshot.y[row]);
+                    bool structure = deps.unitTypes[snapshot.typeIndex[row]].structure != null;
+                    ScreenPoint p = deps.projector.Project(wx, deps.projector.HeightAt(wx, wz) + (structure ? 4.0 : 2.4), wz);
+                    if (p == null || p.x < -20 || p.x > screenWidth + 20 || p.y < -20 || p.y > InputFrame.CLIENT_HEIGHT + 20) continue;
+                    AddSkin(p.x - 7, p.y - 7, 14, 14, 0x0E0F10C8, HudSkin.Chip);
+                    AddText(p.x - 7, p.y - 7, 14, 14, ACCENT_TEXT, CHARACTERS['1' + g], FONT_TINY + 1, true, HudAlign.MiddleCenter, false);
+                }
             }
         }
 
@@ -1475,9 +1613,14 @@ namespace Rts.Run
                 AddSkin(x, y + s - 22, s, 22, 0x000000B8, HudSkin.Shade);
                 if (entry.detail != null)
                 {
-                    AddSkin(x + 5, y + s - 15, 10, 10, entry.enabled ? ACCENT : INK_FAINT, HudSkin.Credits);
-                    Digits(x + 17, y + s - 18, 16, 5.5, entry.enabled ? ACCENT_TEXT : INK_FAINT, CostOf(entry.detail), FONT_TINY + 1, true, HudAlign.MiddleLeft);
+                    // Short of credits: the cost turns red. Any other reason (a missing building, a full queue, the
+                    // unit cap) shows as a lock; the words are in the tooltip.
+                    bool poor = !entry.enabled && entry.reason == HudTextModule.REASON_CREDITS;
+                    uint costColour = entry.enabled ? ACCENT_TEXT : poor ? SHORT : INK_FAINT;
+                    AddSkin(x + 5, y + s - 15, 10, 10, entry.enabled ? ACCENT : poor ? SHORT : INK_FAINT, HudSkin.Credits);
+                    Digits(x + 17, y + s - 18, 16, 5.5, costColour, CostOf(entry.detail), FONT_TINY + 1, true, HudAlign.MiddleLeft);
                 }
+                if (!entry.enabled && !entry.active && entry.reason != null && entry.reason != HudTextModule.REASON_CREDITS) Lock(x + s / 2, y + s / 2 - 8);
                 if (queued > 0)
                 {
                     AddSkin(x + 4, y + 4, 18, 16, ACCENT, HudSkin.Chip);
@@ -1493,15 +1636,20 @@ namespace Rts.Run
                 AddSkin(x + s - 18, y + 4, 14, 14, 0x00000070, HudSkin.Chip);
                 AddText(x + s - 18, y + 4, 14, 14, entry.enabled ? Mix(INK_DIM, ACCENT_TEXT, light) : INK_FAINT, entry.hotkey, FONT_TINY, true, HudAlign.MiddleCenter, false);
             }
-            if (!entry.enabled && !string.IsNullOrEmpty(entry.reason))
-            {
-                AddText(x + 3, y + 12, s - 6, s - 30, REASON, entry.reason, FONT_TINY, true, HudAlign.MiddleCenter, true);
-            }
             AddSkin(x, y, s, s, entry.active ? ACCENT : Mix(HAIR, Fade(ACCENT, 85), light), HudSkin.Edge);
             HudRegion region = AddRegion(entry.key, entry.action, bx, by, c, c);
             region.enabled = entry.enabled;
             region.typeId = entry.typeId;
             return hover;
+        }
+
+        /// A small padlock centred on (cx, cy): a disabled product button whose reason is not the credits.
+        private void Lock(double cx, double cy)
+        {
+            AddSkin(cx - 13, cy - 13, 26, 26, 0x000000A0, HudSkin.Chip);
+            AddSkin(cx - 5, cy - 8, 10, 9, INK_DIM, HudSkin.Edge);
+            AddRect(cx - 7, cy - 2, 14, 10, INK_DIM);
+            AddRect(cx - 1, cy + 1, 2, 4, 0x15120CFF);
         }
 
         /// How many of this train button's type wait in the selected structure's queue; 0 for other buttons.

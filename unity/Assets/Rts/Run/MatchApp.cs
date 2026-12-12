@@ -34,6 +34,23 @@ namespace Rts.Run
         public Hud hud { get; }
         public MatchFeed feed { get; }          // null when the feed failed at start
 
+        /// The pointer's cursor at client point (x, y): "select", "move", "attack", "build" or "blocked". Over the HUD,
+        /// in watch mode or with nothing to order: "select".
+        public string CursorKind(double x, double y)
+        {
+            if (controller == null || hud == null || hud.TakesPointer(x, y)) return CURSOR_SELECT;
+            Mode mode = controller.mode;
+            if (mode.kind == "attackMove") return CURSOR_ATTACK;
+            if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
+            if (controller.selectionKind != "units" || hitTester == null || view.latest == null) return CURSOR_SELECT;
+            Hit hit = hitTester.HitAt(x, y);
+            if (hit.kind == "ground") return CURSOR_MOVE;
+            if (hit.kind == "entity" && hit.row < view.latest.count && view.latest.owner[hit.row] != viewer) return CURSOR_ATTACK;
+            return CURSOR_SELECT;
+        }
+
+        public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked";
+
         /// The drawn top of each structure type's model (0 = not known yet): the bars sit above it, not above the
         /// height table of the old built-in models.
         public void SetStructureTops(float[] tops)
@@ -181,6 +198,7 @@ namespace Rts.Run
                 sight = sight,
                 controller = controller,
                 camera = camera,
+                projector = camera,
                 map = map,
                 nodes = loaded.matchMap.resources,
                 unitTypes = unitTypes,

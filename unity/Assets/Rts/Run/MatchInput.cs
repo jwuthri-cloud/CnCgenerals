@@ -27,6 +27,8 @@ namespace Rts.Run
         /// Brings the command grid up to date, then presses the button that shows this letter, as a click does
         /// (input.ts:182-187: nothing when the grid is behind the controller's revision). True when a button was pressed.
         bool PressHotkey(string letter);
+        /// Selects army `group` (1 to 9); the same army twice in quick succession also centres the camera on it.
+        void RecallArmy(int group);
         /// The selection box of a drag on the world, once per MatchInput.Update. Client units,
         /// left <= right, top <= bottom; all 0 when hidden.
         void ShowDragBox(bool shown, double left, double top, double right, double bottom);
@@ -349,7 +351,7 @@ namespace Rts.Run
             {
                 case "hotkey": hud.PressHotkey(command.letter); return;
                 case "cancel": controller.Cancel(); return;
-                case "recall-group": controller.RecallGroup(command.group); return;
+                case "recall-group": hud.RecallArmy(command.group); return;
                 case "assign-group": controller.AssignGroup(command.group); return;
                 case "centre-base": CentreOnBase(); return;
             }

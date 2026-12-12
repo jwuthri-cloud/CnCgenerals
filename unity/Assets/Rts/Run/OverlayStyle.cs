@@ -51,7 +51,9 @@ namespace Rts.Run
         public const double BAR_BACKING_GREY = 0.05; // new: darker (health-bars.ts:25, structures.ts:54 have 0.08)
         public const double BAR_BLUE = 0.08; // health-bars.ts:154, structures.ts:157
         public const float BAR_WIDTH_INFANTRY = 0.9f, BAR_WIDTH_SCOUT = 1.5f, BAR_WIDTH_TANK = 1.9f, BAR_WIDTH_HARVESTER = 1.7f; // health-bars.ts:38-42
-        public const float BAR_LIFT_INFANTRY = 1.4f, BAR_LIFT_SCOUT = 1.5f, BAR_LIFT_TANK = 1.7f, BAR_LIFT_HARVESTER = 1.6f; // health-bars.ts:43-47
+        // Infantry 1.0, not the 1.4 of health-bars.ts: the Unity soldiers are 0.7 tiles tall (heightTiles), not 1.3,
+        // so the bar keeps the same gap above the head.
+        public const float BAR_LIFT_INFANTRY = 1.0f, BAR_LIFT_SCOUT = 1.5f, BAR_LIFT_TANK = 1.7f, BAR_LIFT_HARVESTER = 1.6f; // health-bars.ts:43-47
         /// new: the colour of a health bar by its fraction, as in the HUD (Hud.HealthColor): mint above 60 %, amber
         /// above 30 %, red below. The browser fades from green through yellow to red.
         public static double[] HealthColour(double fraction)

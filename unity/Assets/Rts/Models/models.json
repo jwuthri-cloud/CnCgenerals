@@ -309,7 +309,7 @@
     {
       "id": "usa-infantry-codex",
       "file": "usa-infantry-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -317,7 +317,7 @@
     {
       "id": "china-infantry-codex",
       "file": "china-infantry-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -325,7 +325,7 @@
     {
       "id": "soviet-infantry-codex",
       "file": "soviet-infantry-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -333,7 +333,7 @@
     {
       "id": "iraq-infantry-codex",
       "file": "iraq-infantry-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -341,7 +341,7 @@
     {
       "id": "iraq-launcher-crew-codex",
       "file": "iraq-launcher-crew-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -349,7 +349,7 @@
     {
       "id": "iraq-recovery-crew-codex",
       "file": "iraq-recovery-crew-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -357,7 +357,7 @@
     {
       "id": "soviet-assault-gunner-codex",
       "file": "soviet-assault-gunner-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -365,7 +365,7 @@
     {
       "id": "soviet-rocket-gunner-codex",
       "file": "soviet-rocket-gunner-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -373,7 +373,7 @@
     {
       "id": "china-mortar-crew-codex",
       "file": "china-mortar-crew-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -381,7 +381,7 @@
     {
       "id": "china-rocket-trooper-codex",
       "file": "china-rocket-trooper-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -389,7 +389,7 @@
     {
       "id": "usa-long-rifle-codex",
       "file": "usa-long-rifle-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -397,7 +397,7 @@
     {
       "id": "usa-missile-team-codex",
       "file": "usa-missile-team-codex/soldier.glb",
-      "heightTiles": 1.3,
+      "heightTiles": 0.7,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
@@ -531,6 +531,235 @@
       "id": "soviet-heavy-shell-codex",
       "file": "soviet-heavy-shell-codex/heavy-shell.glb",
       "lengthTiles": 0.6,
+      "yawDegrees": 0
+    },
+    {
+      "id": "usa-attack-helicopter-codex",
+      "file": "usa-attack-helicopter-codex/attack-helicopter.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-strike-drone-codex",
+      "file": "china-strike-drone-codex/strike-drone.glb",
+      "lengthTiles": 1.25,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-assault-helicopter-codex",
+      "file": "soviet-assault-helicopter-codex/assault-helicopter.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-ground-attack-jet-codex",
+      "file": "iraq-ground-attack-jet-codex/ground-attack-jet.glb",
+      "lengthTiles": 1.9,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-escort-drone-codex",
+      "file": "china-escort-drone-codex/escort-drone.glb",
+      "lengthTiles": 1.05,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-heavy-gunship-codex",
+      "file": "soviet-heavy-gunship-codex/heavy-gunship.glb",
+      "lengthTiles": 2.4,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-strike-jet-codex",
+      "file": "usa-strike-jet-codex/strike-jet.glb",
+      "lengthTiles": 2.1,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-pursuit-jet-codex",
+      "file": "iraq-pursuit-jet-codex/pursuit-jet.glb",
+      "lengthTiles": 1.8,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "paris-facade-2-shops-codex",
+      "file": "paris-facade-2-shops-codex/facade-2-shops.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-facade-2-doors-codex",
+      "file": "paris-facade-2-doors-codex/facade-2-doors.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-facade-2-damaged-codex",
+      "file": "paris-facade-2-damaged-codex/facade-2-damaged.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-facade-2-ruin-codex",
+      "file": "paris-facade-2-ruin-codex/facade-2-ruin.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-facade-1-codex",
+      "file": "paris-facade-1-codex/facade-1.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-corner-codex",
+      "file": "paris-corner-codex/corner.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-corner-damaged-codex",
+      "file": "paris-corner-damaged-codex/corner-damaged.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-roof-fill-codex",
+      "file": "paris-roof-fill-codex/roof-fill.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-quay-wall-codex",
+      "file": "paris-quay-wall-codex/quay-wall.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-quay-wall-steps-codex",
+      "file": "paris-quay-wall-steps-codex/quay-wall-steps.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-quay-corner-codex",
+      "file": "paris-quay-corner-codex/quay-corner.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bridge-arches-long-codex",
+      "file": "paris-bridge-arches-long-codex/bridge-arches-long.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bridge-arches-short-codex",
+      "file": "paris-bridge-arches-short-codex/bridge-arches-short.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bridge-grand-codex",
+      "file": "paris-bridge-grand-codex/bridge-grand.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bridge-foot-codex",
+      "file": "paris-bridge-foot-codex/bridge-foot.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-plane-tree-codex",
+      "file": "paris-plane-tree-codex/plane-tree.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-plane-tree-bare-codex",
+      "file": "paris-plane-tree-bare-codex/plane-tree-bare.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-plane-tree-fallen-codex",
+      "file": "paris-plane-tree-fallen-codex/plane-tree-fallen.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-street-lamp-codex",
+      "file": "paris-street-lamp-codex/street-lamp.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bench-codex",
+      "file": "paris-bench-codex/bench.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-kiosk-codex",
+      "file": "paris-kiosk-codex/kiosk.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-bollards-codex",
+      "file": "paris-bollards-codex/bollards.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-metro-railing-codex",
+      "file": "paris-metro-railing-codex/metro-railing.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-car-wreck-a-codex",
+      "file": "paris-car-wreck-a-codex/car-wreck-a.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-car-wreck-b-codex",
+      "file": "paris-car-wreck-b-codex/car-wreck-b.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-car-wreck-c-codex",
+      "file": "paris-car-wreck-c-codex/car-wreck-c.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-barricade-codex",
+      "file": "paris-barricade-codex/barricade.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-sandbags-codex",
+      "file": "paris-sandbags-codex/sandbags.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-rubble-pile-codex",
+      "file": "paris-rubble-pile-codex/rubble-pile.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-eiffel-tower-codex",
+      "file": "paris-eiffel-tower-codex/eiffel-tower.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-arc-de-triomphe-codex",
+      "file": "paris-arc-de-triomphe-codex/arc-de-triomphe.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-invalides-dome-codex",
+      "file": "paris-invalides-dome-codex/invalides-dome.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-notre-dame-codex",
+      "file": "paris-notre-dame-codex/notre-dame.glb",
+      "yawDegrees": 0
+    },
+    {
+      "id": "paris-concorde-obelisk-codex",
+      "file": "paris-concorde-obelisk-codex/concorde-obelisk.glb",
       "yawDegrees": 0
     }
   ]

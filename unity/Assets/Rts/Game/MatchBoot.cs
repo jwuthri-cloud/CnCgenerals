@@ -221,6 +221,10 @@ namespace Rts.Game
             }
             lastOutput = output;
             frames++;
+            if (inputSource == null && input.pointerInside)
+            {
+                try { MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY)); } catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
+            }
             for (int i = 0; i < output.newErrors.Count; i++) LogError(output.newErrors[i].Text());
 
             if (Usable(VIEW_CAMERA))

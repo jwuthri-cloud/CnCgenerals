@@ -18,8 +18,9 @@ namespace Rts.Run
     public sealed class MinimapRaster
     {
         /// Sizes in tiles, with a floor in client units (CSS pixels of the browser) so that small things stay visible.
-        private const double UNIT_DOT_TILES = 1.6;     // minimap.ts:22
-        private const double UNIT_DOT_MIN_CLIENT = 2;  // minimap.ts:23
+        private const double UNIT_DOT_TILES = 2.4;     // new: larger than minimap.ts:22 (1.6), to read at a glance
+        private const double UNIT_DOT_MIN_CLIENT = 3;  // new: minimap.ts:23 has 2
+        private const uint RIM = 0x0E0F10FF;          // new: the dark rim around unit dots and structures
         private const double NODE_DOT_TILES = 1.2;     // minimap.ts:24
         private const double NODE_DOT_MIN_CLIENT = 2;  // minimap.ts:25
         private const double OUTLINE_WIDTH_CLIENT = 1.25; // minimap.ts:28
@@ -94,18 +95,18 @@ namespace Rts.Run
                 double outR, outG, outB;
                 if (b > r + 20 && b >= g)
                 {
-                    double k = 0.8 + 0.5 * l;
-                    outR = 30 * k; outG = 50 * k; outB = 56 * k;
+                    double k = 0.85 + 0.5 * l;
+                    outR = 46 * k; outG = 92 * k; outB = 112 * k;
                 }
                 else
                 {
                     double t = Max(0, Min(1, (l - 0.12) / 0.55));
                     double lo = Min(1, t * 2), hi = Max(0, t * 2 - 1);
-                    outR = 72 + (146 - 72) * lo + (204 - 146) * hi;
-                    outG = 60 + (124 - 60) * lo + (186 - 124) * hi;
-                    outB = 44 + (90 - 44) * lo + (148 - 90) * hi;
+                    outR = 96 + (172 - 96) * lo + (226 - 172) * hi;
+                    outG = 80 + (148 - 80) * lo + (208 - 148) * hi;
+                    outB = 58 + (106 - 58) * lo + (166 - 106) * hi;
                     double grass = Max(0, Min(1, (g - (r + b) / 2) / 60));
-                    double shade = 1 - 0.3 * grass;
+                    double shade = 1 - 0.22 * grass;
                     outR = outR * shade - 6 * grass;
                     outG = outG * shade + 3 * grass;
                     outB = outB * shade - 4 * grass;
@@ -245,6 +246,8 @@ namespace Rts.Run
                 double[] topLeft = WorldToMinimap(layout, structure.tileX, structure.tileY + footprint);
                 double[] bottomRight = WorldToMinimap(layout, structure.tileX + footprint, structure.tileY);
                 uint colour = structure.current ? TeamColour(structure.owner) : RememberedColour(structure.owner);
+                // A dark rim one raster pixel wide, then the fill: a building reads as a block, not a smear.
+                FillRect(topLeft[0] - 1, topLeft[1] - 1, bottomRight[0] + 1, bottomRight[1] + 1, RIM);
                 FillRect(topLeft[0], topLeft[1], bottomRight[0], bottomRight[1], colour);
             }
         }
@@ -264,6 +267,7 @@ namespace Rts.Run
                 if (typeIndex >= unitTypes.Length) throw new SimException("minimap: row " + row + " has unknown type index " + typeIndex);
                 if (unitTypes[typeIndex].structure != null) continue;
                 double[] centre = WorldToMinimap(layout, ToWorld(snapshot.x[row]), ToWorld(snapshot.y[row]));
+                FillRect(centre[0] - side / 2 - 1, centre[1] - side / 2 - 1, centre[0] + side / 2 + 1, centre[1] + side / 2 + 1, RIM);
                 FillRect(centre[0] - side / 2, centre[1] - side / 2, centre[0] + side / 2, centre[1] + side / 2, TeamColour(snapshot.owner[row]));
             }
         }

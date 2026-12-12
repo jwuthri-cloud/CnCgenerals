@@ -1,6 +1,6 @@
 # Map: Paris
 
-Date: 2026-12-11. Status: phase 1 (layout and greybox), waiting for the go-ahead for phase 2 (art).
+Date: 2026-12-11, phase 2 on 2026-12-12. Status: phase 1 (layout, data, greybox) approved; phase 2 (art, look, city placer) done, waiting for review.
 
 Files: `maps/paris/` (made by `tools/make-paris.mjs`, baked by `tools/bake-map.mjs`), the Unity copy under `unity/Assets/StreamingAssets/Maps/paris/`, the greybox `unity/Assets/Rts/Editor/MapGreybox.cs`, the check `test/map-paris.test.ts`.
 
@@ -183,6 +183,34 @@ Made with Codex (`gpt-6.3-astra`) in Blender, ledger licence `own`, one kit per 
 4. **Landmarks.** Eiffel Tower, Arc de Triomphe, Invalides dome, Notre-Dame, the Concorde obelisk and fountains: each with a damaged state, sized to its footprint (5 × 5 or 9 × 6 tiles), readable from the game camera.
 5. **Ground and look.** Textures for asphalt, cobbles, gravel (Champ de Mars, Tuileries), lawn, limestone; a Paris lighting and colour profile: grey-blue overcast sky, soft sun, limestone cream, zinc grey, river green-grey. It is chosen by map name, so the desert look stays on spike-crossing.
 6. **Engine work.** A map-look switch in `MatchBoot`/`MapShape` by map name, and a city placer that puts the kit on the `b` tiles of `layout.json` and the set pieces on their footprints. Eng, not Art; it touches files the building-hookup and superweapon sessions may also touch, so it should wait for them.
+
+### Phase 2 as built
+
+- **Kits** (34 models, all by Codex `gpt-6.3-astra`, ledger licence `own`): Haussmann buildings (8,
+  [codex-paris-haussmann](../art/codex-paris-haussmann/README.md)), river (7, [codex-paris-river](../art/codex-paris-river/README.md)),
+  street props (14, [codex-paris-street](../art/codex-paris-street/README.md)), landmarks (5,
+  [codex-paris-landmarks](../art/codex-paris-landmarks/README.md)). Shared plan: [paris-kit-plan.md](../art/briefs/paris-kit-plan.md).
+- **City placer** (`unity/Assets/Rts/Game/CityView.cs`): reads `layout.json` (copied next to the map files under
+  StreamingAssets) and places 5,623 pieces by rule: corners and facades on every street-facing block edge, roofs inside,
+  quay walls and corners on the river, one bridge per deck, the landmarks on their footprints, trees around squares and
+  along the quays, lamps, wrecks and rubble on the pavements, sandbags at the bridgeheads. The block grid carries on
+  24 tiles past the edge. A missing model draws as a box. It replaces PropsView on a city map; spike-crossing is unchanged.
+- **Look** (`CityLook.cs`, `CityAssets.cs`): an overcast grey haze, a soft high sun and a cool, flat grade; the
+  `GroundCity` material paves the streets. `MapShape` flattens the ground under the blocks and runs the river out
+  past the edge.
+- **Pictures** (real Unity match, watch, seed 4, `MapGreybox.ParisMatch`): [overview](map-paris/engine-overview.jpg),
+  [Île de la Cité](map-paris/engine-cite.jpg), [Cité at 4 min](map-paris/engine-later-cite.jpg),
+  [player 0 start](map-paris/engine-start-p0.jpg), [west bridges](map-paris/engine-bridges-west.jpg),
+  [Eiffel Tower](map-paris/engine-eiffel.jpg), [Arc](map-paris/engine-arc.jpg), [Invalides](map-paris/engine-invalides.jpg),
+  [obelisk](map-paris/engine-obelisk.jpg), [Notre-Dame](map-paris/engine-notre-dame.jpg).
+- **CTO review fixes (2026-12-12):** the Seine is full: the banks and the ground under the bridges drop to the bed,
+  and a city draws its water 1.1 under the street (visual only). The ground is a city: paved streets and squares,
+  lawns crossed by paths, through `GroundSplat._PaveMix` (0, unchanged, on the desert maps). A lower, stronger sun
+  gives firmer shadows between the blocks.
+- **Weak:** the roofs carry many burn holes, so the city reads as heavily bombed; module ends leave some flat blank
+  party walls on the street; the paving is dark and even (no lane marks or kerbs); landmarks are small next to the
+  street wall (the Arc most); at the widest camera radius (95) the overview shows only part of the map; buildings 2.8
+  tall hide some of the street behind them at the game camera (no see-through yet).
 
 ## 13. Open questions
 
