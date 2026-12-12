@@ -338,6 +338,13 @@
       "lengthTiles": 3.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-trade-bazaar-codex",
+      "file": "iraq-trade-bazaar-codex/trade-bazaar.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
