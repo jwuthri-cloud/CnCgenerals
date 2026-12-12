@@ -769,6 +769,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-drone-bomber-codex",
+      "file": "china-drone-bomber-codex/drone-bomber.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
