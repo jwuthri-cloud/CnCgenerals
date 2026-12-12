@@ -1,6 +1,8 @@
 // One pass over the entity arrays per think. The result is reused by every rule of that think.
-import { FP_ONE, STATE_IDLE, STATE_MOVING, productionQueueLength } from '../sim/index.ts';
-import type { World } from '../sim/index.ts';
+// Enemies are read only through the player's own vision (milestone-1 section 3.8, rule 1):
+// units seen now, structures seen now or remembered.
+import { FP_ONE, STATE_IDLE, STATE_MOVING, TICKS_PER_SECOND, productionQueueLength, rememberedStructures, seesEntity } from '../sim/index.ts';
+import type { StructureMemory, World } from '../sim/index.ts';
 import type { Roles } from './roles.ts';
 
 const NONE = -1;
@@ -9,6 +11,8 @@ const NONE = -1;
 // a row is stuck: two harvesters that meet exactly head-on push each other back for good.
 const STUCK_DISTANCE = FP_ONE >> 2;
 const STUCK_THINKS = 20;
+// Enemy combat units seen within this many ticks count as known for the superiority rule.
+const SIGHTING_TICKS = 120 * TICKS_PER_SECOND;
 
 export type WorldScan = {
   /** Own combat units by ascending index, and the idle ones among them. */
@@ -33,11 +37,16 @@ export type WorldScan = {
   readonly completeOfType: Int32Array; // per type
   /** The first complete own headquarters, else the first complete own structure, else NONE. */
   anchor: number;
-  readonly enemyStructures: Int32Array;
-  enemyStructureCount: number;
+  /** The enemy structures the player knows of (seen now or remembered), and their last known hit points. */
+  enemyStructures: readonly StructureMemory[];
   enemyStructureHp: number;
+  /** Enemy combat units seen now, by ascending index. */
   readonly enemyCombat: Int32Array;
   enemyCombatCount: number;
+  /** Enemy combat units seen within SIGHTING_TICKS, as far as the player knows them alive. */
+  enemyCombatKnown: number;
+  /** Per entity, kept across thinks: the tick an enemy combat unit was last seen there, or NONE. */
+  readonly sightedTick: Int32Array;
   /** Credits left in all resource nodes of the map. */
   resourcesLeft: number;
   /** Own harvesters found stuck by this think. */
@@ -71,11 +80,12 @@ export function createScan(capacity: number, typeCount: number): WorldScan {
     liveOfType: new Int32Array(typeCount),
     completeOfType: new Int32Array(typeCount),
     anchor: NONE,
-    enemyStructures: new Int32Array(capacity),
-    enemyStructureCount: 0,
+    enemyStructures: [],
     enemyStructureHp: 0,
     enemyCombat: new Int32Array(capacity),
     enemyCombatCount: 0,
+    enemyCombatKnown: 0,
+    sightedTick: new Int32Array(capacity).fill(NONE),
     resourcesLeft: 0,
     stuck: new Int32Array(capacity),
     stuckCount: 0,
@@ -96,8 +106,12 @@ export function scanWorld(world: World, player: number, roles: Roles, scan: Worl
     if (alive[i] !== 1) continue;
     const type = typeIndex[i];
     if (owner[i] === player) addOwn(world, roles, scan, i, type);
-    else if (teams[owner[i]] !== myTeam) addEnemy(world, roles, scan, i, type);
+    else if (teams[owner[i]] !== myTeam) addEnemyUnit(world, player, roles, scan, i, type);
+    else scan.sightedTick[i] = NONE;
   }
+  scan.enemyStructures = rememberedStructures(world, player);
+  for (const memory of scan.enemyStructures) scan.enemyStructureHp += memory.hp;
+  countKnownEnemyCombat(world, scan);
   let resourcesLeft = 0;
   for (let n = 0; n < world.resourceCount; n++) resourcesLeft += world.resourceAmount[n];
   scan.resourcesLeft = resourcesLeft;
@@ -118,13 +132,14 @@ function resetScan(scan: WorldScan): void {
   scan.liveOfType.fill(0);
   scan.completeOfType.fill(0);
   scan.anchor = NONE;
-  scan.enemyStructureCount = 0;
   scan.enemyStructureHp = 0;
   scan.enemyCombatCount = 0;
+  scan.enemyCombatKnown = 0;
   scan.stuckCount = 0;
 }
 
 function addOwn(world: World, roles: Roles, scan: WorldScan, i: number, type: number): void {
+  scan.sightedTick[i] = NONE;
   if (roles.isStructure[type] === 1) {
     addOwnStructure(world, roles, scan, i, type);
     return;
@@ -157,12 +172,25 @@ function addOwnStructure(world: World, roles: Roles, scan: WorldScan, i: number,
   }
 }
 
-function addEnemy(world: World, roles: Roles, scan: WorldScan, i: number, type: number): void {
-  if (roles.isStructure[type] === 1) {
-    scan.enemyStructures[scan.enemyStructureCount++] = i;
-    scan.enemyStructureHp += world.hp[i];
-  } else if (roles.isCombat[type] === 1) {
-    scan.enemyCombat[scan.enemyCombatCount++] = i;
+/** An enemy unit seen now; structures come from the player's memory instead. */
+function addEnemyUnit(world: World, player: number, roles: Roles, scan: WorldScan, i: number, type: number): void {
+  if (roles.isStructure[type] === 1 || !seesEntity(world, player, i)) return;
+  if (roles.isCombat[type] !== 1) {
+    scan.sightedTick[i] = NONE;
+    return;
+  }
+  scan.enemyCombat[scan.enemyCombatCount++] = i;
+  scan.sightedTick[i] = world.tick;
+}
+
+/**
+ * Enemy combat units seen within SIGHTING_TICKS. A unit that died unseen still counts until
+ * its sighting is that old: the player cannot know it died.
+ */
+function countKnownEnemyCombat(world: World, scan: WorldScan): void {
+  for (let i = 0; i < world.highWater; i++) {
+    const tick = scan.sightedTick[i];
+    if (tick !== NONE && world.tick - tick <= SIGHTING_TICKS) scan.enemyCombatKnown += 1;
   }
 }
 

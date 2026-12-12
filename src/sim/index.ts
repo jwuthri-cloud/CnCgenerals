@@ -1,5 +1,17 @@
 // Public API of the simulation core (sim-spec section 4, match-spec section 3).
-export { FP_ONE, FP_SHIFT, QUEUE_LIMIT, STATE_ATTACKING, STATE_IDLE, STATE_MOVING, TICKS_PER_SECOND } from './constants.ts';
+export {
+  FP_ONE,
+  FP_SHIFT,
+  QUEUE_LIMIT,
+  STATE_ATTACKING,
+  STATE_IDLE,
+  STATE_MOVING,
+  TICKS_PER_SECOND,
+  VISION_LINGER_TICKS,
+  VISION_REMEMBERED,
+  VISION_SEEN,
+  VISION_UNSEEN,
+} from './constants.ts';
 export type {
   AnyCommand,
   BuildCommand,
@@ -12,6 +24,7 @@ export type {
   ResourceNode,
   SimConfig,
   StructureDef,
+  StructureMemory,
   TrainCommand,
   TrainRefusal,
   UnitTypeDef,
@@ -27,3 +40,4 @@ export { productionQueueLength } from './production.ts';
 export { buildRefusal, entityTarget, productionQueueEntry, productionTicksLeft, trainRefusal } from './inspect.ts';
 export { isMatchOver, winnerTeam } from './defeat.ts';
 export { isFarPoint } from './symmetry.ts';
+export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';

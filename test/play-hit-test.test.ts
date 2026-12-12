@@ -97,7 +97,9 @@ test('a unit is preferred to the structure under it', () => {
 
 test('a remembered structure (current: false) is not hit', () => {
   const seen = makeSnapshot({ tick: 1, entities: [unit(0, 0, 10, 10), headquarters(1, 1, 12, 8)] });
-  const away = makeSnapshot({ tick: 2, entities: [unit(0, 0, 10, 35), headquarters(1, 1, 12, 8)] });
+  const hq = headquarters(1, 1, 12, 8);
+  // The simulation remembers the headquarters for player 0 once its unit has gone.
+  const away = makeSnapshot({ tick: 2, entities: [unit(0, 0, 10, 35), hq], memory: [{ player: 0, ...hq }] });
   const { hits, sight } = setup([seen, away], 0);
   assert.equal(sight.structures[0].current, false);
   assert.deepEqual(hits.hitAt(130, 100), { kind: 'ground', x: 13, z: 10 });

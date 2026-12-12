@@ -8,6 +8,7 @@ export type Roles = {
   /** A unit (not a structure, not a harvester) with a weapon. */
   readonly isCombat: Uint8Array;
   readonly footprint: Int32Array; // tiles; 0 for a unit
+  readonly speed: Int32Array; // fixed point per tick
   readonly isDropOff: Uint8Array;
   readonly cost: Int32Array; // build cost; 0 without a build block
   readonly requires: readonly (readonly number[])[];
@@ -29,6 +30,7 @@ export function findRoles(types: readonly UnitTypeDef[]): Roles {
   const isStructure = new Uint8Array(typeCount);
   const isCombat = new Uint8Array(typeCount);
   const footprint = new Int32Array(typeCount);
+  const speed = Int32Array.from(types, (def) => def.speed);
   const isDropOff = new Uint8Array(typeCount);
   const cost = new Int32Array(typeCount);
   for (let t = 0; t < typeCount; t++) {
@@ -77,6 +79,7 @@ export function findRoles(types: readonly UnitTypeDef[]): Roles {
     isStructure,
     isCombat,
     footprint,
+    speed,
     isDropOff,
     cost,
     requires,

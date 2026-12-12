@@ -68,7 +68,21 @@ export type Snapshot = {
   defeated: Uint8Array;
   /** Credits left per resource node, in the order of the map file. */
   resourceAmount: Int32Array;
+  /**
+   * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
+   * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
+   */
+  vision: Uint8Array;
+  /**
+   * The enemy structures each player knows of, MEMORY_FIELDS numbers each: player, entity id,
+   * serial, type index, owner, x, y (fixed-point centre), hit points, construction ticks left;
+   * by player, then in the order of the simulation.
+   */
+  memory: Int32Array;
 };
+
+/** Numbers per entry of Snapshot.memory. */
+export const MEMORY_FIELDS = 9;
 
 /** Page to worker. */
 export type PlayRequest =

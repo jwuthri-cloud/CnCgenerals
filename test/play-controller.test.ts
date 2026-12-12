@@ -76,6 +76,7 @@ function harness(first: SnapshotChange = {}) {
     tick += ticks;
     const snapshot = makeSnapshot({
       tick,
+      map: MAP,
       entities: change.entities ?? baseEntities(),
       credits: change.credits ?? [5000, 5000],
       rejected: change.rejected ?? [0, 0],

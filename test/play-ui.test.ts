@@ -75,6 +75,8 @@ function snapshotOf(rows: { id: number; typeIndex: number; owner: number; x: num
     rejected: new Int32Array(2),
     defeated: new Uint8Array(2),
     resourceAmount: new Int32Array(0),
+    vision: new Uint8Array(0), // no sight of a viewer reads it here
+    memory: new Int32Array(0),
   };
 }
 

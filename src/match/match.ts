@@ -3,13 +3,16 @@
 // and no randomness of its own; the computer players come from the factory the caller passes,
 // so this folder never imports src/ai.
 
-import { hashWorld, isMatchOver, step, winnerTeam, type World } from '../sim/index.ts';
+import { hashWorld, isMatchOver, step, updateVision, winnerTeam, type World } from '../sim/index.ts';
 import type { MatchMap } from './map-file.ts';
 import { setupMatchWorld } from './setup.ts';
 
 export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number };
 export type AiPlayer = { readonly player: number; think(world: World): void };
-export type AiFactory = (options: { player: number; seed: number }) => AiPlayer;
+/** A start of the map: the top-left tile of a player's start structure. Public map data. */
+export type StartTile = { readonly tileX: number; readonly tileY: number };
+export type AiOptions = { player: number; seed: number; starts: readonly StartTile[] };
+export type AiFactory = (options: AiOptions) => AiPlayer;
 export type MatchResult = {
   seed: number;
   ticks: number; // world.tick at the end
@@ -51,7 +54,10 @@ export function createMatch(options: MatchOptions, createAi: AiFactory): Match {
   requireInteger(seed, 0, UINT32_MAX, 'seed');
   requireInteger(maxTicks, 1, Number.MAX_SAFE_INTEGER, 'maxTicks');
   const world = setupMatchWorld(seed, map);
-  const players = map.players.map((_, player) => createCheckedAi(createAi, player, aiSeed(seed, player)));
+  // Vision of tick 0, so that the first thinks see what the start structures see.
+  updateVision(world);
+  const starts = Object.freeze(map.players.map(({ tileX, tileY }) => Object.freeze({ tileX, tileY })));
+  const players = map.players.map((_, player) => createCheckedAi(createAi, { player, seed: aiSeed(seed, player), starts }));
   let over = false;
 
   return {
@@ -78,8 +84,9 @@ export function runMatch(options: MatchOptions, createAi: AiFactory): MatchResul
   return match.result();
 }
 
-function createCheckedAi(createAi: AiFactory, player: number, seed: number): AiPlayer {
-  const ai = createAi({ player, seed });
+function createCheckedAi(createAi: AiFactory, options: AiOptions): AiPlayer {
+  const { player } = options;
+  const ai = createAi(options);
   if (ai.player !== player) {
     throw new Error(`AI factory returned a player for index ${ai.player}, expected ${player}`);
   }

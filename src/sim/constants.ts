@@ -91,3 +91,13 @@ export const MAX_RESOURCE_AMOUNT = 1000000000;
 export const MAX_START_CREDITS = 1000000000;
 export const MAX_HARVEST_CAPACITY = 1000000000;
 export const MAX_GATHER_TICKS = 100000;
+
+// Vision (milestone-1 section 3.8). Per player and tile: never seen, remembered (seen before),
+// or seen now. These codes are the VISION_* codes of the play layer.
+export const VISION_UNSEEN = 0;
+export const VISION_REMEMBERED = 1;
+export const VISION_SEEN = 2;
+// A tile stays seen now for this many ticks after its last viewer leaves, so it does not flicker.
+export const VISION_LINGER_TICKS = 2 * TICKS_PER_SECOND;
+// seenTick of a tile that was never seen.
+export const NEVER_SEEN = -1;

@@ -20,6 +20,7 @@ import {
   spawnStructure,
   spawnUnit,
   step,
+  updateVision,
 } from '../src/sim/index.ts';
 import type { AnyCommand, World } from '../src/sim/index.ts';
 
@@ -29,6 +30,8 @@ const BARRACKS = matchTypeIndex('barracks');
 const FACTORY = matchTypeIndex('factory');
 const HARVESTER = matchTypeIndex('harvester');
 const HALF_TILE = FP_ONE >> 1;
+/** The start tiles, public map data that every computer player gets. */
+const STARTS = MAP.players;
 
 /**
  * Two players on different teams, each with a complete headquarters at its start tile and
@@ -110,7 +113,7 @@ function startRun(seeds: readonly (number | null)[]): Run {
   const recorders: Recorder[] = [];
   seeds.forEach((seed, player) => {
     if (seed === null) return;
-    brains.push(createAiBrain({ player, seed }));
+    brains.push(createAiBrain({ player, seed, starts: STARTS }));
     recorders.push(recorder(player));
   });
   return { world, brains, recorders };
@@ -146,7 +149,7 @@ test('same seed and same world: same command stream and same world hash after 3,
 });
 
 test('a different seed gives a different doctrine or timing', () => {
-  const profiles = [1, 2, 3, 4, 5, 6].map((seed) => createAiBrain({ player: 0, seed }).profile);
+  const profiles = [1, 2, 3, 4, 5, 6].map((seed) => createAiBrain({ player: 0, seed, starts: STARTS }).profile);
   assert.notDeepEqual(profiles[0], profiles[1]);
   assert.ok(new Set(profiles.map((p) => p.doctrine)).size >= 2, 'six seeds give one doctrine only');
   assert.ok(new Set(profiles.map((p) => p.firstAttackSize)).size >= 2, 'six seeds give one attack size only');
@@ -203,8 +206,9 @@ function runToFirstAttack(run: Run, limit: number): Progress {
 // Limits from measured runs of player 0 against a passive player 1 (headquarters, 2
 // harvesters and 10 rifles that never move). Measured for seeds 1, 2, 3: barracks complete
 // at ticks 450, 450, 450; factory at 1200, 1350, 1350; harvester target reached at 600, 1200,
-// 1200; first attack (at the attack size) at 2445, 2700, 2235. The limits leave a margin of
-// about a third.
+// 1200; first attack (at the attack size) at 2595, 2775, 2250 (2445, 2700, 2235 before the
+// computer player obeyed the fog: it no longer sees the guards, so it scouts first). The limits
+// leave a margin of about a third.
 const BARRACKS_LIMIT = 600;
 const FACTORY_LIMIT = 1800;
 const HARVESTER_LIMIT = 1800;
@@ -227,13 +231,24 @@ for (const seed of [1, 2, 3]) {
   });
 }
 
-// Measured for seeds 1, 2, 3: the first attack against an enemy without combat units comes
-// at ticks 1245, 1545, 1425, with 4 units (the superiority rule), before the attack size.
+/**
+ * A rifle of player 0 next to the enemy headquarters at tick 0: the player has seen an enemy
+ * structure and no enemy army, as after a scout's visit. The superiority rule needs that.
+ */
+function addScoutReport(world: World): void {
+  const { tileX, tileY } = MAP.players[1];
+  spawnUnit(world, matchTypeIndex('infantry_rifle'), 0, (tileX - 3) * FP_ONE + HALF_TILE, (tileY - 3) * FP_ONE + HALF_TILE);
+  updateVision(world);
+}
+
+// Measured for seeds 1, 2, 3: the first attack against a scouted enemy without combat units
+// comes at ticks 1035, 1335, 1275, with 4 units (the superiority rule), before the attack size.
 const SUPERIORITY_ATTACK_LIMIT = 2100;
 
 test(`an enemy without combat units is attacked with at least 4 units by tick ${SUPERIORITY_ATTACK_LIMIT}`, () => {
   for (const seed of [1, 2, 3]) {
     const run = startRun([seed, null]);
+    addScoutReport(run.world);
     const progress = runToFirstAttack(run, SUPERIORITY_ATTACK_LIMIT);
     assert.ok(progress.attackTick > 0, `seed ${seed}: no attack by tick ${SUPERIORITY_ATTACK_LIMIT}`);
     assert.ok(progress.attackUnits >= 4, `seed ${seed}: attack with ${progress.attackUnits} units`);
@@ -337,8 +352,8 @@ test('thinks every THINK_INTERVAL ticks, the first time at tick = player index',
 
 test('createAiPlayer issues its commands to the world', () => {
   const world = matchWorld();
-  const player = createAiPlayer({ player: 1, seed: 3 });
-  const { harvesterTarget } = createAiBrain({ player: 1, seed: 3 }).profile;
+  const player = createAiPlayer({ player: 1, seed: 3, starts: STARTS });
+  const { harvesterTarget } = createAiBrain({ player: 1, seed: 3, starts: STARTS }).profile;
   assert.equal(player.player, 1);
   for (let tick = 0; tick < 3; tick++) {
     player.think(world);
@@ -357,11 +372,11 @@ test('createAiPlayer issues its commands to the world', () => {
 });
 
 test('invalid use throws a clear error', () => {
-  assert.throws(() => createAiPlayer({ player: -1, seed: 1 }), /player must be a non-negative integer/);
-  assert.throws(() => createAiPlayer({ player: 0, seed: 1.5 }), /seed must be an unsigned 32-bit integer/);
-  assert.throws(() => createAiPlayer({ player: 0, seed: 2 ** 32 }), /seed must be an unsigned 32-bit integer/);
-  assert.throws(() => createAiPlayer({ player: 2, seed: 1 }).think(matchWorld()), /player 2 is not in a world of 2 players/);
-  const player = createAiPlayer({ player: 0, seed: 1 });
+  assert.throws(() => createAiPlayer({ player: -1, seed: 1, starts: STARTS }), /player must be a non-negative integer/);
+  assert.throws(() => createAiPlayer({ player: 0, seed: 1.5, starts: STARTS }), /seed must be an unsigned 32-bit integer/);
+  assert.throws(() => createAiPlayer({ player: 0, seed: 2 ** 32, starts: STARTS }), /seed must be an unsigned 32-bit integer/);
+  assert.throws(() => createAiPlayer({ player: 2, seed: 1, starts: STARTS }).think(matchWorld()), /player 2 is not in a world of 2 players/);
+  const player = createAiPlayer({ player: 0, seed: 1, starts: STARTS });
   const world = matchWorld();
   player.think(world);
   assert.throws(() => player.think(world), /think called twice at tick 0/);

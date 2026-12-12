@@ -5,7 +5,7 @@ import { MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
 import { STATE_ATTACKING, STATE_IDLE, STATE_MOVING } from '../src/sim/index.ts';
 import { createSight } from '../src/play/sight.ts';
 import { VISION_EXPLORED, VISION_UNSEEN, VISION_VISIBLE, type Sight } from '../src/play/types.ts';
-import { footprintCentre, makeSnapshot, tileCentre, type EntitySpec } from './helpers/snapshots.ts';
+import { footprintCentre, makeSnapshot, tileCentre, type EntitySpec, type MemorySpec } from './helpers/snapshots.ts';
 
 const HQ = matchTypeIndex('headquarters'); // 4 x 4, sight 8 tiles + radius 2 tiles
 const BARRACKS = matchTypeIndex('barracks'); // 3 x 3
@@ -37,26 +37,24 @@ test('a unit sees the tiles whose centre is within its sight', () => {
   assert.equal(tile(sight, 3, 10), VISION_UNSEEN);
 });
 
-test('a structure, complete or not, sees sight + radius from its centre', () => {
-  for (const constructionLeft of [0, 500]) {
-    const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
-    // Footprint 4..7, centre (6, 6); reach 10 tiles.
-    sight.update(makeSnapshot({ entities: [structureAt(0, 0, HQ, 4, 4, { constructionLeft })] }));
-    assert.equal(tile(sight, 15, 5), VISION_VISIBLE, '9.5, 0.5: 90.5 <= 100');
-    assert.equal(tile(sight, 16, 5), VISION_UNSEEN, '10.5, 0.5');
-    assert.equal(tile(sight, 12, 13), VISION_VISIBLE, '6.5, 7.5: 98.5 <= 100');
-    assert.equal(tile(sight, 13, 13), VISION_UNSEEN, '7.5, 7.5: 112.5 > 100');
-  }
+test('a structure under construction sees nothing (the default vision of the hand-made snapshots follows the simulation)', () => {
+  const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
+  sight.update(makeSnapshot({ entities: [structureAt(0, 0, HQ, 4, 4, { constructionLeft: 500 })] }));
+  assert.ok(sight.tiles.every((value) => value === VISION_UNSEEN));
 });
 
-test('tiles that were in view stay explored; other players do not reveal tiles', () => {
-  const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
-  sight.update(makeSnapshot({ tick: 1, entities: [unitAt(0, 0, 5, 5), unitAt(1, 1, 30, 30)] }));
-  assert.equal(tile(sight, 30, 30), VISION_UNSEEN);
-  sight.update(makeSnapshot({ tick: 2, entities: [unitAt(0, 0, 25, 5), unitAt(1, 1, 30, 30)] }));
-  assert.equal(tile(sight, 5, 5), VISION_EXPLORED);
-  assert.equal(tile(sight, 25, 5), VISION_VISIBLE);
-  assert.equal(tile(sight, 5, 30), VISION_UNSEEN);
+test("the tiles are the viewer's part of the simulation's vision, remembered tiles included", () => {
+  const area = MAP.width * MAP.height;
+  const vision = [new Array<number>(area).fill(VISION_UNSEEN), new Array<number>(area).fill(VISION_VISIBLE)];
+  vision[0][5 * MAP.width + 5] = VISION_EXPLORED;
+  vision[0][5 * MAP.width + 25] = VISION_VISIBLE;
+  for (const viewer of [0, 1]) {
+    const sight = createSight(MAP, MATCH_UNIT_TYPES, viewer);
+    sight.update(makeSnapshot({ tick: 2, entities: [unitAt(0, 0, 25, 5), unitAt(1, 1, 30, 30)], vision }));
+    assert.deepEqual([...sight.tiles], vision[viewer], `viewer ${viewer}`);
+  }
+  const wrong = createSight({ width: 8, height: 8 }, MATCH_UNIT_TYPES, 0);
+  assert.throws(() => wrong.update(makeSnapshot()), /3200 vision entries, a 8 x 8 map of 2 players needs 128/);
 });
 
 test('drawn: own entities always; another unit when the tile under its centre is in view', () => {
@@ -147,45 +145,37 @@ test('own structures are always listed as current', () => {
   ]);
 });
 
-test('a structure out of view keeps the values of the last update in which it was drawn', () => {
+/** The barracks of player 1 at tiles 14..16, 10..12, as player 0 remembers it. */
+function rememberedBarracks(id: number, extra: Partial<MemorySpec> = {}): MemorySpec {
+  const { x, y } = structureAt(id, 1, BARRACKS, 14, 10);
+  return { player: 0, id, typeIndex: BARRACKS, owner: 1, x, y, hp: 500, constructionLeft: 199, ...extra };
+}
+
+test('a structure out of view is listed as the simulation remembers it', () => {
   const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
-  const enemy = (hp: number, constructionLeft: number) => structureAt(7, 1, BARRACKS, 14, 10, { hp, constructionLeft });
-  sight.update(makeSnapshot({ tick: 1, entities: [unitAt(0, 0, 10, 11), enemy(400, 200)] }));
-  sight.update(makeSnapshot({ tick: 2, entities: [unitAt(0, 0, 10, 11), enemy(500, 199)] }));
-  // The scout leaves; the barracks keeps changing in the world.
-  sight.update(makeSnapshot({ tick: 3, entities: [unitAt(0, 0, 10, 30), enemy(600, 198)] }));
+  const enemy = structureAt(7, 1, BARRACKS, 14, 10, { hp: 600, constructionLeft: 198 });
+  // The scout has left; the barracks has changed since, unseen.
+  sight.update(makeSnapshot({ tick: 3, entities: [unitAt(0, 0, 10, 30), enemy], memory: [rememberedBarracks(7), { ...rememberedBarracks(7), player: 1, hp: 1 }] }));
   const expected = { ref: { id: 7, serial: 1 }, typeIndex: BARRACKS, owner: 1, tileX: 14, tileY: 10, hp: 500, constructionLeft: 199, current: false, row: -1 };
-  assert.deepEqual(sight.structures, [expected]);
+  assert.deepEqual(sight.structures, [expected], 'only the memory of the viewer counts');
   assert.deepEqual([...sight.drawn], [1, 0]);
-  sight.update(makeSnapshot({ tick: 4, entities: [unitAt(0, 0, 10, 30), enemy(900, 0)] }));
-  assert.deepEqual(sight.structures, [expected], 'no later value leaks into the memory');
-  // Seen again: current, with the real values.
-  sight.update(makeSnapshot({ tick: 5, entities: [unitAt(0, 0, 10, 11), enemy(950, 0)] }));
+  // Seen again: current, with the real values, even while the simulation's memory still lists it.
+  sight.update(makeSnapshot({ tick: 5, entities: [unitAt(0, 0, 10, 11), { ...enemy, hp: 950, constructionLeft: 0 }], memory: [rememberedBarracks(7, { hp: 950, constructionLeft: 0 })] }));
   assert.deepEqual(sight.structures, [{ ...expected, hp: 950, constructionLeft: 0, current: true, row: 1 }]);
 });
 
-test('a remembered structure stays while none of its tiles is in view, even after it died', () => {
+test('a remembered structure is listed even after it died; once the simulation forgets it, it leaves the list', () => {
   const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
-  sight.update(makeSnapshot({ tick: 1, entities: [unitAt(0, 0, 10, 11), structureAt(7, 1, BARRACKS, 14, 10)] }));
-  sight.update(makeSnapshot({ tick: 2, entities: [unitAt(0, 0, 10, 30)] }));
+  sight.update(makeSnapshot({ tick: 2, entities: [unitAt(0, 0, 10, 30)], memory: [rememberedBarracks(7)] }));
   assert.equal(sight.structures.length, 1);
   assert.equal(sight.structures[0].current, false);
-  // Back in view, the structure is not there any more: it leaves the list.
   sight.update(makeSnapshot({ tick: 3, entities: [unitAt(0, 0, 10, 11)] }));
   assert.deepEqual(sight.structures, []);
-  sight.update(makeSnapshot({ tick: 4, entities: [unitAt(0, 0, 10, 30)] }));
-  assert.deepEqual(sight.structures, [], 'a forgotten structure does not come back');
 });
 
 test('a remembered structure is kept when its index is reused elsewhere; the list is ordered by entity index', () => {
   const sight = createSight(MAP, MATCH_UNIT_TYPES, 0);
-  sight.update(
-    makeSnapshot({
-      tick: 1,
-      entities: [unitAt(0, 0, 10, 11), structureAt(3, 1, BARRACKS, 14, 10), structureAt(9, 1, BARRACKS, 12, 14)],
-    }),
-  );
-  // The viewer moves away from both; index 9 is reused by a new enemy structure near a second unit.
+  const second = structureAt(9, 1, BARRACKS, 12, 14);
   sight.update(
     makeSnapshot({
       tick: 2,
@@ -196,6 +186,7 @@ test('a remembered structure is kept when its index is reused elsewhere; the lis
         unitAt(5, 0, 30, 20),
         { ...structureAt(9, 1, BARRACKS, 33, 21), serial: 2 },
       ],
+      memory: [rememberedBarracks(3), { ...rememberedBarracks(9), x: second.x, y: second.y }],
     }),
   );
   const list = sight.structures.map((s) => [s.ref.id, s.ref.serial, s.current, s.row]);

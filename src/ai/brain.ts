@@ -1,9 +1,10 @@
-// The scripted computer player (match contract, section 7). It reads the whole world and
-// acts only through the command sink it is given. All state is integers and arrays indexed
+// The scripted computer player (match contract, section 7). It reads its own entities and,
+// of the enemy, only what its vision shows (milestone-1 section 3.8, rules 1 and 2), and acts
+// only through the command sink it is given. All state is integers and arrays indexed
 // by entity or type, so two brains with the same seed and the same world history issue the
 // same commands.
-import { FP_ONE } from '../sim/index.ts';
-import type { AnyCommand, World } from '../sim/index.ts';
+import { FP_ONE, STATE_IDLE } from '../sim/index.ts';
+import type { AnyCommand, StructureMemory, World } from '../sim/index.ts';
 import { NO_SITE, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
@@ -35,8 +36,8 @@ const STAGING_PERCENT = 30;
 // Idle combat units farther than this from the staging point are sent back to it.
 const STAGING_RADIUS = 6 * FP_ONE;
 
-// An army at least SUPERIORITY_FACTOR times the enemy's combat units, and at least
-// SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+// An army at least SUPERIORITY_FACTOR times the enemy combat units it knows of (seen in the
+// last 120 s), and at least SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
 // beaten enemy time to rebuild.
 const SUPERIORITY_FACTOR = 3;
 const SUPERIORITY_MIN_ARMY = 4;
@@ -73,6 +74,9 @@ export type AiProfile = {
 
 export type IssueCommand = (world: World, command: AnyCommand) => void;
 
+/** The top-left tile of each player's start structure: public map data, by player index. */
+export type StartTiles = readonly { readonly tileX: number; readonly tileY: number }[];
+
 export type AiBrain = {
   readonly player: number;
   readonly profile: AiProfile;
@@ -98,6 +102,9 @@ type BrainState = {
   lastArmyCount: number;
   lastGrowthTick: number;
   pendingPick: number;
+  /** Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2). */
+  seenEnemyStructure: boolean;
+  scout: number;
 };
 
 /** The world the brain plays in, with the buffers sized for it. */
@@ -109,6 +116,9 @@ type BoundWorld = {
   readonly blocked: Uint8Array;
   readonly stagingX: number;
   readonly stagingY: number;
+  /** Centre of each player's start structure, by player index. */
+  readonly startX: Int32Array;
+  readonly startY: Int32Array;
 };
 
 /** Per-think working values. */
@@ -120,8 +130,8 @@ type Turn = {
   units: number; // own units plus queued entries, for the unit cap
 };
 
-export function createAiBrain(options: { player: number; seed: number }): AiBrain {
-  const { player, seed } = options;
+export function createAiBrain(options: { player: number; seed: number; starts: StartTiles }): AiBrain {
+  const { player, seed, starts } = options;
   if (!Number.isInteger(player) || player < 0) {
     throw new Error(`computer player: player must be a non-negative integer, got ${String(player)}`);
   }
@@ -148,12 +158,14 @@ export function createAiBrain(options: { player: number; seed: number }): AiBrai
     lastArmyCount: 0,
     lastGrowthTick: 0,
     pendingPick: NONE,
+    seenEnemyStructure: false,
+    scout: NONE,
   };
-  return { player, profile, think: (world, issue) => think(state, world, issue) };
+  return { player, profile, think: (world, issue) => think(state, starts, world, issue) };
 }
 
-function think(state: BrainState, world: World, issue: IssueCommand): void {
-  const bound = bindWorld(state, world);
+function think(state: BrainState, starts: StartTiles, world: World, issue: IssueCommand): void {
+  const bound = bindWorld(state, starts, world);
   const tick = world.tick;
   if (tick < state.player || (tick - state.player) % THINK_INTERVAL !== 0) return;
   if (tick === state.lastThinkTick) throw new Error(`computer player ${state.player}: think called twice at tick ${tick}`);
@@ -166,12 +178,13 @@ function think(state: BrainState, world: World, issue: IssueCommand): void {
   buildStructures(state, turn);
   trainHarvesters(state, turn);
   trainArmy(state, turn);
+  scoutEnemyStart(state, turn);
   commandArmy(state, turn);
   freeStuckHarvesters(state, turn);
 }
 
 /** The first think binds the brain to its world; a later think with another world is an error. */
-function bindWorld(state: BrainState, world: World): BoundWorld {
+function bindWorld(state: BrainState, starts: StartTiles, world: World): BoundWorld {
   if (state.bound !== null) {
     if (state.bound.world !== world) throw new Error(`computer player ${state.player}: think called with a different world`);
     return state.bound;
@@ -180,7 +193,12 @@ function bindWorld(state: BrainState, world: World): BoundWorld {
   if (state.player >= config.playerTeams.length) {
     throw new Error(`computer player: player ${state.player} is not in a world of ${config.playerTeams.length} players`);
   }
+  if (starts.length !== config.playerTeams.length) {
+    throw new Error(`computer player: ${starts.length} start tiles for a world of ${config.playerTeams.length} players`);
+  }
   const roles = findRoles(config.unitTypes);
+  // The start tile is the top-left tile of a headquarters footprint.
+  const half = (roles.footprint[roles.headquartersType] * FP_ONE) >> 1;
   const { width, height } = config.map;
   const home = homeTile(world, state.player, roles);
   const centreX = (width * FP_ONE) >> 1;
@@ -193,6 +211,8 @@ function bindWorld(state: BrainState, world: World): BoundWorld {
     blocked: new Uint8Array(width * height),
     stagingX: home.x + Math.trunc(((centreX - home.x) * STAGING_PERCENT) / 100),
     stagingY: home.y + Math.trunc(((centreY - home.y) * STAGING_PERCENT) / 100),
+    startX: Int32Array.from(starts, (start) => start.tileX * FP_ONE + half),
+    startY: Int32Array.from(starts, (start) => start.tileY * FP_ONE + half),
   };
   return state.bound;
 }
@@ -406,8 +426,9 @@ function commandArmy(state: BrainState, turn: Turn): void {
   state.defending = false;
   const army = scan.combatCount;
   const stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
-  const superior = army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatCount;
-  if (scan.enemyStructureCount > 0 && (army >= state.attackSize || stalled || superior)) launchAttack(state, turn);
+  // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's.
+  const superior = state.seenEnemyStructure && army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
+  if (army >= state.attackSize || stalled || superior) launchAttack(state, turn);
   else sendIdleToStaging(state, turn);
 }
 
@@ -450,20 +471,34 @@ function endAttack(state: BrainState, turn: Turn): void {
 }
 
 /**
- * Attack-moves `units` to the enemy structure that is the (targetSkip mod n)-th nearest to
- * the mean position of the whole army (rounded toward the map centre), by centre distance;
- * ties go to the lower index.
+ * Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
+ * to the mean position of the whole army (rounded toward the map centre), by centre distance;
+ * ties go to the lower index. With no known enemy structure, to the enemy start.
  */
 function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: number): void {
   const { world } = turn;
   const { scan } = turn.bound;
-  if (count === 0 || scan.combatCount === 0 || scan.enemyStructureCount === 0) return;
+  if (count === 0 || scan.combatCount === 0) return;
+  const known = scan.enemyStructures;
+  if (known.length === 0) {
+    const enemy = enemyStartPlayer(state, world);
+    if (enemy !== NONE) attackMove(state, turn, units, count, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+    return;
+  }
   const { width, height } = world.config.map;
   const meanX = symmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
   const meanY = symmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
-  const rank = state.targetSkip % scan.enemyStructureCount;
-  const target = rankedNearest(world, scan.enemyStructures, scan.enemyStructureCount, meanX, meanY, rank);
-  attackMove(state, turn, units, count, world.x[target], world.y[target]);
+  const target = rankedNearest(known, meanX, meanY, state.targetSkip % known.length);
+  attackMove(state, turn, units, count, target.x, target.y);
+}
+
+/** The first undefeated player of another team: whose start the player scouts and attacks. NONE if there is none. */
+function enemyStartPlayer(state: BrainState, world: World): number {
+  const teams = world.config.playerTeams;
+  for (let p = 0; p < teams.length; p++) {
+    if (teams[p] !== teams[state.player] && world.defeated[p] === 0) return p;
+  }
+  return NONE;
 }
 
 /**
@@ -475,11 +510,71 @@ function symmetricMean(sum: number, count: number, centre: number): number {
   return centre + Math.trunc((sum - count * centre) / count);
 }
 
-/** The entity of `list` at position `rank` when ordered by squared distance to (x, y), then index. */
-function rankedNearest(world: World, list: Int32Array, count: number, x: number, y: number, rank: number): number {
-  const order = Array.from(list.subarray(0, count));
-  order.sort((a, b) => distSq(world, a, x, y) - distSq(world, b, x, y) || a - b);
+/** The structure of `list` at position `rank` when ordered by squared distance to (x, y), then entity index. */
+function rankedNearest(list: readonly StructureMemory[], x: number, y: number, rank: number): StructureMemory {
+  const order = list.toSorted((a, b) => pointDistSq(a.x, a.y, x, y) - pointDistSq(b.x, b.y, x, y) || a.entity - b.entity);
   return order[rank];
+}
+
+function pointDistSq(ax: number, ay: number, bx: number, by: number): number {
+  const dx = ax - bx;
+  const dy = ay - by;
+  return dx * dx + dy * dy;
+}
+
+// ---- Rule 2 of milestone-1 section 3.8: scouting ----
+
+/**
+ * Until the player has seen an enemy structure, its fastest combat unit (ties to the lower
+ * index) moves to the enemy start, and the army leaves it alone. A scout that stops before it
+ * gets there is sent again.
+ */
+function scoutEnemyStart(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { roles, scan } = turn.bound;
+  if (scan.enemyStructures.length > 0) state.seenEnemyStructure = true;
+  if (state.seenEnemyStructure) {
+    state.scout = NONE;
+    return;
+  }
+  const enemy = enemyStartPlayer(state, world);
+  if (enemy === NONE) return;
+  const scout = state.scout;
+  const kept = scout !== NONE && world.alive[scout] === 1 && world.owner[scout] === state.player && roles.isCombat[world.typeIndex[scout]] === 1;
+  if (!kept) state.scout = fastestCombatUnit(world, roles, scan);
+  if (state.scout === NONE) return;
+  if (!kept || world.state[state.scout] === STATE_IDLE) {
+    const x = turn.bound.startX[enemy];
+    const y = turn.bound.startY[enemy];
+    send(state, turn, { tick: world.tick, player: state.player, seq: state.seq, type: 'move', units: [state.scout], x, y });
+  }
+  leaveArmy(world, scan, state.scout);
+}
+
+function fastestCombatUnit(world: World, roles: Roles, scan: WorldScan): number {
+  let best = NONE;
+  for (let k = 0; k < scan.combatCount; k++) {
+    const i = scan.combat[k];
+    if (best === NONE || roles.speed[world.typeIndex[i]] > roles.speed[world.typeIndex[best]]) best = i;
+  }
+  return best;
+}
+
+/** Takes unit `i` out of the army lists of this think. */
+function leaveArmy(world: World, scan: WorldScan, i: number): void {
+  scan.combatCount = removeEntry(scan.combat, scan.combatCount, i);
+  scan.idleCount = removeEntry(scan.idle, scan.idleCount, i);
+  scan.armySumX -= world.x[i];
+  scan.armySumY -= world.y[i];
+}
+
+/** Removes `value` from the first `count` entries of `list`, keeping the order; returns the new count. */
+function removeEntry(list: Int32Array, count: number, value: number): number {
+  let out = 0;
+  for (let k = 0; k < count; k++) {
+    if (list[k] !== value) list[out++] = list[k];
+  }
+  return out;
 }
 
 /**

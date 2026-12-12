@@ -7,6 +7,7 @@ import {
   HARVEST_SEEK,
   NO_CHASE,
   NO_ENTITY,
+  NEVER_SEEN,
   NO_FIELD,
   NO_NODE,
   ORDER_NONE,
@@ -28,6 +29,7 @@ import type {
   ResourceNode,
   SimConfig,
   StructureDef,
+  StructureMemory,
   UnitTypeDef,
   World,
 } from './types.ts';
@@ -144,6 +146,13 @@ export type WorldState = World & {
   readonly pushY: Int32Array;
   /** Scratch for duplicate checks in issueCommand; all zero between calls. */
   readonly commandMark: Uint8Array;
+  // Vision (vision.ts). Not hashed: no rule of the simulation reads it.
+  /** Per entity index: how many entities have used the index (the play layer's entity serial). */
+  readonly serial: Uint32Array;
+  /** Per player and tile, at player * width * height + tile: the last tick the tile was seen, or NEVER_SEEN. */
+  readonly seenTick: Int32Array;
+  /** Per player: the enemy structures it knows of, as last seen (vision.ts). */
+  readonly memory: StructureMemory[][];
 };
 
 /**
@@ -231,6 +240,9 @@ export function createWorld(config: SimConfig): World {
     pushX: new Int32Array(capacity),
     pushY: new Int32Array(capacity),
     commandMark: new Uint8Array(capacity),
+    serial: new Uint32Array(capacity),
+    seenTick: new Int32Array(players * map.width * map.height).fill(NEVER_SEEN),
+    memory: own.playerTeams.map(() => []),
   };
   return state;
 }
@@ -414,6 +426,7 @@ export function requireFreeIndex(state: WorldState, label: string): void {
 /** Creates an entity on a free index with every field reset; the caller has checked the input and the free index. */
 export function addEntity(state: WorldState, typeIndex: number, owner: number, x: number, y: number): number {
   const index = takeFreeIndex(state);
+  state.serial[index] += 1;
   state.alive[index] = 1;
   state.typeIndex[index] = typeIndex;
   state.owner[index] = owner;

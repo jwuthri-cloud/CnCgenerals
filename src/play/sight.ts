@@ -1,9 +1,11 @@
 // What one player sees: the fog of war, the entities that are drawn and the structures it
-// knows of (play-spec section 8). With viewer null everything is in view.
+// knows of (play-spec section 8). The fog and the remembered structures are the simulation's
+// vision (src/sim/vision.ts), carried by the snapshot: one computation for the picture and the
+// rules. With viewer null everything is in view.
 
 import { FP_ONE, STATE_ATTACKING, type UnitTypeDef } from '../sim/index.ts';
-import type { EntityRef, Snapshot } from './protocol.ts';
-import { VISION_EXPLORED, VISION_UNSEEN, VISION_VISIBLE, type SeenStructure, type Sight } from './types.ts';
+import { MEMORY_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
+import { VISION_UNSEEN, VISION_VISIBLE, type SeenStructure, type Sight } from './types.ts';
 
 const HALF_TILE = FP_ONE >> 1;
 /** Above any serial (a Uint32), so that `id * SERIAL_SPAN + serial` names one entity across slot reuse. */
@@ -35,8 +37,6 @@ export function createSight(map: MapSize, unitTypes: readonly UnitTypeDef[], vie
   let drawnBuffer = new Uint8Array(256);
   let drawn = drawnBuffer.subarray(0, 0);
   let structures: SeenStructure[] = [];
-  /** Other players' structures as they were when last drawn, by entity key. */
-  const remembered = new Map<number, SeenStructure>();
   const drawnNow = new Set<number>();
 
   function typeOf(snapshot: Snapshot, row: number): UnitTypeDef {
@@ -59,39 +59,21 @@ export function createSight(map: MapSize, unitTypes: readonly UnitTypeDef[], vie
     return tile;
   }
 
-  /** Marks every tile whose centre is within `reach` (fixed point) of the point (x, y). */
-  function reveal(x: number, y: number, reach: number): void {
-    const reachSquared = reach * reach;
-    const firstX = Math.max(0, Math.floor((x - reach) / FP_ONE));
-    const lastX = Math.min(width - 1, Math.floor((x + reach) / FP_ONE));
-    const firstY = Math.max(0, Math.floor((y - reach) / FP_ONE));
-    const lastY = Math.min(height - 1, Math.floor((y + reach) / FP_ONE));
-    for (let tileY = firstY; tileY <= lastY; tileY++) {
-      const dy = tileY * FP_ONE + HALF_TILE - y;
-      for (let tileX = firstX; tileX <= lastX; tileX++) {
-        const dx = tileX * FP_ONE + HALF_TILE - x;
-        if (dx * dx + dy * dy <= reachSquared) tiles[tileY * width + tileX] = VISION_VISIBLE;
-      }
-    }
-  }
-
+  /** Copies the viewer's tiles from the simulation's vision. */
   function updateTiles(snapshot: Snapshot, player: number): void {
-    for (let tile = 0; tile < tiles.length; tile++) {
-      if (tiles[tile] === VISION_VISIBLE) tiles[tile] = VISION_EXPLORED;
+    const area = width * height;
+    const players = snapshot.credits.length;
+    if (snapshot.vision.length !== players * area) {
+      throw new Error(`sight: the snapshot has ${snapshot.vision.length} vision entries, a ${width} x ${height} map of ${players} players needs ${players * area}`);
     }
-    for (let row = 0; row < snapshot.count; row++) {
-      if (snapshot.owner[row] !== player) continue;
-      const unitType = typeOf(snapshot, row);
-      const reach = unitType.structure === undefined ? unitType.sight : unitType.sight + unitType.radius;
-      reveal(snapshot.x[row], snapshot.y[row], reach);
-    }
+    tiles.set(snapshot.vision.subarray(player * area, (player + 1) * area));
   }
 
-  function footprintCorner(snapshot: Snapshot, row: number, footprint: number): { tileX: number; tileY: number } {
-    const tileX = (snapshot.x[row] - footprint * HALF_TILE) / FP_ONE;
-    const tileY = (snapshot.y[row] - footprint * HALF_TILE) / FP_ONE;
+  function footprintCorner(x: number, y: number, footprint: number, what: string): { tileX: number; tileY: number } {
+    const tileX = (x - footprint * HALF_TILE) / FP_ONE;
+    const tileY = (y - footprint * HALF_TILE) / FP_ONE;
     if (!Number.isInteger(tileX) || !Number.isInteger(tileY)) {
-      throw new Error(`sight: structure at row ${row} is not centred on its footprint`);
+      throw new Error(`sight: ${what} is not centred on its footprint`);
     }
     return { tileX, tileY };
   }
@@ -127,34 +109,42 @@ export function createSight(map: MapSize, unitTypes: readonly UnitTypeDef[], vie
       const tileY = tileOf(snapshot.y[row], height, 'unit');
       return tiles[tileY * width + tileX] === VISION_VISIBLE || attacksPlayer(snapshot, row, player);
     }
-    const { tileX, tileY } = footprintCorner(snapshot, row, footprint);
+    const { tileX, tileY } = footprintCorner(snapshot.x[row], snapshot.y[row], footprint, `structure at row ${row}`);
     return anyTileInView(tileX, tileY, footprint);
   }
 
-  function seenStructure(snapshot: Snapshot, row: number, footprint: number, current: boolean): SeenStructure {
+  function seenStructure(snapshot: Snapshot, row: number, footprint: number): SeenStructure {
     return {
       ref: { id: snapshot.id[row], serial: snapshot.serial[row] },
       typeIndex: snapshot.typeIndex[row],
       owner: snapshot.owner[row],
-      ...footprintCorner(snapshot, row, footprint),
+      ...footprintCorner(snapshot.x[row], snapshot.y[row], footprint, `structure at row ${row}`),
       hp: snapshot.hp[row],
       constructionLeft: snapshot.constructionLeft[row],
-      current,
-      row: current ? row : -1,
+      current: true,
+      row,
+    };
+  }
+
+  /** Entry `k` of snapshot.memory as a structure that is not drawn now. */
+  function rememberedStructure(memory: Int32Array, k: number): SeenStructure {
+    const at = k * MEMORY_FIELDS;
+    const typeIndex = memory[at + 3];
+    return {
+      ref: { id: memory[at + 1], serial: memory[at + 2] },
+      typeIndex,
+      owner: memory[at + 4],
+      ...footprintCorner(memory[at + 5], memory[at + 6], footprintOf(typeIndex), `remembered structure ${k}`),
+      hp: memory[at + 7],
+      constructionLeft: memory[at + 8],
+      current: false,
+      row: -1,
     };
   }
 
   function resizeDrawn(count: number): void {
     if (count > drawnBuffer.length) drawnBuffer = new Uint8Array(Math.max(count, drawnBuffer.length * 2));
     drawn = drawnBuffer.subarray(0, count);
-  }
-
-  /** A remembered structure is forgotten once one of its tiles is in view and it is not drawn there now. */
-  function forgetDisproved(): void {
-    for (const [key, memory] of remembered) {
-      if (drawnNow.has(key)) continue;
-      if (anyTileInView(memory.tileX, memory.tileY, footprintOf(memory.typeIndex))) remembered.delete(key);
-    }
   }
 
   function updateAsPlayer(snapshot: Snapshot, player: number): void {
@@ -166,16 +156,16 @@ export function createSight(map: MapSize, unitTypes: readonly UnitTypeDef[], vie
       drawn[row] = visible ? 1 : 0;
       const footprint = typeOf(snapshot, row).structure?.footprint;
       if (!visible || footprint === undefined) continue;
-      list.push(seenStructure(snapshot, row, footprint, true));
-      if (snapshot.owner[row] !== player) {
-        const memory = Object.freeze(seenStructure(snapshot, row, footprint, false));
-        remembered.set(entityKey(memory.ref), memory);
-        drawnNow.add(entityKey(memory.ref));
-      }
+      const seen = seenStructure(snapshot, row, footprint);
+      list.push(seen);
+      drawnNow.add(entityKey(seen.ref));
     }
-    forgetDisproved();
-    for (const [key, memory] of remembered) {
-      if (!drawnNow.has(key)) list.push(memory);
+    const { memory } = snapshot;
+    if (memory.length % MEMORY_FIELDS !== 0) throw new Error(`sight: snapshot.memory has ${memory.length} numbers, not a multiple of ${MEMORY_FIELDS}`);
+    for (let k = 0; k < memory.length / MEMORY_FIELDS; k++) {
+      if (memory[k * MEMORY_FIELDS] !== player) continue;
+      const remembered = rememberedStructure(memory, k);
+      if (!drawnNow.has(entityKey(remembered.ref))) list.push(remembered);
     }
     list.sort((a, b) => entityKey(a.ref) - entityKey(b.ref));
     structures = list;
@@ -186,7 +176,7 @@ export function createSight(map: MapSize, unitTypes: readonly UnitTypeDef[], vie
     const list: SeenStructure[] = [];
     for (let row = 0; row < snapshot.count; row++) {
       const footprint = typeOf(snapshot, row).structure?.footprint;
-      if (footprint !== undefined) list.push(seenStructure(snapshot, row, footprint, true));
+      if (footprint !== undefined) list.push(seenStructure(snapshot, row, footprint));
     }
     structures = list;
   }
