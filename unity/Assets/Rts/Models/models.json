@@ -551,6 +551,14 @@
       "lengthTiles": 1.05,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-heavy-gunship-codex",
+      "file": "soviet-heavy-gunship-codex/heavy-gunship.glb",
+      "lengthTiles": 2.4,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
