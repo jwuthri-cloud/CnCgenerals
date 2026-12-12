@@ -124,6 +124,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-cannon-tower-codex",
+      "file": "china-cannon-tower-codex/cannon-tower.glb",
+      "lengthTiles": 2,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
