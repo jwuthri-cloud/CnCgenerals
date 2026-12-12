@@ -10,7 +10,7 @@ Sources: [reference-game-study.md](../research/reference-game-study.md) ("Twelve
 
 **Originality (handoff section 7, rule 1).** The study gives patterns; this document takes only patterns. Every name, unit, faction design and number here is the project's own. Two checks keep it so:
 
-1. No name, unit, ability or number is copied from the reference game, its expansion, any mod of them (a Zero Hour mod on the developer's machine is off limits and was not opened), or other games of the same series. Red Alert has a Soviet side, so its names count too. Names avoided on purpose: Barracks, War Factory, Airfield, Airstrip, Command Center, Power Plant, Flak Track, Heavy Tank, Medium Tank, Light Tank, Rifle Infantry, Technical, Tank Hunter, Tunnel, Buggy, Raider, Ore Truck, Tank Destroyer, Interceptor, Marksman, Breacher, Mortar Team, Command Tank, Engineer, every reference unit and power name. For Iraq also: no ballistic-missile superweapon or missile-launcher truck (the reference game gave its insurgent-style faction both), and no real Iraqi unit, formation, weapon or operation name.
+1. No name, unit, ability or number is copied from the reference game, its expansion, any mod of them (a Zero Hour mod on the developer's machine is off limits and was not opened), or other games of the same series. Red Alert has a Soviet side, so its names count too. Names avoided on purpose: Barracks, War Factory, Airfield, Airstrip, Command Center, Power Plant, Flak Track, Heavy Tank, Medium Tank, Light Tank, Rifle Infantry, Technical, Tank Hunter, Tunnel, Buggy, Raider, Ore Truck, Tank Destroyer, Interceptor, Oil Derrick, Oil Pump, Black Market, Marksman, Breacher, Mortar Team, Command Tank, Engineer, every reference unit and power name. For Iraq also: no ballistic-missile superweapon or missile-launcher truck (the reference game gave its insurgent-style faction both), and no real Iraqi unit, formation, weapon or operation name.
 2. Units drawn from real hardware get generic names, and their models carry no national or maker's marks (asset-shortlist section 6).
 
 Before names freeze, one agent checks every name of section 2 against the reference game, its mods and the Red Alert games, and lists clashes. The names below are **working names** (question Q9).
@@ -41,7 +41,7 @@ All four factions share one stat model (study pattern 4): one damage table, one 
 |---|---|---|---|---|
 | Identity | Few, expensive, precise units. Air power and research | Many cheap units. Mass production, drones, a big power grid | Heavy armour and artillery. Tough buildings, no power grid, units that harden in battle | The fastest units. Wheeled raids, forward bases, power on wheels, crews that learn together |
 | Power | Small Fuel Cell Arrays. **Grace timer:** a deficit has no effect for its first 20 s | Large Grid Stations. **Surplus bonus:** supply at 150% of demand or more gives +15% production speed | **No power layer.** Every structure has its own generator. Immune to power raids and to the penalty; its structures cost more | **Mobile power:** no power structure. Generator Trucks give +45 while they have stood still for 3 s, 0 while moving. Power can follow the army, and a raid must hunt it |
-| Income | Cargo Hauler: medium load, fast. **Contracts:** capture points pay USA 50% more | Ore Loader: small load, cheap, quick to fill. **Refining Line** upgrade: +25% per delivery | Ore Carrier: large load, slow, armoured. **Deep Drill:** a structure on a resource node that pays a small income forever, also after the node is empty | Ore Runner: small load, the fastest harvester. **Any depot:** every complete Iraq structure is a drop-off, so a cheap Forward Post next to a node shortens every trip |
+| Income | Cargo Hauler: medium load, fast. **Contracts:** capture points and Oil Wells pay USA 50% more. **Oil Well** on an oil seep: high income, low HP | Ore Loader: small load, cheap, quick to fill. **Refining Line** upgrade: +25% per delivery. **Coal Mine** on open ground: modest income and +20 power | Ore Carrier: large load, slow, armoured. **Crypto Farm**, anywhere, on its own generator: its pay grows every minute it stands, up to a cap | Ore Runner: small load, the fastest harvester. **Any depot:** every complete Iraq structure is a drop-off, so a cheap Forward Post next to a node shortens every trip. **Trade Bazaar:** small steady income, plus 15% of the cost of every enemy unit Iraq destroys |
 | Repair | **Repair Truck:** a support vehicle that repairs own vehicles near it | **Production learning:** no field repair; losses are cheap to replace (see unit growth) | **Field repair:** vehicles and infantry repair themselves out of combat, up to 50% of max HP | **Recovery:** the Recovery Crew (infantry) repairs vehicles; a destroyed Iraq vehicle returns 25% of its cost |
 | Unit growth | **Research:** four player upgrades, the most of any faction | **Production learning:** every 5 units of one type trained cut that type's cost by 4%, down to −20% | **Hardening:** units gain veterancy from damage they survive, not only from kills | **Shared lessons:** when an Iraq unit earns kill XP, every other own armed unit within 4 tiles gains 25% of it |
 
@@ -74,6 +74,7 @@ The USA force fights far from home. It pays for quality: its units cost the most
 | Structure | Flight Line | Trains aircraft; 3 jet pads |
 | Structure | Research Lab | Upgrades; needed for the superweapon |
 | Structure | Missile Battery | Powered defence, hits ground and air |
+| Structure | Oil Well | Income; only on an oil seep; low HP |
 | Superweapon | Glide Strike Silo | One hypersonic glide warhead: very heavy damage in a small circle |
 
 ### 2.3 China: Scale
@@ -102,6 +103,7 @@ The China force wins by numbers and by industry: cheap units that get cheaper, a
 | Structure | Drone Hangar | Trains Strike Drones; 5 pads |
 | Structure | Planning Bureau | Upgrades; needed for the superweapon |
 | Structure | Cannon Tower | Powered defence, ground only |
+| Structure | Coal Mine | Income and a little power; open ground |
 | Superweapon | Swarm Launcher | Releases a swarm of loitering munitions that hunt enemy units |
 
 ### 2.4 Soviet: Steel
@@ -127,7 +129,7 @@ The Soviet force is the old army with new tools: the toughest tanks and building
 | Structure | Tank Works | Trains vehicles |
 | Structure | Rotor Pad | Trains helicopters; no pad limit |
 | Structure | Engineering Bureau | Upgrades; needed for the superweapon |
-| Structure | Deep Drill | Built on a resource node; slow income forever |
+| Structure | Crypto Farm | Income that grows each minute up to a cap; anywhere |
 | Structure | Gun Emplacement | Unpowered defence, ground only |
 | Superweapon | Siege Cannon | A giant gun: three shells that cover a wide area |
 
@@ -157,9 +159,10 @@ The Iraq force fights the way it learned on the corridor roads: fast wheeled col
 | Structure | Jet Apron | Trains aircraft; 4 jet pads |
 | Structure | Staff College | Upgrades; needed for the superweapon |
 | Structure | Gun Post | Powered defence, ground only, quick to build |
+| Structure | Trade Bazaar | Small income plus a share of the cost of enemy units destroyed |
 | Superweapon | Reserve Depot | Calls a veteran battle group to an own Headquarters or Forward Post |
 
-Sizes (units in milestone 1 / with phase 2, and structures): USA 11 / 14 and 8; China 11 / 13 and 8; Soviet 10 / 12 and 8; Iraq 12 / 13 and 8. Each has 2 to 4 aircraft and 1 superweapon. No new structure: new units train in the existing buildings (infantry building, vehicle building, air building). Iraq's power unit, the Generator Truck, is trained at the Headquarters, so it takes the place of a power structure in the tech order. Tech order for all four: Headquarters → infantry building → vehicle building → air building and tech building (both need the vehicle building) → superweapon (needs the tech building). Power structures, defences and the Iraq Forward Post need only the Headquarters. Inside a building, the long-range or support units (Long Rifle, Guided Howitzer, Mortar Crew, Assault Gunner, Wheel Gun, Heavy Gunship, Drone Bomber) also need the tech building, so the first minutes stay simple.
+Sizes (units in milestone 1 / with phase 2, and structures): USA 11 / 14 and 9; China 11 / 13 and 9; Soviet 10 / 12 and 8; Iraq 12 / 13 and 9. Each has 2 to 4 aircraft and 1 superweapon. New units train in the existing buildings (infantry building, vehicle building, air building). Each faction has one income building (3.10). Iraq's power unit, the Generator Truck, is trained at the Headquarters, so it takes the place of a power structure in the tech order. Tech order for all four: Headquarters → infantry building → vehicle building → air building and tech building (both need the vehicle building) → superweapon (needs the tech building). Power structures, defences, income buildings and the Iraq Forward Post need only the Headquarters. Inside a building, the long-range or support units (Long Rifle, Guided Howitzer, Mortar Crew, Assault Gunner, Wheel Gun, Heavy Gunship, Drone Bomber) also need the tech building, so the first minutes stay simple.
 
 ### 2.6 Roster phases
 
@@ -337,7 +340,7 @@ Today the fog is computed in the play layer (`src/play/sight.ts`) for drawing on
 
 1. It reads enemies only through its own vision: units seen now, structures seen now or remembered. A test fails if any command of the computer player names a target that it does not see or remember.
 2. Start positions are public map data (as for the person). Until it has seen an enemy structure it sends one fast unit to scout the enemy start; it attacks the nearest remembered enemy structure, else the enemy start.
-3. Its build order, army mix, upgrades and powers come from **data per faction** (study pattern 10: primitives in code, strategy in data).
+3. Its build order, army mix, upgrades and powers come from **data per faction** (study pattern 10: primitives in code, strategy in data). As USA it puts Oil Wells on the free oil seeps inside its build range, nearest first.
 4. **Power:** it keeps supply ≥ demand + one consumer, and builds a power structure before a consumer that would cause a deficit.
 5. **Counters:** it counts the armour classes of enemy units it has seen in the last 120 s, and weights its training choice toward the unit with the best damage percent against that mix (a dot product with the armour table).
 6. **Capture points:** early, one infantry unit to each neutral point within 25 tiles of its Headquarters; later it retakes lost points.
@@ -349,7 +352,21 @@ Today the fog is computed in the play layer (`src/play/sight.ts`) for drawing on
 
 ### 3.9 Survival
 
-A player is out when no structure that **counts for survival** is left. Counting: Headquarters, production buildings, tech buildings, superweapons, power structures. Not counting: defences, Deep Drill, Forward Post, Generator Trucks (units), capture points. Iraq has no power structure, so its count is Headquarters, production, tech and superweapon buildings. This keeps a beaten player from hiding a cheap building (study pitfall 8).
+A player is out when no structure that **counts for survival** is left. Counting: Headquarters, production buildings, tech buildings, superweapons, power structures. Not counting: defences, income buildings (Oil Well, Coal Mine, Crypto Farm, Trade Bazaar), Forward Post, Generator Trucks (units), capture points. Iraq has no power structure, so its count is Headquarters, production, tech and superweapon buildings. This keeps a beaten player from hiding a cheap building (study pitfall 8).
+
+### 3.10 Income buildings
+
+Each faction has one income building (developer, 2026-12-11). Each is worth about half of that faction's harvester and pays back its cost in 3 to 4 minutes, so a harvester stays the better buy and the income building is the safe, steady one. None counts for survival (3.9). Numbers in 4.2.
+
+| Building | Faction | Rule |
+|---|---|---|
+| Oil Well | USA | Only on an **oil seep**. 20 credits every 2 s; Contracts make it 30. Low HP: a raid target |
+| Coal Mine | China | Open ground. 15 credits every 2 s and +20 power supply |
+| Crypto Farm | Soviet | Anywhere; own generator, no power value. 10 credits every 2 s, +2 for each full minute it has stood, up to 30. A new farm starts at 10 |
+| Trade Bazaar | Iraq | 12 credits every 2 s. While Iraq owns at least one complete Trade Bazaar, it gets 15% of the cost of every enemy unit it destroys (structures give nothing). The share does not stack with more bazaars. A drop-off, like every Iraq structure |
+
+- **Oil seeps.** A new 2 × 2 map feature. Units pass over it; only an Oil Well can stand on it, so no faction can block one with another building. Seeps are public map data, like start positions. `tools/make-map.mjs` places them with the map's point symmetry: 2 on each player's side and 2 in the middle (6 on a two-player map). A destroyed Oil Well frees its seep.
+- **Integer rule.** Income comes as whole credits on the 2 s tick, as for the Pump Station. The Crypto Farm counts its own full minutes from completion.
 
 ## 4. Starting numbers (first guesses)
 
@@ -427,6 +444,7 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 | USA | Flight Line | 1,400 | 30 | 1,600 | 4 × 4 | −20 | 3 jet pads |
 | USA | Research Lab | 1,500 | 30 | 1,400 | 3 × 3 | −30 | |
 | USA | Missile Battery | 900 | 20 | 1,000 | 2 × 2 | −25 | 50 Rocket, 9, 45, GA; powered |
+| USA | Oil Well | 2,700 | 25 | 500 | 2 × 2 | 0 | only on an oil seep; 30 credits every 2 s with Contracts |
 | USA | Glide Strike Silo | 4,500 | 90 | 2,500 | 4 × 4 | −60 | |
 | China | Headquarters | 3,000 | 60 | 3,200 | 4 × 4 | 0 | drop-off; trains Ore Loader |
 | China | Grid Station | 900 | 18 | 1,000 | 3 × 3 | +100 | |
@@ -435,13 +453,14 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 | China | Drone Hangar | 1,000 | 22 | 1,200 | 3 × 3 | −20 | 5 jet pads |
 | China | Planning Bureau | 1,200 | 25 | 1,400 | 3 × 3 | −30 | |
 | China | Cannon Tower | 600 | 15 | 1,200 | 2 × 2 | −25 | 45 Cannon, 8, 30, G; powered |
+| China | Coal Mine | 1,600 | 25 | 1,200 | 3 × 3 | +20 | 15 credits every 2 s |
 | China | Swarm Launcher | 4,500 | 90 | 2,500 | 4 × 4 | −60 | |
 | Soviet | Headquarters | 3,000 | 60 | 3,800 | 4 × 4 | — | drop-off; trains Ore Carrier |
 | Soviet | Muster Hall | 550 | 15 | 1,400 | 3 × 3 | — | |
 | Soviet | Tank Works | 1,400 | 28 | 2,200 | 3 × 3 | — | |
 | Soviet | Rotor Pad | 1,100 | 22 | 1,300 | 3 × 3 | — | helicopters only |
 | Soviet | Engineering Bureau | 1,500 | 30 | 1,800 | 3 × 3 | — | |
-| Soviet | Deep Drill | 1,200 | 25 | 1,000 | 2 × 2 | — | footprint must cover a resource node; 15 credits every 2 s; that node can no longer be harvested |
+| Soviet | Crypto Farm | 1,500 | 25 | 1,200 | 3 × 3 | — | 10 credits every 2 s, +2 per full minute, cap 30 |
 | Soviet | Gun Emplacement | 700 | 15 | 1,600 | 2 × 2 | — | 60 Cannon, 8, 40, G |
 | Soviet | Siege Cannon | 4,500 | 90 | 3,000 | 4 × 4 | — | |
 | Iraq | Headquarters | 3,000 | 60 | 3,000 | 4 × 4 | +20 | drop-off; trains Ore Runner and Generator Truck |
@@ -451,11 +470,13 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 | Iraq | Jet Apron | 1,200 | 25 | 1,300 | 4 × 4 | −20 | drop-off; 4 jet pads |
 | Iraq | Staff College | 1,300 | 28 | 1,300 | 3 × 3 | −30 | drop-off |
 | Iraq | Gun Post | 550 | 12 | 1,000 | 2 × 2 | −20 | drop-off; 50 Cannon, 7, 35, G; powered |
+| Iraq | Trade Bazaar | 1,300 | 20 | 900 | 3 × 3 | 0 | drop-off; 12 credits every 2 s; 15% of the cost of enemy units destroyed |
 | Iraq | Reserve Depot | 4,500 | 90 | 2,500 | 4 × 4 | −60 | drop-off |
 
 ### 4.3 Sanity checks on the guesses (estimates, not measured)
 
 - **Income per harvester**, nodes 8 to 10 tiles away: Cargo Hauler about 1,700 credits per minute, Ore Loader about 1,100, Ore Carrier about 2,000, Ore Runner about 1,500 (more with a Forward Post next to the node). Cost per credit-per-minute: China 0.31 (cheapest, most units to raid), Iraq 0.37, USA 0.41, Soviet 0.50 (most robust). A Pump Station (600 per minute, USA 900) is worth about half a harvester for USA and China and a third for the Soviet.
+- **Income buildings** (per minute, against half a harvester; payback): Oil Well 900 against 850, 3.0 min; Coal Mine 450 plus 20 power (worth about 180 credits of Grid Station) against 550, 3.6 min; Crypto Farm 300 rising to 900 after 10 min against 1,000, 3.9 min (it earns 1,560 in its first 4 min); Trade Bazaar 360 against 750, 3.6 min, plus the share: destroying 2,000 credits of units a minute adds 300. Harvesters pay back in under 30 s, so no faction opens with an income building. The power numbers below leave the income buildings out (the Coal Mine only adds supply).
 - **Power:** a full USA base (one of each structure, two Missile Batteries) needs 190 and has 30 + 40 per Fuel Cell Array, so 4 arrays. A full China base needs the same 190: 2 Grid Stations cover it, 3 give the surplus bonus (285 or more). A full Iraq base (one of each structure, two Gun Posts, one Forward Post) needs 185 and has 20 + 45 per parked Generator Truck, so 4 trucks (1,800 credits, as China's 2 Grid Stations).
 - **Match length:** with 3,000 start credits a superweapon is complete at about minute 10 to 12 and fires first at about minute 16 to 17. The target is a 20 to 25 minute match (question Q4).
 - **Counters:** Strike Tank against Line Tank, both firing from the start: the Strike Tank wins with about 30% HP left. Rocket Trooper against Strike Tank: 40 × 175% = 70 per 1.5 s, so 5 troopers kill it with their second volley; its gun does 15 per shot to infantry (Cannon 20%) and needs about 7 s per trooper.
@@ -467,6 +488,7 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 - **More pairings.** Four factions give 16 ordered pairings (10 without order, 4 of them mirrors) instead of 9. The CI matrix of slices 3 and 11 grows by about 78%: 16 × 10 seeds in slice 3, 16 × 20 = 320 matches in slice 11.
 - **More ways to be broken.** Each faction must now hold 35% to 65% against three others, not two. Iraq adds a new axis (speed and raids) that hits the slow Soviet economy and China's cheap harvesters hardest; Gun Posts and Missile Batteries are its counter. The intended edges: Iraq raids well against China and the Soviet, trades badly into Soviet armour head-on, and is even with the USA.
 - **Larger roster.** Milestone 1 grows from 30 to 44 units (56 with phase 2). Anti-air coverage: USA ground only (Missile Team, Missile Battery); China AA Missile Carrier and Escort Drone; Soviet AA Gun Track only, its weakest point; Iraq Air Defence Truck and Pursuit Jet. Counters added: Long Rifle and Assault Gunner hit China's mass infantry; Missile Car and Wheel Gun hit tanks at range from light hulls, so cannon tanks punish them up close; Guided Howitzer and Mortar Crew raise the value of spotting (Recon Car, Spotter Drone, Scout Helicopter); the Drone Bomber hits bases, Escort Drones and Flak answer it. Long-range units wait for the tech building (tech order, end of 2.5), so the opening stays the old, smaller roster.
+- **Income buildings.** They make the late game richer and give each side a raid target that is not a harvester: the Oil Well dies fast (500 HP) and sits on public seeps, the Crypto Farm rewards a Soviet player who holds still, the Trade Bazaar pays Iraq for the raids its roster is built for (with Raid Doctrine, a strong pair to watch in the balance pass). They need only the Headquarters, but their payback keeps them out of the first two minutes.
 - **AI load.** One more data set of build order, army mix, upgrades and powers, and two new AI habits (park Generator Trucks; aim the Reserve Depot at a forward structure).
 - **Cost to the milestone.** Iraq adds one roster (8 units, 8 structures) to art, AI data and tests, but no new shared system: its four mechanisms are flags on systems the other three already need.
 
@@ -489,8 +511,8 @@ Assumption (question Q10): new screen work (HUD panels, marks, rings) is written
 | 2 | **Damage types, armour, target flags** | New 5 × 5 table and target flags (G, A, GA) in the shared data; weapon validation. Existing four units move to the new types | Port. `Rts.Run` overlay: "ineffective" mark; card text "weak against". Model slots unchanged | Table tests; fight-time tests for one right and one wrong counter |
 | 3 | **Four factions, ground forces** | Faction files (harvesters, infantry, ground vehicles, Headquarters, infantry and vehicle buildings) and faction per player in the match config. Harvester shapes. Production learning (China), field repair (Soviet), Repair Truck (USA), recovery refund, Recovery Crew, any-structure drop-off and shared lessons (Iraq). Milestone 1 ground units of the larger roster (2.6). AI build order and army mix from faction data. Defeat rule of 3.9 | Port. Faction choice in the match config and the start screen. Model slots for every new type (placeholders allowed: `UnitVisual.placeholder`); ledger entries for real models. Command bar shows each faction's buttons | All 16 faction pairings end in CI over 10 seeds each; each faction's mechanism has a unit test |
 | 4 | **Power grid and defences** | Power structures, supply and demand, the clamped penalty, switch-offs, USA grace, China surplus, Soviet none, Iraq Generator Trucks (parked-only supply). Structures may carry a weapon (defences); powered flag. Production progress in percent. AI power rule | Port. HUD power bar with grace timer and tooltip; minimap off when Short; defences drawn as structures with a turret slot | Power tests for each state and the 0/0 edge; an AI-vs-AI match where a raid on power is visible in the log |
-| 5 | **Capture points** | Map object kind, capture order and progress, income, Radar Mast reveal, USA bonus. `make-map` places points symmetrically. AI capture rule | Port. Capture order cursor, progress ring, owner colour, models for Pump Station and Radar Mast | Capture tests (pause, reset, enemy point); maps regenerate byte-identical for the same arguments |
-| 6 | **Tech buildings and upgrades** | Research Lab, Planning Bureau, Engineering Bureau, Staff College; upgrade queue; bonus channel; Refining Line; Deep Drill. AI upgrade order | Port. Upgrade buttons with exact effect text; research progress on the building | Each upgrade changes exactly the number its text names (one test per upgrade) |
+| 5 | **Capture points** | Map object kind, capture order and progress, income, Radar Mast reveal, USA bonus. `make-map` places points and oil seeps symmetrically. AI capture rule | Port. Capture order cursor, progress ring, owner colour, models for Pump Station and Radar Mast | Capture tests (pause, reset, enemy point); maps regenerate byte-identical for the same arguments |
+| 6 | **Tech buildings and upgrades** | Research Lab, Planning Bureau, Engineering Bureau, Staff College; upgrade queue; bonus channel; Refining Line; income buildings (Oil Well on seeps, Coal Mine, Crypto Farm, Trade Bazaar share). AI upgrade order | Port. Upgrade buttons with exact effect text; research progress on the building | Each upgrade changes exactly the number its text names (one test per upgrade) |
 | 7 | **Veterancy** | XP, levels, promotion heal, Soviet hardening, Iraq shared lessons, bonus channel | Port. Chevrons over units and on cards; promotion effect | XP tests incl. level skip and hardening |
 | 8 | **Aircraft and anti-air** | Air movement layer, air armour, target flags enforced, helicopters, then jets with pads, clip and rearm; air buildings; air-to-air weapons and the Drone Bomber run. AI builds and uses aircraft | Port. Flight height and bank in poses (`Rts.Run`), helicopter and jet models, pad slots on air buildings | Air tests (pads full, building lost, rearm time); AA counters aircraft in fight-time tests |
 | 9 | **Player rank and powers** | Merit, ranks, points, 16 powers, player cooldowns, targeting rule (seen or remembered point). AI buys and casts powers (grid search) | Port. Rank panel, power buttons with cooldowns, targeting cursor and circle, warning markers | One test per power; AI casts only on known targets |
@@ -529,9 +551,12 @@ Each question has a default. Work goes on with the default until the developer a
 | Q18 | Only China and Iraq get fighters; USA and Soviet answer aircraft from the ground. Intended? | Yes |
 | Q19 | Long-range and support units (Long Rifle, Guided Howitzer, Mortar Crew, Assault Gunner, Wheel Gun, Heavy Gunship, Drone Bomber) also need the tech building? | Yes |
 | Q20 | Drone Bomber: a line of bombs from a unit. An earlier review removed a Soviet bomb-line power as too close to the reference carpet bomb. Keep it as a unit? | Keep: a unit that can be shot down, not a power |
+| Q21 | Trade Bazaar: a share of each kill is the same pattern as a cash-for-kills power the reference game gave the faction Iraq replaces. Keep it (as a building, 15%, not stacking)? | Keep |
+| Q22 | Crypto Farm name: "Crypto Farm" (generic), or a plainer "Compute Farm"? | Crypto Farm |
+| Q23 | Oil seeps are useful only to USA; other factions see them but cannot build on them. Fine, or should a captured seep pay any faction a little? | USA only |
 
 ## 9. Limits
 
 - Every number in sections 3 and 4 is a first guess, worked out on paper. None was played or simulated. The balance pass (slice 11) sets them.
 - The income, power and fight-time estimates of section 4.3 are hand calculations from the table.
-- The name clash check of section 0 has run only for the names added on 2026-12-11 (Iraq by hand; the larger roster by hand and web search against Generals, Zero Hour, Red Alert, the Tiberium games, StarCraft and Warhammer). It renamed Ore Truck and 7 roster names (Q15). Kept with a note: Field Engineer (the series has "Engineer" and "Combat Engineer", not this name), Sapper (found only in games outside the list), Heavy Gunship (the reference expansion has a gunship power, not this name). Mods were not searched one by one. The original three factions' names are still unchecked.
+- The name clash check of section 0 has run only for the names added on 2026-12-11 (Iraq by hand; the larger roster by hand and web search against Generals, Zero Hour, Red Alert, the Tiberium games, StarCraft and Warhammer). It renamed Ore Truck and 7 roster names (Q15). Kept with a note: Field Engineer (the series has "Engineer" and "Combat Engineer", not this name), Sapper (found only in games outside the list), Heavy Gunship (the reference expansion has a gunship power, not this name). Income buildings: Oil Well, Coal Mine, Crypto Farm and Trade Bazaar found no clash (the series uses Oil Derrick and Oil Pump, both avoided; Black Market is a reference building, so Iraq uses Trade Bazaar). Mods were not searched one by one. The original three factions' names are still unchecked.
