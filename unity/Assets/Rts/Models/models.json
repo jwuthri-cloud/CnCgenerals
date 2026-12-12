@@ -138,6 +138,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-planning-bureau-codex",
+      "file": "china-planning-bureau-codex/planning-bureau.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
