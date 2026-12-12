@@ -302,6 +302,13 @@
       "lengthTiles": 2.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-infantry-camp-codex",
+      "file": "iraq-infantry-camp-codex/infantry-camp.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
