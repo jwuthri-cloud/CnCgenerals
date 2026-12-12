@@ -139,7 +139,28 @@ namespace Rts.Editor
             EditorUtility.SetDirty(pipeline);
             AssetDatabase.SaveAssets();
 
+            ReimportModelsMadeWithoutPipeline();
             Check(pipeline);
+        }
+
+        /// glTFast picks its shaders from the render pipeline active at import time. A checkout opens before this
+        /// step sets the pipeline (the committed settings name a pipeline asset that only exists once generated),
+        /// so a model imported then keeps the built-in shaders ("glTF/..."), which URP draws magenta. Reimport those.
+        private static void ReimportModelsMadeWithoutPipeline()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("", new[] { ModelPipeline.MODELS_FOLDER }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!path.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) continue;
+                foreach (UnityEngine.Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    Material material = asset as Material;
+                    if (material == null || material.shader == null || !material.shader.name.StartsWith("glTF/", StringComparison.Ordinal)) continue;
+                    Debug.Log("ProjectSetup: reimport " + path + " (material " + material.name + " has the built-in shader " + material.shader.name + ")");
+                    AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+                    break;
+                }
+            }
         }
 
         /// The value of the serialized field "activeInputHandler" of the player settings.
