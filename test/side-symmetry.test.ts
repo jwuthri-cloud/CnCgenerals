@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createAiPlayer } from '../src/ai/index.ts';
 import { parseMapFile } from '../src/match/map-file.ts';
+import { FACTION_IDS } from '../src/data/match-data.ts';
 import { createMatch } from '../src/match/match.ts';
 import { FP_ONE, type World } from '../src/sim/index.ts';
 
@@ -63,8 +64,10 @@ function firstDifference(normal: World, turned: World): string | null {
 
 for (const seed of SEEDS) {
   test(`seed ${seed}: the match with swapped starts is the half turn of the normal match at every tick`, () => {
-    const normal = createMatch({ seed, map: parseMapFile(rawMap), maxTicks: MAX_TICKS }, createAiPlayer);
-    const turned = createMatch({ seed, map: parseMapFile(swappedStarts(rawMap)), maxTicks: MAX_TICKS }, createAiPlayer);
+    // A mirror match (milestone-1 section 5): both players play the same faction, a different one per seed.
+    const factions = [FACTION_IDS[seed % 4], FACTION_IDS[seed % 4]];
+    const normal = createMatch({ seed, map: parseMapFile(rawMap), maxTicks: MAX_TICKS, factions }, createAiPlayer);
+    const turned = createMatch({ seed, map: parseMapFile(swappedStarts(rawMap)), maxTicks: MAX_TICKS, factions }, createAiPlayer);
     assert.equal(firstDifference(normal.world, turned.world), null, 'at setup');
     while (!normal.over && !turned.over) {
       normal.step();

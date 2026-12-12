@@ -49,10 +49,10 @@ namespace Rts.Run
         private const double BUILD_Z = 11.5;
         private const int BUILD_TILE_X = 22;
         private const int BUILD_TILE_Y = 10;
-        private const string BUILD_KEY = "build:barracks";
-        private const string TRAIN_KEY = "train:harvester";
-        private const string BARRACKS = "barracks";
-        private const string HEADQUARTERS = "headquarters";
+        private const string BUILD_KEY = "build:usa_training_ground";
+        private const string TRAIN_KEY = "train:usa_cargo_hauler";
+        private const string BARRACKS = "usa_training_ground";
+        private const string HEADQUARTERS = "usa_headquarters";
         /// The player's structures after the barracks is placed: the headquarters and the barracks.
         private const int STRUCTURES_AFTER_BUILD = 2;
         private const int INTENTS_AFTER_MOVE = 1;
@@ -111,7 +111,7 @@ namespace Rts.Run
                 throw new SimException("scripted person: the client width must be finite and > 0, got " + clientWidth);
             }
             this.clientWidth = clientWidth;
-            harvesterType = MatchDataModule.MATCH_START.harvester;
+            harvesterType = MatchDataModule.MATCH_FACTIONS[MatchDataModule.FactionIndex(MatchDataModule.DEFAULT_FACTION)].startHarvester;
             harvesterCount = MatchDataModule.MATCH_START.harvesterCount;
             barracksType = MatchDataModule.MatchTypeIndex(BARRACKS);
             log = new List<string>();

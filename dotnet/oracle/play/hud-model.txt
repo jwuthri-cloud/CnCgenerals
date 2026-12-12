@@ -1,674 +1,581 @@
 ## scripted hud
 h 0 clock 0:00
-h 0 p0 stats credits=2500 units=2 unitCap=80 structures=1 defeated=false
+h 0 p0 stats credits=3000 units=2 unitCap=80 structures=1 defeated=false
 h 0 p0 cap 2
-h 0 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 0 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 0 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 0 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 0 p0 queue 0 entries=- progress=0 waiting=false
 h 0 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 0 p0 units title="2 Harvesters" groups=3:Harvester:2:600:600 single=null
-h 0 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 0 p1 stats credits=2500 units=2 unitCap=80 structures=1 defeated=false
+h 0 p0 units title="2 Cargo Haulers" groups=3:Cargo Hauler:2:900:900 single=null
+h 0 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 0 p1 stats credits=3000 units=2 unitCap=80 structures=1 defeated=false
 h 0 p1 cap 2
-h 0 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 0 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 0 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 0 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 0 p1 queue 1 entries=- progress=0 waiting=false
 h 0 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 0 p1 units title="2 Harvesters" groups=3:Harvester:2:600:600 single=null
-h 0 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
+h 0 p1 units title="2 Cargo Haulers" groups=3:Cargo Hauler:2:900:900 single=null
+h 0 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
 h 0 rings 0 18000000:18000000:4000000:true;20500000:20500000:1300000:false;20500000:19500000:1300000:false
 h 0 rings 0.5 18000000:18000000:4000000:true;20500000:20500000:1300000:false;20500000:19500000:1300000:false
 h 0 rings 1 18000000:18000000:4000000:true;20500000:20500000:1300000:false;20500000:19500000:1300000:false
 h 300 clock 0:10
-h 300 p0 stats credits=2000 units=3 unitCap=80 structures=2 defeated=false
+h 300 p0 stats credits=2400 units=2 unitCap=80 structures=2 defeated=false
 h 300 p0 cap 3
-h 300 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 300 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 300 p0 queue 0 entries=- progress=0 waiting=false
+h 300 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 300 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
+h 300 p0 queue 0 entries=3:Cargo Hauler progress=833333 waiting=false
 h 300 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
 h 300 p0 train 6 -
 h 300 p0 queue 6 entries=- progress=0 waiting=false
-h 300 p0 single 6 title="Barracks" groups=1:Barracks:1:840:1200 single=840:1200:null:666667
-h 300 p0 units title="3 Harvesters" groups=3:Harvester:3:900:900 single=null
-h 300 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
+h 300 p0 single 6 title="Training Ground" groups=1:Training Ground:1:840:1200 single=840:1200:null:666667
+h 300 p0 units title="2 Cargo Haulers" groups=3:Cargo Hauler:2:900:900 single=null
+h 300 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
 h 300 p1 stats credits=1000 units=2 unitCap=80 structures=2 defeated=false
 h 300 p1 cap 5
-h 300 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 300 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
-h 300 p1 queue 1 entries=3:Harvester;3:Harvester;3:Harvester progress=996667 waiting=false
+h 300 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 300 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
+h 300 p1 queue 1 entries=3:Cargo Hauler;3:Cargo Hauler;3:Cargo Hauler progress=830556 waiting=false
 h 300 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
 h 300 p1 train 7 -
 h 300 p1 queue 7 entries=- progress=0 waiting=false
-h 300 p1 single 7 title="Barracks" groups=1:Barracks:1:837:1200 single=837:1200:null:664444
-h 300 p1 units title="2 Harvesters" groups=3:Harvester:2:600:600 single=null
-h 300 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 300 rings 0 18000000:18000000:4000000:true;23110352:17371094:1300000:false;21889648:16378906:1300000:false;23500000:11500000:3000000:true;20570313:20500000:1300000:false
-h 300 rings 0.5 18000000:18000000:4000000:true;22442383:17372070:1300000:false;22487305:16377930:1300000:false;23500000:11500000:3000000:true;20570313:20500000:1300000:false
-h 300 rings 1 18000000:18000000:4000000:true;21774414:17373047:1300000:false;23084961:16376953:1300000:false;23500000:11500000:3000000:true;20570313:20500000:1300000:false
+h 300 p1 single 7 title="Training Ground" groups=1:Training Ground:1:837:1200 single=837:1200:null:664444
+h 300 p1 units title="2 Cargo Haulers" groups=3:Cargo Hauler:2:900:900 single=null
+h 300 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 300 rings 0 18000000:18000000:4000000:true;22731445:17394531:1300000:false;23065430:16402344:1300000:false;23500000:11500000:3000000:true
+h 300 rings 0.5 18000000:18000000:4000000:true;23903320:17394531:1300000:false;24237305:16402344:1300000:false;23500000:11500000:3000000:true
+h 300 rings 1 18000000:18000000:4000000:true;25075195:17394531:1300000:false;25409180:16402344:1300000:false;23500000:11500000:3000000:true
 h 600 clock 0:20
-h 600 p0 stats credits=2450 units=4 unitCap=80 structures=2 defeated=false
+h 600 p0 stats credits=2640 units=4 unitCap=80 structures=2 defeated=false
 h 600 p0 cap 6
-h 600 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 600 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 600 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 600 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 600 p0 queue 0 entries=- progress=0 waiting=false
 h 600 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 600 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 600 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 600 p0 queue 6 entries=4:Rifleman;4:Rifleman progress=0 waiting=false
-h 600 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 600 p0 units title="4 units" groups=3:Harvester:3:900:900;4:Rifleman:1:100:100 single=null
-h 600 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 600 p1 stats credits=350 units=3 unitCap=80 structures=3 defeated=false
+h 600 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 600 p0 units title="4 units" groups=3:Cargo Hauler:3:1350:1350;4:Rifleman:1:100:100 single=null
+h 600 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 600 p1 stats credits=100 units=3 unitCap=80 structures=3 defeated=false
 h 600 p1 cap 6
-h 600 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/credits/-;2/factory/Factory/1200/25/C/false/credits/-
-h 600 p1 train 1 3/harvester/Harvester/500/10/Z/false/credits/-
-h 600 p1 queue 1 entries=3:Harvester;3:Harvester progress=996667 waiting=false
+h 600 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/credits/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-
+h 600 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
+h 600 p1 queue 1 entries=3:Cargo Hauler;3:Cargo Hauler progress=663889 waiting=false
 h 600 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 600 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 600 p1 queue 7 entries=5:Rocket soldier progress=209524 waiting=false
-h 600 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
+h 600 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/false/credits/-;5/usa_missile_team/Missile Team/300/8/X/false/credits/-;9/usa_long_rifle/Long Rifle/400/10/C/false/credits/-
+h 600 p1 queue 7 entries=5:Missile Team progress=495833 waiting=false
+h 600 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
 h 600 p1 train 10 -
 h 600 p1 queue 10 entries=- progress=0 waiting=false
-h 600 p1 single 10 title="Factory" groups=2:Factory:1:339:1800 single=339:1800:null:98667
-h 600 p1 units title="3 Harvesters" groups=3:Harvester:3:900:900 single=null
-h 600 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 600 rings 0 18000000:18000000:4000000:true;23090820:16550781:1300000:false;25472656:15625000:1300000:false;23500000:11500000:3000000:true;23045898:17511719:1300000:false;25500000:13500000:650000:false
-h 600 rings 0.5 18000000:18000000:4000000:true;24145508:16546875:1300000:false;26054688:15820313:1300000:false;23500000:11500000:3000000:true;22518555:17515625:1300000:false;25500000:13500000:650000:false
-h 600 rings 1 18000000:18000000:4000000:true;25200195:16542969:1300000:false;26636719:16015625:1300000:false;23500000:11500000:3000000:true;21991211:17519531:1300000:false;25500000:13500000:650000:false
+h 600 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:469:1800 single=469:1800:null:178667
+h 600 p1 units title="3 Cargo Haulers" groups=3:Cargo Hauler:3:1350:1350 single=null
+h 600 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 600 rings 0 18000000:18000000:4000000:true;26600586:16774414:1300000:false;26735352:15789063:1300000:false;23500000:11500000:3000000:true;24507813:17686523:1300000:false;25500000:13500000:650000:false
+h 600 rings 0.5 18000000:18000000:4000000:true;26600586:16774414:1300000:false;26735352:15789063:1300000:false;23500000:11500000:3000000:true;23335938:17686523:1300000:false;25500000:13500000:650000:false
+h 600 rings 1 18000000:18000000:4000000:true;26600586:16774414:1300000:false;26735352:15789063:1300000:false;23500000:11500000:3000000:true;22164063:17686523:1300000:false;25500000:13500000:650000:false
 h 900 clock 0:30
-h 900 p0 stats credits=3200 units=6 unitCap=80 structures=2 defeated=false
+h 900 p0 stats credits=4140 units=6 unitCap=80 structures=2 defeated=false
 h 900 p0 cap 6
-h 900 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 900 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 900 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 900 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 900 p0 queue 0 entries=- progress=0 waiting=false
 h 900 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 900 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 900 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 900 p0 queue 6 entries=- progress=0 waiting=false
-h 900 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 900 p0 units title="6 units" groups=3:Harvester:3:900:900;4:Rifleman:3:300:300 single=null
-h 900 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 900 p1 stats credits=1050 units=5 unitCap=80 structures=3 defeated=false
+h 900 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 900 p0 units title="6 units" groups=3:Cargo Hauler:3:1350:1350;4:Rifleman:3:300:300 single=null
+h 900 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 900 p1 stats credits=1180 units=5 unitCap=80 structures=3 defeated=false
 h 900 p1 cap 8
-h 900 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/credits/-
-h 900 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
-h 900 p1 queue 1 entries=3:Harvester progress=996667 waiting=false
+h 900 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-
+h 900 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
+h 900 p1 queue 1 entries=3:Cargo Hauler progress=497222 waiting=false
 h 900 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 900 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 900 p1 queue 7 entries=5:Rocket soldier;4:Rifleman progress=638095 waiting=false
-h 900 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
+h 900 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 900 p1 queue 7 entries=5:Missile Team;4:Rifleman progress=745833 waiting=false
+h 900 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
 h 900 p1 train 10 -
 h 900 p1 queue 10 entries=- progress=0 waiting=false
-h 900 p1 single 10 title="Factory" groups=2:Factory:1:987:1800 single=987:1800:null:498667
-h 900 p1 units title="5 units" groups=3:Harvester:4:1200:1200;5:Rocket soldier:1:90:90 single=null
-h 900 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 900 rings 0 18000000:18000000:4000000:true;26495117:16584961:1300000:false;27001953:15738281:1300000:false;23500000:11500000:3000000:true;23024414:17315430:1300000:false;25500000:13250977:650000:false;25500000:13749023:650000:false;25500000:13500000:650000:false
-h 900 rings 0.5 18000000:18000000:4000000:true;26494141:16586426:1300000:false;27002930:15736816:1300000:false;23500000:11500000:3000000:true;24079102:17315430:1300000:false;25500000:13219727:650000:false;25500000:13780273:650000:false;25500000:13500000:650000:false
-h 900 rings 1 18000000:18000000:4000000:true;26493164:16587891:1300000:false;27003906:15735352:1300000:false;23500000:11500000:3000000:true;25133789:17315430:1300000:false;25500000:13188477:650000:false;25500000:13811523:650000:false;25500000:13500000:650000:false
+h 900 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1117:1800 single=1117:1800:null:578667
+h 900 p1 units title="5 units" groups=3:Cargo Hauler:4:1800:1800;5:Missile Team:1:90:90 single=null
+h 900 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 900 rings 0 18000000:18000000:4000000:true;23862305:16618164:1300000:false;22648438:15648438:1300000:false;23500000:11500000:3000000:true;24450195:17600586:1300000:false;25674805:13674805:650000:false;25325195:13325195:650000:false;25500000:13500000:650000:false
+h 900 rings 0.5 18000000:18000000:4000000:true;22690430:16622559:1300000:false;22609375:15644043:1300000:false;23500000:11500000:3000000:true;25504883:17327148:1300000:false;25696777:13696777:650000:false;25303223:13303223:650000:false;25500000:13500000:650000:false
+h 900 rings 1 18000000:18000000:4000000:true;21518555:16626953:1300000:false;22570313:15639648:1300000:false;23500000:11500000:3000000:true;26559570:17053711:1300000:false;25718750:13718750:650000:false;25281250:13281250:650000:false;25500000:13500000:650000:false
 h 1200 clock 0:40
-h 1200 p0 stats credits=3700 units=6 unitCap=80 structures=2 defeated=false
+h 1200 p0 stats credits=5040 units=6 unitCap=80 structures=2 defeated=false
 h 1200 p0 cap 6
-h 1200 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1200 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 1200 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1200 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1200 p0 queue 0 entries=- progress=0 waiting=false
 h 1200 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1200 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 1200 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 1200 p0 queue 6 entries=- progress=0 waiting=false
-h 1200 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1200 p0 units title="6 units" groups=3:Harvester:3:900:900;4:Rifleman:3:300:300 single=null
-h 1200 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 1200 p1 stats credits=2100 units=8 unitCap=80 structures=3 defeated=false
+h 1200 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1200 p0 units title="6 units" groups=3:Cargo Hauler:3:1350:1350;4:Rifleman:3:300:300 single=null
+h 1200 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 1200 p1 stats credits=2440 units=8 unitCap=80 structures=3 defeated=false
 h 1200 p1 cap 10
-h 1200 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1200 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 1200 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1200 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1200 p1 queue 1 entries=- progress=0 waiting=false
 h 1200 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1200 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 1200 p1 queue 7 entries=4:Rifleman;4:Rifleman progress=493333 waiting=false
-h 1200 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
+h 1200 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 1200 p1 queue 7 entries=4:Rifleman;4:Rifleman progress=593333 waiting=false
+h 1200 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
 h 1200 p1 train 10 -
 h 1200 p1 queue 10 entries=- progress=0 waiting=false
-h 1200 p1 single 10 title="Factory" groups=2:Factory:1:1635:1800 single=1635:1800:null:898667
-h 1200 p1 units title="8 units" groups=3:Harvester:5:1500:1500;4:Rifleman:1:100:100;5:Rocket soldier:2:180:180 single=null
-h 1200 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 1200 rings 0 18000000:18000000:4000000:true;17319336:27024414:1300000:false;26680664:16019531:1300000:false;23500000:11500000:3000000:true;26510742:16996094:1300000:false;30011719:23594727:650000:false;30016602:24589844:650000:false;30011719:24091797:650000:false
-h 1200 rings 0.5 18000000:18000000:4000000:true;17319336:27024414:1300000:false;25731445:16014160:1300000:false;23500000:11500000:3000000:true;26581055:17001465:1300000:false;30011719:24297852:650000:false;30016602:25292969:650000:false;30011719:24794922:650000:false
-h 1200 rings 1 18000000:18000000:4000000:true;17319336:27024414:1300000:false;24782227:16008789:1300000:false;23500000:11500000:3000000:true;26651367:17006836:1300000:false;30011719:25000977:650000:false;30016602:25996094:650000:false;30011719:25498047:650000:false
+h 1200 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1765:1800 single=1765:1800:null:978667
+h 1200 p1 units title="8 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:1:100:100;5:Missile Team:2:180:180 single=null
+h 1200 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 1200 rings 0 18000000:18000000:4000000:true;17198242:26806641:1300000:false;26676758:16019531:1300000:false;23500000:11500000:3000000:true;26671875:17001953:1300000:false;30027344:25263672:650000:false;30022461:24217773:650000:false;30019531:24753906:650000:false
+h 1200 rings 0.5 18000000:18000000:4000000:true;17198242:26806641:1300000:false;26676758:16015625:1300000:false;23500000:11500000:3000000:true;26398438:17005859:1300000:false;30027344:25996094:650000:false;30022461:24950195:650000:false;30019531:25486328:650000:false
+h 1200 rings 1 18000000:18000000:4000000:true;17198242:26806641:1300000:false;26676758:16011719:1300000:false;23500000:11500000:3000000:true;26125000:17009766:1300000:false;30027344:26728516:650000:false;30022461:25682617:650000:false;30019531:26218750:650000:false
 h 1500 clock 0:50
-h 1500 p0 stats credits=4700 units=6 unitCap=80 structures=2 defeated=false
+h 1500 p0 stats credits=6240 units=6 unitCap=80 structures=2 defeated=false
 h 1500 p0 cap 6
-h 1500 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1500 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 1500 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1500 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1500 p0 queue 0 entries=- progress=0 waiting=false
 h 1500 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1500 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 1500 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 1500 p0 queue 6 entries=- progress=0 waiting=false
-h 1500 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1500 p0 units title="6 units" groups=3:Harvester:3:900:900;4:Rifleman:3:300:300 single=null
-h 1500 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 1500 p1 stats credits=2150 units=10 unitCap=80 structures=3 defeated=false
+h 1500 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1500 p0 units title="6 units" groups=3:Cargo Hauler:3:1350:1350;4:Rifleman:3:300:300 single=null
+h 1500 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 1500 p1 stats credits=1240 units=10 unitCap=80 structures=3 defeated=false
 h 1500 p1 cap 14
-h 1500 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1500 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 1500 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1500 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1500 p1 queue 1 entries=- progress=0 waiting=false
 h 1500 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1500 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 1500 p1 queue 7 entries=5:Rocket soldier;5:Rocket soldier progress=352381 waiting=false
-h 1500 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1500 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 1500 p1 queue 10 entries=6:Scout car;6:Scout car progress=746667 waiting=false
-h 1500 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 1500 p1 units title="10 units" groups=3:Harvester:5:1500:1500;4:Rifleman:3:300:300;5:Rocket soldier:2:180:180 single=null
-h 1500 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 1500 rings 0 18000000:18000000:4000000:true;16977539:26663086:1300000:false;22956055:15986328:1300000:false;23500000:11500000:3000000:true;26627930:16980469:1300000:false;35636719:25000977:650000:false;42672852:25996094:650000:false;42667969:25498047:650000:false
-h 1500 rings 0.5 18000000:18000000:4000000:true;16977539:26100586:1300000:false;22358398:15986328:1300000:false;23500000:11500000:3000000:true;26627930:16980469:1300000:false;35636719:25000977:650000:false;43375977:25996094:650000:false;43371094:25498047:650000:false
-h 1500 rings 1 18000000:18000000:4000000:true;16977539:25538086:1300000:false;21760742:15986328:1300000:false;23500000:11500000:3000000:true;26627930:16980469:1300000:false;35636719:25000977:650000:false;44079102:25996094:650000:false;44074219:25498047:650000:false
+h 1500 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 1500 p1 queue 7 entries=9:Long Rifle;5:Missile Team progress=296667 waiting=false
+h 1500 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1500 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 1500 p1 queue 10 entries=7:Strike Tank;7:Strike Tank progress=631111 waiting=false
+h 1500 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 1500 p1 units title="10 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:3:300:300;5:Missile Team:2:180:180 single=null
+h 1500 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 1500 rings 0 18000000:18000000:4000000:true;16979492:24759766:1300000:false;25635742:16011719:1300000:false;23500000:11500000:3000000:true;21650391:17009766:1300000:false;35886719:26728516:650000:false;43206055:25682617:650000:false;43203125:26218750:650000:false
+h 1500 rings 0.5 18000000:18000000:4000000:true;16979492:23587891:1300000:false;24463867:16011719:1300000:false;23500000:11500000:3000000:true;22470703:17009766:1300000:false;35886719:26728516:650000:false;43938477:25682617:650000:false;43935547:26218750:650000:false
+h 1500 rings 1 18000000:18000000:4000000:true;16979492:22416016:1300000:false;23291992:16011719:1300000:false;23500000:11500000:3000000:true;23291016:17009766:1300000:false;35886719:26728516:650000:false;44670898:25682617:650000:false;44667969:26218750:650000:false
 h 1800 clock 1:00
-h 1800 p0 stats credits=4700 units=7 unitCap=80 structures=2 defeated=false
+h 1800 p0 stats credits=7040 units=6 unitCap=80 structures=2 defeated=false
 h 1800 p0 cap 7
-h 1800 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1800 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 1800 p0 queue 0 entries=- progress=0 waiting=false
+h 1800 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1800 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
+h 1800 p0 queue 0 entries=3:Cargo Hauler progress=833333 waiting=false
 h 1800 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1800 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 1800 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 1800 p0 queue 6 entries=- progress=0 waiting=false
-h 1800 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1800 p0 units title="7 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:300:300 single=null
-h 1800 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 1800 p1 stats credits=2500 units=12 unitCap=80 structures=3 defeated=false
+h 1800 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1800 p0 units title="6 units" groups=3:Cargo Hauler:3:1350:1350;4:Rifleman:3:300:300 single=null
+h 1800 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 1800 p1 stats credits=2540 units=12 unitCap=80 structures=3 defeated=false
 h 1800 p1 cap 16
-h 1800 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1800 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 1800 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1800 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1800 p1 queue 1 entries=- progress=0 waiting=false
 h 1800 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1800 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 1800 p1 queue 7 entries=5:Rocket soldier;4:Rifleman progress=780952 waiting=false
-h 1800 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1800 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 1800 p1 queue 10 entries=6:Scout car;7:Tank progress=746667 waiting=false
-h 1800 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 1800 p1 units title="12 units" groups=3:Harvester:5:1500:1500;4:Rifleman:3:300:300;5:Rocket soldier:3:270:270;6:Scout car:1:160:160 single=null
-h 1800 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 1800 rings 0 18000000:18000000:4000000:true;16977539:23709961:1300000:false;22830078:16434570:1300000:false;23500000:11500000:3000000:true;27052734:17387695:1300000:false;35636719:25000977:650000:false;51005859:32980469:650000:false;54048828:31055664:650000:false;20570313:20500000:1300000:false
-h 1800 rings 0.5 18000000:18000000:4000000:true;16977539:22655273:1300000:false;22513672:16434570:1300000:false;23500000:11500000:3000000:true;26595703:17387695:1300000:false;35636719:25000977:650000:false;50876953:33625000:650000:false;54532227:31539063:650000:false;20570313:20500000:1300000:false
-h 1800 rings 1 18000000:18000000:4000000:true;16977539:21600586:1300000:false;22197266:16434570:1300000:false;23500000:11500000:3000000:true;26138672:17387695:1300000:false;35636719:25000977:650000:false;50748047:34269531:650000:false;55015625:32022461:650000:false;20570313:20500000:1300000:false
+h 1800 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 1800 p1 queue 7 entries=5:Missile Team;5:Missile Team progress=370833 waiting=false
+h 1800 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1800 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 1800 p1 queue 10 entries=7:Strike Tank;8:Repair Truck progress=297778 waiting=false
+h 1800 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 1800 p1 units title="12 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:3:300:300;5:Missile Team:2:180:180;7:Strike Tank:1:480:480;9:Long Rifle:1:80:80 single=null
+h 1800 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 1800 rings 0 18000000:18000000:4000000:true;16979492:24603516:1300000:false;21677734:16628906:1300000:false;23500000:11500000:3000000:true;21717773:17626953:1300000:false;35886719:26728516:650000:false;50973633:33702148:650000:false;55367188:32339844:650000:false
+h 1800 rings 0.5 18000000:18000000:4000000:true;16979492:25619141:1300000:false;22576172:16628906:1300000:false;23500000:11500000:3000000:true;22616211:17626953:1300000:false;35886719:26728516:650000:false;50580566:34266113:650000:false;55879883:32852539:650000:false
+h 1800 rings 1 18000000:18000000:4000000:true;16979492:26634766:1300000:false;23474609:16628906:1300000:false;23500000:11500000:3000000:true;23514648:17626953:1300000:false;35886719:26728516:650000:false;50187500:34830078:650000:false;56392578:33365234:650000:false
 h 2100 clock 1:10
-h 2100 p0 stats credits=5950 units=7 unitCap=80 structures=2 defeated=false
+h 2100 p0 stats credits=7940 units=7 unitCap=80 structures=2 defeated=false
 h 2100 p0 cap 7
-h 2100 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2100 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 2100 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2100 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2100 p0 queue 0 entries=- progress=0 waiting=false
 h 2100 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2100 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 2100 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 2100 p0 queue 6 entries=- progress=0 waiting=false
-h 2100 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2100 p0 units title="7 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:300:300 single=null
-h 2100 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 2100 p1 stats credits=3050 units=15 unitCap=80 structures=3 defeated=false
-h 2100 p1 cap 19
-h 2100 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2100 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 2100 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2100 p0 units title="7 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:3:300:300 single=null
+h 2100 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 2100 p1 stats credits=4520 units=13 unitCap=80 structures=3 defeated=false
+h 2100 p1 cap 17
+h 2100 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2100 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2100 p1 queue 1 entries=- progress=0 waiting=false
 h 2100 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2100 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 2100 p1 queue 7 entries=4:Rifleman;5:Rocket soldier progress=693333 waiting=false
-h 2100 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2100 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 2100 p1 queue 10 entries=7:Tank;6:Scout car progress=497778 waiting=false
-h 2100 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 2100 p1 units title="15 units" groups=3:Harvester:5:1500:1500;4:Rifleman:4:400:400;5:Rocket soldier:4:360:360;6:Scout car:2:320:320 single=null
-h 2100 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 2100 rings 0 18000000:18000000:4000000:true;16977539:22795898:1300000:false;24191406:15956055:1300000:false;23500000:11500000:3000000:true;24605469:16698242:1300000:false;35636719:25000977:650000:false;42046875:42970703:650000:false;63716797:40723633:650000:false;23009766:17642578:1300000:false
-h 2100 rings 0.5 18000000:18000000:4000000:true;16977539:23850586:1300000:false;25195801:15971191:1300000:false;23500000:11500000:3000000:true;23568848:16756348:1300000:false;35636719:25000977:650000:false;41563477:43454102:650000:false;63861816:41360840:650000:false;22482422:17642578:1300000:false
-h 2100 rings 1 18000000:18000000:4000000:true;16977539:24905273:1300000:false;26200195:15986328:1300000:false;23500000:11500000:3000000:true;22532227:16814453:1300000:false;35636719:25000977:650000:false;41080078:43937500:650000:false;64006836:41998047:650000:false;21955078:17642578:1300000:false
+h 2100 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 2100 p1 queue 7 entries=5:Missile Team;4:Rifleman progress=620833 waiting=false
+h 2100 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2100 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 2100 p1 queue 10 entries=7:Strike Tank;8:Repair Truck progress=964444 waiting=false
+h 2100 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 2100 p1 units title="13 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:3:300:300;5:Missile Team:3:270:270;7:Strike Tank:1:480:480;9:Long Rifle:1:80:80 single=null
+h 2100 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 2100 rings 0 18000000:18000000:4000000:true;16979492:26634766:1300000:false;26597656:16234375:1300000:false;23500000:11500000:3000000:true;25468750:17461914:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64014648:43282227:650000:false;26032227:17012695:1300000:false
+h 2100 rings 0.5 18000000:18000000:4000000:true;16979492:26048828:1300000:false;26602051:16215820:1300000:false;23500000:11500000:3000000:true;26127930:17318359:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64014648:44014648:650000:false;25063965:17010742:1300000:false
+h 2100 rings 1 18000000:18000000:4000000:true;16979492:25462891:1300000:false;26606445:16197266:1300000:false;23500000:11500000:3000000:true;26787109:17174805:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64014648:44747070:650000:false;24095703:17008789:1300000:false
 h 2400 clock 1:20
-h 2400 p0 stats credits=7200 units=7 unitCap=80 structures=2 defeated=false
+h 2400 p0 stats credits=9740 units=7 unitCap=80 structures=2 defeated=false
 h 2400 p0 cap 7
-h 2400 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2400 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 2400 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2400 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2400 p0 queue 0 entries=- progress=0 waiting=false
 h 2400 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2400 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 2400 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 2400 p0 queue 6 entries=- progress=0 waiting=false
-h 2400 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2400 p0 units title="7 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:300:300 single=null
-h 2400 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 2400 p1 stats credits=3200 units=18 unitCap=80 structures=3 defeated=false
-h 2400 p1 cap 22
-h 2400 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2400 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 2400 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2400 p0 units title="7 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:3:300:300 single=null
+h 2400 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 2400 p1 stats credits=4870 units=16 unitCap=80 structures=3 defeated=false
+h 2400 p1 cap 20
+h 2400 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2400 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2400 p1 queue 1 entries=- progress=0 waiting=false
 h 2400 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2400 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 2400 p1 queue 7 entries=5:Rocket soldier;4:Rifleman progress=209524 waiting=false
-h 2400 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2400 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 2400 p1 queue 10 entries=6:Scout car;7:Tank progress=246667 waiting=false
-h 2400 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 2400 p1 units title="18 units" groups=3:Harvester:5:1500:1500;4:Rifleman:5:500:500;5:Rocket soldier:5:450:450;6:Scout car:2:320:320;7:Tank:1:400:400 single=null
-h 2400 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 2400 rings 0 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26632813:16040039:1300000:false;23500000:11500000:3000000:true;22152344:16589844:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:54654297:650000:false;23095703:17569336:1300000:false
-h 2400 rings 0.5 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26632813:16040039:1300000:false;23500000:11500000:3000000:true;23207031:16589844:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:55357422:650000:false;24150391:17569336:1300000:false
-h 2400 rings 1 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26632813:16040039:1300000:false;23500000:11500000:3000000:true;24261719:16589844:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:56060547:650000:false;25205078:17569336:1300000:false
+h 2400 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 2400 p1 queue 7 entries=9:Long Rifle;5:Missile Team progress=196667 waiting=false
+h 2400 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2400 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 2400 p1 queue 10 entries=8:Repair Truck;6:Recon Car progress=946667 waiting=false
+h 2400 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 2400 p1 units title="16 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:4:400:400;5:Missile Team:4:336:360;7:Strike Tank:2:960:960;9:Long Rifle:1:80:80 single=null
+h 2400 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 2400 rings 0 18000000:18000000:4000000:true;16979492:21556641:1300000:false;24186523:15964844:1300000:false;23500000:11500000:3000000:true;26760742:17065430:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;65204102:56514648:650000:false;22260742:16803711:1300000:false
+h 2400 rings 0.5 18000000:18000000:4000000:true;16979492:22728516:1300000:false;23021973:15930664:1300000:false;23500000:11500000:3000000:true;26721680:17065430:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;65274414:56497070:650000:false;23425293:16837891:1300000:false
+h 2400 rings 1 18000000:18000000:4000000:true;16979492:23900391:1300000:false;21857422:15896484:1300000:false;23500000:11500000:3000000:true;26682617:17065430:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;65344727:56479492:650000:false;24589844:16872070:1300000:false
 h 2700 clock 1:30
-h 2700 p0 stats credits=8200 units=7 unitCap=80 structures=2 defeated=false
+h 2700 p0 stats credits=11540 units=7 unitCap=80 structures=2 defeated=false
 h 2700 p0 cap 7
-h 2700 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2700 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 2700 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2700 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2700 p0 queue 0 entries=- progress=0 waiting=false
 h 2700 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2700 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 2700 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 2700 p0 queue 6 entries=- progress=0 waiting=false
-h 2700 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2700 p0 units title="7 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:300:300 single=null
-h 2700 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 2700 p1 stats credits=3700 units=20 unitCap=80 structures=3 defeated=false
-h 2700 p1 cap 24
-h 2700 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2700 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 2700 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2700 p0 units title="7 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:3:300:300 single=null
+h 2700 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 2700 p1 stats credits=4050 units=18 unitCap=80 structures=3 defeated=false
+h 2700 p1 cap 22
+h 2700 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2700 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2700 p1 queue 1 entries=- progress=0 waiting=false
 h 2700 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2700 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 2700 p1 queue 7 entries=4:Rifleman;5:Rocket soldier progress=893333 waiting=false
-h 2700 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2700 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 2700 p1 queue 10 entries=7:Tank;7:Tank progress=164444 waiting=false
-h 2700 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 2700 p1 units title="20 units" groups=3:Harvester:5:1500:1500;4:Rifleman:5:500:500;5:Rocket soldier:6:540:540;6:Scout car:3:480:480;7:Tank:1:400:400 single=null
-h 2700 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 2700 rings 0 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26698242:15993164:1300000:false;23500000:11500000:3000000:true;25939453:16476563:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26543945:17143555:1300000:false
-h 2700 rings 0.5 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26565918:15783691:1300000:false;23500000:11500000:3000000:true;26174805:16510742:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26760254:17245605:1300000:false
-h 2700 rings 1 18000000:18000000:4000000:true;16977539:26663086:1300000:false;26433594:15574219:1300000:false;23500000:11500000:3000000:true;26410156:16544922:1300000:false;35636719:25000977:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26976563:17347656:1300000:false
+h 2700 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 2700 p1 queue 7 entries=5:Missile Team;4:Rifleman progress=245833 waiting=false
+h 2700 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2700 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 2700 p1 queue 10 entries=10:Missile Car;8:Repair Truck progress=35897 waiting=false
+h 2700 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 2700 p1 units title="18 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:4:400:400;5:Missile Team:3:270:270;6:Recon Car:1:180:180;7:Strike Tank:2:960:960;8:Repair Truck:1:250:250;9:Long Rifle:2:160:160 single=null
+h 2700 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 2700 rings 0 18000000:18000000:4000000:true;16979492:26634766:1300000:false;24814453:15857422:1300000:false;23500000:11500000:3000000:true;23369141:17418945:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;26540039:16448242:1300000:false
+h 2700 rings 0.5 18000000:18000000:4000000:true;16979492:26634766:1300000:false;25721680:15917969:1300000:false;23500000:11500000:3000000:true;22626953:17418945:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;26687500:16661133:1300000:false
+h 2700 rings 1 18000000:18000000:4000000:true;16979492:26634766:1300000:false;26628906:15978516:1300000:false;23500000:11500000:3000000:true;21884766:17418945:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;26834961:16874023:1300000:false
 h 3000 clock 1:40
-h 3000 p0 stats credits=9200 units=7 unitCap=80 structures=2 defeated=false
+h 3000 p0 stats credits=12740 units=7 unitCap=80 structures=2 defeated=false
 h 3000 p0 cap 7
-h 3000 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 3000 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 3000 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 3000 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 3000 p0 queue 0 entries=- progress=0 waiting=false
 h 3000 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 3000 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+h 3000 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 h 3000 p0 queue 6 entries=- progress=0 waiting=false
-h 3000 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 3000 p0 units title="7 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:264:300 single=null
-h 3000 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 3000 p1 stats credits=4900 units=22 unitCap=80 structures=3 defeated=false
-h 3000 p1 cap 26
-h 3000 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 3000 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 3000 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 3000 p0 units title="7 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:3:300:300 single=null
+h 3000 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 3000 p1 stats credits=5550 units=19 unitCap=80 structures=3 defeated=false
+h 3000 p1 cap 23
+h 3000 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 3000 p1 train 1 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 3000 p1 queue 1 entries=- progress=0 waiting=false
 h 3000 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 3000 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 3000 p1 queue 7 entries=5:Rocket soldier;4:Rifleman progress=352381 waiting=false
-h 3000 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 3000 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 3000 p1 queue 10 entries=7:Tank;7:Tank progress=831111 waiting=false
-h 3000 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 3000 p1 units title="22 units" groups=3:Harvester:5:1500:1500;4:Rifleman:6:600:600;5:Rocket soldier:7:630:630;6:Scout car:3:456:480;7:Tank:1:400:400 single=null
-h 3000 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 3000 rings 0 18000000:18000000:4000000:true;16977539:25116211:1300000:false;25003906:15491211:1300000:false;23500000:11500000:3000000:true;26440430:16473633:1300000:false;35680664:25015625:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26897461:17355469:1300000:false
-h 3000 rings 0.5 18000000:18000000:4000000:true;16977539:24061523:1300000:false;23949219:15491211:1300000:false;23500000:11500000:3000000:true;26440430:16473633:1300000:false;35680664:25015625:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26897461:17355469:1300000:false
-h 3000 rings 1 18000000:18000000:4000000:true;16977539:23006836:1300000:false;22894531:15491211:1300000:false;23500000:11500000:3000000:true;26440430:16473633:1300000:false;35680664:25015625:650000:false;40968750:44001953:650000:false;64006836:63044922:650000:false;26897461:17355469:1300000:false
+h 3000 p1 train 7 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 3000 p1 queue 7 entries=4:Rifleman;5:Missile Team progress=793333 waiting=false
+h 3000 p1 single 7 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 3000 p1 train 10 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 3000 p1 queue 10 entries=10:Missile Car;8:Repair Truck progress=805128 waiting=false
+h 3000 p1 single 10 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 3000 p1 units title="19 units" groups=3:Cargo Hauler:5:2250:2250;4:Rifleman:4:400:400;5:Missile Team:4:360:360;6:Recon Car:1:180:180;7:Strike Tank:2:960:960;8:Repair Truck:1:250:250;9:Long Rifle:2:160:160 single=null
+h 3000 p1 single 4 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 3000 rings 0 18000000:18000000:4000000:true;16979492:24056641:1300000:false;26670898:15940430:1300000:false;23500000:11500000:3000000:true;25413086:17644531:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;25280273:16686523:1300000:false
+h 3000 rings 0.5 18000000:18000000:4000000:true;16979492:22884766:1300000:false;26553711:15940430:1300000:false;23500000:11500000:3000000:true;26054199:17319824:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;24107910:16683105:1300000:false
+h 3000 rings 1 18000000:18000000:4000000:true;16979492:21712891:1300000:false;26436523:15940430:1300000:false;23500000:11500000:3000000:true;26695313:16995117:1300000:false;35886719:26728516:650000:false;40993164:44024414:650000:false;64968750:63789063:650000:false;22935547:16679688:1300000:false
 ## watch hud
 h 0 clock 0:00
-h 0 p1 stats credits=2500 units=2 unitCap=80 structures=1 defeated=false
+h 0 p1 stats credits=3000 units=2 unitCap=80 structures=1 defeated=false
 h 0 p1 cap 2
-h 0 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 0 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 0 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/false/requires/Infantry Hall
+h 0 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 0 p1 queue 1 entries=- progress=0 waiting=false
-h 0 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 0 p1 units title="2 Harvesters" groups=3:Harvester:2:600:600 single=null
-h 0 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 0 p0 stats credits=2500 units=2 unitCap=80 structures=1 defeated=false
+h 0 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 0 p1 units title="2 Ore Loaders" groups=15:Ore Loader:2:520:520 single=null
+h 0 p1 single 4 title="Ore Loader" groups=15:Ore Loader:1:260:260 single=260:260:0:150:null
+h 0 p0 stats credits=3000 units=2 unitCap=80 structures=1 defeated=false
 h 0 p0 cap 2
-h 0 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 0 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 0 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 0 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 0 p0 queue 0 entries=- progress=0 waiting=false
 h 0 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 0 p0 units title="2 Harvesters" groups=3:Harvester:2:600:600 single=null
-h 0 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 0 rings 0 110000000:110000000:4000000:true;107500000:107500000:1300000:false;107500000:108500000:1300000:false
-h 0 rings 0.5 110000000:110000000:4000000:true;107500000:107500000:1300000:false;107500000:108500000:1300000:false
-h 0 rings 1 110000000:110000000:4000000:true;107500000:107500000:1300000:false;107500000:108500000:1300000:false
+h 0 p0 units title="2 Cargo Haulers" groups=3:Cargo Hauler:2:900:900 single=null
+h 0 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 0 rings 0 110000000:110000000:4000000:true;107500000:107500000:1137500:false;107500000:108500000:1137500:false
+h 0 rings 0.5 110000000:110000000:4000000:true;107500000:107500000:1137500:false;107500000:108500000:1137500:false
+h 0 rings 1 110000000:110000000:4000000:true;107500000:107500000:1137500:false;107500000:108500000:1137500:false
 h 1200 clock 0:40
-h 1200 p1 stats credits=2100 units=8 unitCap=80 structures=3 defeated=false
-h 1200 p1 cap 10
-h 1200 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1200 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 1200 p1 stats credits=1570 units=10 unitCap=80 structures=3 defeated=false
+h 1200 p1 cap 14
+h 1200 p1 build 12/china_headquarters/Headquarters/3000/60/Z/false/credits/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 1200 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 1200 p1 queue 1 entries=- progress=0 waiting=false
-h 1200 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1200 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 1200 p1 queue 7 entries=4:Rifleman;4:Rifleman progress=493333 waiting=false
-h 1200 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1200 p1 train 11 -
-h 1200 p1 queue 11 entries=- progress=0 waiting=false
-h 1200 p1 single 11 title="Factory" groups=2:Factory:1:1635:1800 single=1635:1800:null:898667
-h 1200 p1 units title="8 units" groups=3:Harvester:5:1500:1500;4:Rifleman:1:100:100;5:Rocket soldier:2:180:180 single=null
-h 1200 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 1200 p0 stats credits=2150 units=8 unitCap=80 structures=3 defeated=false
-h 1200 p0 cap 10
-h 1200 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 1200 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 1200 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 1200 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 1200 p1 queue 7 entries=17:Rocket Trooper;17:Rocket Trooper progress=577778 waiting=false
+h 1200 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:1100:1100 single=1100:1100:null:null
+h 1200 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 1200 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=542424 waiting=false
+h 1200 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 1200 p1 units title="10 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:3:270:270;17:Rocket Trooper:2:160:160 single=null
+h 1200 p1 single 4 title="Ore Loader" groups=15:Ore Loader:1:260:260 single=260:260:0:150:null
+h 1200 p0 stats credits=3040 units=7 unitCap=80 structures=3 defeated=false
+h 1200 p0 cap 9
+h 1200 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 1200 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 1200 p0 queue 0 entries=- progress=0 waiting=false
 h 1200 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 1200 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 1200 p0 queue 6 entries=4:Rifleman;5:Rocket soldier progress=100000 waiting=false
-h 1200 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 1200 p0 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 1200 p0 queue 10 entries=- progress=0 waiting=false
-h 1200 p0 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 1200 p0 units title="8 units" groups=3:Harvester:4:1200:1200;4:Rifleman:2:200:200;5:Rocket soldier:2:180:180 single=null
-h 1200 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 1200 rings 0 110000000:110000000:4000000:true;101411133:111126953:1300000:false;101221680:112144531:1300000:false;105500000:105500000:3000000:true;105140625:111070313:1300000:false;114500000:114500000:3000000:true;106499023:111952148:1300000:false;101996094:88363281:650000:false;105465820:110092773:1300000:false;98195313:98195313:650000:false;102082031:102082031:650000:false
-h 1200 rings 0.5 110000000:110000000:4000000:true;101411133:111126953:1300000:false;101327148:112144531:1300000:false;105500000:105500000:3000000:true;104085938:111070313:1300000:false;114500000:114500000:3000000:true;105620117:111952148:1300000:false;101996094:87777344:650000:false;105571289:110092773:1300000:false;97785156:97785156:650000:false;101598633:101598633:650000:false
-h 1200 rings 1 110000000:110000000:4000000:true;101411133:111126953:1300000:false;101432617:112144531:1300000:false;105500000:105500000:3000000:true;103031250:111070313:1300000:false;114500000:114500000:3000000:true;104741211:111952148:1300000:false;101996094:87191406:650000:false;105676758:110092773:1300000:false;97375000:97375000:650000:false;101115234:101115234:650000:false
+h 1200 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 1200 p0 queue 6 entries=4:Rifleman;4:Rifleman progress=300000 waiting=false
+h 1200 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 1200 p0 train 12 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 1200 p0 queue 12 entries=- progress=0 waiting=false
+h 1200 p0 single 12 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 1200 p0 units title="7 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:1:100:100;5:Missile Team:1:90:90;9:Long Rifle:1:80:80 single=null
+h 1200 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 1200 rings 0 110000000:110000000:4000000:true;101487305:112268555:1137500:false;102444336:111753906:1137500:false;105500000:105500000:3000000:true;105428711:111657227:1137500:false;114500000:114500000:3000000:true;104196289:110149414:1137500:false;101999023:78989258:650000:false;105064453:110823242:1137500:false;96507813:96507813:650000:false;96815430:96815430:650000:false;97077148:97077148:650000:false;100970703:100970703:650000:false
+h 1200 rings 0.5 110000000:110000000:4000000:true;101389160:112170410:1137500:false;103582520:111936523:1137500:false;105500000:105500000:3000000:true;104290527:111474609:1137500:false;114500000:114500000:3000000:true;102866699:110342285:1137500:false;101574219:78564453:650000:false;103666504:110826660:1137500:false;96393555:96393555:650000:false;96722168:96722168:650000:false;97028320:97028320:650000:false;100458008:100458008:650000:false
+h 1200 rings 1 110000000:110000000:4000000:true;101291016:112072266:1137500:false;104720703:112119141:1137500:false;105500000:105500000:3000000:true;103152344:111291992:1137500:false;114500000:114500000:3000000:true;101537109:110535156:1137500:false;101149414:78139648:650000:false;102268555:110830078:1137500:false;96279297:96279297:650000:false;96628906:96628906:650000:false;96979492:96979492:650000:false;99945313:99945313:650000:false
 h 2400 clock 1:20
-h 2400 p1 stats credits=3200 units=18 unitCap=80 structures=3 defeated=false
-h 2400 p1 cap 22
-h 2400 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2400 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 2400 p1 stats credits=2456 units=21 unitCap=80 structures=3 defeated=false
+h 2400 p1 cap 25
+h 2400 p1 build 12/china_headquarters/Headquarters/3000/60/Z/false/credits/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 2400 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 2400 p1 queue 1 entries=- progress=0 waiting=false
-h 2400 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2400 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 2400 p1 queue 7 entries=5:Rocket soldier;4:Rifleman progress=209524 waiting=false
-h 2400 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2400 p1 train 11 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 2400 p1 queue 11 entries=6:Scout car;7:Tank progress=246667 waiting=false
-h 2400 p1 single 11 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 2400 p1 units title="18 units" groups=3:Harvester:5:1500:1500;4:Rifleman:5:500:500;5:Rocket soldier:5:450:450;6:Scout car:2:320:320;7:Tank:1:400:400 single=null
-h 2400 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 2400 p0 stats credits=3350 units=18 unitCap=80 structures=3 defeated=false
-h 2400 p0 cap 22
-h 2400 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 2400 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 2400 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 2400 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 2400 p1 queue 7 entries=17:Rocket Trooper;17:Rocket Trooper progress=911111 waiting=false
+h 2400 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:1100:1100 single=1100:1100:null:null
+h 2400 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 2400 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=178788 waiting=false
+h 2400 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 2400 p1 units title="21 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:5:450:450;17:Rocket Trooper:7:560:560;19:Line Tank:4:1520:1520 single=null
+h 2400 p1 single 4 title="Ore Loader" groups=15:Ore Loader:1:260:260 single=260:260:0:150:null
+h 2400 p0 stats credits=4510 units=16 unitCap=80 structures=3 defeated=false
+h 2400 p0 cap 20
+h 2400 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 2400 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 2400 p0 queue 0 entries=- progress=0 waiting=false
 h 2400 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 2400 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 2400 p0 queue 6 entries=5:Rocket soldier;4:Rifleman progress=214286 waiting=false
-h 2400 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 2400 p0 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 2400 p0 queue 10 entries=6:Scout car;6:Scout car progress=500000 waiting=false
-h 2400 p0 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 2400 p0 units title="18 units" groups=3:Harvester:4:1200:1200;4:Rifleman:7:700:700;5:Rocket soldier:4:360:360;6:Scout car:2:320:320;7:Tank:1:400:400 single=null
-h 2400 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 2400 rings 0 110000000:110000000:4000000:true;101785156:112713867:1300000:false;103102539:111660156:1300000:false;105500000:105500000:3000000:true;100848633:110391602:1300000:false;114500000:114500000:3000000:true;102495117:112607422:1300000:false;73343750:58343750:650000:false;101448242:111183594:1300000:false;97272461:86728516:650000:false;96924805:87060547:650000:false;98202148:85752930:650000:false;98003906:86198242:650000:false;69998047:93049805:1137500:false;97030273:87600586:650000:false;97009766:88097656:650000:false;92659180:76912109:1137500:false;98666016:88166016:650000:false;101985352:93688477:650000:false;112500000:109750000:1462500:false;103117188:103117188:650000:false
-h 2400 rings 0.5 110000000:110000000:4000000:true;102404785:112833984:1300000:false;104157227:111660156:1300000:false;105500000:105500000:3000000:true;101166992:110290527:1300000:false;114500000:114500000:3000000:true;101911621:112303223:1300000:false;72933594:57933594:650000:false;101456055:111151367:1300000:false;97720215:86280762:650000:false;97370605:86611816:650000:false;98693359:85284180:650000:false;98406250:85679688:650000:false;68562500:91614258:1137500:false;97222656:87090820:650000:false;97022461:87526367:650000:false;91100586:75763672:1137500:false;98666016:87462891:650000:false;101985352:92985352:650000:false;112456055:108831055:1462500:false;102707031:102707031:650000:false
-h 2400 rings 1 110000000:110000000:4000000:true;103024414:112954102:1300000:false;105211914:111660156:1300000:false;105500000:105500000:3000000:true;101485352:110189453:1300000:false;114500000:114500000:3000000:true;101328125:111999023:1300000:false;72523438:57523438:650000:false;101463867:111119141:1300000:false;98167969:85833008:650000:false;97816406:86163086:650000:false;99184570:84815430:650000:false;98808594:85161133:650000:false;67126953:90178711:1137500:false;97415039:86581055:650000:false;97035156:86955078:650000:false;89541992:74615234:1137500:false;98666016:86759766:650000:false;101985352:92282227:650000:false;112412109:107912109:1462500:false;102296875:102296875:650000:false
+h 2400 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 2400 p0 queue 6 entries=4:Rifleman;5:Missile Team progress=100000 waiting=false
+h 2400 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 2400 p0 train 12 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 2400 p0 queue 12 entries=7:Strike Tank;6:Recon Car progress=666667 waiting=false
+h 2400 p0 single 12 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 2400 p0 units title="16 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:6:589:600;5:Missile Team:3:270:270;7:Strike Tank:2:960:960;9:Long Rifle:1:80:80 single=null
+h 2400 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 2400 rings 0 110000000:110000000:4000000:true;103019531:112802734:1137500:false;103238281:111284180:1137500:false;105500000:105500000:3000000:true;103757813:112078125:1137500:false;114500000:114500000:3000000:true;103963867:110278320:1137500:false;65541992:50571289:650000:false;101395508:111103516:1137500:false;96175781:76978516:650000:false;88459961:73457031:650000:false;91535156:76506836:650000:false;91899414:76912109:650000:false;96718750:76981445:650000:false;86467773:72083008:1462500:false;97274414:76982422:650000:false;98967773:76986328:650000:false;72296875:95298828:1462500:false;98060547:76977539:650000:false;101996094:80023438:650000:false;101993164:91227539:1462500:false;101999023:90481445:650000:false;101999023:98676758:650000:false;112500000:110347656:1462500:false
+h 2400 rings 0.5 110000000:110000000:4000000:true;102100586:112531250:1137500:false;102374512:111370117:1137500:false;105500000:105500000:3000000:true;105164063:112078125:1137500:false;114500000:114500000:3000000:true;102700684:110453125:1137500:false;65117188:50146484:650000:false;102507324:111016113:1137500:false;95560547:76978516:650000:false;87947266:72944336:650000:false;91015137:76011230:650000:false;91386719:76399414:650000:false;96103516:76981445:650000:false;85691406:71306641:1462500:false;96659180:76982422:650000:false;98352539:76986328:650000:false;71690430:94494629:1462500:false;97328125:76977539:650000:false;101842285:79356934:650000:false;101993164:90363281:1462500:false;101999023:89617188:650000:false;101999023:98061523:650000:false;112500000:109234375:1462500:false
+h 2400 rings 1 110000000:110000000:4000000:true;101181641:112259766:1137500:false;101510742:111456055:1137500:false;105500000:105500000:3000000:true;106570313:112078125:1137500:false;114500000:114500000:3000000:true;101437500:110627930:1137500:false;64692383:49721680:650000:false;103619141:110928711:1137500:false;94945313:76978516:650000:false;87434570:72431641:650000:false;90495117:75515625:650000:false;90874023:75886719:650000:false;95488281:76981445:650000:false;84915039:70530273:1462500:false;96043945:76982422:650000:false;97737305:76986328:650000:false;71083984:93690430:1462500:false;96595703:76977539:650000:false;101688477:78690430:650000:false;101993164:89499023:1462500:false;101999023:88752930:650000:false;101999023:97446289:650000:false;112500000:108121094:1462500:false
 h 3600 clock 2:00
-h 3600 p1 stats credits=4450 units=26 unitCap=80 structures=3 defeated=false
-h 3600 p1 cap 30
-h 3600 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 3600 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 3600 p1 stats credits=4080 units=29 unitCap=80 structures=3 defeated=false
+h 3600 p1 cap 33
+h 3600 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 3600 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 3600 p1 queue 1 entries=- progress=0 waiting=false
-h 3600 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 3600 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 3600 p1 queue 7 entries=5:Rocket soldier;5:Rocket soldier progress=66667 waiting=false
-h 3600 p1 single 7 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 3600 p1 train 11 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 3600 p1 queue 11 entries=7:Tank;7:Tank progress=164444 waiting=false
-h 3600 p1 single 11 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 3600 p1 units title="26 units" groups=3:Harvester:5:1500:1500;4:Rifleman:9:900:900;5:Rocket soldier:8:678:720;6:Scout car:1:160:160;7:Tank:3:1200:1200 single=null
-h 3600 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 3600 p0 stats credits=4600 units=25 unitCap=80 structures=3 defeated=false
-h 3600 p0 cap 28
-h 3600 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 3600 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 3600 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 3600 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 3600 p1 queue 7 entries=21:Mortar Crew;16:Rifle Trooper progress=923810 waiting=false
+h 3600 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:1100:1100 single=1100:1100:null:null
+h 3600 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 3600 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=815152 waiting=false
+h 3600 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 3600 p1 units title="29 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:7:630:630;17:Rocket Trooper:10:800:800;19:Line Tank:6:2280:2280;21:Mortar Crew:1:80:80 single=null
+h 3600 p1 single 4 title="Ore Loader" groups=15:Ore Loader:1:260:260 single=260:260:0:150:null
+h 3600 p0 stats credits=5480 units=25 unitCap=80 structures=3 defeated=false
+h 3600 p0 cap 29
+h 3600 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
+h 3600 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 3600 p0 queue 0 entries=- progress=0 waiting=false
 h 3600 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 3600 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 3600 p0 queue 6 entries=5:Rocket soldier;5:Rocket soldier progress=357143 waiting=false
-h 3600 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 3600 p0 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 3600 p0 queue 10 entries=7:Tank progress=0 waiting=false
-h 3600 p0 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 3600 p0 units title="25 units" groups=3:Harvester:4:1200:1200;4:Rifleman:11:1064:1100;5:Rocket soldier:5:450:450;6:Scout car:3:480:480;7:Tank:2:800:800 single=null
-h 3600 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 3600 rings 0 110000000:110000000:4000000:true;111605469:102365234:1300000:false;111094727:102933594:1300000:false;105500000:105500000:3000000:true;112322266:101322266:1300000:false;114500000:114500000:3000000:true;110681641:101481445:1300000:false;43421875:27267578:650000:false;110921875:100641602:1300000:false;72043945:57223633:650000:false;68022461:53063477:650000:false;66057617:51091797:650000:false;66457031:51479492:650000:false;72419922:58108398:650000:false;72619141:58941406:650000:false;101999023:92884766:650000:false;68459961:53475586:650000:false;72456055:57478516:650000:false;74358398:59549805:1462500:false;81250000:66266602:650000:false;88732422:73763672:650000:false;41945313:26597656:1137500:false;89296875:74296875:650000:false;101996094:78988281:650000:false;101980469:90392578:1462500:false;101607422:89721680:650000:false;101985352:97907227:650000:false;112500000:109750000:1462500:false;103048828:103048828:650000:false
-h 3600 rings 0.5 110000000:110000000:4000000:true;111721680:103352539:1300000:false;111051758:102361328:1300000:false;105500000:105500000:3000000:true;112322266:101603516:1300000:false;114500000:114500000:3000000:true;110933105:101230469:1300000:false;42835938:27267578:650000:false;110914551:100371094:1300000:false;71589355:56792480:650000:false;67539063:52580078:650000:false;65574219:50608398:650000:false;65973633:50996094:650000:false;72009766:57698242:650000:false;72208984:58531250:650000:false;101999023:92181641:650000:false;67976563:52992188:650000:false;72017090:57016113:650000:false;73699219:58890625:1462500:false;80839844:65856445:650000:false;88322266:73353516:650000:false;39894531:26597656:1137500:false;88813477:73813477:650000:false;101585938:78578125:650000:false;101981934:89615723:1462500:false;101518066:89012207:650000:false;101985352:97204102:650000:false;112456055:108831055:1462500:false;103048828:103048828:650000:false
-h 3600 rings 1 110000000:110000000:4000000:true;111837891:104339844:1300000:false;111008789:101789063:1300000:false;105500000:105500000:3000000:true;112322266:101884766:1300000:false;114500000:114500000:3000000:true;111184570:100979492:1300000:false;42250000:27267578:650000:false;110907227:100100586:1300000:false;71134766:56361328:650000:false;67055664:52096680:650000:false;65090820:50125000:650000:false;65490234:50512695:650000:false;71599609:57288086:650000:false;71798828:58121094:650000:false;101999023:91478516:650000:false;67493164:52508789:650000:false;71578125:56553711:650000:false;73040039:58231445:1462500:false;80429688:65446289:650000:false;87912109:72943359:650000:false;37843750:26597656:1137500:false;88330078:73330078:650000:false;101175781:78167969:650000:false;101983398:88838867:1462500:false;101428711:88302734:650000:false;101985352:96500977:650000:false;112412109:107912109:1462500:false;103048828:103048828:650000:false
+h 3600 p0 train 6 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
+h 3600 p0 queue 6 entries=4:Rifleman;5:Missile Team progress=900000 waiting=false
+h 3600 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 single=1200:1200:null:null
+h 3600 p0 train 12 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 3600 p0 queue 12 entries=10:Missile Car;7:Strike Tank progress=307692 waiting=false
+h 3600 p0 single 12 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 3600 p0 units title="25 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:9:859:900;5:Missile Team:5:450:450;6:Recon Car:2:360:360;7:Strike Tank:3:1165:1440;9:Long Rifle:1:80:80;10:Missile Car:1:260:260 single=null
+h 3600 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:0:300:null
+h 3600 rings 0 110000000:110000000:4000000:true;111204102:105993164:1137500:false;112524414:105001953:1137500:false;105500000:105500000:3000000:true;110889648:105372070:1137500:false;114500000:114500000:3000000:true;110246094:104789063:1137500:false;111693359:103901367:1137500:false;58421875:43868164:650000:false;51975586:30527344:650000:false;51974609:34893555:650000:false;51977539:35429688:650000:false;59995117:46070313:650000:false;31906250:26843750:1462500:false;60388672:46470703:650000:false;60655273:46915039:650000:false;101999023:90063477:650000:false;57064453:40916016:650000:false;57539063:43684570:650000:false;55646484:40640625:1462500:false;69864258:54888672:650000:false;78251953:63255859:650000:false;68184570:54209961:1462500:false;79226563:64246094:650000:false;86550781:71549805:650000:false;83602539:69605469:1462500:false;86871094:71904297:650000:false;100588867:77648438:650000:false;101362305:78447266:1462500:false;100961914:77877930:650000:false;103566406:99156250:1462500:false;101999023:97446289:650000:false
+h 3600 rings 0.5 110000000:110000000:4000000:true;111349121:104683594:1137500:false;112229980:105270020:1137500:false;105500000:105500000:3000000:true;110865723:105304688:1137500:false;114500000:114500000:3000000:true;110125000:105416016:1137500:false;111693359:102682617:1137500:false;57997070:43443359:650000:false;51975586:29794922:650000:false;51974609:34161133:650000:false;51977539:34697266:650000:false;59570313:45645508:650000:false;31906250:26843750:1462500:false;59963867:46045898:650000:false;60230469:46490234:650000:false;101999023:89448242:650000:false;56551758:40403320:650000:false;57026367:43171875:650000:false;54870117:39864258:1462500:false;69439453:54463867:650000:false;77827148:62831055:650000:false;67408203:53433594:1462500:false;78801758:63821289:650000:false;86082031:71081055:650000:false;82826172:68829102:1462500:false;86402344:71435547:650000:false;100029297:77313477:650000:false;100760254:77907227:1462500:false;100418457:77295898:650000:false;102790039:98379883:1462500:false;101999023:96831055:650000:false
+h 3600 rings 1 110000000:110000000:4000000:true;111494141:103374023:1137500:false;111935547:105538086:1137500:false;105500000:105500000:3000000:true;110841797:105237305:1137500:false;114500000:114500000:3000000:true;110003906:106042969:1137500:false;111693359:101463867:1137500:false;57572266:43018555:650000:false;51975586:29062500:650000:false;51974609:33428711:650000:false;51977539:33964844:650000:false;59145508:45220703:650000:false;31906250:26843750:1462500:false;59539063:45621094:650000:false;59805664:46065430:650000:false;101999023:88833008:650000:false;56039063:39890625:650000:false;56513672:42659180:650000:false;54093750:39087891:1462500:false;69014648:54039063:650000:false;77402344:62406250:650000:false;66631836:52657227:1462500:false;78376953:63396484:650000:false;85613281:70612305:650000:false;82049805:68052734:1462500:false;85933594:70966797:650000:false;99469727:76978516:650000:false;100158203:77367188:1462500:false;99875000:76713867:650000:false;102013672:97603516:1462500:false;101999023:96215820:650000:false
 h 4800 clock 2:40
-h 4800 p1 stats credits=7350 units=26 unitCap=80 structures=3 defeated=false
-h 4800 p1 cap 30
-h 4800 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 4800 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 4800 p1 stats credits=5006 units=31 unitCap=80 structures=3 defeated=false
+h 4800 p1 cap 35
+h 4800 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 4800 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 4800 p1 queue 1 entries=- progress=0 waiting=false
-h 4800 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 4800 p1 train 7 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 4800 p1 queue 7 entries=5:Rocket soldier;5:Rocket soldier progress=352381 waiting=false
-h 4800 p1 single 7 title="Barracks" groups=1:Barracks:1:879:1200 single=879:1200:null:null
-h 4800 p1 train 11 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 4800 p1 queue 11 entries=6:Scout car;7:Tank progress=246667 waiting=false
-h 4800 p1 single 11 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 4800 p1 units title="26 units" groups=3:Harvester:5:1500:1500;4:Rifleman:8:688:800;5:Rocket soldier:8:666:720;6:Scout car:1:160:160;7:Tank:4:1600:1600 single=null
-h 4800 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 4800 p0 stats credits=5600 units=22 unitCap=80 structures=3 defeated=false
-h 4800 p0 cap 26
-h 4800 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 4800 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
+h 4800 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 4800 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 4800 p1 queue 7 entries=17:Rocket Trooper;16:Rifle Trooper progress=411111 waiting=false
+h 4800 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:653:1100 single=653:1100:null:null
+h 4800 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 4800 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=451515 waiting=false
+h 4800 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 4800 p1 units title="31 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:6:438:540;17:Rocket Trooper:11:808:880;19:Line Tank:7:2379:2660;21:Mortar Crew:2:160:160 single=null
+h 4800 p1 single 4 title="Ore Loader" groups=15:Ore Loader:1:260:260 single=260:260:150:150:null
+h 4800 p0 stats credits=7160 units=23 unitCap=80 structures=3 defeated=false
+h 4800 p0 cap 25
+h 4800 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 4800 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 h 4800 p0 queue 0 entries=- progress=0 waiting=false
 h 4800 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 4800 p0 train 6 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 4800 p0 queue 6 entries=5:Rocket soldier;4:Rifleman progress=357143 waiting=false
-h 4800 p0 single 6 title="Barracks" groups=1:Barracks:1:1200:1200 single=1200:1200:null:null
-h 4800 p0 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 4800 p0 queue 10 entries=7:Tank;6:Scout car progress=666667 waiting=false
-h 4800 p0 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 4800 p0 units title="22 units" groups=3:Harvester:4:1200:1200;4:Rifleman:9:796:900;5:Rocket soldier:6:444:540;7:Tank:3:1200:1200 single=null
-h 4800 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 4800 rings 0 110000000:110000000:4000000:true;111867188:104041992:1300000:false;111022461:101384766:1300000:false;105500000:105500000:3000000:true;112191406:106042969:1300000:false;114500000:114500000:3000000:true;112458984:104839844:1300000:false;110033203:103473633:1300000:false;42471680:26978516:650000:false;32115234:25301758:650000:false;103312500:103500000:650000:false;31872070:26255859:650000:false;106484375:112500000:1137500:false;43777344:26973633:650000:false;44768555:26995117:650000:false;71383789:56423828:650000:false;32033203:25789063:650000:false;33750977:26996094:650000:false;43426758:25535156:1462500:false;51992188:31930664:650000:false;53094727:38125977:650000:false;53450195:38450195:650000:false;65859375:50880859:650000:false;55950195:41905273:1462500:false;72573242:58250000:650000:false;73828125:58828125:650000:false;91533203:76529297:650000:false;75809570:60810547:1462500:false;91000000:112500000:1462500:false
-h 4800 rings 0.5 110000000:110000000:4000000:true;112078613:104713379:1300000:false;111022461:101384766:1300000:false;105500000:105500000:3000000:true;111752441:105499512:1300000:false;114500000:114500000:3000000:true;112540039:105655273:1300000:false;110033203:104528320:1300000:false;41885742:26978516:650000:false;31513672:25224609:650000:false;103312500:103500000:650000:false;31298340:26180664:650000:false;104433594:112500000:1137500:false;43191406:26973633:650000:false;44182617:26995117:650000:false;70900391:55940430:650000:false;31428711:25708496:650000:false;33047852:26996094:650000:false;42614258:25535156:1462500:false;51992188:31344727:650000:false;52647949:37679199:650000:false;53003418:38003418:650000:false;65449219:50470703:650000:false;55291016:41246094:1462500:false;72163086:57839844:650000:false;73344727:58344727:650000:false;91123047:76119141:650000:false;75150391:60151367:1462500:false;90173828:112236328:1462500:false
-h 4800 rings 1 110000000:110000000:4000000:true;112290039:105384766:1300000:false;111022461:101384766:1300000:false;105500000:105500000:3000000:true;111313477:104956055:1300000:false;114500000:114500000:3000000:true;112621094:106470703:1300000:false;110033203:105583008:1300000:false;41299805:26978516:650000:false;30912109:25147461:650000:false;103312500:103500000:650000:false;30724609:26105469:650000:false;102382813:112500000:1137500:false;42605469:26973633:650000:false;43596680:26995117:650000:false;70416992:55457031:650000:false;30824219:25627930:650000:false;32344727:26996094:650000:false;41801758:25535156:1462500:false;51992188:30758789:650000:false;52201172:37232422:650000:false;52556641:37556641:650000:false;65039063:50060547:650000:false;54631836:40586914:1462500:false;71752930:57429688:650000:false;72861328:57861328:650000:false;90712891:75708984:650000:false;74491211:59492188:1462500:false;89347656:111972656:1462500:false
+h 4800 p0 train 6 -
+h 4800 p0 queue 6 entries=- progress=0 waiting=false
+h 4800 p0 single 6 title="Training Ground" groups=1:Training Ground:1:156:1200 single=156:1200:null:33333
+h 4800 p0 train 12 6/usa_recon_car/Recon Car/450/9/Z/true/null/-;7/usa_strike_tank/Strike Tank/1000/15/X/true/null/-;8/usa_repair_truck/Repair Truck/500/10/C/true/null/-;10/usa_missile_car/Missile Car/800/13/V/true/null/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/true/null/-
+h 4800 p0 queue 12 entries=10:Missile Car;10:Missile Car progress=230769 waiting=false
+h 4800 p0 single 12 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 4800 p0 units title="23 units" groups=3:Cargo Hauler:4:1800:1800;4:Rifleman:8:597:800;5:Missile Team:5:286:450;7:Strike Tank:2:960:960;9:Long Rifle:2:105:160;10:Missile Car:2:520:520 single=null
+h 4800 p0 single 2 title="Cargo Hauler" groups=3:Cargo Hauler:1:450:450 single=450:450:300:300:null
+h 4800 rings 0 110000000:110000000:4000000:true;112066406:103875000:1137500:false;112805664:104337891:1137500:false;105500000:105500000:3000000:true;110879883:102874023:1137500:false;114500000:114500000:3000000:true;110121094:104958984:1137500:false;111685547:104655273:1137500:false;29114258:24840820:650000:false;27572266:26535156:650000:false;28796875:25535156:650000:false;103667969:112500000:1462500:false;29438477:25212891:650000:false;29270508:25676758:650000:false;64729492:49733398:650000:false;28211914:24930664:650000:false;28270508:25421875:650000:false;28212891:27237305:1462500:false;37641602:26996094:650000:false;101351563:103500000:650000:false;48167969:26925781:650000:false;28992188:26433594:1462500:false;48527344:26299805:650000:false;51960938:32743164:650000:false;30096680:26255859:1462500:false;51994141:33221680:650000:false;89393555:111414063:1462500:false;62983398:47992188:650000:false;48920898:26977539:1462500:false;57266602:42882813:650000:false;65244141:50268555:1462500:false;73602539:58625977:650000:false;99750000:103500000:650000:false;96656250:102829102:650000:false
+h 4800 rings 0.5 110000000:110000000:4000000:true;112021973:105111328:1137500:false;112720215:105332031:1137500:false;105500000:105500000:3000000:true;110862793:104244141:1137500:false;114500000:114500000:3000000:true;110103027:105291504:1137500:false;111523438:105269043:1137500:false;29004395:24793457:650000:false;27520508:26483398:650000:false;28775879:25474121:650000:false;102554688:112500000:1462500:false;29388184:25158203:650000:false;29253418:25632324:650000:false;64128906:49132813:650000:false;28092285:24811035:650000:false;28167969:25319336:650000:false;28094727:27153320:1462500:false;37026367:26996094:650000:false;100624023:103500000:650000:false;47315430:26904297:650000:false;28847168:26325195:1462500:false;47898438:26245117:650000:false;51960938:32069336:650000:false;30096680:26255859:1462500:false;51994141:32547852:650000:false;89393555:111414063:1462500:false;62573242:47582031:650000:false;48058594:26988281:1462500:false;56753906:42370117:650000:false;64643555:49667969:1462500:false;73177734:58201172:650000:false;99608398:103500000:650000:false;96656250:102829102:650000:false
+h 4800 rings 1 110000000:110000000:4000000:true;111977539:106347656:1137500:false;112634766:106326172:1137500:false;105500000:105500000:3000000:true;110845703:105614258:1137500:false;114500000:114500000:3000000:true;110084961:105624023:1137500:false;111361328:105882813:1137500:false;28894531:24746094:650000:false;27468750:26431641:650000:false;28754883:25413086:650000:false;101441406:112500000:1462500:false;29337891:25103516:650000:false;29236328:25587891:650000:false;63528320:48532227:650000:false;27972656:24691406:650000:false;28065430:25216797:650000:false;27976563:27069336:1462500:false;36411133:26996094:650000:false;99896484:103500000:650000:false;46462891:26882813:650000:false;28702148:26216797:1462500:false;47269531:26190430:650000:false;51960938:31395508:650000:false;30096680:26255859:1462500:false;51994141:31874023:650000:false;89393555:111414063:1462500:false;62163086:47171875:650000:false;47196289:26999023:1462500:false;56241211:41857422:650000:false;64042969:49067383:1462500:false;72752930:57776367:650000:false;99466797:103500000:650000:false;96656250:102829102:650000:false
 h 6000 clock 3:20
-h 6000 p1 stats credits=8400 units=17 unitCap=80 structures=3 defeated=false
-h 6000 p1 cap 19
-h 6000 p1 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 6000 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
+h 6000 p1 stats credits=5920 units=21 unitCap=80 structures=3 defeated=false
+h 6000 p1 cap 25
+h 6000 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 6000 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 6000 p1 queue 1 entries=- progress=0 waiting=false
-h 6000 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 6000 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 6000 p1 queue 10 entries=7:Tank;7:Tank progress=164444 waiting=false
-h 6000 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 6000 p1 train 17 -
-h 6000 p1 queue 17 entries=- progress=0 waiting=false
-h 6000 p1 single 17 title="Barracks" groups=1:Barracks:1:41:1200 single=41:1200:null:431111
-h 6000 p1 units title="17 units" groups=3:Harvester:5:1500:1500;4:Rifleman:2:200:200;5:Rocket soldier:5:318:450;7:Tank:5:1640:2000 single=null
-h 6000 p1 single 4 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 6000 p0 stats credits=7200 units=14 unitCap=80 structures=3 defeated=false
-h 6000 p0 cap 16
-h 6000 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 6000 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 6000 p0 queue 0 entries=- progress=0 waiting=false
-h 6000 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 6000 p0 train 6 -
-h 6000 p0 queue 6 entries=- progress=0 waiting=false
-h 6000 p0 single 6 title="Barracks" groups=1:Barracks:1:292:1200 single=292:1200:null:400000
-h 6000 p0 train 9 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 6000 p0 queue 9 entries=7:Tank;6:Scout car progress=666667 waiting=false
-h 6000 p0 single 9 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 6000 p0 units title="14 units" groups=3:Harvester:4:1200:1200;4:Rifleman:3:216:300;5:Rocket soldier:4:300:360;7:Tank:3:1200:1200 single=null
-h 6000 p0 single 2 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 6000 rings 0 110000000:110000000:4000000:true;102297852:102288086:1300000:false;105191406:101297852:1300000:false;109020508:106940430:1300000:false;114500000:114500000:3000000:true;108028320:107000977:1300000:false;103015625:107029297:1300000:false;102601563:111140625:1462500:false;105500000:105500000:3000000:true;109750000:112500000:1462500:false;32815430:26999023:650000:false;30998047:24491211:1462500:false;29623047:25109375:650000:false;29568359:25646484:650000:false;32650391:26433594:650000:false;30432617:25502930:1462500:false;43987305:26997070:650000:false;35373047:26980469:650000:false;58708984:43744141:650000:false;31183594:26333984:1462500:false
-h 6000 rings 0.5 110000000:110000000:4000000:true;101383789:102202637:1300000:false;104136719:101297852:1300000:false;107987305:106989258:1300000:false;114500000:114500000:3000000:true;106973633:107000977:1300000:false;101960938:107029297:1300000:false;102561035:111111328:1462500:false;105500000:105500000:3000000:true;108812500:112500000:1462500:false;32121582:26985840:650000:false;30998047:24491211:1462500:false;29623047:25109375:650000:false;29568359:25646484:650000:false;32178711:26448730:650000:false;30412598:25475098:1462500:false;43401367:26997070:650000:false;34669922:26980469:650000:false;58298828:43333984:650000:false;31087402:26343750:1462500:false
-h 6000 rings 1 110000000:110000000:4000000:true;100469727:102117188:1300000:false;103082031:101297852:1300000:false;106954102:107038086:1300000:false;114500000:114500000:3000000:true;105918945:107000977:1300000:false;100906250:107029297:1300000:false;102520508:111082031:1462500:false;105500000:105500000:3000000:true;107875000:112500000:1462500:false;31427734:26972656:650000:false;30998047:24491211:1462500:false;29623047:25109375:650000:false;29568359:25646484:650000:false;31707031:26463867:650000:false;30392578:25447266:1462500:false;42815430:26997070:650000:false;33966797:26980469:650000:false;57888672:42923828:650000:false;30991211:26353516:1462500:false
+h 6000 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 6000 p1 train 5 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 6000 p1 queue 5 entries=16:Rifle Trooper;21:Mortar Crew progress=366667 waiting=false
+h 6000 p1 single 5 title="Infantry Hall" groups=13:Infantry Hall:1:252:1100 single=252:1100:null:null
+h 6000 p1 train 7 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 6000 p1 queue 7 entries=19:Line Tank;18:Drone Launcher progress=87879 waiting=false
+h 6000 p1 single 7 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 6000 p1 units title="21 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:3:190:270;17:Rocket Trooper:7:518:560;19:Line Tank:5:1900:1900;21:Mortar Crew:1:80:80 single=null
+h 6000 p1 single 2 title="Rifle Trooper" groups=16:Rifle Trooper:1:66:90 single=66:90:null:null
+h 6000 p0 stats credits=110 units=10 unitCap=80 structures=2 defeated=false
+h 6000 p0 cap 15
+h 6000 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/credits/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 6000 p0 train 0 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
+h 6000 p0 queue 0 entries=3:Cargo Hauler;3:Cargo Hauler;3:Cargo Hauler progress=291667 waiting=false
+h 6000 p0 single 0 title="Headquarters" groups=0:Headquarters:1:2163:3000 single=2163:3000:null:null
+h 6000 p0 train 9 6/usa_recon_car/Recon Car/450/9/Z/false/credits/-;7/usa_strike_tank/Strike Tank/1000/15/X/false/credits/-;8/usa_repair_truck/Repair Truck/500/10/C/false/credits/-;10/usa_missile_car/Missile Car/800/13/V/false/credits/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/false/credits/-
+h 6000 p0 queue 9 entries=10:Missile Car;7:Strike Tank progress=615385 waiting=false
+h 6000 p0 single 9 title="Vehicle Plant" groups=2:Vehicle Plant:1:1800:1800 single=1800:1800:null:null
+h 6000 p0 units title="10 units" groups=3:Cargo Hauler:1:295:450;4:Rifleman:3:215:300;5:Missile Team:1:90:90;6:Recon Car:1:180:180;7:Strike Tank:1:65:480;9:Long Rifle:1:80:80;10:Missile Car:2:520:520 single=null
+h 6000 p0 single 10 title="Rifleman" groups=4:Rifleman:1:100:100 single=100:100:null:null
+h 6000 rings 0 110000000:110000000:4000000:true;103021484:103021484:650000:false;112217773:102171875:1137500:false;111494141:104376953:1137500:false;105500000:105500000:3000000:true;110878906:102800781:1137500:false;114500000:114500000:3000000:true;110184570:102279297:1137500:false;112316406:103013672:1137500:false;101993164:92641602:1462500:false;26104492:23924805:650000:false;26278320:24495117:650000:false;31965820:24226563:650000:false;23281250:25228516:1462500:false;28944336:24034180:650000:false;29145508:23409180:650000:false;29208984:24453125:650000:false;112500000:110347656:1462500:false;28960938:22259766:650000:false;31927734:26982422:650000:false;32758789:20309570:1462500:false;28936523:21762695:650000:false;32921875:19204102:1462500:false;43026367:26983398:650000:false
+h 6000 rings 0.5 110000000:110000000:4000000:true;102394531:102921875:650000:false;112217773:103572754:1137500:false;111212891:105455078:1137500:false;105500000:105500000:3000000:true;110878906:104207031:1137500:false;114500000:114500000:3000000:true;110184570:103685547:1137500:false;112316406:104425293:1137500:false;101993164:91528320:1462500:false;26001953:23924805:650000:false;26196289:24495117:650000:false;31850586:24145996:650000:false;23281250:25228516:1462500:false;28940918:24025391:650000:false;29042969:23409180:650000:false;29171387:24461914:650000:false;112500000:110347656:1462500:false;28960938:22259766:650000:false;31830078:26982422:650000:false;32758789:20310059:1462500:false;28863281:21762695:650000:false;32921875:19203613:1462500:false;42411133:26983398:650000:false
+h 6000 rings 1 110000000:110000000:4000000:true;101767578:102822266:650000:false;112217773:104973633:1137500:false;110931641:106533203:1137500:false;105500000:105500000:3000000:true;110878906:105613281:1137500:false;114500000:114500000:3000000:true;110184570:105091797:1137500:false;112316406:105836914:1137500:false;101993164:90415039:1462500:false;25899414:23924805:650000:false;26114258:24495117:650000:false;31735352:24065430:650000:false;23281250:25228516:1462500:false;28937500:24016602:650000:false;28940430:23409180:650000:false;29133789:24470703:650000:false;112500000:110347656:1462500:false;28960938:22259766:650000:false;31732422:26982422:650000:false;32758789:20310547:1462500:false;28790039:21762695:650000:false;32921875:19203125:1462500:false;41795898:26983398:650000:false
 h 7200 clock 4:00
-h 7200 p1 stats credits=1900 units=9 unitCap=80 structures=3 defeated=false
-h 7200 p1 cap 14
-h 7200 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 7200 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
-h 7200 p1 queue 1 entries=3:Harvester;3:Harvester;3:Harvester progress=646667 waiting=false
-h 7200 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 7200 p1 train 8 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 7200 p1 queue 8 entries=7:Tank;7:Tank progress=164444 waiting=false
-h 7200 p1 single 8 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 7200 p1 train 13 -
-h 7200 p1 queue 13 entries=- progress=0 waiting=false
-h 7200 p1 single 13 title="Barracks" groups=1:Barracks:1:1125:1200 single=1125:1200:null:931111
-h 7200 p1 units title="9 units" groups=3:Harvester:2:600:600;5:Rocket soldier:2:82:180;6:Scout car:1:160:160;7:Tank:4:1298:1600 single=null
-h 7200 p1 single 3 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 7200 p0 stats credits=6000 units=7 unitCap=80 structures=3 defeated=false
-h 7200 p0 cap 9
-h 7200 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 7200 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 7200 p0 queue 0 entries=3:Harvester progress=650000 waiting=false
-h 7200 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 7200 p0 train 7 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 7200 p0 queue 7 entries=7:Tank progress=0 waiting=false
-h 7200 p0 single 7 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 7200 p0 train 17 -
-h 7200 p0 queue 17 entries=- progress=0 waiting=false
-h 7200 p0 single 17 title="Barracks" groups=1:Barracks:1:876:1200 single=876:1200:null:700000
-h 7200 p0 units title="7 units" groups=3:Harvester:3:760:900;6:Scout car:2:200:320;7:Tank:2:590:800 single=null
-h 7200 p0 single 2 title="Harvester" groups=3:Harvester:1:160:300 single=160:300:0:250:null
-h 7200 rings 0 110000000:110000000:4000000:true;95898438:107500000:1300000:false;85841797:109352539:1462500:false;114500000:114500000:3000000:true;91000000:112500000:1462500:false;84720703:108280273:1462500:false;105500000:105500000:3000000:true;85840820:108234375:1462500:false;86806641:112794922:1300000:false;31091797:23571289:650000:false;91585938:103500000:650000:false;106484375:112500000:1137500:false
-h 7200 rings 0.5 110000000:110000000:4000000:true;94843750:107500000:1300000:false;85190430:108814453:1462500:false;114500000:114500000:3000000:true;90178223:112229980:1462500:false;84011719:107616699:1462500:false;105500000:105500000:3000000:true;85121582:107700195:1462500:false;87856934:112801270:1300000:false;31091797:23571289:650000:false;91000000:103500000:650000:false;104433594:112500000:1137500:false
-h 7200 rings 1 110000000:110000000:4000000:true;93789063:107500000:1300000:false;84539063:108276367:1462500:false;114500000:114500000:3000000:true;89356445:111959961:1462500:false;83302734:106953125:1462500:false;105500000:105500000:3000000:true;84402344:107166016:1462500:false;88907227:112807617:1300000:false;31091797:23571289:650000:false;90414063:103500000:650000:false;102382813:112500000:1137500:false
-h 8400 clock 4:40
-h 8400 p1 stats credits=750 units=20 unitCap=80 structures=3 defeated=false
-h 8400 p1 cap 24
-h 8400 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/credits/-
-h 8400 p1 train 1 3/harvester/Harvester/500/10/Z/true/null/-
-h 8400 p1 queue 1 entries=- progress=0 waiting=false
-h 8400 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 8400 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 8400 p1 queue 10 entries=6:Scout car;6:Scout car progress=246667 waiting=false
-h 8400 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 8400 p1 train 17 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 8400 p1 queue 17 entries=5:Rocket soldier;5:Rocket soldier progress=709524 waiting=false
-h 8400 p1 single 17 title="Barracks" groups=1:Barracks:1:1169:1200 single=1169:1200:null:null
-h 8400 p1 units title="20 units" groups=3:Harvester:5:1500:1500;4:Rifleman:4:400:400;5:Rocket soldier:3:238:270;6:Scout car:2:242:320;7:Tank:6:2098:2400 single=null
-h 8400 p1 single 3 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 8400 p0 stats credits=5150 units=15 unitCap=80 structures=3 defeated=false
-h 8400 p0 cap 19
-h 8400 p0 build 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
-h 8400 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 8400 p0 queue 0 entries=- progress=0 waiting=false
-h 8400 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 8400 p0 train 9 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 8400 p0 queue 9 entries=6:Scout car;6:Scout car progress=500000 waiting=false
-h 8400 p0 single 9 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 8400 p0 train 29 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 8400 p0 queue 29 entries=5:Rocket soldier;4:Rifleman progress=928571 waiting=false
-h 8400 p0 single 29 title="Barracks" groups=1:Barracks:1:1174:1200 single=1174:1200:null:null
-h 8400 p0 units title="15 units" groups=3:Harvester:4:1060:1200;4:Rifleman:3:300:300;5:Rocket soldier:2:180:180;6:Scout car:3:420:480;7:Tank:3:990:1200 single=null
-h 8400 p0 single 2 title="Harvester" groups=3:Harvester:1:160:300 single=160:300:0:250:null
-h 8400 rings 0 110000000:110000000:4000000:true;97944336:112497070:1300000:false;36825195:59832031:1462500:false;114500000:114500000:3000000:true;76037109:99052734:650000:false;40156250:63166992:1462500:false;86791016:112746094:1300000:false;35121094:58126953:1462500:false;105500000:105500000:3000000:true;35971680:58979492:1462500:false;106155273:112619141:1300000:false;103453125:103500000:650000:false;91841797:113448242:1462500:false;92992188:103500000:650000:false;95064453:111521484:1300000:false;73616211:96241211:650000:false;106691406:112466797:1137500:false;81046875:103500000:650000:false;60996094:76074219:650000:false;72678711:96444336:1462500:false;86852539:113679688:1300000:false;71195313:94203125:650000:false;21273438:27742188:1137500:false
-h 8400 rings 0.5 110000000:110000000:4000000:true;98999023:112497070:1300000:false;36166016:59172852:1462500:false;114500000:114500000:3000000:true;75553711:98569336:650000:false;39497070:62507813:1462500:false;87845215:112735352:1300000:false;34461914:57467773:1462500:false;105500000:105500000:3000000:true;35312500:58320313:1462500:false;105843262:112801270:1300000:false;103453125:103500000:650000:false;91006348:113206543:1462500:false;92406250:103500000:650000:false;94009766:111521484:1300000:false;73132813:95757813:650000:false;104847168:112284668:1137500:false;80475586:103209961:650000:false;60613281:75652344:650000:false;72019531:95785156:1462500:false;86149902:113690430:1300000:false;70785156:93792969:650000:false;21273438:27742188:1137500:false
-h 8400 rings 1 110000000:110000000:4000000:true;100053711:112497070:1300000:false;35506836:58513672:1462500:false;114500000:114500000:3000000:true;75070313:98085938:650000:false;38837891:61848633:1462500:false;88899414:112724609:1300000:false;33802734:56808594:1462500:false;105500000:105500000:3000000:true;34653320:57661133:1462500:false;105531250:112983398:1300000:false;103453125:103500000:650000:false;90170898:112964844:1462500:false;91820313:103500000:650000:false;92955078:111521484:1300000:false;72649414:95274414:650000:false;103002930:112102539:1137500:false;79904297:102919922:650000:false;60230469:75230469:650000:false;71360352:95125977:1462500:false;85447266:113701172:1300000:false;70375000:93382813:650000:false;21273438:27742188:1137500:false
-h 9600 clock 5:20
-h 9600 p1 stats credits=50 units=26 unitCap=80 structures=3 defeated=false
-h 9600 p1 cap 30
-h 9600 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/credits/-;2/factory/Factory/1200/25/C/false/credits/-
-h 9600 p1 train 1 3/harvester/Harvester/500/10/Z/false/credits/-
-h 9600 p1 queue 1 entries=- progress=0 waiting=false
-h 9600 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 9600 p1 train 10 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 9600 p1 queue 10 entries=6:Scout car;6:Scout car progress=746667 waiting=false
-h 9600 p1 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 9600 p1 train 20 4/infantry_rifle/Rifleman/100/5/Z/false/credits/-;5/infantry_rocket/Rocket soldier/200/7/X/false/credits/-
-h 9600 p1 queue 20 entries=5:Rocket soldier;5:Rocket soldier progress=280952 waiting=false
-h 9600 p1 single 20 title="Barracks" groups=1:Barracks:1:793:1200 single=793:1200:null:null
-h 9600 p1 units title="26 units" groups=3:Harvester:5:1500:1500;4:Rifleman:6:600:600;5:Rocket soldier:7:574:630;6:Scout car:3:400:480;7:Tank:5:2000:2000 single=null
-h 9600 p1 single 3 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 9600 p0 stats credits=2650 units=21 unitCap=80 structures=3 defeated=false
-h 9600 p0 cap 23
-h 9600 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 9600 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 9600 p0 queue 0 entries=- progress=0 waiting=false
-h 9600 p0 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 9600 p0 train 9 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 9600 p0 queue 9 entries=7:Tank;6:Scout car progress=666667 waiting=false
-h 9600 p0 single 9 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 9600 p0 train 38 -
-h 9600 p0 queue 38 entries=- progress=0 waiting=false
-h 9600 p0 single 38 title="Barracks" groups=1:Barracks:1:304:1200 single=304:1200:null:200000
-h 9600 p0 units title="21 units" groups=3:Harvester:4:1060:1200;4:Rifleman:6:528:600;5:Rocket soldier:5:450:450;6:Scout car:2:320:320;7:Tank:4:1250:1600 single=null
-h 9600 p0 single 2 title="Harvester" groups=3:Harvester:1:160:300 single=160:300:250:250:null
-h 9600 rings 0 110000000:110000000:4000000:true;92525391:111836914:1300000:false;21150391:29637695:1462500:false;31211914:54211914:1137500:false;114500000:114500000:3000000:true;40053711:63055664:650000:false;51197266:66210938:1137500:false;21716797:31769531:1462500:false;105161133:113446289:1300000:false;105500000:105500000:3000000:true;77003906:100019531:650000:false;100711914:111877930:1462500:false;89168945:112814453:1300000:false;61948242:84753906:650000:false;71924805:94932617:650000:false;42445313:65519531:1462500:false;54067383:68999023:650000:false;101112305:112978516:1300000:false;103942383:102685547:650000:false;39670898:62648438:650000:false;21407227:26872070:1137500:false;103507813:102785156:650000:false;72260742:95276367:650000:false;42086914:64879883:650000:false;23692383:47723633:650000:false;23041016:45930664:1462500:false;105912109:112469727:1300000:false;39242188:62425781:650000:false;67549805:90162109:650000:false
-h 9600 rings 0.5 110000000:110000000:4000000:true;91470703:111833496:1300000:false;21062500:29549805:1462500:false;29776367:52776367:1137500:false;114500000:114500000:3000000:true;39580078:62581543:650000:false;49208008:66067383:1137500:false;21672852:31725586:1462500:false;104191895:113546875:1300000:false;105500000:105500000:3000000:true;76520508:99536133:650000:false;99774414:111877930:1462500:false;90223633:112817871:1300000:false;61464844:84270508:650000:false;71478027:94485840:650000:false;41864258:64999023:1462500:false;53645508:68616211:650000:false;102075195:112880371:1300000:false;103964844:102682617:650000:false;39213379:62207031:650000:false;21215820:26680664:1137500:false;103500977:102752930:650000:false;71813965:94829590:650000:false;41481445:64354492:650000:false;23282227:47313477:650000:false;22381836:45271484:1462500:false;104863770:112467285:1300000:false;38781738:61996582:650000:false;67139648:89751953:650000:false
-h 9600 rings 1 110000000:110000000:4000000:true;90416016:111830078:1300000:false;20974609:29461914:1462500:false;28340820:51340820:1137500:false;114500000:114500000:3000000:true;39106445:62107422:650000:false;47218750:65923828:1137500:false;21628906:31681641:1462500:false;103222656:113647461:1300000:false;105500000:105500000:3000000:true;76037109:99052734:650000:false;98836914:111877930:1462500:false;91278320:112821289:1300000:false;60981445:83787109:650000:false;71031250:94039063:650000:false;41283203:64478516:1462500:false;53223633:68233398:650000:false;103038086:112782227:1300000:false;103987305:102679688:650000:false;38755859:61765625:650000:false;21024414:26489258:1137500:false;103494141:102720703:650000:false;71367188:94382813:650000:false;40875977:63829102:650000:false;22872070:46903320:650000:false;21722656:44612305:1462500:false;103815430:112464844:1300000:false;38321289:61567383:650000:false;66729492:89341797:650000:false
-h 10800 clock 6:00
-h 10800 p1 stats credits=0 units=28 unitCap=80 structures=3 defeated=false
-h 10800 p1 cap 29
-h 10800 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/credits/-;2/factory/Factory/1200/25/C/false/credits/-
-h 10800 p1 train 1 3/harvester/Harvester/500/10/Z/false/credits/-
-h 10800 p1 queue 1 entries=- progress=0 waiting=false
-h 10800 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 10800 p1 train 11 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 10800 p1 queue 11 entries=7:Tank progress=497778 waiting=false
-h 10800 p1 single 11 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 10800 p1 train 20 4/infantry_rifle/Rifleman/100/5/Z/false/credits/-;5/infantry_rocket/Rocket soldier/200/7/X/false/credits/-
-h 10800 p1 queue 20 entries=- progress=0 waiting=false
-h 10800 p1 single 20 title="Barracks" groups=1:Barracks:1:661:1200 single=661:1200:null:null
-h 10800 p1 units title="28 units" groups=3:Harvester:5:1500:1500;4:Rifleman:6:600:600;5:Rocket soldier:7:530:630;6:Scout car:5:720:800;7:Tank:5:2000:2000 single=null
-h 10800 p1 single 3 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:250:250:null
-h 10800 p0 stats credits=1250 units=17 unitCap=80 structures=3 defeated=false
-h 10800 p0 cap 19
-h 10800 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 10800 p0 train 0 3/harvester/Harvester/500/10/Z/true/null/-
-h 10800 p0 queue 0 entries=- progress=0 waiting=false
-h 10800 p0 single 0 title="Headquarters" groups=0:Headquarters:1:2044:3000 single=2044:3000:null:null
-h 10800 p0 train 10 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/true/null/-
-h 10800 p0 queue 10 entries=7:Tank;6:Scout car progress=333333 waiting=false
-h 10800 p0 single 10 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 10800 p0 train 37 -
-h 10800 p0 queue 37 entries=- progress=0 waiting=false
-h 10800 p0 single 37 title="Barracks" groups=1:Barracks:1:36:1200 single=36:1200:null:866667
-h 10800 p0 units title="17 units" groups=3:Harvester:4:1060:1200;4:Rifleman:4:328:400;5:Rocket soldier:4:344:360;6:Scout car:3:480:480;7:Tank:2:800:800 single=null
-h 10800 p0 single 2 title="Harvester" groups=3:Harvester:1:160:300 single=160:300:0:250:null
-h 10800 rings 0 110000000:110000000:4000000:true;102175781:112982422:1300000:false;20773438:29063477:1137500:false;21791992:27232422:1462500:false;19411133:23568359:1137500:false;114500000:114500000:3000000:true;21440430:28497070:650000:false;20283203:23530273:1137500:false;21826172:29264648:1462500:false;91090820:112934570:1300000:false;105500000:105500000:3000000:true;41103516:64126953:650000:false;47614258:65940430:1462500:false;92630859:112043945:1300000:false;101970703:87824219:650000:false;25740234:48729492:650000:false;39092773:62116211:650000:false;19975586:30446289:1462500:false;101972656:90488281:1137500:false;20993164:40824219:650000:false;85404297:113911133:1300000:false;20514648:28618164:650000:false;20897461:22914063:1137500:false;39444336:62446289:650000:false;21067383:28690430:650000:false;101978516:88357422:650000:false;20997070:28214844:650000:false;19540039:27863281:1462500:false;89495117:112632813:1300000:false;21454102:29980469:650000:false;37122070:60128906:650000:false
-h 10800 rings 0.5 110000000:110000000:4000000:true;103230469:112982422:1300000:false;20739258:28370605:1137500:false;21817383:27202148:1462500:false;19411133:23568359:1137500:false;114500000:114500000:3000000:true;21590820:28433594:650000:false;20283203:23530273:1137500:false;21827637:29266113:1462500:false;92142090:112957031:1300000:false;105500000:105500000:3000000:true;40620117:63643555:650000:false;46676758:65940430:1462500:false;91621094:111936523:1300000:false;102036621:87287109:650000:false;25256836:48246094:650000:false;38645996:61669434:650000:false;19975586:30446289:1462500:false;101805176:88738281:1137500:false;20993164:40238281:650000:false;85428711:113886719:1300000:false;20349121:28506348:650000:false;20897461:22914063:1137500:false;38997559:61999512:650000:false;21196777:28664063:650000:false;102173340:87787109:650000:false;21184082:28020508:650000:false;19540039:27863281:1462500:false;90508301:112717773:1300000:false;21454102:29980957:650000:false;36711914:59718750:650000:false
-h 10800 rings 1 110000000:110000000:4000000:true;104285156:112982422:1300000:false;20705078:27677734:1137500:false;21842773:27171875:1462500:false;19411133:23568359:1137500:false;114500000:114500000:3000000:true;21741211:28370117:650000:false;20283203:23530273:1137500:false;21829102:29267578:1462500:false;93193359:112979492:1300000:false;105500000:105500000:3000000:true;40136719:63160156:650000:false;45739258:65940430:1462500:false;90611328:111829102:1300000:false;102102539:86750000:650000:false;24773438:47762695:650000:false;38199219:61222656:650000:false;19975586:30446289:1462500:false;101637695:86988281:1137500:false;20993164:39652344:650000:false;85453125:113862305:1300000:false;20183594:28394531:650000:false;20897461:22914063:1137500:false;38550781:61552734:650000:false;21326172:28637695:650000:false;102368164:87216797:650000:false;21371094:27826172:650000:false;19540039:27863281:1462500:false;91521484:112802734:1300000:false;21454102:29981445:650000:false;36301758:59308594:650000:false
-h 12000 clock 6:40
-h 12000 p1 stats credits=250 units=25 unitCap=80 structures=3 defeated=false
-h 12000 p1 cap 25
-h 12000 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/credits/-;2/factory/Factory/1200/25/C/false/credits/-
-h 12000 p1 train 1 3/harvester/Harvester/500/10/Z/false/credits/-
-h 12000 p1 queue 1 entries=- progress=0 waiting=false
-h 12000 p1 single 1 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 12000 p1 train 8 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 12000 p1 queue 8 entries=- progress=0 waiting=false
-h 12000 p1 single 8 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 12000 p1 train 17 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
-h 12000 p1 queue 17 entries=- progress=0 waiting=false
-h 12000 p1 single 17 title="Barracks" groups=1:Barracks:1:8:1200 single=8:1200:null:null
-h 12000 p1 units title="25 units" groups=3:Harvester:5:1500:1500;4:Rifleman:7:628:700;5:Rocket soldier:6:508:540;6:Scout car:2:320:320;7:Tank:5:2000:2000 single=null
-h 12000 p1 single 3 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 12000 p0 stats credits=450 units=15 unitCap=80 structures=1 defeated=false
-h 12000 p0 cap 15
-h 12000 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/requires/Headquarters;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 12000 p0 train 7 6/vehicle_scout/Scout car/400/10/Z/true/null/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 12000 p0 queue 7 entries=- progress=0 waiting=false
-h 12000 p0 single 7 title="Factory" groups=2:Factory:1:66:1800 single=66:1800:null:null
-h 12000 p0 units title="15 units" groups=3:Harvester:4:1060:1200;4:Rifleman:3:168:300;5:Rocket soldier:3:270:270;6:Scout car:2:320:320;7:Tank:3:1040:1200 single=null
-h 12000 p0 single 0 title="Tank" groups=7:Tank:1:240:400 single=240:400:null:null
-h 12000 rings 0 110000000:110000000:4000000:true;85439453:113831055:1300000:false;108535156:112500000:1137500:false;19494141:19316406:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;100896484:112890625:1300000:false;105500000:105500000:3000000:true;17501953:20393555:650000:false;20035156:20281250:1462500:false;98468750:112601563:1300000:false;18159180:18001953:650000:false;19999023:21033203:650000:false;17927734:21889648:1462500:false;103466797:103510742:650000:false;17856445:19624023:650000:false;99898438:112877930:1300000:false;16335938:18905273:650000:false;103406250:103500000:650000:false;17671875:20030273:650000:false;16219727:19385742:650000:false;74578125:97655273:1137500:false;17168945:20039063:650000:false;16897461:22327148:1462500:false;92242188:111625000:1300000:false;18285156:19894531:650000:false;19480469:20886719:650000:false
-h 12000 rings 0.5 110000000:110000000:4000000:true;85439453:113831055:1300000:false;106484375:112500000:1137500:false;19468750:19274902:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;101951172:112890625:1300000:false;105500000:105500000:3000000:true;17431152:20327148:650000:false;20110840:20175781:1462500:false;99523438:112601563:1300000:false;18159180:18001953:650000:false;19850586:20873535:650000:false;17927734:21889648:1462500:false;103466797:103510742:650000:false;17875977:19566895:650000:false;100953125:112877930:1300000:false;16335938:18905273:650000:false;103233398:103412598:650000:false;17721680:20009277:650000:false;16219727:19385742:650000:false;73142578:96219727:1137500:false;17101074:19963867:650000:false;16897461:22327148:1462500:false;91187500:111625000:1300000:false;18285156:19894531:650000:false;19365234:20896484:650000:false
-h 12000 rings 1 110000000:110000000:4000000:true;85439453:113831055:1300000:false;104433594:112500000:1137500:false;19443359:19233398:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;103005859:112890625:1300000:false;105500000:105500000:3000000:true;17360352:20260742:650000:false;20186523:20070313:1462500:false;100578125:112601563:1300000:false;18159180:18001953:650000:false;19702148:20713867:650000:false;17927734:21889648:1462500:false;103466797:103510742:650000:false;17895508:19509766:650000:false;102007813:112877930:1300000:false;16335938:18905273:650000:false;103060547:103325195:650000:false;17771484:19988281:650000:false;16219727:19385742:650000:false;71707031:94784180:1137500:false;17033203:19888672:650000:false;16897461:22327148:1462500:false;90132813:111625000:1300000:false;18285156:19894531:650000:false;19250000:20906250:650000:false
-h 12006 clock 6:40
-h 12006 p1 stats credits=250 units=25 unitCap=80 structures=2 defeated=false
-h 12006 p1 cap 25
-h 12006 p1 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/credits/-;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 12006 p1 train 0 3/harvester/Harvester/500/10/Z/false/credits/-
-h 12006 p1 queue 0 entries=- progress=0 waiting=false
-h 12006 p1 single 0 title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
-h 12006 p1 train 4 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-h 12006 p1 queue 4 entries=- progress=0 waiting=false
-h 12006 p1 single 4 title="Factory" groups=2:Factory:1:1800:1800 single=1800:1800:null:null
-h 12006 p1 units title="25 units" groups=3:Harvester:5:1500:1500;4:Rifleman:7:628:700;5:Rocket soldier:6:508:540;6:Scout car:2:320:320;7:Tank:5:2000:2000 single=null
-h 12006 p1 single 1 title="Harvester" groups=3:Harvester:1:300:300 single=300:300:0:250:null
-h 12006 p0 stats credits=450 units=0 unitCap=80 structures=0 defeated=true
-h 12006 p0 cap 0
-h 12006 p0 build 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/requires/Headquarters;2/factory/Factory/1200/25/C/false/requires/Barracks
-h 12006 p0 units title="" groups=- single=null
-h 12006 rings 0 110000000:110000000:4000000:true;85439453:113831055:1300000:false;104433594:112500000:1137500:false;19443359:19233398:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;103005859:112890625:1300000:false;17360352:20260742:650000:false;20186523:20070313:1462500:false;100578125:112601563:1300000:false;18159180:18001953:650000:false;19702148:20713867:650000:false;17927734:21889648:1462500:false;103466797:103510742:650000:false;17895508:19509766:650000:false;102007813:112877930:1300000:false;16335938:18905273:650000:false;103060547:103325195:650000:false;17771484:19988281:650000:false;16219727:19385742:650000:false;71707031:94784180:1137500:false;17033203:19888672:650000:false;16897461:22327148:1462500:false;90132813:111625000:1300000:false;18285156:19894531:650000:false;19250000:20906250:650000:false
-h 12006 rings 0.5 110000000:110000000:4000000:true;85439453:113831055:1300000:false;104073242:112461914:1137500:false;19443359:19233398:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;103173340:112928711:1300000:false;17360352:20260742:650000:false;20187012:20069824:1462500:false;100789063:112601563:1300000:false;18159180:18001953:650000:false;19702637:20714355:650000:false;17927734:21889648:1462500:false;103485352:103520996:650000:false;17895508:19509766:650000:false;102212402:112877930:1300000:false;16335938:18905273:650000:false;103079102:103287598:650000:false;17771484:19988281:650000:false;16219727:19385742:650000:false;71419922:94497070:1137500:false;17033203:19888672:650000:false;16897461:22327148:1462500:false;89921875:111625000:1300000:false;18285156:19894531:650000:false;19249023:20906250:650000:false
-h 12006 rings 1 110000000:110000000:4000000:true;85439453:113831055:1300000:false;103712891:112423828:1137500:false;19443359:19233398:1462500:false;114500000:114500000:3000000:true;17679688:17882813:650000:false;17000000:21120117:1462500:false;103340820:112966797:1300000:false;17360352:20260742:650000:false;20187500:20069336:1462500:false;101000000:112601563:1300000:false;18159180:18001953:650000:false;19703125:20714844:650000:false;17927734:21889648:1462500:false;103503906:103531250:650000:false;17895508:19509766:650000:false;102416992:112877930:1300000:false;16335938:18905273:650000:false;103097656:103250000:650000:false;17771484:19988281:650000:false;16219727:19385742:650000:false;71132813:94209961:1137500:false;17033203:19888672:650000:false;16897461:22327148:1462500:false;89710938:111625000:1300000:false;18285156:19894531:650000:false;19248047:20906250:650000:false
+h 7200 p1 stats credits=3316 units=22 unitCap=80 structures=3 defeated=false
+h 7200 p1 cap 26
+h 7200 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 7200 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
+h 7200 p1 queue 1 entries=- progress=0 waiting=false
+h 7200 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 7200 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 7200 p1 queue 4 entries=18:Drone Launcher;18:Drone Launcher progress=580556 waiting=false
+h 7200 p1 single 4 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 7200 p1 train 12 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 7200 p1 queue 12 entries=16:Rifle Trooper;17:Rocket Trooper progress=241667 waiting=false
+h 7200 p1 single 12 title="Infantry Hall" groups=13:Infantry Hall:1:450:1100 single=450:1100:null:null
+h 7200 p1 units title="22 units" groups=15:Ore Loader:5:1120:1300;16:Rifle Trooper:3:261:270;17:Rocket Trooper:6:431:480;18:Drone Launcher:1:220:220;19:Line Tank:5:1900:1900;21:Mortar Crew:2:160:160 single=null
+h 7200 p1 single 0 title="Mortar Crew" groups=21:Mortar Crew:1:80:80 single=80:80:null:null
+h 7200 p0 stats credits=110 units=0 unitCap=80 structures=1 defeated=false
+h 7200 p0 cap 0
+h 7200 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/requires/Headquarters;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+h 7200 p0 train 6 6/usa_recon_car/Recon Car/450/9/Z/false/credits/-;7/usa_strike_tank/Strike Tank/1000/15/X/false/credits/-;8/usa_repair_truck/Repair Truck/500/10/C/false/credits/-;10/usa_missile_car/Missile Car/800/13/V/false/credits/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/false/credits/-
+h 7200 p0 queue 6 entries=- progress=0 waiting=false
+h 7200 p0 single 6 title="Vehicle Plant" groups=2:Vehicle Plant:1:1067:1800 single=1067:1800:null:null
+h 7200 p0 units title="" groups=- single=null
+h 7200 rings 0 98862305:103484375:650000:false;110000000:110000000:4000000:true;106125000:112975586:1137500:false;102451172:113530273:1137500:false;114500000:114500000:3000000:true;105462891:111629883:1137500:false;105411133:112437500:1137500:false;100233398:111273438:1462500:false;102083984:103500000:650000:false;51950195:29833008:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;86435547:71473633:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;98867188:103992188:650000:false;70942383:55977539:1462500:false;19958984:21732422:650000:false;95386719:76942383:1462500:false;96358398:76983398:1137500:false;88427734:112791016:1137500:false;18222656:18618164:650000:false;97596680:105140625:650000:false
+h 7200 rings 0.5 98276367:103484375:650000:false;110000000:110000000:4000000:true;105328125:112975586:1137500:false;101044922:113530273:1137500:false;114500000:114500000:3000000:true;104057129:111614746:1137500:false;104004395:112452637:1137500:false;99120117:111273438:1462500:false;102083984:103500000:650000:false;51484375:28921875:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;85922852:70960938:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;98251953:103992188:650000:false;70166016:55201172:1462500:false;19958984:21732422:650000:false;94170898:76942383:1462500:false;95142578:76983398:1137500:false;89833984:112791016:1137500:false;18222656:18618164:650000:false;96864258:105140625:650000:false
+h 7200 rings 1 97690430:103484375:650000:false;110000000:110000000:4000000:true;104531250:112975586:1137500:false;99638672:113530273:1137500:false;114500000:114500000:3000000:true;102651367:111599609:1137500:false;102597656:112467773:1137500:false;98006836:111273438:1462500:false;102083984:103500000:650000:false;51018555:28010742:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;85410156:70448242:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;97636719:103992188:650000:false;69389648:54424805:1462500:false;19958984:21732422:650000:false;92955078:76942383:1462500:false;93926758:76983398:1137500:false;91240234:112791016:1137500:false;18222656:18618164:650000:false;96131836:105140625:650000:false
+h 7501 clock 4:10
+h 7501 p1 stats credits=2474 units=25 unitCap=80 structures=3 defeated=false
+h 7501 p1 cap 29
+h 7501 p1 build 12/china_headquarters/Headquarters/3000/60/Z/false/credits/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
+h 7501 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
+h 7501 p1 queue 1 entries=- progress=0 waiting=false
+h 7501 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
+h 7501 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 7501 p1 queue 4 entries=18:Drone Launcher;19:Line Tank progress=416667 waiting=false
+h 7501 p1 single 4 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
+h 7501 p1 train 12 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 7501 p1 queue 12 entries=21:Mortar Crew;16:Rifle Trooper progress=142857 waiting=false
+h 7501 p1 single 12 title="Infantry Hall" groups=13:Infantry Hall:1:450:1100 single=450:1100:null:null
+h 7501 p1 units title="25 units" groups=15:Ore Loader:5:1120:1300;16:Rifle Trooper:4:351:360;17:Rocket Trooper:7:511:560;18:Drone Launcher:2:440:440;19:Line Tank:5:1900:1900;21:Mortar Crew:2:160:160 single=null
+h 7501 p1 single 0 title="Mortar Crew" groups=21:Mortar Crew:1:80:80 single=80:80:null:null
+h 7501 p0 stats credits=110 units=0 unitCap=80 structures=0 defeated=true
+h 7501 p0 cap 0
+h 7501 p0 build -
+h 7501 p0 units title="" groups=- single=null
+h 7501 rings 0 85971680:103484375:650000:false;110000000:110000000:4000000:true;89770508:112765625:1137500:false;94320313:112994141:1137500:false;114500000:114500000:3000000:true;89794922:111892578:1137500:false;99404297:112500000:1137500:false;88924805:112962891:1137500:false;79514648:102578125:1462500:false;87435547:103500000:650000:false;29718750:25785156:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;75135742:60173828:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;93294922:103500000:650000:false;85332031:103992188:650000:false;53862305:38897461:1462500:false;19958984:21732422:650000:false;102310547:103500000:650000:false;75666992:60700195:1462500:false;76348633:61359375:1137500:false;95022461:112543945:1137500:false;18222656:18618164:650000:false;81688477:104662109:650000:false
+h 7501 rings 0.5 85952148:103484375:650000:false;110000000:110000000:4000000:true;89817383:112765625:1137500:false;94363281:112996582:1137500:false;114500000:114500000:3000000:true;89841797:111892578:1137500:false;99360352:112500000:1137500:false;88971680:112962891:1137500:false;79488770:102552246:1462500:false;87411133:103500000:650000:false;29692871:25759277:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;75113281:60151367:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;93270508:103500000:650000:false;85311523:103992188:650000:false;53836426:38871582:1462500:false;19958984:21732422:650000:false;102290039:103500000:650000:false;75642090:60675293:1462500:false;76322266:61333008:1137500:false;94979492:112541504:1137500:false;18222656:18618164:650000:false;81671387:104645020:650000:false
+h 7501 rings 1 85932617:103484375:650000:false;110000000:110000000:4000000:true;89864258:112765625:1137500:false;94406250:112999023:1137500:false;114500000:114500000:3000000:true;89888672:111892578:1137500:false;99316406:112500000:1137500:false;89018555:112962891:1137500:false;79462891:102526367:1462500:false;87386719:103500000:650000:false;29666992:25733398:1462500:false;18574219:18251953:650000:false;105500000:105500000:3000000:true;18493164:19037109:650000:false;75090820:60128906:650000:false;18666992:19968750:1462500:false;19089844:18267578:650000:false;18858398:18704102:650000:false;93246094:103500000:650000:false;85291016:103992188:650000:false;53810547:38845703:1462500:false;19958984:21732422:650000:false;102269531:103500000:650000:false;75617188:60650391:1462500:false;76295898:61306641:1137500:false;94936523:112539063:1137500:false;18222656:18618164:650000:false;81654297:104627930:650000:false
 ## cases labels and clock
 label 0 => Headquarters
-label 1 => Barracks
-label 2 => Factory
-label 3 => Harvester
+label 1 => Training Ground
+label 2 => Vehicle Plant
+label 3 => Cargo Hauler
 label 4 => Rifleman
-label 5 => Rocket soldier
-label 6 => Scout car
-label 7 => Tank
+label 5 => Missile Team
+label 6 => Recon Car
+label 7 => Strike Tank
+label 8 => Repair Truck
+label 9 => Long Rifle
+label 10 => Missile Car
+label 11 => Guided Howitzer
+label 12 => Headquarters
+label 13 => Infantry Hall
+label 14 => Vehicle Works
+label 15 => Ore Loader
+label 16 => Rifle Trooper
+label 17 => Rocket Trooper
+label 18 => Drone Launcher
+label 19 => Line Tank
+label 20 => AA Missile Carrier
+label 21 => Mortar Crew
+label 22 => Headquarters
+label 23 => Muster Hall
+label 24 => Tank Works
+label 25 => Ore Carrier
+label 26 => Motor Rifleman
+label 27 => Rocket Gunner
+label 28 => Breakthrough Tank
+label 29 => Salvo Track
+label 30 => AA Gun Track
+label 31 => Assault Gunner
+label 32 => Fighting Track
+label 33 => Headquarters
+label 34 => Infantry Camp
+label 35 => Motor Pool
+label 36 => Ore Runner
+label 37 => Patrol Soldier
+label 38 => Launcher Crew
+label 39 => Fast Attack Car
+label 40 => Cavalry Tank
+label 41 => Air Defence Truck
+label 42 => Recovery Crew
+label 43 => Wheel Gun
 clock 0 => 0:00
 clock 29 => 0:00
 clock 30 => 0:01
@@ -683,69 +590,69 @@ clock 216000 => 120:00
 clock -1 => throws
 ## cases build buttons
 snapshot rich tick=0 over=false credits=10000,0 rejected=0,0 defeated=0,0 resources=- entities=- vision=0x3200 memory=-
-build rich 0 types=match => 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/false/requires/Headquarters;2/factory/Factory/1200/25/C/false/requires/Barracks
+build rich 0 types=match => -
 snapshot poor tick=0 over=false credits=100,0 rejected=0,0 defeated=0,0 resources=- entities=- vision=0x3200 memory=-
-build poor 0 types=match => 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/false/requires/Headquarters;2/factory/Factory/1200/25/C/false/requires/Barracks
+build poor 0 types=match => -
 snapshot withHq tick=0 over=false credits=600,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,4096,6144,0,0,100,-1,0,0,0,- vision=2x12,0x28,2x13,0x27,2x13,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x13,0x27,2x13,0x27,2x12,0x28,2x12,0x28,2x11,0x29,2x9,0x32,2x6,0x2593 memory=-
-build withHq 0 types=match => 0/headquarters/Headquarters/3000/60/Z/false/credits/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/false/requires/Barracks
+build withHq 0 types=match => 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
 snapshot mixed tick=0 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,0,0,4096,6144,0,0,100,-1,10,0,0,-;1,1,0,1,12288,6144,0,0,100,-1,0,0,0,-;2,1,1,1,22016,5632,0,0,100,-1,0,0,0,- vision=0x1604,2x23,0x16,2x25,0x15,2x25,0x14,2x27,0x13,2x27,0x13,2x27,0x13,2x27,0x13,2x27,0x13,2x26,0x15,2x25,0x15,2x24,0x17,2x22,0x18,2x20,0x21,2x14,0x28,2x10,0x32,2x6,0x985 memory=-
-build mixed 0 types=match => 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/false/requires/Headquarters;2/factory/Factory/1200/25/C/false/requires/Barracks
-build mixed 1 types=match => 0/headquarters/Headquarters/3000/60/Z/true/null/-;1/barracks/Barracks/500/15/X/true/null/-;2/factory/Factory/1200/25/C/true/null/-
+build mixed 0 types=match => 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/false/requires/Headquarters;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/requires/Training Ground
+build mixed 1 types=match => 0/usa_headquarters/Headquarters/3000/60/Z/true/null/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/true/null/-
 build mixed 2 types=match => throws
 build mixed -1 types=match => throws
 ## cases train buttons
-snapshot base tick=0 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,-;1,1,1,0,9728,5632,0,0,100,-1,5,0,0,-;2,1,1,1,15872,5632,0,0,100,-1,0,0,0,-;3,1,4,0,13312,20480,0,0,100,-1,0,0,0,-;4,1,0,0,22528,6144,0,0,100,-1,0,0,0,- vision=2x9,0x5,2x16,0x10,2x10,0x3,2x18,0x9,2x10,0x3,2x18,0x9,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x10,0x2,2x20,0x8,2x10,0x3,2x18,0x9,2x9,0x4,2x18,0x9,2x8,0x6,2x16,0x11,2x5,0x8,2x16,0x25,2x14,0x22,2x4,0x2,2x10,0x22,2x8,0x2,2x6,0x23,2x10,0x30,2x10,0x29,2x12,0x28,2x12,0x28,2x12,0x28,2x12,0x29,2x10,0x30,2x10,0x31,2x8,0x34,2x4,0x595,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x26,2x13,0x27,2x13,0x28,2x11,0x30,2x9,0x33,2x5,0x1102 memory=-
-train base 0 cap=80 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+snapshot base tick=0 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,-;1,1,1,0,9728,5632,0,0,100,-1,5,0,0,-;2,1,1,1,15872,5632,0,0,100,-1,0,0,0,-;3,1,4,0,13312,20480,0,0,100,-1,0,0,0,-;4,1,0,0,22528,6144,0,0,100,-1,0,0,0,- vision=2x9,0x5,2x16,0x10,2x10,0x3,2x18,0x9,2x10,0x3,2x18,0x9,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x11,0x1,2x20,0x8,2x10,0x2,2x20,0x8,2x10,0x3,2x18,0x9,2x9,0x4,2x18,0x9,2x8,0x6,2x16,0x11,2x5,0x8,2x16,0x20,2x19,0x20,2x18,0x21,2x10,0x1,2x6,0x22,2x12,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x31,2x8,0x33,2x6,0x554,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x26,2x13,0x27,2x13,0x28,2x11,0x30,2x9,0x33,2x5,0x1102 memory=-
+train base 0 cap=80 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 train base 0 cap=80 row=1 types=match => -
 train base 0 cap=80 row=2 types=match => -
 train base 0 cap=80 row=3 types=match => -
-train base 0 cap=80 row=4 types=match => 3/harvester/Harvester/500/10/Z/true/null/-
+train base 0 cap=80 row=4 types=match => 3/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
 train base 0 cap=80 row=5 types=match => throws
 snapshot q0 tick=0 over=false credits=150,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,- vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train q0 0 cap=80 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/false/credits/-
+train q0 0 cap=80 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/false/credits/-;9/usa_long_rifle/Long Rifle/400/10/C/false/credits/-
 snapshot q1 tick=0 over=false credits=50,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4/4/4/4/4 vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train q1 0 cap=5 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/false/credits/-;5/infantry_rocket/Rocket soldier/200/7/X/false/credits/-
+train q1 0 cap=5 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/false/credits/-;5/usa_missile_team/Missile Team/300/8/X/false/credits/-;9/usa_long_rifle/Long Rifle/400/10/C/false/credits/-
 snapshot q2 tick=0 over=false credits=5000,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4/4/4/4/4 vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train q2 0 cap=5 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/false/queue-full/-;5/infantry_rocket/Rocket soldier/200/7/X/false/queue-full/-
+train q2 0 cap=5 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/false/queue-full/-;5/usa_missile_team/Missile Team/300/8/X/false/queue-full/-;9/usa_long_rifle/Long Rifle/400/10/C/false/queue-full/-
 snapshot q3 tick=0 over=false credits=5000,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4/4 vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train q3 0 cap=2 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/false/unit-cap/-;5/infantry_rocket/Rocket soldier/200/7/X/false/unit-cap/-
+train q3 0 cap=2 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/false/unit-cap/-;5/usa_missile_team/Missile Team/300/8/X/false/unit-cap/-;9/usa_long_rifle/Long Rifle/400/10/C/false/unit-cap/-
 snapshot q4 tick=0 over=false credits=5000,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4/4 vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train q4 0 cap=3 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+train q4 0 cap=3 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 snapshot factory tick=0 over=false credits=10,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,2,0,3584,5632,0,0,100,-1,0,0,0,- vision=2x9,0x31,2x10,0x30,2x10,0x30,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x11,0x29,2x10,0x30,2x10,0x30,2x9,0x31,2x8,0x33,2x5,0x2714 memory=-
-train factory 0 cap=80 row=0 types=tank-needs-barracks => 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/requires/Barracks
-train factory 0 cap=80 row=0 types=match => 6/vehicle_scout/Scout car/400/10/Z/false/credits/-;7/vehicle_tank/Tank/800/15/X/false/credits/-
-snapshot capCount tick=0 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4;1,1,0,0,10240,6144,0,0,100,-1,0,0,0,3/3;2,1,3,0,12288,20480,0,0,100,-1,0,0,0,-;3,1,7,0,13312,20480,0,0,100,-1,0,0,0,-;4,1,4,1,14336,20480,0,0,100,-1,0,0,0,-;5,1,1,1,22016,5632,0,0,100,-1,0,0,0,4/4/4 vision=2x18,0x22,2x19,0x21,2x19,0x21,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x19,0x21,2x19,0x21,2x18,0x23,2x18,0x24,2x17,0x25,2x16,0x24,2x16,0x23,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x23,2x16,0x24,2x16,0x25,2x14,0x27,2x12,0x30,2x8,0x479,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x26,2x13,0x27,2x13,0x28,2x11,0x30,2x9,0x33,2x5,0x68,2x4,0x34,2x8,0x31,2x10,0x30,2x10,0x29,2x12,0x28,2x12,0x28,2x12,0x28,2x12,0x29,2x10,0x30,2x10,0x31,2x8,0x34,2x4,0x584 memory=-
-train capCount 0 cap=5 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/false/unit-cap/-;5/infantry_rocket/Rocket soldier/200/7/X/false/unit-cap/-
-train capCount 0 cap=6 row=0 types=match => 4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infantry_rocket/Rocket soldier/200/7/X/true/null/-
+train factory 0 cap=80 row=0 types=tank-needs-barracks => 6/usa_recon_car/Recon Car/450/9/Z/false/credits/-;7/usa_strike_tank/Strike Tank/1000/15/X/false/requires/Training Ground;8/usa_repair_truck/Repair Truck/500/10/C/false/credits/-;10/usa_missile_car/Missile Car/800/13/V/false/credits/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/false/credits/-
+train factory 0 cap=80 row=0 types=match => 6/usa_recon_car/Recon Car/450/9/Z/false/credits/-;7/usa_strike_tank/Strike Tank/1000/15/X/false/credits/-;8/usa_repair_truck/Repair Truck/500/10/C/false/credits/-;10/usa_missile_car/Missile Car/800/13/V/false/credits/-;11/usa_guided_howitzer/Guided Howitzer/1200/18/B/false/credits/-
+snapshot capCount tick=0 over=false credits=5000,5000 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,0,4;1,1,0,0,10240,6144,0,0,100,-1,0,0,0,3/3;2,1,3,0,12288,20480,0,0,100,-1,0,0,0,-;3,1,7,0,13312,20480,0,0,100,-1,0,0,0,-;4,1,4,1,14336,20480,0,0,100,-1,0,0,0,-;5,1,1,1,22016,5632,0,0,100,-1,0,0,0,4/4/4 vision=2x18,0x22,2x19,0x21,2x19,0x21,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x19,0x21,2x19,0x21,2x18,0x23,2x17,0x25,2x16,0x26,2x15,0x25,2x16,0x24,2x16,0x23,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x22,2x18,0x23,2x16,0x24,2x16,0x25,2x14,0x27,2x12,0x29,2x10,0x32,2x6,0x480,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x26,2x13,0x27,2x13,0x28,2x11,0x30,2x9,0x33,2x5,0x27,2x6,0x33,2x8,0x31,2x10,0x29,2x12,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x31,2x8,0x33,2x6,0x543 memory=-
+train capCount 0 cap=5 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/false/unit-cap/-;5/usa_missile_team/Missile Team/300/8/X/false/unit-cap/-;9/usa_long_rifle/Long Rifle/400/10/C/false/unit-cap/-
+train capCount 0 cap=6 row=0 types=match => 4/usa_rifleman/Rifleman/120/5/Z/true/null/-;5/usa_missile_team/Missile Team/300/8/X/true/null/-;9/usa_long_rifle/Long Rifle/400/10/C/true/null/-
 cap capCount 0 => 5
 cap capCount 1 => 4
 ## cases queue summary stats
 snapshot queues tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,100,-1,0,0,63,5/4;1,1,1,0,9728,5632,0,0,100,-1,0,0,0,4;2,1,1,0,15872,5632,0,0,100,-1,0,0,0,-;3,1,0,0,22528,6144,0,0,100,-1,0,0,299,3/3/3/3/3 vision=2x30,0x10,2x31,0x9,2x31,0x9,2x32,0x8,2x32,0x8,2x32,0x8,2x32,0x8,2x32,0x8,2x32,0x8,2x31,0x9,2x31,0x9,2x30,0x11,2x5,0x1,2x5,0x1,2x17,0x25,2x14,0x28,2x10,0x32,2x6,0x2575 memory=-
-queue queues 0 => entries=5:Rocket soldier;4:Rifleman progress=700000 waiting=false
+queue queues 0 => entries=5:Missile Team;4:Rifleman progress=737500 waiting=false
 queue queues 1 => entries=4:Rifleman progress=1000000 waiting=true
 queue queues 2 => entries=- progress=0 waiting=false
-queue queues 3 => entries=3:Harvester;3:Harvester;3:Harvester;3:Harvester;3:Harvester progress=3333 waiting=false
+queue queues 3 => entries=3:Cargo Hauler;3:Cargo Hauler;3:Cargo Hauler;3:Cargo Hauler;3:Cargo Hauler progress=169444 waiting=false
 queue queues 4 => throws
-snapshot selection tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,500,-1,90,0,0,-;1,1,7,0,11264,20480,0,0,700,-1,0,0,0,-;2,1,4,0,12288,20480,0,0,80,-1,0,0,0,-;3,1,4,0,13312,20480,0,0,60,-1,0,0,0,-;4,1,4,0,14336,20480,0,0,50,-1,0,0,0,-;5,1,3,0,15360,20480,0,0,300,-1,0,120,0,-;6,1,0,0,22528,6144,0,0,3000,-1,0,0,0,-;7,1,6,0,17408,20480,0,0,1,-1,0,0,0,-;8,1,6,0,18432,20480,0,0,2,-1,0,0,0,-;9,1,5,1,19456,20480,0,0,3,-1,0,0,0,- vision=0x14,2x16,0x23,2x18,0x22,2x18,0x21,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x21,2x18,0x22,2x18,0x16,2x23,0x15,2x25,0x14,2x25,0x14,2x24,0x16,2x22,0x17,2x21,0x19,2x21,0x19,2x22,0x18,2x22,0x18,2x22,0x18,2x22,0x18,2x21,0x19,2x21,0x20,2x19,0x21,2x17,0x24,2x14,0x27,2x12,0x30,2x8,0x1000,2x8,0x31,2x10,0x29,2x12,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x31,2x8,0x537 memory=-
+snapshot selection tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,1,0,3584,5632,0,0,500,-1,90,0,0,-;1,1,7,0,11264,20480,0,0,700,-1,0,0,0,-;2,1,4,0,12288,20480,0,0,80,-1,0,0,0,-;3,1,4,0,13312,20480,0,0,60,-1,0,0,0,-;4,1,4,0,14336,20480,0,0,50,-1,0,0,0,-;5,1,3,0,15360,20480,0,0,300,-1,0,120,0,-;6,1,0,0,22528,6144,0,0,3000,-1,0,0,0,-;7,1,6,0,17408,20480,0,0,1,-1,0,0,0,-;8,1,6,0,18432,20480,0,0,2,-1,0,0,0,-;9,1,5,1,19456,20480,0,0,3,-1,0,0,0,- vision=0x14,2x16,0x23,2x18,0x22,2x18,0x21,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x21,2x18,0x22,2x18,0x17,2x22,0x16,2x24,0x15,2x24,0x15,2x23,0x16,2x24,0x16,2x24,0x15,2x26,0x14,2x26,0x14,2x26,0x14,2x26,0x14,2x26,0x14,2x26,0x15,2x24,0x16,2x24,0x17,2x22,0x19,2x21,0x20,2x19,0x23,2x15,0x31,2x7,0x915,2x6,0x32,2x10,0x29,2x12,0x27,2x14,0x26,2x14,0x25,2x16,0x24,2x16,0x24,2x16,0x24,2x16,0x24,2x16,0x24,2x16,0x25,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x32,2x6,0x498 memory=-
 summary selection 2,3,4 => title="3 Riflemen" groups=4:Rifleman:3:190:300 single=null
-summary selection 4,1,2,3,5 => title="5 units" groups=3:Harvester:1:300:300;4:Rifleman:3:190:300;7:Tank:1:700:400 single=null
-summary selection 1 => title="Tank" groups=7:Tank:1:700:400 single=700:400:null:null
-summary selection 5 => title="Harvester" groups=3:Harvester:1:300:300 single=300:300:120:250:null
-summary selection 0 => title="Barracks" groups=1:Barracks:1:500:1200 single=500:1200:null:800000
+summary selection 4,1,2,3,5 => title="5 units" groups=3:Cargo Hauler:1:300:450;4:Rifleman:3:190:300;7:Strike Tank:1:700:480 single=null
+summary selection 1 => title="Strike Tank" groups=7:Strike Tank:1:700:480 single=700:480:null:null
+summary selection 5 => title="Cargo Hauler" groups=3:Cargo Hauler:1:300:450 single=300:450:120:300:null
+summary selection 0 => title="Training Ground" groups=1:Training Ground:1:500:1200 single=500:1200:null:800000
 summary selection 6 => title="Headquarters" groups=0:Headquarters:1:3000:3000 single=3000:3000:null:null
 summary selection - => title="" groups=- single=null
-summary selection 7,8 => title="2 Scout cars" groups=6:Scout car:2:3:320 single=null
-summary selection 9 => title="Rocket soldier" groups=5:Rocket soldier:1:3:90 single=3:90:null:null
-summary selection 7 => title="Scout car" groups=6:Scout car:1:1:160 single=1:160:null:null
+summary selection 7,8 => title="2 Recon Cars" groups=6:Recon Car:2:3:360 single=null
+summary selection 9 => title="Missile Team" groups=5:Missile Team:1:3:90 single=3:90:null:null
+summary selection 7 => title="Recon Car" groups=6:Recon Car:1:1:180 single=1:180:null:null
 summary selection 2,2 => title="2 Riflemen" groups=4:Rifleman:2:160:200 single=null
 summary selection 3,10 => throws
-snapshot stats tick=0 over=false credits=1234,99 rejected=0,0 defeated=0,1 resources=- entities=0,1,0,0,4096,6144,0,0,100,-1,0,0,0,3;1,1,1,0,9728,5632,0,0,100,-1,3,0,0,-;2,1,4,0,12288,20480,0,0,100,-1,0,0,0,-;3,1,4,1,13312,20480,0,0,100,-1,0,0,0,- vision=2x12,0x28,2x13,0x27,2x13,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x13,0x27,2x13,0x27,2x12,0x28,2x12,0x28,2x11,0x29,2x9,0x1,2x4,0x27,2x6,0x1,2x8,0x31,2x10,0x30,2x10,0x29,2x12,0x28,2x12,0x28,2x12,0x28,2x12,0x29,2x10,0x30,2x10,0x31,2x8,0x34,2x4,0x1157,2x4,0x34,2x8,0x31,2x10,0x30,2x10,0x29,2x12,0x28,2x12,0x28,2x12,0x28,2x12,0x29,2x10,0x30,2x10,0x31,2x8,0x34,2x4,0x585 memory=-
+snapshot stats tick=0 over=false credits=1234,99 rejected=0,0 defeated=0,1 resources=- entities=0,1,0,0,4096,6144,0,0,100,-1,0,0,0,3;1,1,1,0,9728,5632,0,0,100,-1,3,0,0,-;2,1,4,0,12288,20480,0,0,100,-1,0,0,0,-;3,1,4,1,13312,20480,0,0,100,-1,0,0,0,- vision=2x12,0x28,2x13,0x27,2x13,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x13,0x27,2x13,0x27,2x12,0x28,2x12,0x28,2x15,0x25,2x16,0x25,2x16,0x29,2x12,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x31,2x8,0x33,2x6,0x1075,2x6,0x33,2x8,0x31,2x10,0x29,2x12,0x27,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x26,2x14,0x27,2x12,0x29,2x10,0x31,2x8,0x33,2x6,0x544 memory=-
 stats stats 0 cap=80 => credits=1234 units=1 unitCap=80 structures=2 defeated=false
 stats stats 1 cap=80 => credits=99 units=1 unitCap=80 structures=0 defeated=true
 stats stats 2 cap=80 => throws
 ## cases rings
-snapshot r1 tick=1 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,7,0,4096,6144,0,0,100,-1,0,0,0,- vision=2x12,0x28,2x12,0x28,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x12,0x28,2x12,0x28,2x11,0x29,2x10,0x30,2x8,0x2632 memory=-
-snapshot r2 tick=2 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,7,0,6144,8192,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7475,1946,0,0,100,-1,0,0,0,- vision=2x17,0x23,2x18,0x22,2x18,0x22,2x19,0x21,2x19,0x21,2x19,0x21,2x19,0x21,2x19,0x21,2x18,0x22,2x18,0x22,2x17,0x23,2x16,0x24,2x14,0x26,2x14,0x26,2x13,0x27,2x12,0x30,2x8,0x2550 memory=-
+snapshot r1 tick=1 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,7,0,4096,6144,0,0,100,-1,0,0,0,- vision=2x11,0x29,2x12,0x28,2x12,0x28,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x13,0x27,2x12,0x28,2x12,0x28,2x11,0x29,2x10,0x30,2x9,0x32,2x6,0x2633 memory=-
+snapshot r2 tick=2 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=0,1,7,0,6144,8192,0,0,100,-1,0,0,0,-;1,1,1,0,11776,5632,0,0,100,-1,0,0,0,-;3,1,4,0,7475,1946,0,0,100,-1,0,0,0,- vision=2x17,0x23,2x18,0x22,2x18,0x22,2x19,0x21,2x19,0x21,2x19,0x21,2x19,0x21,2x19,0x21,2x18,0x22,2x18,0x22,2x17,0x23,2x16,0x24,2x14,0x26,2x13,0x27,2x12,0x29,2x10,0x32,2x6,0x2551 memory=-
 rings-empty 0:1 alpha=0.5 => -
 push r1 0 => ok
 push r2 33 => ok

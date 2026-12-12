@@ -13,11 +13,11 @@ import type { StructureModels } from './structures.ts';
 
 /** The model that draws each unit type; a type that is not listed keeps its built-in shape. */
 export const UNIT_MODEL_IDS: Readonly<Record<string, string>> = {
-  vehicle_scout: 'jeep-zsky',
-  vehicle_tank: 't72-vitlabs',
-  harvester: 'pickup-zsky',
-  infantry_rifle: 'soldier-rifle-oliveira',
-  infantry_rocket: 'soldier-rocket-oliveira',
+  usa_recon_car: 'jeep-zsky',
+  usa_strike_tank: 't72-vitlabs',
+  usa_cargo_hauler: 'pickup-zsky',
+  usa_rifleman: 'soldier-rifle-oliveira',
+  usa_missile_team: 'soldier-rocket-oliveira',
   // The free-source buildings were removed on 2026-12-11: the structures keep their built-in shapes.
 };
 

@@ -8,7 +8,10 @@ import type { WorldState } from './world.ts';
  * Hits are instant and lower indices fire first. Every unit alive at the start of the tick
  * fires, even if it was hit this tick; a shooter skips a target whose hit points already
  * reached 0 this tick, since that target is removed in the death step. Range to a structure
- * is measured to its edge. A structure under construction does not fire.
+ * is measured to its edge. A structure under construction does not fire. A target nearer than
+ * the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
+ * every entity of another player within the splash radius of the target (to its edge) whose
+ * armour class its target flag allows, by ascending index (milestone-1 section 3.2).
  */
 export function resolveCombat(state: WorldState): void {
   const { alive, typeIndex, target, x, y, hp, facing, cooldown, engagement, constructionLeft, types } = state;
@@ -22,17 +25,45 @@ export function resolveCombat(state: WorldState): void {
     if (victim === NO_ENTITY) continue;
     const dx = x[victim] - x[i];
     const dy = y[victim] - y[i];
-    if (dx * dx + dy * dy > reachSq(state, types.range[type], victim)) {
+    const d = dx * dx + dy * dy;
+    if (d > reachSq(state, types.range[type], victim)) {
       engagement[i] = ENGAGE_CHASE;
       continue;
     }
     engagement[i] = ENGAGE_HOLD;
     if (dx !== 0 || dy !== 0) facing[i] = angleOf(dx, dy);
-    if (cooldown[i] === 0 && hp[victim] > 0) {
-      hp[victim] -= shotDamage(state, type, typeIndex[victim]);
-      cooldown[i] = types.cooldownTicks[type];
-    }
+    if (cooldown[i] !== 0 || hp[victim] <= 0 || tooClose(state, type, victim, d)) continue;
+    hit(state, i, victim);
+    cooldown[i] = types.cooldownTicks[type];
+    state.lastCombatTick[i] = state.tick;
+    if (types.splash[type] > 0) splash(state, i, victim);
   }
+}
+
+/** The target is nearer than the minimum range (measured to its edge). */
+export function tooClose(state: WorldState, shooterType: number, victim: number, distSq: number): boolean {
+  const minRange = state.types.minRange[shooterType];
+  return minRange > 0 && distSq < reachSq(state, minRange, victim);
+}
+
+function splash(state: WorldState, shooter: number, centre: number): void {
+  const { alive, owner, typeIndex, x, y, hp, types } = state;
+  const radius = types.splash[typeIndex[shooter]];
+  const mask = types.targets[typeIndex[shooter]];
+  for (let j = 0; j < state.highWater; j++) {
+    if (j === centre || alive[j] !== 1 || hp[j] <= 0 || owner[j] === owner[shooter]) continue;
+    if (((mask >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
+    const dx = x[j] - x[centre];
+    const dy = y[j] - y[centre];
+    if (dx * dx + dy * dy <= reachSq(state, radius, j)) hit(state, shooter, j);
+  }
+}
+
+/** One hit: the victim loses the shot's damage; the hit that brings it to 0 names its killer. */
+function hit(state: WorldState, shooter: number, victim: number): void {
+  state.hp[victim] -= shotDamage(state, state.typeIndex[shooter], state.typeIndex[victim]);
+  state.lastCombatTick[victim] = state.tick;
+  if (state.hp[victim] <= 0) state.killer[victim] = shooter;
 }
 
 /** damage times armorTable[damageType][armorClass] percent, truncated, at least 1. */

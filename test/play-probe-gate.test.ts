@@ -19,8 +19,8 @@ import type { Notice } from '../src/play/types.ts';
 import { createMatchView } from '../src/play/view.ts';
 import { buildRefusal, canPlaceStructure } from '../src/sim/index.ts';
 
-const BARRACKS = matchTypeIndex('barracks');
-const HEADQUARTERS = matchTypeIndex('headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
 const HUMAN = 0;
 
 const BUILD: PlayerIntent = { type: 'build', typeIndex: BARRACKS, tileX: 1, tileY: 2 };

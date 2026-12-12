@@ -1,16 +1,20 @@
 // Port of src/ai/roles.ts (docs/unity/port-conventions.md).
 // Roles of the unit types, found from their definitions (structure, harvester, build,
-// produces, weapon), never from their ids.
+// produces, weapon, repair), never from their ids; the player's own start types, build order
+// and army mix come from its faction's data (milestone-1 section 3.8, rule 3).
+// TS: FactionPlan, a structural type that the faction data meets; C# takes the faction data
+// itself (Rts.Data.FactionData), which has the four fields of FactionPlan.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using Rts.Sim;
+using Rts.Data;
 
 namespace Rts.Ai
 {
     public static class RolesModule
     {
-        public static Roles FindRoles(UnitTypeDef[] types)
+        public static Roles FindRoles(UnitTypeDef[] types, FactionData plan)
         {
             int typeCount = types.Length;
             byte[] isStructure = new byte[typeCount];
@@ -30,7 +34,7 @@ namespace Rts.Ai
                     footprint[t] = def.structure.footprint;
                     isDropOff[t] = (byte)(def.structure.dropOff ? 1 : 0);
                 }
-                else if (def.harvester == null && def.weapon != null)
+                else if (def.harvester == null && (def.weapon != null || def.repair != null))
                 {
                     isCombat[t] = 1;
                 }
@@ -43,18 +47,18 @@ namespace Rts.Ai
                 UnitTypeDef def = types[t];
                 requires[t] = def.build != null ? def.build.requires : new int[0];
             }
-            // TS: types.findIndex(...): the first match, else -1.
-            int harvesterType = -1;
-            for (int t = 0; t < types.Length; t++)
+            int harvesterType = plan.startHarvester;
+            int headquartersType = plan.startStructure;
+            if (!IsType(types, harvesterType) || types[harvesterType].harvester == null || types[harvesterType].build == null)
             {
-                UnitTypeDef def = types[t];
-                if (def.harvester != null && def.build != null)
-                {
-                    harvesterType = t;
-                    break;
-                }
+                throw new SimException("computer player: the faction plan names no trainable harvester");
             }
-            if (harvesterType < 0) throw new SimException("computer player: the unit types have no trainable harvester");
+            if (!IsType(types, headquartersType) || types[headquartersType].structure == null || !types[headquartersType].structure.dropOff
+                || types[headquartersType].build == null)
+            {
+                throw new SimException("computer player: the faction plan names no buildable drop-off headquarters");
+            }
+            if (plan.armyWeight.Length != typeCount) throw new SimException("computer player: " + plan.armyWeight.Length + " army weights for " + typeCount + " types");
 
             // TS: types.map((def) => (def.structure?.produces ?? []).filter(...)).
             int[][] trainsCombat = new int[types.Length][];
@@ -66,7 +70,7 @@ namespace Rts.Ai
                 {
                     foreach (int p in def.structure.produces)
                     {
-                        if (isCombat[p] == 1 && types[p].build != null) trains.Add(p);
+                        if (isCombat[p] == 1 && types[p].build != null && plan.armyWeight[p] > 0) trains.Add(p);
                     }
                 }
                 trainsCombat[t] = trains.ToArray();
@@ -76,34 +80,17 @@ namespace Rts.Ai
             {
                 if (types[t].structure != null && Includes(types[t].structure.produces, harvesterType)) trainsHarvester[t] = 1;
             }
-            // TS: types.findIndex((def, t) => ...): the first match, else -1.
-            int headquartersType = -1;
-            for (int t = 0; t < types.Length; t++)
+            int[] buildOrder = Js.Copy(plan.buildOrder);
+            if (buildOrder.Length == 0) throw new SimException("computer player: the faction plan builds no structure");
+            foreach (int t in buildOrder)
             {
-                UnitTypeDef def = types[t];
-                if (def.structure != null && def.structure.dropOff && trainsHarvester[t] == 1 && def.build != null)
+                if (!IsType(types, t) || types[t].structure == null || types[t].build == null)
                 {
-                    headquartersType = t;
-                    break;
+                    throw new SimException("computer player: build order type " + t + " is not a buildable structure");
                 }
             }
-            if (headquartersType < 0)
-            {
-                throw new SimException("computer player: no buildable drop-off structure trains the harvester type");
-            }
-
-            int[] depth = RequirementDepths(types);
-            List<int> buildOrder = new List<int>();
-            for (int t = 0; t < typeCount; t++)
-            {
-                if (t != headquartersType && types[t].build != null && trainsCombat[t].Length > 0) buildOrder.Add(t);
-            }
-            if (buildOrder.Count == 0) throw new SimException("computer player: no buildable structure trains combat units");
-            // TS: buildOrder.sort((a, b) => depth[a] - depth[b] || a - b)
-            StableSort(buildOrder, (a, b) => depth[a] != depth[b] ? Compare(depth[a], depth[b]) : Compare(a, b));
-
             int[] category = Filled(typeCount, -1);
-            for (int k = buildOrder.Count - 1; k >= 0; k--)
+            for (int k = buildOrder.Length - 1; k >= 0; k--)
             {
                 foreach (int t in trainsCombat[buildOrder[k]]) category[t] = k;
             }
@@ -121,32 +108,16 @@ namespace Rts.Ai
                 trainsHarvester = trainsHarvester,
                 harvesterType = harvesterType,
                 headquartersType = headquartersType,
-                buildOrder = buildOrder.ToArray(),
+                buildOrder = buildOrder,
+                armyWeight = plan.armyWeight,
                 category = category,
             };
         }
 
-        /// Length of the longest prerequisite chain of each type; throws on a cycle.
-        private static int[] RequirementDepths(UnitTypeDef[] types)
+        /// TS: types[t]?.x: an index outside the list reads undefined.
+        private static bool IsType(UnitTypeDef[] types, int t)
         {
-            const int UNKNOWN = -1;
-            const int VISITING = -2;
-            int[] depth = Filled(types.Length, UNKNOWN);
-            int Visit(int t)
-            {
-                if (depth[t] == VISITING) throw new SimException("computer player: the build requirements of type " + types[t].id + " form a cycle");
-                if (depth[t] != UNKNOWN) return depth[t];
-                depth[t] = VISITING;
-                int longest = 0;
-                if (types[t].build != null)
-                {
-                    foreach (int r in types[t].build.requires) longest = Max(longest, Visit(r) + 1);
-                }
-                depth[t] = longest;
-                return longest;
-            }
-            for (int t = 0; t < types.Length; t++) Visit(t);
-            return depth;
+            return t >= 0 && t < types.Length;
         }
     }
 
@@ -154,7 +125,7 @@ namespace Rts.Ai
     {
         public int typeCount;
         public byte[] isStructure;
-        /// A unit (not a structure, not a harvester) with a weapon.
+        /// A unit (not a structure, not a harvester) of the army: with a weapon or a repair block.
         public byte[] isCombat;
         public int[] footprint; // tiles; 0 for a unit
         public int[] speed; // fixed point per tick
@@ -168,8 +139,10 @@ namespace Rts.Ai
         public int harvesterType;
         /// The drop-off structure that trains harvesters; rebuilt when lost.
         public int headquartersType;
-        /// Structures that train combat units, by prerequisite depth then type index.
+        /// Structures to build, in the faction's order.
         public int[] buildOrder;
+        /// Per type: the faction's army weight.
+        public int[] armyWeight;
         /// Per combat type: the position in buildOrder of its first producer; -1 for other types.
         public int[] category;
     }

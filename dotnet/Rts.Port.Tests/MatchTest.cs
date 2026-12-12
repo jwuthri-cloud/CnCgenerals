@@ -69,6 +69,7 @@ namespace Rts.Port.Tests
                         map = Rts.Matches.MapFileModule.ParseMapFile(mapJson),
                         maxTicks = MAX_TICKS,
                         resourcePercent = percent,
+                        factions = Rts.Matches.MatchModule.OraclePairing(seed),
                     }, Rts.Ai.IndexModule.CreateAiPlayer);
                     List<uint> hashes = new List<uint>();
                     while (!match.over)
@@ -89,7 +90,7 @@ namespace Rts.Port.Tests
             }
         }
 
-        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 54_000 }, createAiPlayer)
+        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 54_000, factions: oraclePairing(seed) }, createAiPlayer)
         public static Rts.Matches.Match CreateMatch(int seed, JsonValue mapJson)
         {
             Rts.Matches.MatchOptions options = new Rts.Matches.MatchOptions
@@ -97,6 +98,7 @@ namespace Rts.Port.Tests
                 seed = seed,
                 map = Rts.Matches.MapFileModule.ParseMapFile(mapJson),
                 maxTicks = MAX_TICKS,
+                factions = Rts.Matches.MatchModule.OraclePairing(seed),
             };
             return Rts.Matches.MatchModule.CreateMatch(options, Rts.Ai.IndexModule.CreateAiPlayer);
         }

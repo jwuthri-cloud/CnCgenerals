@@ -39,6 +39,10 @@ namespace Rts.Run
         /// The setting "Resources per deposit": percent of the map's amounts, in [SetupModule.RESOURCE_PERCENT_MIN,
         /// RESOURCE_PERCENT_MAX] (play-options.ts readResources). 100 is the map's own amounts.
         public readonly int resourcePercent;
+        /// The faction id of each player ("usa", "china", "soviet", "iraq"), or null: the session's default
+        /// (SessionModule: a watched match plays MatchModule.OraclePairing(seed), a played one every player "usa").
+        /// Callers must not write the array.
+        public readonly string[] factions;
 
         /// The human player, or null when watching (play-page.ts:240).
         public int? viewer { get; }
@@ -52,8 +56,9 @@ namespace Rts.Run
         /// first that fails: the speed value, the speed that needs watch, fog with watch, the seed, the map name, the resources.
         /// fog: null is the default (true without watch, false with watch). A fog value given with watch is an
         /// error, whatever the value (play-options.ts:86).
+        /// factions: null, or one faction id per player of a two-player match (checked by SetupModule.PlayerFactionIndices).
         public static MatchConfig Create(long seed, string mapName, bool watch, int speed, bool? fog,
-            int resourcePercent = SetupModule.RESOURCE_PERCENT_DEFAULT)
+            int resourcePercent = SetupModule.RESOURCE_PERCENT_DEFAULT, string[] factions = null)
         {
             if (!Js.Includes(ProtocolModule.SPEEDS, speed))
             {
@@ -77,9 +82,20 @@ namespace Rts.Run
                 throw new SimException("match config: resources must be a percent from " + SetupModule.RESOURCE_PERCENT_MIN
                     + " to " + SetupModule.RESOURCE_PERCENT_MAX + ", got " + resourcePercent);
             }
+            if (factions != null)
+            {
+                try
+                {
+                    SetupModule.PlayerFactionIndices(factions, SetupModule.MATCH_PLAYER_COUNT);
+                }
+                catch (SimException error)
+                {
+                    throw new SimException("match config: " + error.Message);
+                }
+            }
             // play-options.ts:91: with watch the fog is off; without watch it is on unless the caller says otherwise.
             bool fogValue = watch ? false : (fog ?? true);
-            return new MatchConfig(seed, mapName, watch, speed, fogValue, resourcePercent);
+            return new MatchConfig(seed, mapName, watch, speed, fogValue, resourcePercent, factions == null ? null : (string[])factions.Clone());
         }
 
         /// The match of the defaults of readPlayOptions: seed 1, the default map, a person, speed 1, fog on.
@@ -94,11 +110,12 @@ namespace Rts.Run
         {
             long nextSeed = (seed + 1) % (MAX_SEED + 1);
             bool? nextFog = watch ? (bool?)null : fog;
-            return Create(nextSeed, mapName, watch, speed, nextFog, resourcePercent);
+            return Create(nextSeed, mapName, watch, speed, nextFog, resourcePercent, factions);
         }
 
-        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog, int resourcePercent)
+        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog, int resourcePercent, string[] factions)
         {
+            this.factions = factions;
             this.resourcePercent = resourcePercent;
             this.seed = seed;
             this.mapName = mapName;

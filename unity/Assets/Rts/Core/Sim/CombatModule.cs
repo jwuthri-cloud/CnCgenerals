@@ -14,7 +14,10 @@ namespace Rts.Sim
         /// Hits are instant and lower indices fire first. Every unit alive at the start of the tick
         /// fires, even if it was hit this tick; a shooter skips a target whose hit points already
         /// reached 0 this tick, since that target is removed in the death step. Range to a structure
-        /// is measured to its edge. A structure under construction does not fire.
+        /// is measured to its edge. A structure under construction does not fire. A target nearer than
+        /// the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
+        /// every entity of another player within the splash radius of the target (to its edge) whose
+        /// armour class its target flag allows, by ascending index (milestone-1 section 3.2).
         public static void ResolveCombat(WorldState state)
         {
             byte[] alive = state.alive;
@@ -41,7 +44,8 @@ namespace Rts.Sim
                 int dx = x[victim] - x[i];
                 int dy = y[victim] - y[i];
                 // The squared distance passes 2^31: long products.
-                if ((long)dx * dx + (long)dy * dy > ReachSq(state, types.range[type], victim))
+                long d = (long)dx * dx + (long)dy * dy;
+                if (d > ReachSq(state, types.range[type], victim))
                 {
                     engagement[i] = (byte)ENGAGE_CHASE;
                     continue;
@@ -49,13 +53,43 @@ namespace Rts.Sim
                 engagement[i] = (byte)ENGAGE_HOLD;
                 // AngleOf gives 0..1023: no wrap in the ushort store.
                 if (dx != 0 || dy != 0) facing[i] = (ushort)AngleOf(dx, dy);
-                if (cooldown[i] == 0 && hp[victim] > 0)
-                {
-                    // hp > 0 and damage <= 1e9: the difference stays above -1e9.
-                    hp[victim] -= ShotDamage(state, type, typeIndex[victim]);
-                    cooldown[i] = types.cooldownTicks[type];
-                }
+                if (cooldown[i] != 0 || hp[victim] <= 0 || TooClose(state, type, victim, d)) continue;
+                Hit(state, i, victim);
+                cooldown[i] = types.cooldownTicks[type];
+                state.lastCombatTick[i] = state.tick;
+                if (types.splash[type] > 0) Splash(state, i, victim);
             }
+        }
+
+        /// The target is nearer than the minimum range (measured to its edge).
+        public static bool TooClose(WorldState state, int shooterType, int victim, long distSq)
+        {
+            int minRange = state.types.minRange[shooterType];
+            return minRange > 0 && distSq < ReachSq(state, minRange, victim);
+        }
+
+        private static void Splash(WorldState state, int shooter, int centre)
+        {
+            UnitTypeTable types = state.types;
+            int radius = types.splash[state.typeIndex[shooter]];
+            int mask = types.targets[state.typeIndex[shooter]];
+            for (int j = 0; j < state.highWater; j++)
+            {
+                if (j == centre || state.alive[j] != 1 || state.hp[j] <= 0 || state.owner[j] == state.owner[shooter]) continue;
+                if (((mask >> types.armorClass[state.typeIndex[j]]) & 1) == 0) continue;
+                int dx = state.x[j] - state.x[centre];
+                int dy = state.y[j] - state.y[centre];
+                if ((long)dx * dx + (long)dy * dy <= ReachSq(state, radius, j)) Hit(state, shooter, j);
+            }
+        }
+
+        /// One hit: the victim loses the shot's damage; the hit that brings it to 0 names its killer.
+        private static void Hit(WorldState state, int shooter, int victim)
+        {
+            // hp > 0 and damage <= 1e9: the difference stays above -1e9.
+            state.hp[victim] -= ShotDamage(state, state.typeIndex[shooter], state.typeIndex[victim]);
+            state.lastCombatTick[victim] = state.tick;
+            if (state.hp[victim] <= 0) state.killer[victim] = shooter;
         }
 
         /// damage times armorTable[damageType][armorClass] percent, truncated, at least 1.

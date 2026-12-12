@@ -123,8 +123,8 @@ Measured on 2026-12-07 on a copy of commit `d4686fb` that had none of the ignore
 | Build | `node tools/build.mjs` | A line that ends in `source hash d3edc408c7b3`, exit code 0. Node also prints an `ExperimentalWarning` for `stripTypeScriptTypes`; that is expected |
 | One match in Node | `node bench/match.ts --seed 4` | `"ticks":12006,"winner":1,"reason":"elimination","finalHash":1639972452` (milestone-1 slice 2 changed it: the 5 x 5 damage table and target flags; slice 1 before it: the computer player obeys the fog; [unity/round-log.md](unity/round-log.md)) |
 | Match gate | `node bench/match-gate.ts` | `20 of 20 seeds ended by elimination` |
-| Engine hashes | The two commands below the table (they need the build) | The two SHA-256 values start with `cda4701011d1` and `96dc69fff34f` (milestone-1 slice 2 changed both; before it `6c4ba2a8afb6` and `ec54a2639667`) |
-| Watch match in the browser | Open `/play.html?watch=1&seed=4&speed=max` | Status `DONE: elimination, winner 1`; `window.__play.state()` gives `tick` 12006 and `result.finalHash` 1639972452; no error in the console. Then `node bench/play-report.ts` gives the verdict `equal (and equals runMatch)` for the new report |
+| Engine hashes | The two commands below the table (they need the build) | The two SHA-256 values start with `cda4701011d1` and `063cf95d0227` (milestone-1 slice 2 changed both, before it `6c4ba2a8afb6` and `ec54a2639667`; slice 3 changed the match hashes again, was `96dc69fff34f`: every seed plays the faction pairing of `oraclePairing`) |
+| Watch match in the browser | Open `/play.html?watch=1&seed=4&speed=max` | Status `DONE: elimination, winner 1` (seed 4 is USA against China); `window.__play.state()` gives `tick` 7501 and `result.finalHash` 2388238927; no error in the console. Then `node bench/play-report.ts` gives the verdict `equal (and equals runMatch)` for the new report |
 | Model conversion | `node tools/convert-models.mjs --check` | Fails with `source file ... not found`, because the raw downloads are not in a clone (section 6). This failure is the expected result and counts as pass. Do not get the downloads for this check |
 
 ```bash

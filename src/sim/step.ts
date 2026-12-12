@@ -1,4 +1,4 @@
-// One simulation tick, in the order of match contract section 4.9 (step 12: vision).
+// One simulation tick, in the order of match contract section 4.9 (repairs after the deaths; last: vision).
 import { runCommands } from './commands.ts';
 import { resolveCombat } from './combat.ts';
 import { removeDead } from './deaths.ts';
@@ -7,6 +7,7 @@ import { applyGroundChange } from './ground.ts';
 import { advanceHarvesters } from './harvesters.ts';
 import { moveUnits } from './movement.ts';
 import { advanceStructures } from './production.ts';
+import { applyRepairs } from './repair.ts';
 import { rebuildGrid } from './spatial.ts';
 import { acquireTargets } from './targeting.ts';
 import type { World } from './types.ts';
@@ -26,6 +27,7 @@ export function step(world: World): void {
   resolveCombat(state);
   moveUnits(state);
   removeDead(state);
+  applyRepairs(state);
   applyDefeat(state);
   state.tick += 1;
   updateVision(state);

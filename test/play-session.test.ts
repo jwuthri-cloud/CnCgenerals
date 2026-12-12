@@ -5,18 +5,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { createAiPlayer } from '../src/ai/index.ts';
-import { matchTypeIndex } from '../src/data/match-data.ts';
+import { MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
 import { parseMapFile, readMapSources, type MatchMap } from '../src/match/map-file.ts';
-import { createMatch, runMatch, type AiFactory } from '../src/match/match.ts';
+import { createMatch, oraclePairing, runMatch, type AiFactory } from '../src/match/match.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent } from '../src/play/protocol.ts';
 import { createSession, type Session } from '../src/play/session.ts';
 import { FP_ONE, hashWorld, type AnyCommand, type World } from '../src/sim/index.ts';
 
 const MAX_TICKS = 54_000;
-const HEADQUARTERS = matchTypeIndex('headquarters');
-const HARVESTER = matchTypeIndex('harvester');
-const RIFLEMAN = matchTypeIndex('infantry_rifle');
-const BARRACKS = matchTypeIndex('barracks');
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
+const RIFLEMAN = matchTypeIndex('usa_rifleman');
+const BARRACKS = matchTypeIndex('usa_training_ground');
 
 const mapJson: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'maps', 'spike-crossing', 'map.json'), 'utf8'));
 const MAP: MatchMap = parseMapFile(mapJson);
@@ -52,8 +52,9 @@ function scheduledAfterStep(session: Session): AnyCommand[] {
 
 describe('a session without a human player', () => {
   for (const seed of [1, 2, 3]) {
-    test(`equals createMatch for seed ${seed}: interval hashes and result`, () => {
-      const match = createMatch({ seed, map: MAP, maxTicks: MAX_TICKS }, createAiPlayer);
+    test(`equals createMatch of the oracle pairing for seed ${seed}: interval hashes and result`, () => {
+      const factions = oraclePairing(seed);
+      const match = createMatch({ seed, map: MAP, maxTicks: MAX_TICKS, factions }, createAiPlayer);
       const expectedHashes: number[] = [];
       while (!match.over) {
         match.step();
@@ -64,7 +65,7 @@ describe('a session without a human player', () => {
       const replay = session.replay();
       assert.deepEqual(replay.hashes, expectedHashes);
       assert.deepEqual(session.result(), match.result());
-      assert.deepEqual(session.result(), runMatch({ seed, map: MAP, maxTicks: MAX_TICKS }, createAiPlayer));
+      assert.deepEqual(session.result(), runMatch({ seed, map: MAP, maxTicks: MAX_TICKS, factions }, createAiPlayer));
       assert.equal(replay.endTick, match.world.tick);
       assert.equal(replay.finalHash, match.result().finalHash);
       assert.deepEqual(replay.result, match.result());
@@ -166,7 +167,7 @@ describe('submit', () => {
     ['x outside the map', { type: 'move', units: [], x: 128 * FP_ONE, y: 10 }, /intent.x/],
     ['y outside the map', { type: 'attackMove', units: [], x: 10, y: -1 }, /intent.y/],
     ['y missing', { type: 'attackMove', units: [], x: 10 }, /intent.y/],
-    ['a build type index out of range', { type: 'build', typeIndex: 8, tileX: 1, tileY: 1 }, /intent.typeIndex/],
+    ['a build type index out of range', { type: 'build', typeIndex: MATCH_UNIT_TYPES.length, tileX: 1, tileY: 1 }, /intent.typeIndex/],
     ['a build tile outside the map', { type: 'build', typeIndex: BARRACKS, tileX: 128, tileY: 1 }, /intent.tileX/],
     ['a build tile that is not a number', { type: 'build', typeIndex: BARRACKS, tileX: 1, tileY: '2' }, /intent.tileY/],
     ['a train structure that is not a ref', { type: 'train', structure: 0, typeIndex: HARVESTER }, /intent.structure must be/],
@@ -258,7 +259,7 @@ describe('submit', () => {
     const credits = session.world.credits[0];
     assert.equal(session.submit({ type: 'train', structure: refOf(session, headquarters), typeIndex: HARVESTER }), true);
     assert.deepEqual(scheduledAfterStep(session), [{ tick: 0, player: 0, seq: 0, type: 'train', structure: headquarters, typeIndex: HARVESTER }]);
-    assert.equal(session.world.credits[0], credits - 500);
+    assert.equal(session.world.credits[0], credits - MATCH_UNIT_TYPES[HARVESTER].build!.cost);
   });
 
   test('the simulation checks a scheduled build or train and counts a failure in rejected', () => {

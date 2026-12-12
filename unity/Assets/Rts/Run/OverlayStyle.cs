@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using Rts.Sim;
 using Rts.Play;
+using Rts.Data;
 using static Rts.Play.JsNumber;
 
 namespace Rts.Run
@@ -106,16 +107,18 @@ namespace Rts.Run
         public const double DEATH_SMOKE_SCALE = 0.6; // new: the smoke size factor is max(1, 0.6 x diameter)
 
         /// The top of a structure's built-in model above its base at full size, world units: the `height` of each
-        /// model of src/render/match/structure-models.ts. The bars of a structure sit above it. Throws for any other id.
+        /// model of src/render/match/structure-models.ts, by role: every faction's headquarters, infantry building
+        /// (first of its build order) and vehicle building (second). The bars of a structure sit above it. Throws for any other id.
         public static double StructureModelHeight(string typeId)
         {
-            switch (typeId)
+            foreach (FactionData faction in MatchDataModule.MATCH_FACTIONS)
             {
-                case "headquarters": return 3.25; // structure-models.ts:48
-                case "barracks": return 1.65; // structure-models.ts:70
-                case "factory": return 2.15; // structure-models.ts:92
-                default: throw new SimException("overlay style: no model height for the type id \"" + typeId + "\"");
+                UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
+                if (types[faction.startStructure].id == typeId) return 3.25; // structure-models.ts buildHeadquarters
+                if (types[faction.buildOrder[0]].id == typeId) return 1.65; // buildBarracks
+                if (types[faction.buildOrder[1]].id == typeId) return 2.15; // buildFactory
             }
+            throw new SimException("overlay style: no model height for the type id \"" + typeId + "\"");
         }
     }
 }

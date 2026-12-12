@@ -79,14 +79,14 @@ const MAP = parseMapFile(mapJson);
 const MAP_SOURCES = readMapSources(mapJson);
 const MAP_SIZE = { width: MAP.map.width, height: MAP.map.height };
 
-const HQ = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const FACTORY = matchTypeIndex('factory');
-const HARVESTER = matchTypeIndex('harvester');
-const RIFLE = matchTypeIndex('infantry_rifle');
-const ROCKET = matchTypeIndex('infantry_rocket');
-const SCOUT = matchTypeIndex('vehicle_scout');
-const TANK = matchTypeIndex('vehicle_tank');
+const HQ = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const FACTORY = matchTypeIndex('usa_vehicle_plant');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
+const RIFLE = matchTypeIndex('usa_rifleman');
+const ROCKET = matchTypeIndex('usa_missile_team');
+const SCOUT = matchTypeIndex('usa_recon_car');
+const TANK = matchTypeIndex('usa_strike_tank');
 
 // The two sessions. The C# test uses the same numbers.
 const SEED = 4;

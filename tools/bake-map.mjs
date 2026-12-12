@@ -133,7 +133,7 @@ function computePassable(heightImage, waterLevel, maxSlope) {
 }
 
 function headquartersFootprint() {
-  const footprint = MATCH_DATA.unitTypes[MATCH_DATA.start.structure].structure?.footprint;
+  const footprint = startFootprint();
   if (footprint === undefined) fail('match data: the start type is not a structure');
   return footprint;
 }
@@ -252,3 +252,10 @@ function main() {
 }
 
 main();
+
+/** The footprint of the start structures: every faction's headquarters has the same one, so a map fits every faction. */
+function startFootprint() {
+  const sides = new Set(MATCH_DATA.factions.map((faction) => MATCH_DATA.unitTypes[faction.startStructure].structure?.footprint));
+  if (sides.size !== 1) throw new Error(`match data: the start structures of the factions have different footprints (${[...sides].join(', ')})`);
+  return [...sides][0];
+}

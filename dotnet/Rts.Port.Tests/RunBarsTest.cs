@@ -309,10 +309,10 @@ namespace Rts.Port.Tests
         /// structure-models.ts heights (the oracle's heights line shows the same numbers).
         private static void CheckModelHeights(Report report)
         {
-            report.Check(OverlayStyle.StructureModelHeight("headquarters") == 3.25, "bars: model height of headquarters", "expected 3.25");
-            report.Check(OverlayStyle.StructureModelHeight("barracks") == 1.65, "bars: model height of barracks", "expected 1.65");
-            report.Check(OverlayStyle.StructureModelHeight("factory") == 2.15, "bars: model height of factory", "expected 2.15");
-            report.Check(Throws(() => OverlayStyle.StructureModelHeight("infantry_rifle")), "bars: a model height of a unit type throws", "no SimException");
+            report.Check(OverlayStyle.StructureModelHeight("usa_headquarters") == 3.25, "bars: model height of headquarters", "expected 3.25");
+            report.Check(OverlayStyle.StructureModelHeight("usa_training_ground") == 1.65, "bars: model height of barracks", "expected 1.65");
+            report.Check(OverlayStyle.StructureModelHeight("usa_vehicle_plant") == 2.15, "bars: model height of factory", "expected 2.15");
+            report.Check(Throws(() => OverlayStyle.StructureModelHeight("usa_rifleman")), "bars: a model height of a unit type throws", "no SimException");
         }
 
         /// feed.ts aimOf: 0 = +x, PI / 2 = +z; the facing without a target or on the target's point.
@@ -644,14 +644,14 @@ namespace Rts.Port.Tests
         /// The card's "weak against" text of the four armed match types (Bullet G, Rocket GA, Bullet G, Cannon G).
         private static void CheckWeakAgainst(Report report)
         {
-            string[] ids = { "infantry_rifle", "infantry_rocket", "vehicle_scout", "vehicle_tank" };
+            string[] ids = { "usa_rifleman", "usa_missile_team", "usa_recon_car", "usa_strike_tank" };
             string[] expected = { "Heavy, Structure, Air", "Infantry", "Heavy, Structure, Air", "Infantry, Air" };
             for (int k = 0; k < ids.Length; k++)
             {
                 string text = Hud.WeakAgainst(MatchDataModule.MATCH_UNIT_TYPES[MatchDataModule.MatchTypeIndex(ids[k])], MatchDataModule.MATCH_ARMOR_TABLE);
                 report.Check(text == expected[k], "bars: " + ids[k] + " is weak against " + expected[k], text);
             }
-            report.Check(Hud.WeakAgainst(MatchDataModule.MATCH_UNIT_TYPES[MatchDataModule.MatchTypeIndex("harvester")], MatchDataModule.MATCH_ARMOR_TABLE) == "",
+            report.Check(Hud.WeakAgainst(MatchDataModule.MATCH_UNIT_TYPES[MatchDataModule.MatchTypeIndex("usa_cargo_hauler")], MatchDataModule.MATCH_ARMOR_TABLE) == "",
                 "bars: an unarmed type has no weak-against text", "not empty");
         }
 

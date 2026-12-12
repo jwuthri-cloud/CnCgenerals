@@ -12,6 +12,9 @@ export type WeaponDef = {
   targets: number; // bit mask of the armor classes it may target (bit a = class a), at least one bit
   range: number; // fixed point
   cooldownTicks: number; // ticks between shots, at least 1
+  minRange?: number; // fixed point; no shot at a target nearer than this (to its edge); default 0
+  splash?: number; // fixed point; a hit also hits every non-own entity within this of the victim; default 0
+  indirect?: boolean; // acquires any enemy its owner sees now within weapon range, not only within sight
 };
 
 /** Present on a type that is a structure (match contract, docs/spike/match-spec.md, section 4). */
@@ -19,6 +22,30 @@ export type StructureDef = {
   footprint: number; // side of the square footprint, in tiles
   dropOff: boolean; // harvesters unload here
   produces: readonly number[]; // type indices this structure can train
+  survival?: boolean; // counts for survival (milestone-1 section 3.9); default true
+};
+
+/** Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew). */
+export type RepairDef = {
+  range: number; // fixed point, centre to centre
+  hpPerSecond: number; // hit points per second for each repaired vehicle
+  single: boolean; // true: only the nearest damaged vehicle; false: every one in range
+};
+
+/**
+ * The mechanisms of one faction (milestone-1 section 2.1) as integers; 0 turns one off. A player's
+ * faction is SimConfig.playerFactions[player].
+ */
+export type FactionDef = {
+  learningEvery: number; // production learning: each `learningEvery` units of one type trained ...
+  learningPercent: number; // ... cut that type's cost by this percent ...
+  learningMaxPercent: number; // ... down to this percent off
+  fieldRepairCapPercent: number; // units out of combat heal up to this percent of max hit points ...
+  fieldRepairDelayTicks: number; // ... once they have neither fired nor been hit for this long ...
+  fieldRepairPercentPerSecond: number; // ... by this percent of max hit points per second (at least 1)
+  refundPercent: number; // a destroyed vehicle returns this percent of its cost
+  sharedXpPercent: number; // kill XP: other own armed units near the victim gain this percent of it ...
+  sharedXpRadius: number; // ... within this distance (fixed point) of the victim
 };
 
 /** Present on a type that gathers resources. */
@@ -42,6 +69,9 @@ export type UnitTypeDef = {
   speed: number; // fixed point per tick; 0 for a structure
   sight: number; // fixed point, also the acquire range
   weapon: WeaponDef | null;
+  faction?: number; // index into SimConfig.factions; only a player of that faction may build it
+  vehicle?: boolean; // a vehicle: repaired by repair units, refunded by recovery
+  repair?: RepairDef;
   structure?: StructureDef;
   harvester?: HarvesterDef;
   build?: BuildDef;
@@ -64,6 +94,8 @@ export type SimConfig = {
   resources?: readonly ResourceNode[]; // default: none
   startCredits?: number; // credits of every player at tick 0; default 0
   maxUnitsPerPlayer?: number; // cap on live plus queued non-structure entities per player; default: no cap
+  factions?: readonly FactionDef[]; // with playerFactions; default: no faction mechanisms
+  playerFactions?: readonly number[]; // faction index per player
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -144,5 +176,6 @@ export type World = {
   readonly resourceTileX: Int32Array; // per resource node
   readonly resourceTileY: Int32Array;
   readonly resourceAmount: Int32Array; // credits left; 0 = empty
+  readonly xp: Int32Array; // per entity; experience from kills (milestone-1 section 3.4)
   // further fields are private to the simulation
 };

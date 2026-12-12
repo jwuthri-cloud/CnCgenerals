@@ -1,7 +1,9 @@
 // Target acquisition (tick step 6).
 import { ACQUIRE_INTERVAL, NO_ENTITY, ORDER_MOVE } from './constants.ts';
+import { tooClose } from './combat.ts';
 import { distSq } from './intmath.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
+import { seesUnitNow } from './vision.ts';
 import { setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -18,7 +20,9 @@ export function reachSq(state: WorldState, distance: number, target: number): nu
  * Armed entities not on a move order drop a target that left their sight, forget an ignored
  * target that left their sight, and search on their staggered tick when they have no
  * target. Dead targets were already cleared in the death step. A structure under
- * construction does nothing.
+ * construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
+ * as its range, at what its owner sees now; it drops a target its owner no longer sees, and
+ * a target inside its minimum range.
  */
 export function acquireTargets(state: WorldState): void {
   const { alive, typeIndex, order, target, ignoredTarget, constructionLeft, x, y, types, tick } = state;
@@ -26,22 +30,35 @@ export function acquireTargets(state: WorldState): void {
     if (alive[i] !== 1 || order[i] === ORDER_MOVE || constructionLeft[i] > 0) continue;
     const type = typeIndex[i];
     if (types.hasWeapon[type] !== 1) continue;
-    const sight = types.sight[type];
+    const sight = acquireReach(state, type);
     const ignored = ignoredTarget[i];
     if (ignored !== NO_ENTITY && distSq(x[i], y[i], x[ignored], y[ignored]) > reachSq(state, sight, ignored)) {
       ignoredTarget[i] = NO_ENTITY;
     }
     const current = target[i];
     if (current !== NO_ENTITY) {
-      if (distSq(x[i], y[i], x[current], y[current]) <= reachSq(state, sight, current)) continue;
+      if (canKeep(state, i, type, current, sight)) continue;
       setTarget(state, i, NO_ENTITY);
     }
     if ((i + tick) % ACQUIRE_INTERVAL === 0) setTarget(state, i, nearestEnemy(state, i));
   }
 }
 
+/** How far the type looks for targets: its weapon range when indirect, else its sight. */
+function acquireReach(state: WorldState, type: number): number {
+  return state.types.indirect[type] === 1 ? state.types.range[type] : state.types.sight[type];
+}
+
+/** A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now. */
+function canKeep(state: WorldState, i: number, type: number, j: number, reach: number): boolean {
+  const d = distSq(state.x[i], state.y[i], state.x[j], state.y[j]);
+  if (d > reachSq(state, reach, j) || tooClose(state, type, j, d)) return false;
+  return state.types.indirect[type] !== 1 || seesUnitNow(state, state.owner[i], j);
+}
+
 /**
- * The nearest live enemy of `i` (centre distance) within sight, measured to the edge of a
+ * The nearest live enemy of `i` (centre distance) within sight (an indirect weapon: within range,
+ * seen by its owner now, and not inside its minimum range), measured to the edge of a
  * structure, whose armor class the weapon's target mask allows; ties go to the lower index. The target the unit gave up chasing is skipped
  * unless it is inside weapon range. Scans only the layers of other teams in the acquisition
  * grid, far enough to see the edge of the largest structure.
@@ -50,9 +67,10 @@ function nearestEnemy(state: WorldState, i: number): number {
   const { acquisitionGrid: grid, owner, x, y, types, typeIndex } = state;
   const { bucketStart, entities, columns, cells, layers, layerOf } = grid;
   const type = typeIndex[i];
-  const sight = types.sight[type];
+  const sight = acquireReach(state, type);
   const range = types.range[type];
   const targets = types.targets[type];
+  const indirect = types.indirect[type] === 1;
   const ignored = state.ignoredTarget[i];
   const ownLayer = layerOf[owner[i]];
   const px = x[i];
@@ -76,6 +94,8 @@ function nearestEnemy(state: WorldState, i: number): number {
           if (d > reachSq(state, sight, j)) continue;
           if (((targets >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
           if (j === ignored && d > reachSq(state, range, j)) continue;
+          if (tooClose(state, type, j, d)) continue;
+          if (indirect && !seesUnitNow(state, owner[i], j)) continue;
           best = j;
           bestDistSq = d;
         }

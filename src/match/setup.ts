@@ -2,7 +2,7 @@
 // match data, one complete start structure per player and its start harvesters.
 
 import { FP_ONE, FP_SHIFT, createWorld, isFarPoint, spawnStructure, spawnUnit, type ResourceNode, type World } from '../sim/index.ts';
-import { MATCH_ARMOR_TABLE, MATCH_START, MATCH_UNIT_TYPES } from '../data/match-data.ts';
+import { DEFAULT_FACTION, MATCH_ARMOR_TABLE, MATCH_FACTIONS, MATCH_START, MATCH_UNIT_TYPES, factionIndex } from '../data/match-data.ts';
 import { MAP_MAX_RESOURCE_AMOUNT, type MatchMap } from './map-file.ts';
 
 export const MATCH_PLAYER_COUNT = 2;
@@ -20,16 +20,36 @@ export const RESOURCE_PERCENT_DEFAULT = 100;
 const EXIT_RING_LIMIT = 3;
 const HALF_TILE = FP_ONE >> 1;
 
+/** Every player of a match plays the default faction unless the match names one per player. */
+export function defaultFactions(players = MATCH_PLAYER_COUNT): string[] {
+  return new Array<string>(players).fill(DEFAULT_FACTION);
+}
+
+/** The faction indices of faction ids, one per player; throws on a wrong count or an unknown id. */
+export function playerFactionIndices(factions: readonly string[], players: number): number[] {
+  if (!Array.isArray(factions) || factions.length !== players) {
+    throw new Error(`match setup: expected one faction per player (${players}), got ${String(factions)}`);
+  }
+  return factions.map(factionIndex);
+}
+
 /**
- * Creates the world of a match: player p plays on team p, every player gets a complete start
- * structure at its start tile and MATCH_START.harvesterCount harvesters next to it.
+ * Creates the world of a match: player p plays on team p with faction factions[p], gets a
+ * complete start structure of its faction at its start tile and MATCH_START.harvesterCount
+ * harvesters of its faction next to it.
  */
-export function setupMatchWorld(seed: number, matchMap: MatchMap, resourcePercent = RESOURCE_PERCENT_DEFAULT): World {
+export function setupMatchWorld(
+  seed: number,
+  matchMap: MatchMap,
+  resourcePercent = RESOURCE_PERCENT_DEFAULT,
+  factions: readonly string[] = defaultFactions(),
+): World {
   if (matchMap.players.length !== MATCH_PLAYER_COUNT) {
     throw new Error(
       `match setup: map "${matchMap.name}" has ${matchMap.players.length} players; a match needs exactly ${MATCH_PLAYER_COUNT}`,
     );
   }
+  const playerFactions = playerFactionIndices(factions, matchMap.players.length);
   const world = createWorld({
     seed,
     map: matchMap.map,
@@ -39,11 +59,13 @@ export function setupMatchWorld(seed: number, matchMap: MatchMap, resourcePercen
     resources: scaleResources(matchMap.resources, resourcePercent),
     startCredits: MATCH_START.credits,
     maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
+    factions: MATCH_FACTIONS.map((faction) => faction.mechanisms),
+    playerFactions,
   });
   // Every start structure is placed before any harvester, so no harvester can stand on
   // the footprint of a structure that is placed later.
   const structures = matchMap.players.map((start, player) =>
-    spawnStructure(world, MATCH_START.structure, player, start.tileX, start.tileY),
+    spawnStructure(world, MATCH_FACTIONS[playerFactions[player]].startStructure, player, start.tileX, start.tileY),
   );
   const blocked = blockedTiles(world);
   structures.forEach((structure, player) => {
@@ -51,7 +73,8 @@ export function setupMatchWorld(seed: number, matchMap: MatchMap, resourcePercen
       const tile = setupExitTile(world, blocked, structure);
       blocked[tile] = 1;
       const { width } = world.config.map;
-      spawnUnit(world, MATCH_START.harvester, player, tileCentre(tile % width), tileCentre(Math.floor(tile / width)));
+      const harvester = MATCH_FACTIONS[playerFactions[player]].startHarvester;
+      spawnUnit(world, harvester, player, tileCentre(tile % width), tileCentre(Math.floor(tile / width)));
     }
   });
   return world;

@@ -945,7 +945,7 @@ namespace Rts.Port.Tests
         private static void PlacementChecks(Report report)
         {
             Rig rig = new Rig(true);
-            int barracks = MatchDataModule.MatchTypeIndex("barracks");
+            int barracks = MatchDataModule.MatchTypeIndex("usa_training_ground");
             rig.controller.StartPlacing(barracks);
             Expect(report, "placing starts", rig.controller.mode.kind + " " + Lines.B(rig.controller.mode.tile == null), "place true");
             // Pointer (200, 200) over the world: ground (20, 20); footprint 3 -> tile round(20 - 1.5) = 19.
@@ -1238,8 +1238,8 @@ namespace Rts.Port.Tests
             /// `wide` adds rows 4 and 5.
             public static Snapshot World(bool wide)
             {
-                int hq = MatchDataModule.MatchTypeIndex("headquarters");
-                int rifle = MatchDataModule.MatchTypeIndex("infantry_rifle");
+                int hq = MatchDataModule.MatchTypeIndex("usa_headquarters");
+                int rifle = MatchDataModule.MatchTypeIndex("usa_rifleman");
                 // Each row: type index, owner, world x, world z. The id of row r is r + 1.
                 List<int[]> rows = new List<int[]>
                 {

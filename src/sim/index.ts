@@ -19,8 +19,10 @@ export type {
   BuildRefusal,
   Command,
   CommandType,
+  FactionDef,
   HarvesterDef,
   MapData,
+  RepairDef,
   ResourceNode,
   SimConfig,
   StructureDef,
@@ -37,7 +39,7 @@ export { step } from './step.ts';
 export { hashWorld } from './hash.ts';
 export { canPlaceStructure, spawnStructure } from './structures.ts';
 export { productionQueueLength } from './production.ts';
-export { buildRefusal, entityTarget, productionQueueEntry, productionTicksLeft, trainRefusal } from './inspect.ts';
+export { buildRefusal, entityTarget, productionQueueEntry, productionTicksLeft, trainRefusal, unitCost } from './inspect.ts';
 export { isMatchOver, winnerTeam } from './defeat.ts';
 export { isFarPoint } from './symmetry.ts';
 export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';

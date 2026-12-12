@@ -4,15 +4,20 @@
 // so this folder never imports src/ai.
 
 import { hashWorld, isMatchOver, step, updateVision, winnerTeam, type World } from '../sim/index.ts';
+import { FACTION_IDS, MATCH_FACTIONS, type FactionData } from '../data/match-data.ts';
 import type { MatchMap } from './map-file.ts';
-import { setupMatchWorld } from './setup.ts';
+import { defaultFactions, playerFactionIndices, setupMatchWorld } from './setup.ts';
 
-/** resourcePercent: the setting "Resources per deposit" (setup.ts); absent = 100, the map's own amounts. */
-export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number; resourcePercent?: number };
+/**
+ * resourcePercent: the setting "Resources per deposit" (setup.ts); absent = 100, the map's own amounts.
+ * factions: the faction id of each player ('usa', 'china', 'soviet', 'iraq'); absent = every player 'usa'.
+ */
+export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number; resourcePercent?: number; factions?: readonly string[] };
 export type AiPlayer = { readonly player: number; think(world: World): void };
 /** A start of the map: the top-left tile of a player's start structure. Public map data. */
 export type StartTile = { readonly tileX: number; readonly tileY: number };
-export type AiOptions = { player: number; seed: number; starts: readonly StartTile[] };
+/** faction: the player's faction, whose data holds the computer player's build order and army mix. */
+export type AiOptions = { player: number; seed: number; starts: readonly StartTile[]; faction: FactionData };
 export type AiFactory = (options: AiOptions) => AiPlayer;
 export type MatchResult = {
   seed: number;
@@ -50,15 +55,28 @@ export function aiSeed(matchSeed: number, player: number): number {
   return h >>> 0;
 }
 
+/**
+ * The factions of the parity matches (the oracle files, bench/engine-match-hashes.mjs): player 0
+ * FACTION_IDS[seed mod 4], player 1 FACTION_IDS[floor(seed / 4) mod 4], so seeds 1 to 16 cover all
+ * 16 pairings. Seed 4, the match the Unity round watches, is USA against China.
+ */
+export function oraclePairing(seed: number): string[] {
+  return [FACTION_IDS[seed % 4], FACTION_IDS[Math.floor(seed / 4) % 4]];
+}
+
 export function createMatch(options: MatchOptions, createAi: AiFactory): Match {
   const { seed, map, maxTicks, resourcePercent } = options;
+  const factions = options.factions ?? defaultFactions(map.players.length);
   requireInteger(seed, 0, UINT32_MAX, 'seed');
   requireInteger(maxTicks, 1, Number.MAX_SAFE_INTEGER, 'maxTicks');
-  const world = setupMatchWorld(seed, map, resourcePercent);
+  const world = setupMatchWorld(seed, map, resourcePercent, factions);
+  const factionOf = playerFactionIndices(factions, map.players.length);
   // Vision of tick 0, so that the first thinks see what the start structures see.
   updateVision(world);
   const starts = Object.freeze(map.players.map(({ tileX, tileY }) => Object.freeze({ tileX, tileY })));
-  const players = map.players.map((_, player) => createCheckedAi(createAi, { player, seed: aiSeed(seed, player), starts }));
+  const players = map.players.map((_, player) =>
+    createCheckedAi(createAi, { player, seed: aiSeed(seed, player), starts, faction: MATCH_FACTIONS[factionOf[player]] }),
+  );
   let over = false;
 
   return {

@@ -10,12 +10,12 @@ import type { EntityRef, PlayerIntent, Snapshot } from '../src/play/protocol.ts'
 import type { Hit, MarkerKind, Notice } from '../src/play/types.ts';
 import { fixed, footprintCentre, makeSnapshot, type EntitySpec } from './helpers/snapshots.ts';
 
-const HQ = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const FACTORY = matchTypeIndex('factory');
-const RIFLE = matchTypeIndex('infantry_rifle');
-const ROCKET = matchTypeIndex('infantry_rocket');
-const TANK = matchTypeIndex('vehicle_tank');
+const HQ = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const FACTORY = matchTypeIndex('usa_vehicle_plant');
+const RIFLE = matchTypeIndex('usa_rifleman');
+const ROCKET = matchTypeIndex('usa_missile_team');
+const TANK = matchTypeIndex('usa_strike_tank');
 const MAP = { width: 64, height: 64 };
 
 // Rows of the base snapshot equal the entity ids.

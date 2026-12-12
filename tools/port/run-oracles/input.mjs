@@ -272,9 +272,9 @@ function wheelCases(t) {
 
 function centreCases(t) {
   t.section('firstStructureCentre');
-  const HQ = matchTypeIndex('headquarters');
-  const BARRACKS = matchTypeIndex('barracks');
-  const RIFLE = matchTypeIndex('infantry_rifle');
+  const HQ = matchTypeIndex('usa_headquarters');
+  const BARRACKS = matchTypeIndex('usa_training_ground');
+  const RIFLE = matchTypeIndex('usa_rifleman');
   const snapshots = {};
   const define = (snapshotName, entities) => {
     snapshots[snapshotName] = snapshotLine(t, snapshotName, { entities });

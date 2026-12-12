@@ -19,10 +19,10 @@ import {
 
 const TILE = FP_ONE;
 const HALF_TILE = FP_ONE >> 1;
-const HEADQUARTERS = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const HARVESTER = matchTypeIndex('harvester');
-const HARVESTER_CAPACITY = 250;
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
+const HARVESTER_CAPACITY = 300;
 const HEADQUARTERS_HP = 3000;
 const SIDE = 40;
 
@@ -123,7 +123,7 @@ function costOf(world: World, typeIndex: number): number {
   return build.cost;
 }
 
-const attackerVsPassive: AiFactory = ({ player }) => (player === 0 ? createAttacker(player) : passive({ player, seed: 0, starts: [] }));
+const attackerVsPassive: AiFactory = (options) => (options.player === 0 ? createAttacker(options.player) : passive(options));
 
 /** First tile, in rings 5 to 12 around the headquarters, where a barracks may be placed. */
 function placementNear(world: World, headquarters: EntitySummary): { tileX: number; tileY: number } {
@@ -185,7 +185,7 @@ describe('match setup', () => {
         harvesters.map(([tx, ty]) => [HARVESTER, tileCentre(tx), tileCentre(ty)]),
       );
       assert.equal(world.credits[player], MATCH_START.credits);
-      assert.equal(world.credits[player], 2500);
+      assert.equal(world.credits[player], 3000);
       assert.equal(world.defeated[player], 0);
     });
   });

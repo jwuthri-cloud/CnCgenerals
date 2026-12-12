@@ -1,7 +1,8 @@
 // Port of src/sim/vision.ts (docs/unity/port-conventions.md).
 // Vision (milestone-1 section 3.8): per player and per tile, never seen, remembered or seen now,
 // and the enemy structures each player remembers. Updated at the end of every tick (tick step
-// 12). No rule of the simulation reads it, so it is not hashed; the computer player and the
+// 12). Only indirect fire reads it (TargetingModule); it is a pure function of the hashed state of
+// earlier ticks, so it is not hashed; the computer player and the
 // play layer read it through the query functions below, so the picture and the rules agree.
 using System;
 using System.Collections.Generic;
@@ -95,6 +96,16 @@ namespace Rts.Sim
             return seen != NEVER_SEEN && state.tick - seen <= VISION_LINGER_TICKS;
         }
 
+        /// SeesEntity without the input checks, for the rules (indirect fire reads its owner's vision).
+        public static bool SeesUnitNow(WorldState state, int player, int i)
+        {
+            int[] teams = state.config.playerTeams;
+            if (teams[state.owner[i]] == teams[player]) return true;
+            int type = state.typeIndex[i];
+            if (state.types.isStructure[type] == 1) return FootprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[type]);
+            return SeenNow(state, player, TileOf(state, state.x[i], state.y[i]));
+        }
+
         /// A tile of the footprint centred on (x, y) is seen now. Footprints lie inside the map.
         private static bool FootprintSeen(WorldState state, int player, int x, int y, int footprint)
         {
@@ -145,11 +156,7 @@ namespace Rts.Sim
             RequireInt(player, 0, state.playerCount - 1, "seesEntity player");
             RequireInt(i, 0, state.capacity - 1, "seesEntity entity");
             if (state.alive[i] != 1) throw new SimException("seesEntity: entity " + i + " is not alive");
-            int[] teams = state.config.playerTeams;
-            if (teams[state.owner[i]] == teams[player]) return true;
-            int type = state.typeIndex[i];
-            if (state.types.isStructure[type] == 1) return FootprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[type]);
-            return SeenNow(state, player, TileOf(state, state.x[i], state.y[i]));
+            return SeesUnitNow(state, player, i);
         }
 
         /// The enemy structures that `player` knows of: seen now (as they are) or remembered (as last seen).

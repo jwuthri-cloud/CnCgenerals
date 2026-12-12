@@ -342,9 +342,9 @@ namespace Rts.Port.Tests
         public readonly MapSize mapSize;
         public readonly UnitTypeDef[] types = Rts.Data.MatchDataModule.MATCH_UNIT_TYPES;
         public readonly int cap = Rts.Data.MatchDataModule.MATCH_START.maxUnitsPerPlayer;
-        public readonly int HQ = Rts.Data.MatchDataModule.MatchTypeIndex("headquarters");
-        public readonly int BARRACKS = Rts.Data.MatchDataModule.MatchTypeIndex("barracks");
-        public readonly int TANK = Rts.Data.MatchDataModule.MatchTypeIndex("vehicle_tank");
+        public readonly int HQ = Rts.Data.MatchDataModule.MatchTypeIndex("usa_headquarters");
+        public readonly int BARRACKS = Rts.Data.MatchDataModule.MatchTypeIndex("usa_training_ground");
+        public readonly int TANK = Rts.Data.MatchDataModule.MatchTypeIndex("usa_strike_tank");
 
         public PlayWorld(string root)
         {
@@ -1900,7 +1900,7 @@ namespace Rts.Port.Tests
         public static void ProbeGateCases(OracleSection section, SectionOut t)
         {
             ProbeGate gate = null;
-            int barracks = Rts.Data.MatchDataModule.MatchTypeIndex("barracks");
+            int barracks = Rts.Data.MatchDataModule.MatchTypeIndex("usa_training_ground");
             foreach (string line in section.lines)
             {
                 string input = Lines.InputOf(line);

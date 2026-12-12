@@ -32,6 +32,7 @@ namespace Rts.Play
             Dictionary<string, string> mapSources = options.mapSources;
             int? humanPlayer = options.humanPlayer;
             long maxTicks = options.maxTicks;
+            string[] factions = options.factions ?? (humanPlayer == null ? OraclePairing(seed) : null);
             if (humanPlayer != null) RequireInteger(humanPlayer.Value, 0, map.players.Length - 1, "session humanPlayer");
             if (MATCH_UNIT_TYPES.Length > MAX_TYPES)
             {
@@ -42,7 +43,7 @@ namespace Rts.Play
             // sequence: with humanPlayer null the session is exactly the match of createMatch.
             // C#: int == int? is false when humanPlayer is null, as `===` against null in JS.
             AiFactory playerFactory = ai => ai.player == humanPlayer ? IdlePlayer(ai.player) : createAi(ai);
-            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent }, playerFactory);
+            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent, factions = factions }, playerFactory);
             WorldState world = match.world;
             if (world.capacity > MAX_CAPACITY)
             {
@@ -177,6 +178,10 @@ namespace Rts.Play
         public long maxTicks; // CreateMatch checks [1, MAX_SAFE_INTEGER]; long as MatchOptions.maxTicks
         /// The setting "Resources per deposit"; null = 100. The replay file does not carry it yet.
         public int? resourcePercent;
+        /// The faction id of each player (MatchModule). Null: a watched session (no human player)
+        /// plays OraclePairing(seed), so watching seed 4 is the oracle match; a played one every player "usa".
+        /// The replay file does not carry it yet.
+        public string[] factions;
     }
 
     /// TS: the object literal of createSession; its closures become methods, the captured state becomes private fields.

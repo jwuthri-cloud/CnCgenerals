@@ -13,18 +13,19 @@ namespace Rts.Play
 {
     public static class HudModelModule
     {
-        // TS: Object.freeze'd Record<string, string>. Lookups only (TryGetValue); never iterated.
-        public static readonly IReadOnlyDictionary<string, string> TYPE_LABELS = new Dictionary<string, string>
+        /// The shown name of every type of the match data, by type id (the faction files' `name`).
+        /// TS: Object.freeze'd Record<string, string>. Lookups only (TryGetValue); never iterated.
+        public static readonly IReadOnlyDictionary<string, string> TYPE_LABELS = TypeLabels();
+
+        private static Dictionary<string, string> TypeLabels()
         {
-            { "headquarters", "Headquarters" },
-            { "barracks", "Barracks" },
-            { "factory", "Factory" },
-            { "harvester", "Harvester" },
-            { "infantry_rifle", "Rifleman" },
-            { "infantry_rocket", "Rocket soldier" },
-            { "vehicle_scout", "Scout car" },
-            { "vehicle_tank", "Tank" },
-        };
+            Dictionary<string, string> labels = new Dictionary<string, string>();
+            for (int t = 0; t < Rts.Data.MatchDataModule.MATCH_UNIT_TYPES.Length; t++)
+            {
+                labels[Rts.Data.MatchDataModule.MATCH_UNIT_TYPES[t].id] = Rts.Data.MatchDataModule.MATCH_TYPE_NAMES[t];
+            }
+            return labels;
+        }
 
         /// Hotkeys of the buttons by their position in a list.
         private static readonly string[] HOTKEYS = { "Z", "X", "C", "V", "B", "N" };
@@ -166,17 +167,38 @@ namespace Rts.Play
             CheckPlayer(snapshot, player);
             HashSet<int> owned = CompleteStructureTypes(snapshot, player, unitTypes);
             int credits = snapshot.credits[player];
+            bool anyRow;
+            int? faction = FactionOf(snapshot, player, unitTypes, out anyRow);
+            if (!anyRow) return new List<ButtonState>();
             List<ButtonState> buttons = new List<ButtonState>();
             // TS: unitTypes.forEach((unitType, typeIndex) => { ... return; ... })
             for (int typeIndex = 0; typeIndex < unitTypes.Length; typeIndex++)
             {
                 UnitTypeDef unitType = unitTypes[typeIndex];
                 if (unitType.structure == null || unitType.build == null) continue;
+                if (faction != null && unitType.faction != null && unitType.faction.Value != faction.Value) continue;
                 string[] missing = MissingLabels(unitType.build, owned, unitTypes);
                 string reason = missing.Length > 0 ? "requires" : credits < unitType.build.cost ? "credits" : null;
                 buttons.Add(Button(unitTypes, typeIndex, buttons.Count, reason, missing));
             }
             return buttons;
+        }
+
+        /// The player's faction: the faction of the type of its first own row (a player sees all its own
+        /// entities); null when that type carries no faction. anyRow false (TS: null) when the player has no
+        /// entity (it is defeated, or the snapshot is empty) and so builds nothing.
+        private static int? FactionOf(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, out bool anyRow)
+        {
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] == player)
+                {
+                    anyRow = true;
+                    return TypeAt(unitTypes, snapshot.typeIndex[row]).faction;
+                }
+            }
+            anyRow = false;
+            return null;
         }
 
         /// Checks 4 to 7 of match-spec 4.5, in that order. Empty for a row that is not a complete structure of the player.

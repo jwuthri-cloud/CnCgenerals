@@ -111,16 +111,27 @@ namespace Rts.Tests
             foreach (UnitTypeDef type in Rts.Data.MatchDataModule.MATCH_UNIT_TYPES)
             {
                 string modelId = manifest.ModelOf(type.id);
+                bool placeholder = Array.IndexOf(PLACEHOLDER_TYPE_IDS, type.id) >= 0;
                 if (modelId == null)
                 {
-                    faults.Add("type " + type.id + ": units.json names no model");
+                    if (!placeholder) faults.Add("type " + type.id + ": units.json names no model");
                     continue;
                 }
+                if (placeholder) faults.Add("type " + type.id + ": has a model now; take it off PLACEHOLDER_TYPE_IDS");
                 if (manifest.Find(modelId) == null) faults.Add("type " + type.id + ": models.json has no entry " + modelId);
             }
             Check(faults.Count == 0, "expected a model for each of the " + Rts.Data.MatchDataModule.MATCH_UNIT_TYPES.Length
-                + " types of the match data; faults:\n" + string.Join("\n", faults.ToArray()));
+                + " types of the match data but the placeholders; faults:\n" + string.Join("\n", faults.ToArray()));
         }
+
+        /// The match types that units.json leaves to a plain box (UnitVisual.placeholder) until their models come:
+        /// the units of milestone-1 slice 3 without a model (as ModelTests.BOX_TYPE_IDS).
+        private static readonly string[] PLACEHOLDER_TYPE_IDS =
+        {
+            "usa_repair_truck", "usa_missile_car", "usa_guided_howitzer", "china_drone_launcher",
+            "china_aa_missile_carrier", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_fighting_track",
+            "iraq_fast_attack_car", "iraq_wheel_gun",
+        };
 
         [Test]
         public void RealListsNameFilesThatExist()

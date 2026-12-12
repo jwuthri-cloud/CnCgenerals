@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAiPlayer } from '../src/ai/index.ts';
 import { parseMapFile } from '../src/match/map-file.ts';
-import { createMatch, runMatch } from '../src/match/match.ts';
+import { createMatch, oraclePairing, runMatch } from '../src/match/match.ts';
 import { RESOURCE_PERCENT_DEFAULT, scaleResources } from '../src/match/setup.ts';
 
 const MAP = parseMapFile(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'maps', 'spike-crossing', 'map.json'), 'utf8')));
@@ -41,6 +41,6 @@ test('the default is the map: same world as without the setting', () => {
 test('the parity match (dotnet/oracle/engine-match-resources.jsonl) still gives its result', () => {
   const lines = readFileSync(join(import.meta.dirname, '..', 'dotnet', 'oracle', 'engine-match-resources.jsonl'), 'utf8').trim().split('\n');
   const { seed, resourcePercent, winner, reason, ticks, finalHash } = JSON.parse(lines[0]);
-  const result = runMatch({ seed, map: MAP, maxTicks: 54_000, resourcePercent }, createAiPlayer);
+  const result = runMatch({ seed, map: MAP, maxTicks: 54_000, resourcePercent, factions: oraclePairing(seed) }, createAiPlayer);
   assert.deepEqual({ winner: result.winner, reason: result.reason, ticks: result.ticks, finalHash: result.finalHash }, { winner, reason, ticks, finalHash });
 });

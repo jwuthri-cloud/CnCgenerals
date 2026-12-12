@@ -6,7 +6,7 @@
 
 import { MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import type { MatchMap } from '../match/map-file.ts';
-import { createMatch, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
+import { createMatch, oraclePairing, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
 import { FP_SHIFT, entitySerials, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent, type ReplayFile } from './protocol.ts';
 
@@ -18,6 +18,12 @@ export type SessionOptions = {
   maxTicks: number;
   /** The setting "Resources per deposit" (src/match/setup.ts); absent = 100. The replay file does not carry it yet. */
   resourcePercent?: number;
+  /**
+   * The faction id of each player (src/match/match.ts). Absent: a watched session (no human player)
+   * plays oraclePairing(seed), so watching seed 4 is the oracle match; a played one every player 'usa'.
+   * The replay file does not carry it yet.
+   */
+  factions?: readonly string[];
 };
 
 export type Session = {
@@ -41,6 +47,7 @@ const UINT32_MAX = 0xffff_ffff;
 
 export function createSession(options: SessionOptions, createAi: AiFactory): Session {
   const { seed, map, mapSources, humanPlayer, maxTicks, resourcePercent } = options;
+  const factions = options.factions ?? (humanPlayer === null ? oraclePairing(seed) : undefined);
   if (humanPlayer !== null) requireInteger(humanPlayer, 0, map.players.length - 1, 'session humanPlayer');
   if (MATCH_UNIT_TYPES.length > MAX_TYPES) {
     throw new Error(`session: the match data has ${MATCH_UNIT_TYPES.length} types; a snapshot holds at most ${MAX_TYPES}`);
@@ -49,7 +56,7 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
   // The human player's slot gets a player that never acts, so that createMatch keeps its call
   // sequence: with humanPlayer null the session is exactly the match of createMatch.
   const playerFactory: AiFactory = (ai) => (ai.player === humanPlayer ? idlePlayer(ai.player) : createAi(ai));
-  const match = createMatch({ seed, map, maxTicks, resourcePercent }, playerFactory);
+  const match = createMatch({ seed, map, maxTicks, resourcePercent, factions }, playerFactory);
   const { world } = match;
   if (world.capacity > MAX_CAPACITY) {
     throw new Error(`session: world capacity ${world.capacity} is above ${MAX_CAPACITY}; a snapshot holds 16-bit entity indices`);

@@ -28,6 +28,9 @@ namespace Rts.Sim
         public int targets; // bit mask of the armor classes it may target (bit a = class a), at least one bit
         public int range; // fixed point
         public int cooldownTicks; // ticks between shots, at least 1
+        public int? minRange; // fixed point; no shot at a target nearer than this (to its edge); TS optional, default 0
+        public int? splash; // fixed point; a hit also hits every non-own entity within this of the victim; default 0
+        public bool? indirect; // acquires any enemy its owner sees now within weapon range, not only within sight
     }
 
     /// Present on a type that is a structure (match contract, docs/spike/match-spec.md, section 4).
@@ -36,6 +39,30 @@ namespace Rts.Sim
         public int footprint; // side of the square footprint, in tiles
         public bool dropOff; // harvesters unload here
         public int[] produces; // type indices this structure can train
+        public bool? survival; // counts for survival (milestone-1 section 3.9); TS optional, default true
+    }
+
+    /// Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew).
+    public sealed class RepairDef
+    {
+        public int range; // fixed point, centre to centre
+        public int hpPerSecond; // hit points per second for each repaired vehicle
+        public bool single; // true: only the nearest damaged vehicle; false: every one in range
+    }
+
+    /// The mechanisms of one faction (milestone-1 section 2.1) as integers; 0 turns one off. A player's
+    /// faction is SimConfig.playerFactions[player].
+    public sealed class FactionDef
+    {
+        public int learningEvery; // production learning: each `learningEvery` units of one type trained ...
+        public int learningPercent; // ... cut that type's cost by this percent ...
+        public int learningMaxPercent; // ... down to this percent off
+        public int fieldRepairCapPercent; // units out of combat heal up to this percent of max hit points ...
+        public int fieldRepairDelayTicks; // ... once they have neither fired nor been hit for this long ...
+        public int fieldRepairPercentPerSecond; // ... by this percent of max hit points per second (at least 1)
+        public int refundPercent; // a destroyed vehicle returns this percent of its cost
+        public int sharedXpPercent; // kill XP: other own armed units near the victim gain this percent of it ...
+        public int sharedXpRadius; // ... within this distance (fixed point) of the victim
     }
 
     /// Present on a type that gathers resources.
@@ -62,6 +89,9 @@ namespace Rts.Sim
         public int speed; // fixed point per tick; 0 for a structure
         public int sight; // fixed point, also the acquire range
         public WeaponDef weapon; // TS: WeaponDef | null
+        public int? faction; // index into SimConfig.factions; only a player of that faction may build it
+        public bool? vehicle; // a vehicle: repaired by repair units, refunded by recovery
+        public RepairDef repair; // TS optional: null = undefined
         public StructureDef structure; // TS optional: null = undefined
         public HarvesterDef harvester; // TS optional: null = undefined
         public BuildDef build; // TS optional: null = undefined
@@ -86,6 +116,8 @@ namespace Rts.Sim
         public ResourceNode[] resources; // default: none; TS optional: null = undefined
         public int? startCredits; // credits of every player at tick 0; default 0
         public int? maxUnitsPerPlayer; // cap on live plus queued non-structure entities per player; default: no cap
+        public FactionDef[] factions; // with playerFactions; default: no faction mechanisms; TS optional: null = undefined
+        public int[] playerFactions; // faction index per player; TS optional: null = undefined
     }
 
     /// TS: AnyCommand = Command | BuildCommand | TrainCommand. `type` says which fields are used.

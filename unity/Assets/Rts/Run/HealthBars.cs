@@ -69,23 +69,23 @@ namespace Rts.Run
                     this.modelHeights[t] = height;
                     continue;
                 }
-                // feed.ts:21-27 and 40-52: the drawn kind by type id; health-bars.ts:36-47: its bar sizes (Float32Array values).
-                switch (type.id)
+                // feed.ts kindOfTypeId: the drawn kind by role; health-bars.ts:36-47: its bar sizes (Float32Array values).
+                switch (MatchFeed.KindOfTypeId(type.id))
                 {
-                    case "infantry_rifle":
-                    case "infantry_rocket":
+                    case MatchFeed.KIND_INFANTRY_RIFLE:
+                    case MatchFeed.KIND_INFANTRY_ROCKET:
                         barWidths[t] = OverlayStyle.BAR_WIDTH_INFANTRY;
                         barLifts[t] = OverlayStyle.BAR_LIFT_INFANTRY;
                         break;
-                    case "vehicle_scout":
+                    case MatchFeed.KIND_VEHICLE_SCOUT:
                         barWidths[t] = OverlayStyle.BAR_WIDTH_SCOUT;
                         barLifts[t] = OverlayStyle.BAR_LIFT_SCOUT;
                         break;
-                    case "vehicle_tank":
+                    case MatchFeed.KIND_VEHICLE_TANK:
                         barWidths[t] = OverlayStyle.BAR_WIDTH_TANK;
                         barLifts[t] = OverlayStyle.BAR_LIFT_TANK;
                         break;
-                    case "harvester":
+                    case MatchFeed.KIND_VEHICLE_HARVESTER:
                         barWidths[t] = OverlayStyle.BAR_WIDTH_HARVESTER;
                         barLifts[t] = OverlayStyle.BAR_LIFT_HARVESTER;
                         break;

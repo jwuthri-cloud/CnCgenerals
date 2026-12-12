@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { createAiPlayer } from '../../src/ai/index.ts';
 import { createAiRandom, nextUint32, randomBelow } from '../../src/ai/random.ts';
 import { parseMapFile } from '../../src/match/map-file.ts';
-import { aiSeed, createMatch } from '../../src/match/match.ts';
+import { aiSeed, createMatch, oraclePairing } from '../../src/match/match.ts';
 import { collectHashes } from '../../src/scenario/hash-sequence.ts';
 import { buildScenario, startScenario } from '../../src/scenario/index.ts';
 import { createRandom } from '../../src/scenario/random.ts';
@@ -39,8 +39,9 @@ const MATCH_MAX_TICKS = 54_000;
 const MATCH_HASH_INTERVAL_TICKS = 300;
 // First 12 hex digits of the SHA-256 of the two outputs (docs/handoff.md, section 4). Both changed on
 // purpose with milestone-1 slice 2 (the 5 x 5 damage table and target flags; they were 6c4ba2a8afb6
-// and ec54a2639667): docs/unity/round-log.md, "Slice 2".
-const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '96dc69fff34f' };
+// and ec54a2639667): docs/unity/round-log.md, "Slice 2". The match hashes changed again on purpose with
+// slice 3 (four factions; each seed plays the pairing of oraclePairing; was 96dc69fff34f): "Slice 3".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '063cf95d0227' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 
@@ -56,7 +57,7 @@ function engineHashes() {
 function engineMatchHashes() {
   let text = '';
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS }, createAiPlayer);
+    const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS, factions: oraclePairing(seed) }, createAiPlayer);
     const hashes = [];
     while (!match.over) {
       match.step();
@@ -74,7 +75,7 @@ const RESOURCE_PARITY = [{ seed: 4, resourcePercent: 25 }];
 function engineMatchResources() {
   let text = '';
   for (const { seed, resourcePercent } of RESOURCE_PARITY) {
-    const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS, resourcePercent }, createAiPlayer);
+    const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS, resourcePercent, factions: oraclePairing(seed) }, createAiPlayer);
     const hashes = [];
     while (!match.over) {
       match.step();
@@ -98,7 +99,7 @@ function scenarioTrace(seed) {
 }
 
 function matchTrace(seed) {
-  const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS }, createAiPlayer);
+  const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MATCH_MAX_TICKS, factions: oraclePairing(seed) }, createAiPlayer);
   const lines = [hashWorld(match.world)];
   while (!match.over) {
     match.step();

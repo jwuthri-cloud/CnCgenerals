@@ -6,17 +6,17 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { createAiPlayer } from '../src/ai/index.ts';
-import { matchTypeIndex } from '../src/data/match-data.ts';
+import { MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
 import { parseMapFile, readMapSources, type MatchMap } from '../src/match/map-file.ts';
 import { PLAY_MAX_TICKS, type EntityRef, type ReplayFile } from '../src/play/protocol.ts';
 import { runReplay } from '../src/play/replay.ts';
 import { createSession, type Session } from '../src/play/session.ts';
 import { FP_ONE, canPlaceStructure, type World } from '../src/sim/index.ts';
 
-const HEADQUARTERS = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const HARVESTER = matchTypeIndex('harvester');
-const RIFLEMAN = matchTypeIndex('infantry_rifle');
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
+const RIFLEMAN = matchTypeIndex('usa_rifleman');
 const HUMAN = 0;
 const SCRIPTED_TICKS = 3000;
 
@@ -254,7 +254,7 @@ describe('a malformed replay throws with the path of the bad value', () => {
     ['a tick at endTick', (copy) => (copy.commands[copy.commands.length - 1].tick = SCRIPTED_TICKS), /at replay.commands\[\d+\].tick/],
     ['a tick that is not an integer', (copy) => (copy.commands[0].tick = 0.5), /at replay.commands\[0\].tick: expected an integer/],
     ['a build tile outside the map', (copy) => (firstOf('build')(copy).tileX = 128), /at replay.commands\[0\].tileX/],
-    ['a build type index out of range', (copy) => (firstOf('build')(copy).typeIndex = 8), /at replay.commands\[0\].typeIndex/],
+    ['a build type index out of range', (copy) => (firstOf('build')(copy).typeIndex = MATCH_UNIT_TYPES.length), /at replay.commands\[0\].typeIndex/],
     ['a train structure outside the world', (copy) => (firstOf('train')(copy).structure = 8192), /at replay.commands\[1\].structure/],
     ['a move without units', (copy) => (firstOf('move')(copy).units = []), /at replay.commands\[\d+\].units: expected at least one unit/],
     ['a move with a unit twice', (copy) => {

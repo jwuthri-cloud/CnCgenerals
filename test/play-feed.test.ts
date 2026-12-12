@@ -36,12 +36,12 @@ const ROCKET = 3;
 const SCOUT = 4;
 const TANK = 5;
 const UNIT_TYPES: readonly UnitTypeDef[] = [
-  unitType('headquarters', 3000, true),
-  unitType('harvester', 300),
-  unitType('infantry_rifle', 100),
-  unitType('infantry_rocket', 90),
-  unitType('vehicle_scout', 250),
-  unitType('vehicle_tank', 600),
+  unitType('usa_headquarters', 3000, true),
+  unitType('usa_cargo_hauler', 300),
+  unitType('usa_rifleman', 100),
+  unitType('usa_missile_team', 90),
+  unitType('usa_recon_car', 250),
+  unitType('usa_strike_tank', 600),
 ];
 
 type Row = { id: number; serial?: number; type: number; owner?: number; state?: number; x: number; y: number; facing?: number; hp: number; target?: number };

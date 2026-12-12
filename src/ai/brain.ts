@@ -9,7 +9,7 @@ import { NO_SITE, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
 import { findRoles } from './roles.ts';
-import type { Roles } from './roles.ts';
+import type { FactionPlan, Roles } from './roles.ts';
 import { createScan, scanWorld } from './scan.ts';
 import type { WorldScan } from './scan.ts';
 
@@ -76,6 +76,7 @@ export type IssueCommand = (world: World, command: AnyCommand) => void;
 
 /** The top-left tile of each player's start structure: public map data, by player index. */
 export type StartTiles = readonly { readonly tileX: number; readonly tileY: number }[];
+export type { FactionPlan } from './roles.ts';
 
 export type AiBrain = {
   readonly player: number;
@@ -130,8 +131,8 @@ type Turn = {
   units: number; // own units plus queued entries, for the unit cap
 };
 
-export function createAiBrain(options: { player: number; seed: number; starts: StartTiles }): AiBrain {
-  const { player, seed, starts } = options;
+export function createAiBrain(options: { player: number; seed: number; starts: StartTiles; faction: FactionPlan }): AiBrain {
+  const { player, seed, starts, faction } = options;
   if (!Number.isInteger(player) || player < 0) {
     throw new Error(`computer player: player must be a non-negative integer, got ${String(player)}`);
   }
@@ -161,11 +162,11 @@ export function createAiBrain(options: { player: number; seed: number; starts: S
     seenEnemyStructure: false,
     scout: NONE,
   };
-  return { player, profile, think: (world, issue) => think(state, starts, world, issue) };
+  return { player, profile, think: (world, issue) => think(state, starts, faction, world, issue) };
 }
 
-function think(state: BrainState, starts: StartTiles, world: World, issue: IssueCommand): void {
-  const bound = bindWorld(state, starts, world);
+function think(state: BrainState, starts: StartTiles, faction: FactionPlan, world: World, issue: IssueCommand): void {
+  const bound = bindWorld(state, starts, faction, world);
   const tick = world.tick;
   if (tick < state.player || (tick - state.player) % THINK_INTERVAL !== 0) return;
   if (tick === state.lastThinkTick) throw new Error(`computer player ${state.player}: think called twice at tick ${tick}`);
@@ -184,7 +185,7 @@ function think(state: BrainState, starts: StartTiles, world: World, issue: Issue
 }
 
 /** The first think binds the brain to its world; a later think with another world is an error. */
-function bindWorld(state: BrainState, starts: StartTiles, world: World): BoundWorld {
+function bindWorld(state: BrainState, starts: StartTiles, faction: FactionPlan, world: World): BoundWorld {
   if (state.bound !== null) {
     if (state.bound.world !== world) throw new Error(`computer player ${state.player}: think called with a different world`);
     return state.bound;
@@ -196,7 +197,7 @@ function bindWorld(state: BrainState, starts: StartTiles, world: World): BoundWo
   if (starts.length !== config.playerTeams.length) {
     throw new Error(`computer player: ${starts.length} start tiles for a world of ${config.playerTeams.length} players`);
   }
-  const roles = findRoles(config.unitTypes);
+  const roles = findRoles(config.unitTypes, faction);
   // The start tile is the top-left tile of a headquarters footprint.
   const half = (roles.footprint[roles.headquartersType] * FP_ONE) >> 1;
   const { width, height } = config.map;
@@ -227,15 +228,17 @@ function homeTile(world: World, player: number, roles: Roles): { x: number; y: n
   throw new Error(`computer player ${player}: owns no structure when it first thinks`);
 }
 
+/** The faction's army weight of each type times the doctrine's weight of its producer's place in the build order. */
 function doctrineWeights(doctrine: Doctrine, roles: Roles): Int32Array {
   const weights = new Int32Array(roles.typeCount);
   const last = roles.buildOrder.length - 1;
   for (let t = 0; t < roles.typeCount; t++) {
     const category = roles.category[t];
     if (category === NONE) continue;
-    if (doctrine === 'mixed') weights[t] = MIXED_WEIGHT;
-    else if (doctrine === 'infantry') weights[t] = category === 0 ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
-    else weights[t] = category === last ? FAVOURED_WEIGHT : PLAIN_WEIGHT;
+    let doctrineWeight = PLAIN_WEIGHT;
+    if (doctrine === 'mixed') doctrineWeight = MIXED_WEIGHT;
+    else if (doctrine === 'infantry' ? category === 0 : category === last) doctrineWeight = FAVOURED_WEIGHT;
+    weights[t] = doctrineWeight * roles.armyWeight[t];
   }
   return weights;
 }

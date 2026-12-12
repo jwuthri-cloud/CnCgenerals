@@ -26,7 +26,8 @@ function mixWord(hash: number, value: number): number {
  * In a world that uses a match feature (section 4.10), the match state follows: per player
  * the credits, defeat, has-owned-a-structure and rejected counters; the node amounts; and per
  * live entity the construction time left, cargo, harvester state, timer, node and drop-off,
- * and the production queue with its timer. A world without match features hashes as before.
+ * the production queue with its timer, XP and last combat tick; and the units trained per player
+ * and type (production learning). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -52,6 +53,7 @@ function mixMatchState(hash: number, state: WorldState): number {
     h = mixWord(h, state.ownedStructure[p]);
     h = mixWord(h, state.rejected[p]);
   }
+  for (let k = 0; k < state.trained.length; k++) h = mixWord(h, state.trained[k]);
   for (let n = 0; n < state.resourceCount; n++) h = mixWord(h, state.resourceAmount[n]);
   for (let i = 0; i < state.highWater; i++) {
     if (state.alive[i] === 1) h = mixEntityMatchState(h, state, i);
@@ -71,7 +73,8 @@ function mixEntityMatchState(hash: number, state: WorldState, i: number): number
   h = mixWord(h, length);
   h = mixWord(h, state.queueTimer[i]);
   for (let k = 0; k < length; k++) h = mixWord(h, state.queueType[i * QUEUE_LIMIT + k]);
-  return h;
+  h = mixWord(h, state.xp[i]);
+  return mixWord(h, state.lastCombatTick[i]);
 }
 
 function mixPending(hash: number, state: WorldState): number {

@@ -4,7 +4,7 @@ import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_TILE, QUEUE_LIMIT } from './const
 import { advanceConstruction, isCompleteStructure, isPlaceable, nearestRingTile, placeStructure } from './structures.ts';
 import type { BuildCommand, BuildRefusal, TrainCommand, TrainRefusal, World } from './types.ts';
 import { requireInt } from './validate.ts';
-import { addEntity, hasFreeIndex, toState } from './world.ts';
+import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
 export function productionQueueLength(world: World, structure: number): number {
@@ -30,7 +30,9 @@ export function executeTrain(state: WorldState, command: TrainCommand): void {
 export function buildCheck(state: WorldState, player: number, typeIndex: number, tileX: number, tileY: number): BuildRefusal | null {
   const { types } = state;
   if (state.defeated[player] === 1) return 'defeated';
-  if (types.isStructure[typeIndex] !== 1 || types.buildable[typeIndex] !== 1) return 'not-buildable';
+  if (types.isStructure[typeIndex] !== 1 || types.buildable[typeIndex] !== 1 || !isOwnFaction(state, player, typeIndex)) {
+    return 'not-buildable';
+  }
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
   if (state.credits[player] < types.buildCost[typeIndex]) return 'credits';
   if (!isPlaceable(state, player, typeIndex, tileX, tileY)) return 'placement';
@@ -47,7 +49,7 @@ export function trainCheck(state: WorldState, player: number, structure: number,
   if (!isCompleteStructure(state, structure) || state.owner[structure] !== player) return 'structure';
   if (!types.produces[state.typeIndex[structure]].includes(typeIndex) || types.buildable[typeIndex] !== 1) return 'not-produced';
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
-  if (state.credits[player] < types.buildCost[typeIndex]) return 'credits';
+  if (state.credits[player] < trainCost(state, player, typeIndex)) return 'credits';
   if (state.queueLength[structure] >= QUEUE_LIMIT) return 'queue-full';
   const cap = state.config.maxUnitsPerPlayer;
   if (cap !== undefined && unitsAndQueuedEntries(state, player) >= cap) return 'unit-cap';
@@ -70,12 +72,32 @@ function tryTrain(state: WorldState, command: TrainCommand): boolean {
   const { player, structure, typeIndex } = command;
   if (trainCheck(state, player, structure, typeIndex) !== null) return false;
   const { types } = state;
-  state.credits[player] -= types.buildCost[typeIndex];
+  state.credits[player] -= trainCost(state, player, typeIndex);
   const length = state.queueLength[structure];
   state.queueType[structure * QUEUE_LIMIT + length] = typeIndex;
   state.queueLength[structure] = length + 1;
   if (length === 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
   return true;
+}
+
+/** A type without a faction, or any type for a player without one, is everyone's; else only its faction's players'. */
+function isOwnFaction(state: WorldState, player: number, typeIndex: number): boolean {
+  const faction = state.types.faction[typeIndex];
+  const own = state.playerFactionIndex[player];
+  return faction === NO_FACTION || own === NO_FACTION || faction === own;
+}
+
+/**
+ * What `player` pays to train `typeIndex`: the build cost, less production learning (section 2.1):
+ * learningPercent off for each learningEvery units of the type trained, at most learningMaxPercent off.
+ */
+export function trainCost(state: WorldState, player: number, typeIndex: number): number {
+  const cost = state.types.buildCost[typeIndex];
+  const faction = state.playerFaction[player];
+  if (faction.learningEvery === 0) return cost;
+  const trained = state.trained[player * state.types.buildCost.length + typeIndex];
+  const off = Math.min(faction.learningMaxPercent, Math.trunc(trained / faction.learningEvery) * faction.learningPercent);
+  return Math.trunc((cost * (100 - off)) / 100);
 }
 
 /** The player owns a complete structure of every type in build.requires of `typeIndex`. */
@@ -130,7 +152,9 @@ function advanceQueue(state: WorldState, s: number): void {
   const first = s * QUEUE_LIMIT;
   const width = state.ground.width;
   const half = FP_ONE >> 1;
-  addEntity(state, queueType[first], state.owner[s], ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+  const owner = state.owner[s];
+  addEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+  state.trained[owner * state.types.buildCost.length + queueType[first]] += 1;
   const length = state.queueLength[s] - 1;
   queueType.copyWithin(first, first + 1, first + 1 + length);
   state.queueLength[s] = length;

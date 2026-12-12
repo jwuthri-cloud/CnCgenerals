@@ -24,19 +24,35 @@ import type { SpatialGrid } from './spatial.ts';
 import type {
   AnyCommand,
   BuildDef,
+  FactionDef,
   HarvesterDef,
   MapData,
+  RepairDef,
   ResourceNode,
   SimConfig,
   StructureDef,
   StructureMemory,
   UnitTypeDef,
+  WeaponDef,
   World,
 } from './types.ts';
 import { requireInt, validateConfig } from './validate.ts';
 
 const WORLD_BRAND: unique symbol = Symbol('sim.world');
 const NO_TYPES: readonly number[] = Object.freeze([]);
+export const NO_FACTION = -1;
+/** The mechanisms of a player without a faction: all off. */
+const NO_MECHANISMS: FactionDef = Object.freeze({
+  learningEvery: 0,
+  learningPercent: 0,
+  learningMaxPercent: 0,
+  fieldRepairCapPercent: 0,
+  fieldRepairDelayTicks: 0,
+  fieldRepairPercentPerSecond: 0,
+  refundPercent: 0,
+  sharedXpPercent: 0,
+  sharedXpRadius: 0,
+});
 
 /** Unit type properties unpacked into typed arrays, index = type index. */
 type UnitTypeTable = {
@@ -51,6 +67,16 @@ type UnitTypeTable = {
   readonly targets: Int32Array; // armor class bit mask
   readonly range: Int32Array;
   readonly cooldownTicks: Int32Array;
+  readonly minRange: Int32Array;
+  readonly splash: Int32Array;
+  readonly indirect: Uint8Array;
+  /** Faction index of the type, or NO_FACTION. */
+  readonly faction: Int32Array;
+  readonly isVehicle: Uint8Array;
+  readonly repairRange: Int32Array; // 0 = not a repair unit
+  readonly repairHp: Int32Array;
+  readonly repairSingle: Uint8Array;
+  readonly survival: Uint8Array; // a structure that counts for survival (section 3.9)
   /** Largest radius of a type that is not a structure: the reach of separation. */
   readonly maxRadius: number;
   readonly isStructure: Uint8Array;
@@ -121,7 +147,17 @@ export type WorldState = World & {
   readonly harvestTimer: Int32Array; // gather ticks left
   readonly harvestNode: Int32Array; // node of the trip, or NO_NODE
   readonly harvestDock: Int32Array; // drop-off structure of the trip, or NO_ENTITY
+  /** The last tick the entity fired or was hit (field repair waits for calm). */
+  readonly lastCombatTick: Int32Array;
+  /** Per-tick scratch: the entity whose hit brought this one to 0 hit points this tick, or NO_ENTITY. */
+  readonly killer: Int32Array;
   // Private per-player fields.
+  /** Faction mechanisms of each player (all 0 without factions). */
+  readonly playerFaction: readonly FactionDef[];
+  /** Faction index of each player, or NO_FACTION. */
+  readonly playerFactionIndex: Int32Array;
+  /** Units of each type trained by each player, at player * typeCount + type (production learning). */
+  readonly trained: Int32Array;
   /** 1 once the player has owned a structure (section 4.8). */
   readonly ownedStructure: Uint8Array;
   /** Live structures, complete or under construction. */
@@ -170,6 +206,8 @@ export function createWorld(config: SimConfig): World {
   const types = buildTypeTable(own.unitTypes);
   const resources = own.resources ?? [];
   const startCredits = own.startCredits ?? 0;
+  const factions = own.factions ?? [];
+  const playerFactionIndex = Int32Array.from(own.playerTeams, (_, p) => own.playerFactions?.[p] ?? NO_FACTION);
   const state: WorldState = {
     [WORLD_BRAND]: true,
     config: own,
@@ -193,6 +231,7 @@ export function createWorld(config: SimConfig): World {
     resourceTileX: Int32Array.from(resources, (node) => node.tileX),
     resourceTileY: Int32Array.from(resources, (node) => node.tileY),
     resourceAmount: Int32Array.from(resources, (node) => node.amount),
+    xp: new Int32Array(capacity),
     map,
     ground,
     groundChanged: false,
@@ -200,7 +239,7 @@ export function createWorld(config: SimConfig): World {
     armorPercent: Int32Array.from(own.armorTable.flat()),
     armorClasses: own.armorTable[0].length,
     playerCount: players,
-    matchRules: types.anyStructure || types.anyHarvester || resources.length > 0 || startCredits > 0,
+    matchRules: types.anyStructure || types.anyHarvester || resources.length > 0 || startCredits > 0 || factions.length > 0,
     order: new Uint8Array(capacity),
     goalX: new Int32Array(capacity),
     goalY: new Int32Array(capacity),
@@ -218,6 +257,11 @@ export function createWorld(config: SimConfig): World {
     harvestTimer: new Int32Array(capacity),
     harvestNode: new Int32Array(capacity).fill(NO_NODE),
     harvestDock: new Int32Array(capacity).fill(NO_ENTITY),
+    lastCombatTick: new Int32Array(capacity),
+    killer: new Int32Array(capacity).fill(NO_ENTITY),
+    playerFaction: Array.from(playerFactionIndex, (f) => (f === NO_FACTION ? NO_MECHANISMS : factions[f])),
+    playerFactionIndex,
+    trained: new Int32Array(players * own.unitTypes.length),
     ownedStructure: new Uint8Array(players),
     liveStructures: new Int32Array(players),
     nodeAtTile: nodeTileIndex(map, resources),
@@ -261,6 +305,8 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.resources !== undefined) copy.resources = Object.freeze(config.resources.map(copyResourceNode));
   if (config.startCredits !== undefined) copy.startCredits = config.startCredits;
   if (config.maxUnitsPerPlayer !== undefined) copy.maxUnitsPerPlayer = config.maxUnitsPerPlayer;
+  if (config.factions !== undefined) copy.factions = Object.freeze(config.factions.map((f) => Object.freeze({ ...f })));
+  if (config.playerFactions !== undefined) copy.playerFactions = Object.freeze(config.playerFactions.slice());
   return Object.freeze(copy);
 }
 
@@ -271,25 +317,35 @@ function copyMap(map: MapData): MapData {
 
 function copyUnitType(def: UnitTypeDef): UnitTypeDef {
   const { id, armorClass, maxHp, radius, speed, sight, weapon } = def;
-  const weaponCopy =
-    weapon === null
-      ? null
-      : Object.freeze({
-          damage: weapon.damage,
-          damageType: weapon.damageType,
-          targets: weapon.targets,
-          range: weapon.range,
-          cooldownTicks: weapon.cooldownTicks,
-        });
+  const weaponCopy = weapon === null ? null : Object.freeze(copyWeapon(weapon));
   const copy: UnitTypeDef = { id, armorClass, maxHp, radius, speed, sight, weapon: weaponCopy };
+  if (def.faction !== undefined) copy.faction = def.faction;
+  if (def.vehicle !== undefined) copy.vehicle = def.vehicle;
+  if (def.repair !== undefined) copy.repair = copyRepair(def.repair);
   if (def.structure !== undefined) copy.structure = copyStructure(def.structure);
   if (def.harvester !== undefined) copy.harvester = copyHarvester(def.harvester);
   if (def.build !== undefined) copy.build = copyBuild(def.build);
   return Object.freeze(copy);
 }
 
+/** A copy with the optional fields only where the input has them, so a copied config equals its input. */
+function copyWeapon(weapon: WeaponDef): WeaponDef {
+  const { damage, damageType, targets, range, cooldownTicks } = weapon;
+  const copy: WeaponDef = { damage, damageType, targets, range, cooldownTicks };
+  if (weapon.minRange !== undefined) copy.minRange = weapon.minRange;
+  if (weapon.splash !== undefined) copy.splash = weapon.splash;
+  if (weapon.indirect !== undefined) copy.indirect = weapon.indirect;
+  return copy;
+}
+
 function copyStructure(def: StructureDef): StructureDef {
-  return Object.freeze({ footprint: def.footprint, dropOff: def.dropOff, produces: Object.freeze(def.produces.slice()) });
+  const copy: StructureDef = { footprint: def.footprint, dropOff: def.dropOff, produces: Object.freeze(def.produces.slice()) };
+  if (def.survival !== undefined) copy.survival = def.survival;
+  return Object.freeze(copy);
+}
+
+function copyRepair(def: RepairDef): RepairDef {
+  return Object.freeze({ range: def.range, hpPerSecond: def.hpPerSecond, single: def.single });
 }
 
 function copyHarvester(def: HarvesterDef): HarvesterDef {
@@ -332,6 +388,15 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     targets: new Int32Array(count),
     range: new Int32Array(count),
     cooldownTicks: new Int32Array(count),
+    minRange: new Int32Array(count),
+    splash: new Int32Array(count),
+    indirect: new Uint8Array(count),
+    faction: new Int32Array(count).fill(NO_FACTION),
+    isVehicle: new Uint8Array(count),
+    repairRange: new Int32Array(count),
+    repairHp: new Int32Array(count),
+    repairSingle: new Uint8Array(count),
+    survival: new Uint8Array(count),
     isStructure: new Uint8Array(count),
     footprint: new Int32Array(count),
     isDropOff: new Uint8Array(count),
@@ -359,11 +424,22 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
       table.targets[t] = def.weapon.targets;
       table.range[t] = def.weapon.range;
       table.cooldownTicks[t] = def.weapon.cooldownTicks;
+      table.minRange[t] = def.weapon.minRange ?? 0;
+      table.splash[t] = def.weapon.splash ?? 0;
+      table.indirect[t] = def.weapon.indirect === true ? 1 : 0;
+    }
+    if (def.faction !== undefined) table.faction[t] = def.faction;
+    if (def.vehicle === true) table.isVehicle[t] = 1;
+    if (def.repair !== undefined) {
+      table.repairRange[t] = def.repair.range;
+      table.repairHp[t] = def.repair.hpPerSecond;
+      table.repairSingle[t] = def.repair.single ? 1 : 0;
     }
     if (def.structure !== undefined) {
       table.isStructure[t] = 1;
       table.footprint[t] = def.structure.footprint;
       table.isDropOff[t] = def.structure.dropOff ? 1 : 0;
+      table.survival[t] = def.structure.survival === false ? 0 : 1;
       table.edgeRadius[t] = def.radius;
       maxEdgeRadius = Math.max(maxEdgeRadius, def.radius);
     } else {
@@ -457,6 +533,9 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.harvestTimer[index] = 0;
   state.harvestNode[index] = NO_NODE;
   state.harvestDock[index] = NO_ENTITY;
+  state.xp[index] = 0;
+  state.lastCombatTick[index] = state.tick;
+  state.killer[index] = NO_ENTITY;
   return index;
 }
 

@@ -159,6 +159,8 @@ namespace Rts.Tests
                     map = Rts.Matches.MapFileModule.ParseMapFile(mapJson),
                     maxTicks = MATCH_MAX_TICKS,
                     resourcePercent = resourcePercent,
+                    // Each parity match plays the faction pairing of its seed (tools/port/write-oracles.mjs).
+                    factions = Rts.Matches.MatchModule.OraclePairing(seed),
                 };
                 Rts.Matches.Match match = Rts.Matches.MatchModule.CreateMatch(options, Rts.Ai.IndexModule.CreateAiPlayer);
                 while (!match.over)

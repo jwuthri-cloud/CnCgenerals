@@ -906,10 +906,10 @@ namespace Rts.Port.Tests
 
         private static string StructureModelHeights()
         {
-            if (OverlayStyle.StructureModelHeight("headquarters") != 3.25) return "headquarters";
-            if (OverlayStyle.StructureModelHeight("barracks") != 1.65) return "barracks";
-            if (OverlayStyle.StructureModelHeight("factory") != 2.15) return "factory";
-            if (!Throws(() => OverlayStyle.StructureModelHeight("harvester"))) return "the id \"harvester\" did not throw";
+            if (OverlayStyle.StructureModelHeight("usa_headquarters") != 3.25) return "usa_headquarters";
+            if (OverlayStyle.StructureModelHeight("usa_training_ground") != 1.65) return "usa_training_ground";
+            if (OverlayStyle.StructureModelHeight("usa_vehicle_plant") != 2.15) return "usa_vehicle_plant";
+            if (!Throws(() => OverlayStyle.StructureModelHeight("usa_cargo_hauler"))) return "the id \"harvester\" did not throw";
             return null;
         }
     }

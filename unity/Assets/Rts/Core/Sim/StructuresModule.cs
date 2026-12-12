@@ -77,8 +77,11 @@ namespace Rts.Sim
                 state.constructionLeft[index] = constructionTicks;
                 state.hp[index] = ConstructionStartHp(state.types.maxHp[typeIndex]);
             }
-            state.ownedStructure[owner] = (byte)1;
-            state.liveStructures[owner] += 1;
+            if (state.types.survival[typeIndex] == 1)
+            {
+                state.ownedStructure[owner] = (byte)1;
+                state.liveStructures[owner] += 1;
+            }
             SetFootprintBlocked(state, index, true);
             return index;
         }

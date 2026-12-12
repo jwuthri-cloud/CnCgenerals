@@ -40,7 +40,7 @@ namespace Rts.Sim
         {
             UnitTypeTable types = state.types;
             if (state.defeated[player] == 1) return "defeated";
-            if (types.isStructure[typeIndex] != 1 || types.buildable[typeIndex] != 1) return "not-buildable";
+            if (types.isStructure[typeIndex] != 1 || types.buildable[typeIndex] != 1 || !IsOwnFaction(state, player, typeIndex)) return "not-buildable";
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
             if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
             if (!IsPlaceable(state, player, typeIndex, tileX, tileY)) return "placement";
@@ -56,7 +56,7 @@ namespace Rts.Sim
             if (!IsCompleteStructure(state, structure) || state.owner[structure] != player) return "structure";
             if (!Includes(types.produces[state.typeIndex[structure]], typeIndex) || types.buildable[typeIndex] != 1) return "not-produced";
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
-            if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
+            if (state.credits[player] < TrainCost(state, player, typeIndex)) return "credits";
             if (state.queueLength[structure] >= QUEUE_LIMIT) return "queue-full";
             int? cap = state.config.maxUnitsPerPlayer;
             if (cap != null && UnitsAndQueuedEntries(state, player) >= cap.Value) return "unit-cap";
@@ -86,7 +86,7 @@ namespace Rts.Sim
             int typeIndex = command.typeIndex;
             if (TrainCheck(state, player, structure, typeIndex) != null) return false;
             UnitTypeTable types = state.types;
-            state.credits[player] -= types.buildCost[typeIndex];
+            state.credits[player] -= TrainCost(state, player, typeIndex);
             int length = state.queueLength[structure];
             // typeIndex <= 65534 (validated by the command), so the ushort store never wraps.
             state.queueType[structure * QUEUE_LIMIT + length] = (ushort)typeIndex;
@@ -94,6 +94,28 @@ namespace Rts.Sim
             state.queueLength[structure] = (byte)(length + 1);
             if (length == 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
             return true;
+        }
+
+        /// A type without a faction, or any type for a player without one, is everyone's; else only its faction's players'.
+        private static bool IsOwnFaction(WorldState state, int player, int typeIndex)
+        {
+            int faction = state.types.faction[typeIndex];
+            int own = state.playerFactionIndex[player];
+            return faction == NO_FACTION || own == NO_FACTION || faction == own;
+        }
+
+        /// What `player` pays to train `typeIndex`: the build cost, less production learning (section 2.1):
+        /// learningPercent off for each learningEvery units of the type trained, at most learningMaxPercent off.
+        public static int TrainCost(WorldState state, int player, int typeIndex)
+        {
+            int cost = state.types.buildCost[typeIndex];
+            FactionDef faction = state.playerFaction[player];
+            if (faction.learningEvery == 0) return cost;
+            int trained = state.trained[player * state.types.buildCost.Length + typeIndex];
+            // trained / learningEvery <= 2^31 and learningPercent <= 100: long product; the minimum is <= 100.
+            int off = (int)Js.Min((long)faction.learningMaxPercent, (long)(trained / faction.learningEvery) * faction.learningPercent);
+            // cost <= 1e6 and 100 - off <= 100: the product fits an int; both are >= 0, so C# / truncates like Math.trunc.
+            return cost * (100 - off) / 100;
         }
 
         /// The player owns a complete structure of every type in build.requires of `typeIndex`.
@@ -166,7 +188,9 @@ namespace Rts.Sim
             int width = state.ground.width;
             int half = FP_ONE >> 1;
             // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
-            AddEntity(state, queueType[first], state.owner[s], ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+            int owner = state.owner[s];
+            AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+            state.trained[owner * state.types.buildCost.Length + queueType[first]] += 1;
             int length = state.queueLength[s] - 1;
             // JS: queueType.copyWithin(first, first + 1, first + 1 + length), a copy to the left.
             // The slot first + length keeps its stale value, as in the TypeScript.

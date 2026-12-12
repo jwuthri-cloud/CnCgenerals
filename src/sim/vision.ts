@@ -1,6 +1,7 @@
 // Vision (milestone-1 section 3.8): per player and per tile, never seen, remembered or seen now,
 // and the enemy structures each player remembers. Updated at the end of every tick (tick step
-// 12). No rule of the simulation reads it, so it is not hashed; the computer player and the
+// 12). Only indirect fire reads it (targeting.ts); it is a pure function of the hashed state of
+// earlier ticks, so it is not hashed; the computer player and the
 // play layer read it through the query functions below, so the picture and the rules agree.
 import { FP_SHIFT, NEVER_SEEN, VISION_LINGER_TICKS, VISION_REMEMBERED, VISION_SEEN, VISION_UNSEEN } from './constants.ts';
 import type { StructureMemory, World } from './types.ts';
@@ -82,6 +83,15 @@ function seenNow(state: WorldState, player: number, tile: number): boolean {
   return seen !== NEVER_SEEN && state.tick - seen <= VISION_LINGER_TICKS;
 }
 
+/** seesEntity without the input checks, for the rules (indirect fire reads its owner's vision). */
+export function seesUnitNow(state: WorldState, player: number, i: number): boolean {
+  const teams = state.config.playerTeams;
+  if (teams[state.owner[i]] === teams[player]) return true;
+  const type = state.typeIndex[i];
+  if (state.types.isStructure[type] === 1) return footprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[type]);
+  return seenNow(state, player, tileOf(state, state.x[i], state.y[i]));
+}
+
 /** A tile of the footprint centred on (x, y) is seen now. Footprints lie inside the map. */
 function footprintSeen(state: WorldState, player: number, x: number, y: number, footprint: number): boolean {
   const width = state.map.width;
@@ -127,11 +137,7 @@ export function seesEntity(world: World, player: number, i: number): boolean {
   requireInt(player, 0, state.playerCount - 1, 'seesEntity player');
   requireInt(i, 0, state.capacity - 1, 'seesEntity entity');
   if (state.alive[i] !== 1) throw new Error(`seesEntity: entity ${i} is not alive`);
-  const teams = state.config.playerTeams;
-  if (teams[state.owner[i]] === teams[player]) return true;
-  const type = state.typeIndex[i];
-  if (state.types.isStructure[type] === 1) return footprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[type]);
-  return seenNow(state, player, tileOf(state, state.x[i], state.y[i]));
+  return seesUnitNow(state, player, i);
 }
 
 /** The enemy structures that `player` knows of: seen now (as they are) or remembered (as last seen). */

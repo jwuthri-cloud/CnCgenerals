@@ -1,8 +1,10 @@
-// The match setup screen: the one match setting a person picks before the match, "Resources per deposit"
-// (src/match/setup.ts, Rts.Matches.SetupModule). It sits next to a disabled MatchBoot in the match scene; Start
-// match hands MatchBoot the config (the Inspector values plus the chosen percent), enables it and removes the
-// screen. Glass-HUD look (Rts.Run.HudStyle): a dark panel, Barlow Condensed, one amber accent.
-// Mouse and keys: < and > (or the arrow keys) step 10%, a preset picks its value, Start match (or Enter) starts.
+// The match setup screen: the match settings a person picks before the match, "Resources per deposit"
+// (src/match/setup.ts, Rts.Matches.SetupModule) and the faction of each side (milestone-1 slice 3). It sits next to
+// a disabled MatchBoot in the match scene; Start match hands MatchBoot the config (the Inspector values plus the
+// chosen percent and factions), enables it and removes the screen. Glass-HUD look (Rts.Run.HudStyle): a dark panel,
+// Barlow Condensed, one amber accent.
+// Mouse and keys: < and > (or the arrow keys) step 10%, a preset picks its value, a faction key picks a faction
+// (F and G step the player's and the enemy's), Start match (or Enter) starts.
 using System;
 using System.Globalization;
 using Rts.Matches;
@@ -21,12 +23,15 @@ namespace Rts.Game
         public const int STEP = 10;
         /// The amounts of maps/spike-crossing at 100%: near a base and in the middle.
         private const int NEAR_AMOUNT = 12000, MIDDLE_AMOUNT = 20000;
-        private const float CLIENT_HEIGHT = 1080f, PANEL_WIDTH = 720f, PANEL_HEIGHT = 460f;
+        private const float CLIENT_HEIGHT = 1080f, PANEL_WIDTH = 720f, PANEL_HEIGHT = 640f;
         private const string FONT_PATH = "Rts/Fonts/BarlowCondensed-";
 
         /// null: the screen. A test sets a render target right after AddComponent; MatchBoot gets it too.
         [NonSerialized] public RenderTexture target;
         public int percent { get; private set; }
+        /// The chosen factions, as indices of MatchDataModule.FACTION_IDS: the person's (player 0) and the enemy's.
+        public int faction { get; private set; }
+        public int enemyFaction { get; private set; }
         public Camera screenCamera { get; private set; }
 
         private MatchBoot boot;
@@ -37,6 +42,8 @@ namespace Rts.Game
         /// Hit boxes in canvas units around the centre (y up): centre x, centre y, half width, half height.
         private float[] lessBox, moreBox, startBox;
         private readonly float[][] presetBoxes = new float[4][];
+        private readonly Image[] factionFaces = new Image[4], enemyFaces = new Image[4];
+        private readonly float[][] factionBoxes = new float[4][], enemyBoxes = new float[4][];
         private Font medium, semiBold, bold;
 
         private void Start()
@@ -45,6 +52,8 @@ namespace Rts.Game
             if (boot == null) throw new InvalidOperationException("MatchSetupScreen: no MatchBoot on " + name);
             boot.enabled = false;
             percent = boot.resourcePercent;
+            faction = FactionOf(boot.faction);
+            enemyFaction = FactionOf(boot.enemyFaction);
             medium = LoadFont("Medium");
             semiBold = LoadFont("SemiBold");
             bold = LoadFont("Bold");
@@ -79,21 +88,30 @@ namespace Rts.Game
 
             Quad("panel", 0, 0, PANEL_WIDTH, PANEL_HEIGHT, HudStyle.FACE_OFF);
             Quad("accent", 0, PANEL_HEIGHT / 2 - 2, PANEL_WIDTH, 4, HudStyle.ACCENT);
-            Label("title", 0, 175, 600, 60, "SKIRMISH", bold, 54, HudStyle.INK);
-            Label("label", 0, 120, 600, 30, "RESOURCES PER DEPOSIT", semiBold, 24, HudStyle.INK_DIM);
-            lessBox = Key("less", -190, 45, 70, 70, "<", out _);
-            moreBox = Key("more", 190, 45, 70, 70, ">", out _);
-            valueText = Label("value", 0, 45, 260, 90, "", bold, 84, HudStyle.ACCENT_TEXT);
-            amountsText = Label("amounts", 0, -18, 600, 30, "", medium, 22, HudStyle.INK_DIM);
+            Label("title", 0, 265, 600, 60, "SKIRMISH", bold, 54, HudStyle.INK);
+            Label("label", 0, 210, 600, 30, "RESOURCES PER DEPOSIT", semiBold, 24, HudStyle.INK_DIM);
+            lessBox = Key("less", -190, 135, 70, 70, "<", out _);
+            moreBox = Key("more", 190, 135, 70, 70, ">", out _);
+            valueText = Label("value", 0, 135, 260, 90, "", bold, 84, HudStyle.ACCENT_TEXT);
+            amountsText = Label("amounts", 0, 72, 600, 30, "", medium, 22, HudStyle.INK_DIM);
             for (int i = 0; i < PRESETS.Length; i++)
             {
                 float x = -240 + 160 * i;
-                presetBoxes[i] = Key("preset-" + PRESETS[i], x, -80, 148, 46, PRESET_NAMES[i] + "  " + PRESETS[i] + "%", out presetFaces[i]);
+                presetBoxes[i] = Key("preset-" + PRESETS[i], x, 10, 148, 46, PRESET_NAMES[i] + "  " + PRESETS[i] + "%", out presetFaces[i]);
             }
-            startBox = new[] { 0f, -157f, 130f, 28f };
-            Quad("start", 0, -157, 260, 56, HudStyle.ACCENT);
-            Label("start-text", 0, -157, 260, 56, "START MATCH", bold, 30, 0x0A0C0EFF);
-            hintText = Label("hint", 0, -205, 680, 26, "", medium, 18, HudStyle.INK_FAINT);
+            Label("faction-label", 0, -45, 600, 30, "YOUR FACTION", semiBold, 24, HudStyle.INK_DIM);
+            Label("enemy-label", 0, -135, 600, 30, "ENEMY FACTION", semiBold, 24, HudStyle.INK_DIM);
+            for (int i = 0; i < FactionCount(); i++)
+            {
+                float x = -240 + 160 * i;
+                string factionName = Rts.Data.MatchDataModule.MATCH_FACTIONS[i].name.ToUpperInvariant();
+                factionBoxes[i] = Key("faction-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -85, 148, 46, factionName, out factionFaces[i]);
+                enemyBoxes[i] = Key("enemy-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -175, 148, 46, factionName, out enemyFaces[i]);
+            }
+            startBox = new[] { 0f, -250f, 130f, 28f };
+            Quad("start", 0, -250, 260, 56, HudStyle.ACCENT);
+            Label("start-text", 0, -250, 260, 56, "START MATCH", bold, 30, 0x0A0C0EFF);
+            hintText = Label("hint", 0, -298, 680, 26, "", medium, 18, HudStyle.INK_FAINT);
             Show();
         }
 
@@ -105,6 +123,8 @@ namespace Rts.Game
             {
                 if (keys[UnityEngine.InputSystem.Key.LeftArrow].wasPressedThisFrame) SetPercent(percent - STEP);
                 if (keys[UnityEngine.InputSystem.Key.RightArrow].wasPressedThisFrame) SetPercent(percent + STEP);
+                if (keys[UnityEngine.InputSystem.Key.F].wasPressedThisFrame) SetFaction((faction + 1) % FactionCount());
+                if (keys[UnityEngine.InputSystem.Key.G].wasPressedThisFrame) SetEnemyFaction((enemyFaction + 1) % FactionCount());
                 if (keys[UnityEngine.InputSystem.Key.Enter].wasPressedThisFrame) StartMatch();
             }
             Mouse mouse = Mouse.current;
@@ -116,7 +136,42 @@ namespace Rts.Game
             if (Inside(lessBox, px, py)) SetPercent(percent - STEP);
             else if (Inside(moreBox, px, py)) SetPercent(percent + STEP);
             else if (Inside(startBox, px, py)) StartMatch();
-            else for (int i = 0; i < PRESETS.Length; i++) if (Inside(presetBoxes[i], px, py)) SetPercent(PRESETS[i]);
+            else
+            {
+                for (int i = 0; i < PRESETS.Length; i++) if (Inside(presetBoxes[i], px, py)) SetPercent(PRESETS[i]);
+                for (int i = 0; i < FactionCount(); i++)
+                {
+                    if (Inside(factionBoxes[i], px, py)) SetFaction(i);
+                    if (Inside(enemyBoxes[i], px, py)) SetEnemyFaction(i);
+                }
+            }
+        }
+
+        /// Four factions, as many as there are keys in a row.
+        private static int FactionCount()
+        {
+            return Math.Min(4, Rts.Data.MatchDataModule.FACTION_IDS.Length);
+        }
+
+        /// The index of a faction id; "" (and an unknown id, which MatchConfig would refuse later) is the default faction.
+        private static int FactionOf(string id)
+        {
+            int index = Array.IndexOf(Rts.Data.MatchDataModule.FACTION_IDS, id);
+            return index < 0 ? Array.IndexOf(Rts.Data.MatchDataModule.FACTION_IDS, Rts.Data.MatchDataModule.DEFAULT_FACTION) : index;
+        }
+
+        /// Picks the person's faction (an index of MatchDataModule.FACTION_IDS, clamped) and shows it.
+        public void SetFaction(int index)
+        {
+            faction = Math.Min(FactionCount() - 1, Math.Max(0, index));
+            if (canvasObject != null) Show();
+        }
+
+        /// Picks the enemy's faction (an index of MatchDataModule.FACTION_IDS, clamped) and shows it.
+        public void SetEnemyFaction(int index)
+        {
+            enemyFaction = Math.Min(FactionCount() - 1, Math.Max(0, index));
+            if (canvasObject != null) Show();
         }
 
         private static bool Inside(float[] box, float x, float y)
@@ -138,7 +193,8 @@ namespace Rts.Game
             MatchConfig config;
             try
             {
-                config = MatchConfig.Create(boot.seed, boot.map, boot.watch, boot.speed, null, percent);
+                string[] factions = { Rts.Data.MatchDataModule.FACTION_IDS[faction], Rts.Data.MatchDataModule.FACTION_IDS[enemyFaction] };
+                config = MatchConfig.Create(boot.seed, boot.map, boot.watch, boot.speed, null, percent, factions);
             }
             catch (Exception error)
             {
@@ -164,7 +220,12 @@ namespace Rts.Game
             amountsText.text = "NEAR A BASE  " + scaled[0].amount.ToString("N0", CultureInfo.InvariantCulture) + "      MIDDLE  " + scaled[1].amount.ToString("N0", CultureInfo.InvariantCulture)
                 + (percent == SetupModule.RESOURCE_PERCENT_DEFAULT ? "      (THE MAP'S AMOUNTS)" : "");
             for (int i = 0; i < PRESETS.Length; i++) presetFaces[i].color = Rgba(PRESETS[i] == percent ? HudStyle.FACE_HOVER : HudStyle.FACE);
-            hintText.text = "< >  OR  ARROW KEYS  " + STEP + "%    ENTER  START";
+            for (int i = 0; i < FactionCount(); i++)
+            {
+                factionFaces[i].color = Rgba(i == faction ? HudStyle.FACE_HOVER : HudStyle.FACE);
+                enemyFaces[i].color = Rgba(i == enemyFaction ? HudStyle.FACE_HOVER : HudStyle.FACE);
+            }
+            hintText.text = "< >  OR  ARROW KEYS  " + STEP + "%    F / G  FACTIONS    ENTER  START";
         }
 
         /// A dark backdrop: a vertical fade with a warm glow under the panel, smooth enough to read as cinematic.
