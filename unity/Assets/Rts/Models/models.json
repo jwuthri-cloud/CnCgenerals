@@ -337,6 +337,13 @@
       "lengthTiles": 3.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-glide-strike-silo-codex",
+      "file": "usa-glide-strike-silo-codex/glide-strike-silo.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
