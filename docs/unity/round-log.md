@@ -283,3 +283,15 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 - AI against AI (`test/pairings-*.test.ts`, spike-crossing): 16 pairings x 10 seeds, all by elimination. Wins by faction over the 160 matches: China 55, Soviet 43, USA 39, Iraq 23 (first guesses; the balance pass is slice 11).
 - Models: Codex models for every faction's Headquarters, infantry and vehicle building, harvester, infantry, tank, and the Iraq Air Defence Truck; the Recon Car keeps the older car model. Plain boxes (`UnitVisual.placeholder`): Repair Truck, Missile Car, Guided Howitzer, Drone Launcher, AA Missile Carrier, Salvo Track, AA Gun Track, Fighting Track, Fast Attack Car, Wheel Gun.
 - Pictures: `play/closeup.png` (tick about 900) shows the China side of the watched match: its Headquarters, Infantry Hall and Vehicle Works, a Line Tank and its Ore Loaders, all in red. `play/watch-end.png`: "RED WINS" at 4:04, China's units left in the middle, the USA base gone. `play/setup-screen.png` (not checked by the round): the new faction rows.
+
+### Slice 3 vehicle models, 2026-12-12 21:55 UTC
+
+- Commit: from `unity` at 5d8722e; the round ran on the uncommitted model change (the commit after it). Not committed: `unity/ProjectSettings/EditorBuildSettings.asset`.
+- Command: `node tools/unity/run.mjs`. Result: pass, every step; tests 22 of 24 (2 skipped), playtests 7 of 8 (1 skipped); models 44 of 44, **no plain box left**.
+- Change: Codex models for the 10 slice-3 units that were boxes (Repair Truck, Missile Car, Guided Howitzer, Drone Launcher, AA Missile Carrier, Salvo Track, AA Gun Track, Fighting Track, Fast Attack Car, Wheel Gun): `docs/art/codex-slice3-vehicles/README.md`. `BOX_TYPE_IDS` and `PLACEHOLDER_TYPE_IDS` are empty now.
+- The oracle row is unchanged:
+
+| | Winner | Reason | Ticks | Final hash |
+|---|---|---|---|---|
+| Unity | 1 | elimination | 7501 | 2388238927 |
+| Oracle | 1 | elimination | 7501 | 2388238927 |

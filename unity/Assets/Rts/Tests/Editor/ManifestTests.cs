@@ -128,9 +128,6 @@ namespace Rts.Tests
         /// the units of milestone-1 slice 3 without a model (as ModelTests.BOX_TYPE_IDS).
         private static readonly string[] PLACEHOLDER_TYPE_IDS =
         {
-            "usa_repair_truck", "usa_missile_car", "usa_guided_howitzer", "china_drone_launcher",
-            "china_aa_missile_carrier", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_fighting_track",
-            "iraq_fast_attack_car", "iraq_wheel_gun",
         };
 
         [Test]

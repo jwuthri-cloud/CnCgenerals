@@ -40,9 +40,6 @@ namespace Rts.Tests
         // milestone-1 slice 3 that have no model yet.
         private static readonly string[] BOX_TYPE_IDS =
         {
-            "usa_repair_truck", "usa_missile_car", "usa_guided_howitzer", "china_drone_launcher",
-            "china_aa_missile_carrier", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_fighting_track",
-            "iraq_fast_attack_car", "iraq_wheel_gun",
         };
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
