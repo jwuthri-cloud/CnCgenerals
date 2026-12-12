@@ -1325,12 +1325,13 @@ namespace Rts.Run
         {
             double top = DockTop();
             double sx = SelectionLeft();
-            double sw = Max(0, clientWidth - EDGE - sx);
+            // Compact, like the player's selection panel: one 220-wide column per player, never a full-width bar.
+            double sw = Max(0, Min(clientWidth - EDGE - sx, 48 + 220 * Max(1, playerCount)));
             double intro = Ease(startMs + 160, INTRO_MS);
             Motion(0, 26 * (1 - intro), intro);
             GlassPanel(sx, top, sw, DOCK_HEIGHT, KEY_PANEL_SELECTION, true);
             Label(sx + 24, top + 26, 300, "Observer", HudAlign.MiddleLeft);
-            double column = Min(360, (sw - 48) / Max(1, playerCount));
+            double column = (sw - 48) / Max(1, playerCount);
             for (int p = 0; p < playerCount; p++)
             {
                 double cx = sx + 24 + p * column;
