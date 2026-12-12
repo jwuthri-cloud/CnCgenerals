@@ -32,7 +32,7 @@ namespace Rts.Editor
 {
     public static class ProjectSetup
     {
-        public const string SettingsFolder = "Assets/Rts/Generated/Settings";
+        public const string SettingsFolder = "Assets/Rts/Settings";
         public const string PipelineAssetPath = SettingsFolder + "/UniversalPipeline.asset";
         public const string RendererAssetPath = SettingsFolder + "/UniversalRenderer.asset";
         public const string CompanyName = "Rts";
