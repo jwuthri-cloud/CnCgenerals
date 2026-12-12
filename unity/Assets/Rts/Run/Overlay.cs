@@ -75,6 +75,8 @@ namespace Rts.Run
         /// are still recorded.
         public bool drawEffects = true;
 
+        public void SetStructureTops(float[] tops) { healthBars.SetModelTops(tops); }
+
         /// BattleEffects.deaths: every death that the viewer saw, oldest first.
         public List<DeathEvent> deaths { get { return effects.deaths; } }
 

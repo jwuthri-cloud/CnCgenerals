@@ -433,7 +433,11 @@ namespace Rts.Game
                 }
                 entityViews = new EntityViews(root.transform, feed.typeIds);
             }
-            if (entityViews != null) entityViews.Apply(output.units, output.structures, output.animationSeconds);
+            if (entityViews != null)
+            {
+                entityViews.Apply(output.units, output.structures, output.animationSeconds);
+                app.SetStructureTops(entityViews.structureTop);
+            }
         }
 
         private void ApplyResources(FrameOutput output)
