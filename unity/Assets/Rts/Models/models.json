@@ -792,6 +792,14 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "ore-deposit-codex",
+      "file": "ore-deposit-codex/ore-deposit.glb"
+    },
+    {
+      "id": "salvage-dump-codex",
+      "file": "salvage-dump-codex/salvage-dump.glb"
     }
   ]
 }

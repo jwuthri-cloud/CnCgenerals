@@ -471,7 +471,7 @@ namespace Rts.Game
 
         private void ApplyResources(FrameOutput output)
         {
-            if (resourceViews == null && output.resources != null) resourceViews = new ResourceViews(root.transform);
+            if (resourceViews == null && output.resources != null) resourceViews = new ResourceViews(root.transform, cityLayout != null);
             if (resourceViews != null) resourceViews.Apply(output.resources);
         }
 
