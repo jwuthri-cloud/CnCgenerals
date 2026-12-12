@@ -331,6 +331,13 @@
       "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-staff-college-codex",
+      "file": "iraq-staff-college-codex/staff-college.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
