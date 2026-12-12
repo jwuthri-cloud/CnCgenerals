@@ -761,6 +761,14 @@
       "id": "paris-concorde-obelisk-codex",
       "file": "paris-concorde-obelisk-codex/concorde-obelisk.glb",
       "yawDegrees": 0
+    },
+    {
+      "id": "china-spotter-drone-codex",
+      "file": "china-spotter-drone-codex/spotter-drone.glb",
+      "lengthTiles": 0.8,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
