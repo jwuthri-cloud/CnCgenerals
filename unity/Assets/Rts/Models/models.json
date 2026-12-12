@@ -477,6 +477,11 @@
     {"id": "paris-car-wreck-c-codex", "file": "paris-car-wreck-c-codex/car-wreck-c.glb", "yawDegrees": 0},
     {"id": "paris-barricade-codex", "file": "paris-barricade-codex/barricade.glb", "yawDegrees": 0},
     {"id": "paris-sandbags-codex", "file": "paris-sandbags-codex/sandbags.glb", "yawDegrees": 0},
-    {"id": "paris-rubble-pile-codex", "file": "paris-rubble-pile-codex/rubble-pile.glb", "yawDegrees": 0}
+    {"id": "paris-rubble-pile-codex", "file": "paris-rubble-pile-codex/rubble-pile.glb", "yawDegrees": 0},
+    {"id": "paris-eiffel-tower-codex", "file": "paris-eiffel-tower-codex/eiffel-tower.glb", "yawDegrees": 0},
+    {"id": "paris-arc-de-triomphe-codex", "file": "paris-arc-de-triomphe-codex/arc-de-triomphe.glb", "yawDegrees": 0},
+    {"id": "paris-invalides-dome-codex", "file": "paris-invalides-dome-codex/invalides-dome.glb", "yawDegrees": 0},
+    {"id": "paris-notre-dame-codex", "file": "paris-notre-dame-codex/notre-dame.glb", "yawDegrees": 0},
+    {"id": "paris-concorde-obelisk-codex", "file": "paris-concorde-obelisk-codex/concorde-obelisk.glb", "yawDegrees": 0}
   ]
 }
