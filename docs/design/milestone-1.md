@@ -374,6 +374,8 @@ Units of measure as in the code: time in seconds (× 30 = ticks), speed in fixed
 
 **Match constants:** start credits 3,000; each player starts with one complete Headquarters and 2 of its faction's harvesters; unit cap per player 80 (as today); resource nodes as today (12,000 near, 20,000 in the middle).
 
+**Match setting "Resources per deposit":** a whole percent from 10 to 400 of the map's amounts, default 100 (the map's own, so the match is the same as without the setting). Every node holds `floor(amount * percent / 100)`, at least 1: near and middle nodes keep their ratio. Presets Scarce 25, Low 50, Normal 100, High 200. Browser: `play.html?resources=50` and the start page; Unity: the setup screen before the match (Q24).
+
 ### 4.1 Units
 
 | Faction | Unit | Cost | Build s | HP | Armour | Speed | Sight | Weapon: damage, type, range, cooldown, targets | Other |
@@ -554,6 +556,7 @@ Each question has a default. Work goes on with the default until the developer a
 | Q21 | Trade Bazaar: a share of each kill is the same pattern as a cash-for-kills power the reference game gave the faction Iraq replaces. Keep it (as a building, 15%, not stacking)? | Keep |
 | Q22 | Crypto Farm name: "Crypto Farm" (generic), or a plainer "Compute Farm"? | Crypto Farm |
 | Q23 | Oil seeps are useful only to USA; other factions see them but cannot build on them. Fine, or should a captured seep pay any faction a little? | USA only |
+| Q24 | Resources per deposit as a percent of the map's amounts (near and middle scale together), or one flat amount for every node? | Percent, 10 to 400, default 100 (decided with the setting) |
 
 ## 9. Limits
 

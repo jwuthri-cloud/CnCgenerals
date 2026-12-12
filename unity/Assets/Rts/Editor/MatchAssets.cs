@@ -59,6 +59,7 @@ namespace Rts.Editor
             AssetDatabase.SaveAssets();
             result.problems.AddRange(LookAssets.Build());
             result.problems.AddRange(CityAssets.Build());
+            result.problems.AddRange(DepositAssets.Build());
 
             BuildPrefabs(result);
             BuildScene(result);
@@ -87,6 +88,8 @@ namespace Rts.Editor
                 throw new InvalidOperationException("MatchAssets: the match cannot start: " + string.Join("; ", result.problems.ToArray()));
             }
             EditorSceneManager.OpenScene(MatchResources.MATCH_SCENE, OpenSceneMode.Single);
+            // The Game view must be set before play: it cannot change in play mode.
+            LivePlay.SetGameView();
             EditorApplication.EnterPlaymode();
         }
 
@@ -192,12 +195,14 @@ namespace Rts.Editor
             }
         }
 
-        /// A new scene with one object that carries MatchBoot. No camera and no light: MatchBoot makes them.
+        /// A new scene with one object that carries MatchBoot, off, and the MatchSetupScreen that turns it on with the
+        /// chosen settings. No camera and no light: MatchBoot makes them.
         private static void BuildScene(MatchAssetsResult result)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject match = new GameObject(SCENE_OBJECT);
-            match.AddComponent<MatchBoot>();
+            match.AddComponent<MatchBoot>().enabled = false;
+            match.AddComponent<MatchSetupScreen>();
             if (!EditorSceneManager.SaveScene(scene, MatchResources.MATCH_SCENE, false))
             {
                 throw new InvalidOperationException("MatchAssets: the scene could not be saved to " + MatchResources.MATCH_SCENE + ".");
@@ -233,6 +238,7 @@ namespace Rts.Editor
                 if (AssetDatabase.LoadAssetAtPath<Material>(MatchResources.MaterialAssetPath(m)) == null) return true;
             }
             if (!File.Exists(Path.Combine(ProjectFolder(), MatchResources.MATCH_SCENE))) return true;
+            if (DepositAssets.Missing()) return true;
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
             if (scenes.Length == 0 || scenes[0] == null || scenes[0].path != MatchResources.MATCH_SCENE) return true;
             return MissingPrefabs(ModelPipeline.TypesToBuild(ReadManifest())).Count > 0;

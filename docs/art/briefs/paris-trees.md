@@ -17,6 +17,35 @@ For `plane-tree` and `plane-tree-bare` the pivot is the centre of the trunk's fo
 the centre of the bounding box on the ground. The FRONT (+Z) does not matter much for trees: keep them symmetric
 enough to be turned any way. The leaf clumps must not be one smooth ball: break the outline, show gaps of sky.
 
+## Leaf crowns: alpha-cut leaf cards (revision 3)
+
+Two earlier versions failed on the leaves: first coarse faceted lumps ("very square"), then smooth domes that read
+as green puffballs, not foliage. A plane-tree crown must read as **leaves**: a broken, airy outline with gaps of sky,
+light leafy edges, darker depth inside. Build it the way game trees do:
+
+- **Leaf cards.** The crown is made of many small flat quads (cards), about 0.18–0.35 across, each carrying a painted
+  cluster of plane leaves (broad, five-lobed maple-like leaves) on transparent background. Scatter them over and
+  through a broad, slightly irregular rounded crown volume (about 1.4 wide, from about 0.75 to 1.8 high, flatter
+  underneath), at random rotations, many crossing each other, most facing roughly outward and up so they read from
+  50° above. Use about 250–350 cards for `plane-tree` (2 triangles each). Inside, a few dark, simple, smooth inner
+  volumes (low-poly, smooth-shaded, a dark leaf green) may fill the core so the crown is not see-through in the
+  middle; they must stay hidden behind the cards.
+- **Alpha mask.** The leaf material uses glTF `alphaMode` **MASK** (alpha clip, cutoff 0.5), double-sided. The game
+  and Unity (glTFast) both read it. This is the one exception to the JPEG rule: the model's single base-colour
+  texture is a **1024×1024 PNG with an alpha channel** (alpha 0 where there is no leaf; opaque on the bark and grate
+  parts of the atlas). Keep each GLB under 1 MB (an indexed or well-compressed PNG is fine).
+- **The leaf texture.** Paint (procedurally, in the script) 3–4 different leaf-cluster tiles in the atlas: groups of
+  6–15 overlapping lobed leaves with a hint of veins, each leaf with its own shade; crisp edges at the mask. Colour:
+  dull overcast green near #5E6B45, darker #47523A for shaded leaves, a few lighter #75805A on top; a little yellow-brown
+  #7A6F45 here and there. Low saturation, no lime. Darken cards toward the crown's centre and underside (by vertex
+  colour baked into the texture choice or by using a darker tile for inner/lower cards).
+- **Bark and limbs** stay as now (mottled, peeling olive-grey and cream), smooth-shaded. The limbs reach up into the
+  crown so they show through its gaps.
+- `plane-tree-bare` keeps a few scorched, browned leaf cards only (or none). `plane-tree-fallen` uses leaf cards on
+  its crushed crown (flattened, partly brown #6E6145), about 150–250 cards.
+- Check from 50° above in your preview: the crown must look like foliage with a ragged edge and sky gaps, not like
+  a ball. If it reads as a ball, add cards at the rim and break up the volume.
+
 ## Look: overcast Paris, damaged and empty
 
 The game is an original real-time strategy game set in 2041. This map is central Paris during a fictional war: the
@@ -45,10 +74,9 @@ city is damaged and **empty**. No people, no bodies, no blood, no animals. The p
 5. Triangles: keep to each model's budget, counted after export (triangulated). Use low-poly shapes; the texture does
    the detail.
 6. Materials: at most 5 per model, short names (`Iron`, `Stone`, `Wood`, `Bark`, `Leaves`, `Metal`, `Burnt`, `Glass`,
-   `Fabric`, `Ground`…). Leaves may use alpha-blend or alpha-clip cards only if they read from above; solid low-poly
-   leaf clumps are fine and safer.
+   `Fabric`, `Ground`…). Leaves: alpha-clip leaf cards, see "Leaf crowns" above.
 7. Texture: ONE base-colour texture per model, 1024×1024, one UV layout (Smart UV Project is fine), baked or painted
-   procedurally with the grain, seams, edge wear, soot and grime, saved as JPEG (quality about 88) and shared by that
+   procedurally with the grain, seams, edge wear, soot and grime, saved as PNG with alpha for these trees (see "Leaf crowns") and shared by that
    model's materials. No other textures. If baking fails, fall back to flat PBR colours and say so. Each GLB under
    1 MB.
 8. Export one binary glTF per model (Y up, apply modifiers, include materials and packed images, no cameras, no

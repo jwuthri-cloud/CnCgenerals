@@ -62,6 +62,7 @@ function start(request: Extract<PlayRequest, { kind: 'start' }>): void {
       mapSources: readMapSources(request.mapJson),
       humanPlayer: request.humanPlayer,
       maxTicks: PLAY_MAX_TICKS,
+      resourcePercent: request.resourcePercent,
     },
     createAiPlayer,
   );

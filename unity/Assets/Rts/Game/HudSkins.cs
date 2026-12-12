@@ -38,7 +38,7 @@ namespace Rts.Game
             Make(HudSkin.Sweep, 8, 8, 0, PIXELS_PER_UNIT, (x, y) => Color.white);
             Make(HudSkin.Ring, 128, 128, 0, PIXELS_PER_UNIT, (x, y) => RingAt(x, y, 128));
             Make(HudSkin.Shade, 4, 64, 0, PIXELS_PER_UNIT, (x, y) => { float t = y / 63f; return new Color(1, 1, 1, t * t); });
-            Make(HudSkin.Credits, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => CrystalGlyph(x, y, 96));
+            Make(HudSkin.Credits, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => OreGlyph(x, y, 96));
             Make(HudSkin.Units, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => TrooperGlyph(x, y, 96));
             Make(HudSkin.Clock, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => ClockGlyph(x, y, 96));
             Make(HudSkin.Chevron, 96, 96, 0, PIXELS_PER_UNIT, (x, y) => ChevronGlyph(x, y, 96));
@@ -267,15 +267,20 @@ namespace Rts.Game
 
         // --- Glyphs (white; the item colour tints them) ------------------------------------------------
 
-        /// A cut crystal: a long diamond with a lit left half and a darker right half.
-        private static Color CrystalGlyph(int x, int y, int size)
+        /// An ore nugget: a lumpy, flat-bottomed rock with a lit upper-left face, a darker lower-right face and a few
+        /// fracture lines.
+        private static Color OreGlyph(int x, int y, int size)
         {
             float u = (x + 0.5f) / size - 0.5f, v = (y + 0.5f) / size - 0.5f;
-            float diamond = Math.Abs(u) / 0.30f + Math.Abs(v + 0.02f) / 0.46f;
-            float a = 1f - Smooth01((diamond - 1f) * 30f);
-            float l = u < 0 ? 1f : 0.72f;
-            if (Math.Abs(v + 0.10f) < 0.015f) l = 0.55f;               // the girdle line
-            return new Color(l, l, l, a);
+            float a = (float)Math.Atan2(v, u);
+            float r = 0.36f + 0.035f * (float)Math.Sin(3f * a + 0.6f) + 0.025f * (float)Math.Sin(5f * a + 2.1f) + 0.015f * (float)Math.Sin(8f * a);
+            float d = (float)Math.Sqrt(u * u + (v * 1.25f + 0.03f) * (v * 1.25f + 0.03f)) - r;
+            float shape = Math.Max(d, v - 0.27f);                       // flat underside
+            float alpha = 1f - Smooth01(shape * size / 1.5f + 0.5f);
+            float l = u + v < -0.04f ? 1f : (u - v > 0.18f ? 0.62f : 0.8f); // three faces, lit from the top left
+            if (Segment(u, v, -0.05f, -0.02f, 0.2f, -0.2f) < 0.012f || Segment(u, v, -0.05f, -0.02f, -0.12f, 0.22f) < 0.012f
+                || Segment(u, v, -0.05f, -0.02f, -0.3f, -0.08f) < 0.012f) l = 0.45f;
+            return new Color(l, l, l, alpha);
         }
 
         /// A helmet and shoulders.

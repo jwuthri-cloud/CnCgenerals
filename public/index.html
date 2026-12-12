@@ -10,6 +10,19 @@
   <h1>RTS spike test pages</h1>
   <p><a href="./gate.html"><strong>Gate run</strong>: every browser check from one link</a> (about 3 minutes; keep the window on screen).</p>
   <p><a href="./play.html"><strong>Play a match</strong></a> against the computer player, or <a href="./play.html?watch=1">watch two computer players</a> (<a href="./play.html?watch=1&amp;speed=max">as fast as possible</a>).</p>
+  <form action="./play.html" method="get">
+    <label>Resources per deposit
+      <select name="resources">
+        <option value="25">Scarce (25%)</option>
+        <option value="50">Low (50%)</option>
+        <option value="100" selected>Normal: the map's amounts (100%)</option>
+        <option value="200">High (200%)</option>
+        <option value="400">Rich (400%)</option>
+      </select>
+    </label>
+    <button>Play</button> <button name="watch" value="1">Watch</button>
+    <small>Each deposit holds this share of the map's amount (12,000 near a base, 20,000 in the middle at 100%). Any whole percent from 10 to 400 also works as <code>?resources=</code>.</small>
+  </form>
   <p>Single tests. Query parameters for the two simulation tests: <code>seed</code> (default 1), <code>unitsPerSide</code> (default 250), <code>ticks</code> (default 3000).</p>
   <ul>
     <li><a href="./hash.html">Determinism hash test (main thread)</a>, quick run: <a href="./hash.html?unitsPerSide=50&amp;ticks=300">50 units per side, 300 ticks</a></li>

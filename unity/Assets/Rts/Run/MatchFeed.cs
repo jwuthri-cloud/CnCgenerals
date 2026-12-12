@@ -83,6 +83,7 @@ namespace Rts.Run
         public double[] scale;          // uniform scale of the pile: PILE_MIN_SCALE..1
         public double[] yawDegrees;     // turn of the pile, for Quaternion.Euler(0, yawDegrees, 0)
         public double[] amount;         // remembered amount / full amount, [0, 1]
+        public bool[] spent;            // explored, and the remembered amount is 0 (new in the Unity build: the empty pit)
     }
 
     /// One box of a crystal pile, in pile space (resources.ts:30-38). The driver makes a 1 x 1 x 1 cube per piece with
@@ -233,7 +234,7 @@ namespace Rts.Run
         {
             units.count = 0;
             structures.count = 0;
-            for (int i = 0; i < resources.count; i++) resources.shown[i] = false;
+            for (int i = 0; i < resources.count; i++) { resources.shown[i] = false; resources.spent[i] = false; }
         }
 
         /// The feed kind of a type id (feed.ts:21-27, kindOfTypeId), or KIND_NONE.
@@ -639,6 +640,7 @@ namespace Rts.Run
                 scale = new double[count],
                 yawDegrees = new double[count],
                 amount = new double[count],
+                spent = new bool[count],
             };
             for (int i = 0; i < count; i++)
             {
@@ -672,6 +674,7 @@ namespace Rts.Run
                 // resources.ts:75: shown when explored and the remembered amount is above 0.
                 bool shown = explored[i] && seenAmount[i] > 0;
                 resources.shown[i] = shown;
+                resources.spent[i] = explored[i] && seenAmount[i] <= 0;
                 if (!shown)
                 {
                     resources.scale[i] = PILE_MIN_SCALE;

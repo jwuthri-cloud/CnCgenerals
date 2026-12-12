@@ -356,12 +356,22 @@ namespace Rts.Tests.Play
                     break;
                 }
             }
-            if (boot.app != null) CheckProjection(run);
+            if (boot.app != null) CheckProjection(run, "");
             Picture(run, "projection.png");
+            if (boot.app != null && run.fault == null)
+            {
+                // The turned view: picking, rays and the copied pose must still agree with Unity.
+                boot.app.camera.Rotate(2.1);
+                yield return null;
+                yield return null;
+                if (boot.app != null) CheckProjection(run, "turned.");
+                Picture(run, "projection-turned.png");
+                if (boot.app != null) boot.app.camera.ResetHeading();
+            }
         }
 
         /// Compares MatchCamera with the Unity camera after MatchBoot copied the pose of this frame.
-        private void CheckProjection(PlayRun run)
+        private void CheckProjection(PlayRun run, string prefix)
         {
             MatchCamera mapper = boot.app.camera;
             Camera camera = boot.matchCamera;
@@ -443,21 +453,21 @@ namespace Rts.Tests.Play
                 faults.Add("Camera.aspect " + Text(camera.aspect) + " is not pixelWidth / pixelHeight = " + camera.pixelWidth + " / " + camera.pixelHeight);
             }
 
-            run.details.AddNumber("points", points);
-            run.details.AddNumber("checked", met);
-            run.details.AddNumber("comparisons", comparisons);
-            run.details.AddNumber("maxErrorX", maxErrorX);
-            run.details.AddNumber("maxErrorY", maxErrorY);
-            run.details.AddNumber("meanErrorX", comparisons > 0 ? sumErrorX / comparisons : double.NaN);
-            run.details.AddNumber("meanErrorY", comparisons > 0 ? sumErrorY / comparisons : double.NaN);
-            run.details.AddNumber("maxRayAngle", maxRayAngle);
-            run.details.AddNumber("forwardError", forwardError);
-            run.details.AddNumber("upError", upError);
-            run.details.AddNumber("aspectError", aspectError);
+            run.details.AddNumber(prefix + "points", points);
+            run.details.AddNumber(prefix + "checked", met);
+            run.details.AddNumber(prefix + "comparisons", comparisons);
+            run.details.AddNumber(prefix + "maxErrorX", maxErrorX);
+            run.details.AddNumber(prefix + "maxErrorY", maxErrorY);
+            run.details.AddNumber(prefix + "meanErrorX", comparisons > 0 ? sumErrorX / comparisons : double.NaN);
+            run.details.AddNumber(prefix + "meanErrorY", comparisons > 0 ? sumErrorY / comparisons : double.NaN);
+            run.details.AddNumber(prefix + "maxRayAngle", maxRayAngle);
+            run.details.AddNumber(prefix + "forwardError", forwardError);
+            run.details.AddNumber(prefix + "upError", upError);
+            run.details.AddNumber(prefix + "aspectError", aspectError);
             if (faults.Count > 0)
             {
                 int listed = Math.Min(faults.Count, LISTED_FAULTS);
-                run.Fail(faults.Count + " projection fault(s): " + string.Join("; ", faults.GetRange(0, listed).ToArray()));
+                run.Fail(prefix + faults.Count + " projection fault(s): " + string.Join("; ", faults.GetRange(0, listed).ToArray()));
             }
         }
 

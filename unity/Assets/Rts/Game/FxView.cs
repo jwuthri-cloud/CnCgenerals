@@ -74,6 +74,7 @@ namespace Rts.Game
                 }
             }
             if (output.units != null) Fire(output.units, output.structures, dt);
+            if (output.units != null && output.resources != null) Dig(output.units, output.resources, dt);
             Step(dt);
             Vector3 right = camera.transform.right;
             Vector3 up = camera.transform.up;
@@ -259,6 +260,48 @@ namespace Rts.Game
             {
                 Emit(ADD, at + Vector3.up * 0.1f, RandomDirection(0.1f) * 6f * s + Vector3.up * 2f, 0.25f, 0.08f, 0.03f,
                     new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.5f, 0.1f, 0f), 10f, 0f, STREAK);
+            }
+        }
+
+        // ---- digging
+
+        /// A harvester stands still within DIG_REACH of a deposit that shows: it is digging (the feed has no gather
+        /// state, so this is a guess of the view). Dust and rock chips rise between the truck and the deposit's centre.
+        private const float DIG_REACH = 1.8f;      // world units; the simulation gathers within 1.5 tiles
+        private const float DIG_DUST_RATE = 6f;    // puffs per second per truck
+        private const float DIG_CHIP_RATE = 4f;    // bursts of chips per second per truck
+
+        private void Dig(FeedUnits units, FeedResources resources, float dt)
+        {
+            for (int i = 0; i < units.count; i++)
+            {
+                if (units.kind[i] != MatchFeed.KIND_VEHICLE_HARVESTER || units.state[i] == Rts.Sim.ConstantsModule.STATE_MOVING) continue;
+                Vector3 truck = new Vector3((float)units.x[i], (float)units.y[i], (float)units.z[i]);
+                for (int n = 0; n < resources.count; n++)
+                {
+                    if (!resources.shown[n]) continue;
+                    Vector3 node = new Vector3((float)resources.x[n], (float)resources.y[n], (float)resources.z[n]);
+                    Vector3 toNode = node - truck;
+                    toNode.y = 0f;
+                    if (toNode.sqrMagnitude > DIG_REACH * DIG_REACH) continue;
+                    Vector3 face = truck + Vector3.ClampMagnitude(toNode, 0.7f) + Vector3.up * 0.15f;
+                    if (Next() < DIG_DUST_RATE * dt)
+                    {
+                        Vector3 v = RandomDirection(0.4f) * 0.4f + Vector3.up * (0.5f + 0.5f * Next());
+                        Emit(ALPHA, face + RandomInSphere() * 0.2f, v, 1.4f + 0.8f * Next(), 0.35f, 1.3f + 0.5f * Next(),
+                            new Color(0.5f, 0.42f, 0.32f, 0.5f), new Color(0.58f, 0.52f, 0.44f, 0f), -0.1f, 1.4f);
+                    }
+                    if (Next() < DIG_CHIP_RATE * dt)
+                    {
+                        for (int c = 0; c < 3; c++)
+                        {
+                            Vector3 v = RandomDirection(0.2f) * (0.8f + 0.8f * Next()) + Vector3.up * (1.6f + 1.2f * Next());
+                            float size = 0.04f + 0.04f * Next();
+                            Emit(ALPHA, face, v, 0.6f + 0.3f * Next(), size, size, new Color(0.24f, 0.15f, 0.1f, 1f), new Color(0.24f, 0.15f, 0.1f, 0.7f), 9f, 0.2f);
+                        }
+                    }
+                    break;
+                }
             }
         }
 

@@ -36,6 +36,9 @@ namespace Rts.Run
         public readonly int speed;
         /// Fog of war for the human player. Always false with watch.
         public readonly bool fog;
+        /// The setting "Resources per deposit": percent of the map's amounts, in [SetupModule.RESOURCE_PERCENT_MIN,
+        /// RESOURCE_PERCENT_MAX] (play-options.ts readResources). 100 is the map's own amounts.
+        public readonly int resourcePercent;
 
         /// The human player, or null when watching (play-page.ts:240).
         public int? viewer { get; }
@@ -46,10 +49,11 @@ namespace Rts.Run
         public int[] speedChoices { get; }
 
         /// Checks the values in the order of readPlayOptions (play-options.ts:83-92) and throws SimException on the
-        /// first that fails: the speed value, the speed that needs watch, fog with watch, the seed, the map name.
+        /// first that fails: the speed value, the speed that needs watch, fog with watch, the seed, the map name, the resources.
         /// fog: null is the default (true without watch, false with watch). A fog value given with watch is an
         /// error, whatever the value (play-options.ts:86).
-        public static MatchConfig Create(long seed, string mapName, bool watch, int speed, bool? fog)
+        public static MatchConfig Create(long seed, string mapName, bool watch, int speed, bool? fog,
+            int resourcePercent = SetupModule.RESOURCE_PERCENT_DEFAULT)
         {
             if (!Js.Includes(ProtocolModule.SPEEDS, speed))
             {
@@ -68,9 +72,14 @@ namespace Rts.Run
             {
                 throw new SimException("match config: map must be a map name (lowercase letters, digits and hyphens), got \"" + mapName + "\"");
             }
+            if (resourcePercent < SetupModule.RESOURCE_PERCENT_MIN || resourcePercent > SetupModule.RESOURCE_PERCENT_MAX)
+            {
+                throw new SimException("match config: resources must be a percent from " + SetupModule.RESOURCE_PERCENT_MIN
+                    + " to " + SetupModule.RESOURCE_PERCENT_MAX + ", got " + resourcePercent);
+            }
             // play-options.ts:91: with watch the fog is off; without watch it is on unless the caller says otherwise.
             bool fogValue = watch ? false : (fog ?? true);
-            return new MatchConfig(seed, mapName, watch, speed, fogValue);
+            return new MatchConfig(seed, mapName, watch, speed, fogValue, resourcePercent);
         }
 
         /// The match of the defaults of readPlayOptions: seed 1, the default map, a person, speed 1, fog on.
@@ -85,11 +94,12 @@ namespace Rts.Run
         {
             long nextSeed = (seed + 1) % (MAX_SEED + 1);
             bool? nextFog = watch ? (bool?)null : fog;
-            return Create(nextSeed, mapName, watch, speed, nextFog);
+            return Create(nextSeed, mapName, watch, speed, nextFog, resourcePercent);
         }
 
-        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog)
+        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog, int resourcePercent)
         {
+            this.resourcePercent = resourcePercent;
             this.seed = seed;
             this.mapName = mapName;
             this.watch = watch;

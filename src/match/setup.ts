@@ -1,11 +1,20 @@
 // Match setup (docs/spike/match-spec.md, section 8): the world from a baked map and the
 // match data, one complete start structure per player and its start harvesters.
 
-import { FP_ONE, FP_SHIFT, createWorld, isFarPoint, spawnStructure, spawnUnit, type World } from '../sim/index.ts';
+import { FP_ONE, FP_SHIFT, createWorld, isFarPoint, spawnStructure, spawnUnit, type ResourceNode, type World } from '../sim/index.ts';
 import { MATCH_ARMOR_TABLE, MATCH_START, MATCH_UNIT_TYPES } from '../data/match-data.ts';
-import type { MatchMap } from './map-file.ts';
+import { MAP_MAX_RESOURCE_AMOUNT, type MatchMap } from './map-file.ts';
 
 export const MATCH_PLAYER_COUNT = 2;
+
+/**
+ * Match setting "Resources per deposit": every node of the map holds amount * percent / 100 credits
+ * (rounded down, at least 1, at most MAP_MAX_RESOURCE_AMOUNT), so near and middle nodes keep their ratio.
+ * 100 is the map's own amounts: the world is the same as without the setting.
+ */
+export const RESOURCE_PERCENT_MIN = 10;
+export const RESOURCE_PERCENT_MAX = 400;
+export const RESOURCE_PERCENT_DEFAULT = 100;
 
 /** The exit-tile rule (section 4.5) searches rings 1 to 3 around the footprint. */
 const EXIT_RING_LIMIT = 3;
@@ -15,7 +24,7 @@ const HALF_TILE = FP_ONE >> 1;
  * Creates the world of a match: player p plays on team p, every player gets a complete start
  * structure at its start tile and MATCH_START.harvesterCount harvesters next to it.
  */
-export function setupMatchWorld(seed: number, matchMap: MatchMap): World {
+export function setupMatchWorld(seed: number, matchMap: MatchMap, resourcePercent = RESOURCE_PERCENT_DEFAULT): World {
   if (matchMap.players.length !== MATCH_PLAYER_COUNT) {
     throw new Error(
       `match setup: map "${matchMap.name}" has ${matchMap.players.length} players; a match needs exactly ${MATCH_PLAYER_COUNT}`,
@@ -27,7 +36,7 @@ export function setupMatchWorld(seed: number, matchMap: MatchMap): World {
     unitTypes: MATCH_UNIT_TYPES,
     armorTable: MATCH_ARMOR_TABLE,
     playerTeams: matchMap.players.map((_, player) => player),
-    resources: matchMap.resources,
+    resources: scaleResources(matchMap.resources, resourcePercent),
     startCredits: MATCH_START.credits,
     maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
   });
@@ -46,6 +55,21 @@ export function setupMatchWorld(seed: number, matchMap: MatchMap): World {
     }
   });
   return world;
+}
+
+/** The nodes with the amounts of the setting; throws when percent is not an integer in [MIN, MAX]. */
+export function scaleResources(resources: readonly ResourceNode[], percent: number): ResourceNode[] {
+  if (!Number.isInteger(percent) || percent < RESOURCE_PERCENT_MIN || percent > RESOURCE_PERCENT_MAX) {
+    throw new Error(
+      `match setup: resources per deposit must be an integer percent from ${RESOURCE_PERCENT_MIN} to ${RESOURCE_PERCENT_MAX}, got ${percent}`,
+    );
+  }
+  // amount <= 1e9 and percent <= 400 keep the product below 2^53: exact in a double.
+  return resources.map((node) => ({
+    tileX: node.tileX,
+    tileY: node.tileY,
+    amount: Math.min(MAP_MAX_RESOURCE_AMOUNT, Math.max(1, Math.floor((node.amount * percent) / 100))),
+  }));
 }
 
 function tileCentre(tile: number): number {

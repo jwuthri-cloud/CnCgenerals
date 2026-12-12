@@ -138,7 +138,9 @@ namespace Rts.Run
 
             try
             {
-                feed = new MatchFeed(view, sight, ground, unitTypes, loaded.matchMap.resources);
+                // The amounts of the setting "Resources per deposit", as the simulation has them, so a fresh deposit
+                // shows full at any percent.
+                feed = new MatchFeed(view, sight, ground, unitTypes, Rts.Matches.SetupModule.ScaleResources(loaded.matchMap.resources, config.resourcePercent));
             }
             catch (Exception error)
             {
@@ -215,6 +217,7 @@ namespace Rts.Run
                 controller = controller,
                 hitTester = hitTester,
                 camera = camera,
+                turner = camera,
                 mapper = camera,
                 view = view,
                 unitTypes = unitTypes,
