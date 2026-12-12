@@ -3,7 +3,7 @@
 #   blender -b --factory-startup --python tools/art/render_views.py -- OUT_DIR MODEL.glb[:LENGTH[:YAW]] [MODEL2.glb[:LENGTH[:YAW]] ...]
 # Each model is scaled so its longer horizontal side is LENGTH (default: unchanged), set on the ground,
 # turned YAW degrees about the up axis (Blender z, to face a file's front like the others),
-# and the models are placed in a row along -x. Nodes named in HIDE (comma list, env) are left out. Writes front34.png, side.png, top.png and rts50.png.
+# and the models are placed in a row along -x. Nodes named in HIDE (comma list, env; default Scaffold,Rubble) are left out. Writes front34.png, side.png, top.png and rts50.png.
 # ponytail: one fixed light rig and camera set; add per-model framing when a review needs it.
 import math
 import os
@@ -13,7 +13,7 @@ import bpy
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index('--') + 1:]
-HIDE = set(filter(None, os.environ.get('HIDE', '').split(',')))  # node names to leave out, e.g. HIDE=Scaffold,Rubble
+HIDE = set(filter(None, os.environ.get('HIDE', 'Scaffold,Rubble').split(',')))  # node names to leave out (default Scaffold,Rubble: state looks the game hides)
 out_dir, specs = args[0], args[1:]
 os.makedirs(out_dir, exist_ok=True)
 
