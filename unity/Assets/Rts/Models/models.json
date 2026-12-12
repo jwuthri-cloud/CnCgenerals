@@ -324,6 +324,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-jet-apron-codex",
+      "file": "iraq-jet-apron-codex/jet-apron.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
