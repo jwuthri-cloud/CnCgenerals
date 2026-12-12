@@ -532,6 +532,65 @@
       "file": "soviet-heavy-shell-codex/heavy-shell.glb",
       "lengthTiles": 0.6,
       "yawDegrees": 0
+    },
+    {
+      "id": "usa-attack-helicopter-codex",
+      "file": "usa-attack-helicopter-codex/attack-helicopter.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-strike-drone-codex",
+      "file": "china-strike-drone-codex/strike-drone.glb",
+      "lengthTiles": 1.25,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-assault-helicopter-codex",
+      "file": "soviet-assault-helicopter-codex/assault-helicopter.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-ground-attack-jet-codex",
+      "file": "iraq-ground-attack-jet-codex/ground-attack-jet.glb",
+      "lengthTiles": 1.9,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-escort-drone-codex",
+      "file": "china-escort-drone-codex/escort-drone.glb",
+      "lengthTiles": 1.05,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-heavy-gunship-codex",
+      "file": "soviet-heavy-gunship-codex/heavy-gunship.glb",
+      "lengthTiles": 2.4,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-strike-jet-codex",
+      "file": "usa-strike-jet-codex/strike-jet.glb",
+      "lengthTiles": 2.1,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-pursuit-jet-codex",
+      "file": "iraq-pursuit-jet-codex/pursuit-jet.glb",
+      "lengthTiles": 1.8,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
