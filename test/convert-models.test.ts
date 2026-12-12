@@ -1076,10 +1076,10 @@ test(
   'convert-models --check --only passes on the project files of the copy recipes',
   { skip: missingCopySources.length > 0 ? `the downloaded sources are not in assets/incoming (missing: ${missingCopySources.join(', ')})` : false },
   () => {
-    assert.equal(copyRecipeIds.length, 9, `the eight Sketchfab models, the soldier twice: ${copyRecipeIds.join(', ')}`);
+    assert.equal(copyRecipeIds.length, 8, `the seven Sketchfab models (the factory went with the free-source buildings), the soldier twice: ${copyRecipeIds.join(', ')}`);
     const result = spawnSync(process.execPath, [CONVERT_MODELS, '--check', '--only', copyRecipeIds.join(',')], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /convert-models: OK, 9 models match their recipes/);
+    assert.match(result.stdout, /convert-models: OK, 8 models match their recipes/);
   },
 );
 
