@@ -168,7 +168,7 @@ namespace Rts.Game
             try
             {
                 LookModels.Apply(view.root, structure);
-                if (!structure) LookUnit(view);
+                if (!structure) { LookUnit(view); LookModels.Cargo(view.root); }
                 view.visual = view.root.GetComponent<UnitVisual>();
                 if (view.visual == null)
                 {

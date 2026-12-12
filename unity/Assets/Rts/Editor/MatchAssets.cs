@@ -59,6 +59,7 @@ namespace Rts.Editor
             AssetDatabase.SaveAssets();
             result.problems.AddRange(LookAssets.Build());
             result.problems.AddRange(CityAssets.Build());
+            result.problems.AddRange(DepositAssets.Build());
 
             BuildPrefabs(result);
             BuildScene(result);
@@ -233,6 +234,7 @@ namespace Rts.Editor
                 if (AssetDatabase.LoadAssetAtPath<Material>(MatchResources.MaterialAssetPath(m)) == null) return true;
             }
             if (!File.Exists(Path.Combine(ProjectFolder(), MatchResources.MATCH_SCENE))) return true;
+            if (DepositAssets.Missing()) return true;
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
             if (scenes.Length == 0 || scenes[0] == null || scenes[0].path != MatchResources.MATCH_SCENE) return true;
             return MissingPrefabs(ModelPipeline.TypesToBuild(ReadManifest())).Count > 0;

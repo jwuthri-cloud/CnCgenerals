@@ -32,6 +32,11 @@ namespace Rts.Game
         private static readonly Vector4 OLIVE = new Vector4(0.11f, 0.32f, 0.82f, 1f);
         private const float DESATURATE = 0.3f;
         private static Material template;
+        /// The ore in the harvesters' bins: the Codex trucks baked cyan crystals into their `Load` node. The deposits
+        /// are dull iron ore now (docs/art/briefs/ore-deposit.md), so every `Load` gets this rusty, dark ore instead.
+        public const string LOAD_NODE = "Load";
+        private static readonly Color CARGO = new Color(0.33f, 0.2f, 0.14f);
+        private static Material cargo;
         private static Texture2D grime;
         private static Texture2D bump;
         private static MaterialPropertyBlock block;
@@ -69,6 +74,30 @@ namespace Rts.Game
                     renderer.GetPropertyBlock(block, i);
                     block.SetFloat("_GroundOS", ground);
                     renderer.SetPropertyBlock(block, i);
+                }
+            }
+        }
+
+        /// Puts the ore material on every renderer under a node named LOAD_NODE (the harvesters' bins).
+        public static void Cargo(GameObject root)
+        {
+            if (!Ready()) return;
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name != LOAD_NODE) continue;
+                if (cargo == null)
+                {
+                    cargo = new Material(template) { name = "Cargo" };
+                    cargo.SetColor("_BaseColor", CARGO);
+                    cargo.SetFloat("_Metallic", 0.3f);
+                    cargo.SetFloat("_Smoothness", 0.28f);
+                    if (cargo.HasProperty("_GrimeStrength")) cargo.SetFloat("_GrimeStrength", 1f);
+                }
+                foreach (Renderer renderer in t.GetComponentsInChildren<Renderer>(true))
+                {
+                    Material[] materials = renderer.sharedMaterials;
+                    for (int i = 0; i < materials.Length; i++) materials[i] = cargo;
+                    renderer.sharedMaterials = materials;
                 }
             }
         }
@@ -114,6 +143,8 @@ namespace Rts.Game
             retone = null;
             retoneTried = false;
             if (template != null) Object.Destroy(template);
+            if (cargo != null) Object.Destroy(cargo);
+            cargo = null;
             if (grime != null) Object.Destroy(grime);
             if (bump != null) Object.Destroy(bump);
             template = null;
