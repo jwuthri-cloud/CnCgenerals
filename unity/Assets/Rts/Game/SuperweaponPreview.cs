@@ -32,6 +32,8 @@ namespace Rts.Game
 
         /// When true the preview does not move on its own: the caller calls Advance.
         [NonSerialized] public bool manual;
+        /// When true the camera is at its closest zoom over the building instead of over the whole effect.
+        [NonSerialized] public bool closeUp;
 
         public SuperweaponFx current { get; private set; }
         public bool ready { get { return boot != null && boot.app != null && boot.lastOutput != null; } }
@@ -94,10 +96,10 @@ namespace Rts.Game
             else if (!manual && current.time > current.duration + GAP_SECONDS) Play((SuperweaponKind)next);
             current.Advance(dt);
             int k = (int)current.kind;
-            Vector2 middle = (BUILDINGS[k] + TARGETS[k]) * 0.5f;
+            Vector2 middle = closeUp ? BUILDINGS[k] : (BUILDINGS[k] + TARGETS[k]) * 0.5f;
             MatchCamera camera = boot.app.camera;
             camera.LookAt(middle.x, middle.y);
-            camera.SetRadius(RADII[k]);
+            camera.SetRadius(closeUp ? MatchCamera.MIN_RADIUS : RADII[k]);
             camera.WritePose(pose);
             boot.ApplyPose(pose);
             boot.matchCamera.transform.position += current.shake;

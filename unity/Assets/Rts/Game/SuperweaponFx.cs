@@ -315,7 +315,7 @@ namespace Rts.Game
         private Transform[] munitions;
         private Vector3[] launchPoints;
         private Vector3[] hitPoints;
-        private float[] launchTimes, orbitPhase, orbitRadius, orbitHeight;
+        private float[] launchTimes, orbitPhase, orbitRadius, orbitHeight, orbitSpeed;
         private Vector3[] lastPositions;
 
         private void SetUpSwarm()
@@ -340,6 +340,7 @@ namespace Rts.Game
             orbitPhase = new float[SW_COUNT];
             orbitRadius = new float[SW_COUNT];
             orbitHeight = new float[SW_COUNT];
+            orbitSpeed = new float[SW_COUNT];
             lastPositions = new Vector3[SW_COUNT];
             for (int i = 0; i < SW_COUNT; i++)
             {
@@ -348,6 +349,7 @@ namespace Rts.Game
                 launchTimes[i] = 1f + 0.6f * (i / 6) + 0.07f * (i % 6);
                 orbitPhase[i] = (float)seeded.NextDouble() * Mathf.PI * 2f;
                 orbitRadius[i] = 3f + 4f * (float)seeded.NextDouble();
+                orbitSpeed[i] = (0.4f + 0.35f * (float)seeded.NextDouble()) * (i % 4 == 3 ? -1f : 1f);
                 orbitHeight[i] = 5f + 2.5f * (float)seeded.NextDouble();
                 float r = SW_SPREAD * Mathf.Sqrt((float)seeded.NextDouble());
                 float a = (float)seeded.NextDouble() * Mathf.PI * 2f;
@@ -361,14 +363,19 @@ namespace Rts.Game
         {
             float tau = t - launchTimes[i];
             Vector3 up = launchPoints[i] + Vector3.up * (4f * EaseOut(Mathf.Clamp01(tau / 0.6f)) + 2.5f * Mathf.Max(0f, tau - 0.6f));
-            float angle = orbitPhase[i] + 0.55f * t;
-            Vector3 orbit = target + new Vector3(Mathf.Cos(angle) * orbitRadius[i], orbitHeight[i] + 0.4f * Mathf.Sin(2.3f * t + orbitPhase[i]), Mathf.Sin(angle) * orbitRadius[i]);
+            // A loose swarm: each circles at its own speed (a few the other way), its circle breathing in and out.
+            float angle = orbitPhase[i] + orbitSpeed[i] * t;
+            float radius = orbitRadius[i] + 1.2f * Mathf.Sin(0.7f * t + 2f * orbitPhase[i]);
+            Vector3 orbit = target + new Vector3(Mathf.Cos(angle) * radius, orbitHeight[i] + 0.5f * Mathf.Sin(2.3f * t + orbitPhase[i]), Mathf.Sin(angle) * radius);
             Vector3 cruise = Vector3.Lerp(up, orbit, Smooth((tau - 0.6f) / 2.8f));
             float diveStart = HitTime(i) - SW_DIVE;
             if (t < diveStart) return cruise;
             Vector3 from = MunitionAt(i, diveStart - 0.0001f);
             float u = Mathf.Clamp01((t - diveStart) / SW_DIVE);
-            return Vector3.Lerp(from, hitPoints[i], u * u);
+            // The dive: it pitches over (a curve through a point above the hit) and speeds up.
+            Vector3 over = hitPoints[i] + Vector3.up * (0.6f * (from.y - hitPoints[i].y)) + (from - hitPoints[i]) * 0.15f;
+            float k = u * u;
+            return (1f - k) * (1f - k) * from + 2f * (1f - k) * k * over + k * k * hitPoints[i];
         }
 
         private static float HitTime(int i) { return SW_FIRST_HIT + SW_HIT_GAP * i; }

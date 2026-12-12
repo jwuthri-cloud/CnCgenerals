@@ -1,6 +1,7 @@
-// The capture of the superweapon preview (Rts.Game.SuperweaponPreview): for each of the four superweapons, six frames
+// The capture of the superweapon preview (Rts.Game.SuperweaponPreview): for each of the four superweapons, eight frames
 // at fixed times of its animation, drawn with the game camera at 1920 x 1080 and put at half size into one contact
-// sheet of 3 x 2 frames, docs/art/superweapons/<model>.jpg (left to right, then top to bottom, in time order).
+// sheet of 4 x 2 frames, docs/art/superweapons/<model>.jpg (left to right, then top to bottom, in time order). Two of
+// the frames are close-ups over the building at the closest zoom of the game camera.
 //
 // Explicit: the test round does not run it (the superweapons are not in the rules yet, and the round checks only its
 // own play-mode tests). Run it by name, see docs/art/superweapons/README.md. The animation is stepped with a fixed
@@ -23,17 +24,25 @@ namespace Rts.Tests.Play
     {
         private const int WIDTH = 1920;
         private const int HEIGHT = 1080;
-        private const int COLUMNS = 3;
+        private const int COLUMNS = 4;
         private const int ROWS = 2;
         private const float STEP = 1f / 30f;
         private const int QUALITY = 88;
-        /// The six times of each kind, seconds after the order (SuperweaponFx gives the timings).
+        /// The eight times of each kind, seconds after the order (SuperweaponFx gives the timings), in order; CLOSE marks
+        /// the close-ups.
         private static readonly float[][] TIMES =
         {
-            new[] { 1.4f, 2.9f, 3.7f, 7.5f, 8.85f, 9.6f },
-            new[] { 1.3f, 2.9f, 4.8f, 6.9f, 10.6f, 16.2f },
-            new[] { 2.2f, 3.87f, 5f, 6.3f, 10.4f, 15f },
-            new[] { 1f, 2.6f, 4.2f, 6.5f, 9.5f, 14f },
+            new[] { 1.5f, 2.8f, 3.3f, 3.7f, 7.5f, 8.85f, 9.6f, 12f },
+            new[] { 1.15f, 1.7f, 2.9f, 4.8f, 6.9f, 10.6f, 13f, 16.2f },
+            new[] { 2.2f, 3.0f, 3.86f, 5f, 6.3f, 7.86f, 10.4f, 15f },
+            new[] { 1f, 2.3f, 2.6f, 3.9f, 4.2f, 6.5f, 9.5f, 14f },
+        };
+        private static readonly int[][] CLOSE =
+        {
+            new[] { 1, 2 },
+            new[] { 0, 1 },
+            new[] { 1, 5 },
+            new[] { 1, 3 },
         };
 
         [UnityTest, Explicit("A visual preview, not a check of the round: run it by name."), Timeout(1800000)]
@@ -78,7 +87,9 @@ namespace Rts.Tests.Play
                     {
                         for (int f = 0; f < TIMES[k].Length; f++)
                         {
+                            preview.closeUp = Array.IndexOf(CLOSE[k], f) >= 0;
                             while (preview.current.time < TIMES[k][f] - 1e-4f) preview.Advance(STEP);
+                            preview.Advance(0f); // puts the camera for this frame
                             Draw(boot.matchCamera, full, half);
                             RenderTexture.active = half;
                             sheet.ReadPixels(new Rect(0, 0, WIDTH / 2, HEIGHT / 2), (f % COLUMNS) * WIDTH / 2, (ROWS - 1 - f / COLUMNS) * HEIGHT / 2, false);
