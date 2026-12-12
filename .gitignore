@@ -8,3 +8,6 @@ node_modules/
 assets/incoming/
 # Per-machine npm settings.
 .npmrc
+
+# Python bytecode from the art tools.
+__pycache__/
