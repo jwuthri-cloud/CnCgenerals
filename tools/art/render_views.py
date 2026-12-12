@@ -35,6 +35,11 @@ for spec in specs:
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
+    # Buildings carry their under-construction and destroyed looks as Scaffold and Rubble nodes: leave them out of the views.
+    hidden = {c for o in new if o.name.split('.')[0] in ('Scaffold', 'Rubble') for c in [o, *o.children_recursive]}
+    new = [o for o in new if o not in hidden]
+    for o in hidden:
+        bpy.data.objects.remove(o)
     roots = [o for o in new if o.parent is None or o.parent not in new]
     pivot = bpy.data.objects.new('pivot_' + os.path.basename(path), None)
     scene.collection.objects.link(pivot)
