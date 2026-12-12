@@ -6,7 +6,8 @@ Date: 2026-12-12. From the brief `docs/art/briefs/china-escort-drone.md`. One of
 ## How it was made
 
 - Codex CLI (the copy inside the ChatGPT app) on `gpt-6.3-astra`, reasoning effort `xhigh`, `-s workspace-write`, from an
-  empty folder outside git with the reference pictures named in the brief (the faction's tank and air building).
+  empty folder outside git with the reference pictures named in the brief (the faction's tank and air building), plus the
+  script and previews of the China Strike Drone as the style reference of the same air arm.
 - One run. Codex wrote `build.py` (only `bpy`, `mathutils` and the Python standard library; it writes only in its own
   folder), ran headless Blender 5.3.1, re-imported the GLB to check it and wrote `NOTES.md`. Copies are in `codex/`.
   The script was read before it was used. Rebuild: `blender -b --factory-startup --python build.py`.
