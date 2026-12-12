@@ -33,6 +33,16 @@
     "iraq_launcher_crew": "iraq-launcher-crew-codex",
     "iraq_cavalry_tank": "iraq-tank-codex",
     "iraq_air_defence_truck": "iraq-air-defence-truck-codex",
-    "iraq_recovery_crew": "iraq-recovery-crew-codex"
+    "iraq_recovery_crew": "iraq-recovery-crew-codex",
+    "usa_repair_truck": "usa-repair-truck-codex",
+    "usa_missile_car": "usa-missile-car-codex",
+    "usa_guided_howitzer": "usa-guided-howitzer-codex",
+    "china_drone_launcher": "china-drone-launcher-codex",
+    "china_aa_missile_carrier": "china-aa-missile-carrier-codex",
+    "soviet_salvo_track": "soviet-salvo-track-codex",
+    "soviet_aa_gun_track": "soviet-aa-gun-track-codex",
+    "soviet_fighting_track": "soviet-fighting-track-codex",
+    "iraq_fast_attack_car": "iraq-fast-attack-car-codex",
+    "iraq_wheel_gun": "iraq-wheel-gun-codex"
   }
 }
