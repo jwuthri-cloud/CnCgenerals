@@ -7,6 +7,7 @@
 //   node tools/port/dump-state.mjs match 4 <T-1> <T>
 // Part 1: seeds 1 to 20, one JSON line per seed, against dotnet/oracle/engine-match-hashes.jsonl; at the end,
 // the whole output against the bytes of that file.
+// Part 3: the match setting "Resources per deposit", one line per entry of dotnet/oracle/engine-match-resources.jsonl.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -46,6 +47,45 @@ namespace Rts.Port.Tests
             if (lastSeed < SEEDS)
             {
                 report.Note("skipped after the trace fault: seeds " + (lastSeed + 1) + " to " + SEEDS + " and the whole-file check");
+            }
+            RunResourceSetting(root, report, mapJson, exceptions);
+        }
+
+        /// Part 3. Each oracle line names its seed and resourcePercent; the C# line must have the same bytes.
+        private static void RunResourceSetting(string root, Report report, JsonValue mapJson, ExceptionLog exceptions)
+        {
+            string[] expectedLines = TraceTools.ReadLines(Path.Combine(root, "dotnet", "oracle", "engine-match-resources.jsonl"));
+            foreach (string expected in expectedLines)
+            {
+                JsonValue oracle = JsonValue.Parse(expected);
+                int seed = (int)oracle.Get("seed").intValue;
+                int percent = (int)oracle.Get("resourcePercent").intValue;
+                string name = KIND + " seed " + seed + " at resources " + percent + "%";
+                try
+                {
+                    Rts.Matches.Match match = Rts.Matches.MatchModule.CreateMatch(new Rts.Matches.MatchOptions
+                    {
+                        seed = seed,
+                        map = Rts.Matches.MapFileModule.ParseMapFile(mapJson),
+                        maxTicks = MAX_TICKS,
+                        resourcePercent = percent,
+                    }, Rts.Ai.IndexModule.CreateAiPlayer);
+                    List<uint> hashes = new List<uint>();
+                    while (!match.over)
+                    {
+                        match.Step();
+                        if (match.world.tick % HASH_INTERVAL_TICKS == 0) hashes.Add(HashModule.HashWorld(match.world));
+                    }
+                    // The line of part 1 with resourcePercent after the seed, as write-oracles.mjs writes it.
+                    string line = MatchLine(seed, match.Result(), hashes).Replace("{\"seed\":" + TraceTools.N(seed) + ",",
+                        "{\"seed\":" + TraceTools.N(seed) + ",\"resourcePercent\":" + TraceTools.N(percent) + ",");
+                    if (line == expected) report.Pass();
+                    else report.Fail(name, "the line differs from the oracle line " + DescribeEndDifference(line, expected));
+                }
+                catch (Exception error)
+                {
+                    report.Fail(name, "exception: " + exceptions.Describe(error));
+                }
             }
         }
 

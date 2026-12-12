@@ -67,6 +67,17 @@ namespace Rts.Tests
             if (fault != null) Assert.Fail(fault);
         }
 
+        /// The parity check of the match setting "Resources per deposit": seed 4 at 25%, against
+        /// dotnet/oracle/engine-match-resources.jsonl (tools/port/write-oracles.mjs).
+        [Test]
+        [Timeout(ONE_SEED_TIMEOUT)]
+        public void MatchSeed4WithLowResourcesGivesTheOracleLine()
+        {
+            JsonValue mapJson = ReadMapJson();
+            string fault = CheckMatchSeed(4, mapJson, ReadOracle("engine-match-resources.jsonl"), 25);
+            if (fault != null) Assert.Fail(fault);
+        }
+
         [Test]
         [Category("Slow")]
         [Explicit("Runs all 20 seeds of the scenario; select the category Slow")]
@@ -134,7 +145,8 @@ namespace Rts.Tests
 
         /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 54000 }, createAiPlayer), stepped until
         /// it is over, with the world hash after every step that ends on a multiple of 300 ticks.
-        private static string CheckMatchSeed(int seed, JsonValue mapJson, string[] oracleLines)
+        /// resourcePercent: null leaves the setting out, as the 20 lines of engine-match-hashes.jsonl do.
+        private static string CheckMatchSeed(int seed, JsonValue mapJson, string[] oracleLines, int? resourcePercent = null)
         {
             string name = "match seed " + seed;
             List<uint> hashes = new List<uint>();
@@ -146,6 +158,7 @@ namespace Rts.Tests
                     seed = seed,
                     map = Rts.Matches.MapFileModule.ParseMapFile(mapJson),
                     maxTicks = MATCH_MAX_TICKS,
+                    resourcePercent = resourcePercent,
                 };
                 Rts.Matches.Match match = Rts.Matches.MatchModule.CreateMatch(options, Rts.Ai.IndexModule.CreateAiPlayer);
                 while (!match.over)
@@ -163,6 +176,7 @@ namespace Rts.Tests
             // TS: JSON.stringify({ seed, winner, reason, ticks, finalHash, hashes }); an absent winner is null.
             StringBuilder line = new StringBuilder();
             line.Append("{\"seed\":").Append(N(seed));
+            if (resourcePercent.HasValue) line.Append(",\"resourcePercent\":").Append(N(resourcePercent.Value));
             line.Append(",\"winner\":").Append(result.winner.HasValue ? N(result.winner.Value) : "null");
             line.Append(",\"reason\":").Append(JsonString(result.reason));
             line.Append(",\"ticks\":").Append(N(result.ticks));
