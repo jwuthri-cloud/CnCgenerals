@@ -251,6 +251,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "soviet-muster-hall-codex",
+      "file": "soviet-muster-hall-codex/muster-hall.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "iraq-harvester-codex",
       "file": "iraq-harvester-codex/harvester.glb",
       "lengthTiles": 2.1,
