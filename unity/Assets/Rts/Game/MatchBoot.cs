@@ -73,6 +73,8 @@ namespace Rts.Game
         public int seed = (int)MatchConfig.DEFAULT_SEED;
         public bool watch = false;
         public int speed = MatchConfig.DEFAULT_SPEED;
+        /// The map folder under StreamingAssets/Maps, e.g. "paris". The round and the oracle use the default.
+        public string map = MatchConfig.DEFAULT_MAP;
 
         /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
         [NonSerialized] public MatchBootOptions options;
@@ -122,7 +124,7 @@ namespace Rts.Game
             {
                 MatchConfig config = options != null && options.config != null
                     ? options.config
-                    : MatchConfig.Create(seed, MatchConfig.DEFAULT_MAP, watch, speed, null);
+                    : MatchConfig.Create(seed, map, watch, speed, null);
                 clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;

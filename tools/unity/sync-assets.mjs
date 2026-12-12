@@ -24,7 +24,7 @@ const BROWSER_MANIFEST = join(REPO, 'public', 'assets', 'models.json');
 const BROWSER_ASSETS = join(REPO, 'public', 'assets');
 const MODELS_PREFIX = 'models/';
 const UNITY_MODELS = join(REPO, 'unity', 'Assets', 'Rts', 'Models');
-const MAP_NAMES = ['spike-crossing'];
+const MAP_NAMES = ['spike-crossing', 'paris'];
 /** The files of a map folder; the browser build fetches the same four (src/render/match/map-loader.ts). */
 const MAP_FILES = ['map.json', 'entities.json', 'height.png', 'blend.png'];
 const BROWSER_MAPS = join(REPO, 'maps');
