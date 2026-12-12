@@ -103,6 +103,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-harvester-codex",
+      "file": "china-harvester-codex/harvester.glb",
+      "lengthTiles": 1.8,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "abrams-gsr19891",
       "file": "abrams-gsr19891/abrams.glb",
       "lengthTiles": 2.3,
