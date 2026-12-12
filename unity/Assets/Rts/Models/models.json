@@ -192,6 +192,13 @@
       "lengthTiles": 2.1,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-hq-codex",
+      "file": "iraq-hq-codex/hq.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
