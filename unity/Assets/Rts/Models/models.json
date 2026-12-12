@@ -566,6 +566,13 @@
       "lengthTiles": 2.1,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-pursuit-jet-codex",
+      "file": "iraq-pursuit-jet-codex/pursuit-jet.glb",
+      "lengthTiles": 1.8,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
