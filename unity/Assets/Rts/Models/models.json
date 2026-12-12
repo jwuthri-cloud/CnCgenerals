@@ -243,6 +243,12 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-hq-codex",
+      "file": "soviet-hq-codex/hq.glb",
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
