@@ -88,14 +88,15 @@ namespace Rts.Game
                 {
                     WorldViewParts.DestroyIfAlive(groundMaterial);
                     groundMaterial = splat;
-                    blendTexture = BlendTexture(map);
+                    blendTexture = shape != null && shape.city != null ? CityBlend(shape) : BlendTexture(map);
                     groundMaterial.SetTexture("_BlendMap", blendTexture);
                     groundMaterial.SetColor("_BaseColor", new Color(0.82f, 0.82f, 0.8f));
                     if (shape != null)
                     {
                         maskTexture = shape.BuildMask();
                         groundMaterial.SetTexture("_LookMask", maskTexture);
-                        groundMaterial.SetFloat("_WaterY", shape.waterY);
+                        // The shore sand follows the simulation's water level, not a city's raised river.
+                        groundMaterial.SetFloat("_WaterY", (float)shape.ground.waterHeight);
                         groundMaterial.SetVector("_MapSize", new Vector4(shape.width, shape.height, 0, 0));
                     }
                 }
@@ -122,7 +123,10 @@ namespace Rts.Game
                     // The depth-aware water: the corner heights of the ground in a float texture.
                     WorldViewParts.DestroyIfAlive(waterMaterial);
                     waterMaterial = water;
-                    float[] corners = shape.ground.corners;
+                    // The corners as drawn (a city lowers its river banks), so the depth matches the ground mesh.
+                    float[] corners = (float[])shape.ground.corners.Clone();
+                    for (int cz = 0; cz <= shape.height; cz++)
+                        for (int cx = 0; cx <= shape.width; cx++) corners[cz * (shape.width + 1) + cx] += shape.CornerLift(cx, cz);
                     heightTexture = new Texture2D(shape.width + 1, shape.height + 1, TextureFormat.RFloat, false, true);
                     heightTexture.filterMode = FilterMode.Bilinear;
                     heightTexture.wrapMode = TextureWrapMode.Clamp;
@@ -150,7 +154,8 @@ namespace Rts.Game
                 {
                     // The water runs on under the skirt, so a lake at the edge does not stop at a wall.
                     float side = MapShape.SKIRT;
-                    waterObject.transform.localPosition = new Vector3(-side, 0, -side);
+                    // A city's river is drawn higher than the simulation's water level (MapShape.waterY).
+                    waterObject.transform.localPosition = new Vector3(-side, shape.waterY - (float)shape.ground.waterHeight, -side);
                     waterObject.transform.localScale = new Vector3((mapWidth + 2 * side) / mapWidth, 1, (mapHeight + 2 * side) / mapHeight);
                     skirtMesh = Skirt(shape);
                     skirtObject = WorldViewParts.MakeMeshObject(parent, "Skirt", skirtMesh, groundMaterial, true);
@@ -259,6 +264,50 @@ namespace Rts.Game
             texture.wrapMode = TextureWrapMode.Clamp;
             texture.Apply(false, true);
             return texture;
+        }
+
+        /// The ground of a city from its plan (red grass, green paving, blue stone): streets, bridges and squares are
+        /// paved; gardens are lawn crossed by paved paths every 8 tiles; open ground near the river or a landmark
+        /// (the island squares, Étoile, Concorde, the Eiffel Tower's esplanade) is paved; blocks are stone.
+        private static Texture2D CityBlend(MapShape shape)
+        {
+            CityLayout city = shape.city;
+            int w = shape.width, h = shape.height;
+            byte[] pixels = new byte[w * h * 4];
+            bool[] nearLandmark = new bool[w * h];
+            foreach (CityLayout.Box box in city.landmarks)
+                for (int y = box.y - 6; y < box.y + box.h + 6; y++)
+                    for (int x = box.x - 6; x < box.x + box.w + 6; x++)
+                        if (x >= 0 && y >= 0 && x < w && y < h) nearLandmark[y * w + x] = true;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    char c = city.At(x, y);
+                    int r = 0, g = 0, b = 0;
+                    if (c == CityLayout.BLOCK) b = 255;
+                    else if (c == CityLayout.OPEN)
+                    {
+                        bool paved = nearLandmark[y * w + x] || NearWater(city, x, y, 3) || x % 8 == 4 || y % 8 == 4;
+                        if (paved) { g = 200; r = 55; } else { r = 235; g = 20; }
+                    }
+                    else { g = 225; b = 30; }
+                    int i = (y * w + x) * 4;
+                    pixels[i] = (byte)r; pixels[i + 1] = (byte)g; pixels[i + 2] = (byte)(255 - r - g > b ? b : 255 - r - g); pixels[i + 3] = 255;
+                }
+            Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false, true);
+            texture.SetPixelData(pixels, 0, 0);
+            texture.filterMode = FilterMode.Bilinear;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.Apply(false, true);
+            return texture;
+        }
+
+        private static bool NearWater(CityLayout city, int x, int y, int range)
+        {
+            for (int dy = -range; dy <= range; dy++)
+                for (int dx = -range; dx <= range; dx++)
+                    if (city.At(x + dx, y + dy) == CityLayout.WATER) return true;
+            return false;
         }
 
         /// Scrolls the waves; `seconds` is any running clock.

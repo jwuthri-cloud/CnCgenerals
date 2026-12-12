@@ -34,6 +34,8 @@ namespace Rts.Game
         /// The city plan of the map, or null. A city has no crags, woods or dirt roads: its blocks are flattened to
         /// just above the street so the buildings of CityView stand on them (docs/design/map-paris.md).
         public readonly CityLayout city;
+        /// How far under the street a city's river is drawn (world units).
+        public const float CITY_WATER_BELOW_STREET = 1.1f;
 
         public MapShape(MapRender map, Heightfield ground, Snapshot start, Rts.Sim.UnitTypeDef[] units, Rts.Run.FeedResources resources, CityLayout city = null)
         {
@@ -44,6 +46,17 @@ namespace Rts.Game
             width = map.width;
             height = map.height;
             waterY = (float)ground.waterHeight;
+            // A city draws its river high, just under the quay tops, so the Seine reads as full from the game camera
+            // (visual only: the simulation's water level and the passable tiles do not change).
+            if (this.city != null)
+            {
+                for (int t = 0; t < width * height; t++)
+                {
+                    if (this.city.At(t % width, t / width) != CityLayout.STREET) continue;
+                    waterY = (float)ground.HeightAt(t % width + 0.5, t / width + 0.5) - CITY_WATER_BELOW_STREET;
+                    break;
+                }
+            }
             if (start != null && units != null)
             {
                 for (int row = 0; row < start.count; row++)
@@ -201,6 +214,11 @@ namespace Rts.Game
             }
             float[] result = new float[(width + 1) * (height + 1)];
             if (street == float.MaxValue) return result;
+            float bed = float.MaxValue;
+            for (int t = 0; t < width * height && bed == float.MaxValue; t++)
+            {
+                if (city.At(t % width, t / width) == CityLayout.WATER) bed = (float)ground.HeightAt(t % width + 0.5, t / width + 0.5);
+            }
             for (int cz = 0; cz <= height; cz++)
             {
                 for (int cx = 0; cx <= width; cx++)
@@ -209,12 +227,29 @@ namespace Rts.Game
                     for (int oz = -1; oz <= 0 && raised; oz++)
                         for (int ox = -1; ox <= 0 && raised; ox++)
                             raised = city.Raised(Mathf.Clamp(cx + ox, 0, width - 1), Mathf.Clamp(cz + oz, 0, height - 1));
-                    if (!raised) continue;
                     float here = (float)ground.HeightAt(cx, cz);
-                    result[cz * (width + 1) + cx] = Math.Min(0f, street + CITY_GROUND - here);
+                    if (raised) { result[cz * (width + 1) + cx] = Math.Min(0f, street + CITY_GROUND - here); continue; }
+                    // The river: a corner with only water, bridge decks and impassable quay edges around it (and at
+                    // least one wet tile) drops to the river bed, so the water fills the channel up to the quay walls
+                    // and runs under the bridges. The quay and bridge models stand over the drop.
+                    if (bed != float.MaxValue && InRiver(cx, cz)) result[cz * (width + 1) + cx] = Math.Min(0f, bed - here);
                 }
             }
             return result;
+        }
+
+        private bool InRiver(int cx, int cz)
+        {
+            bool wet = false;
+            for (int oz = -1; oz <= 0; oz++)
+                for (int ox = -1; ox <= 0; ox++)
+                {
+                    int tx = Mathf.Clamp(cx + ox, 0, width - 1), tz = Mathf.Clamp(cz + oz, 0, height - 1);
+                    char c = city.At(tx, tz);
+                    if (c == CityLayout.WATER || c == CityLayout.BRIDGE) { wet = true; continue; }
+                    if (Passable(tx, tz) || city.Raised(tx, tz)) return false;
+                }
+            return wet;
         }
 
         private float Dist(float[] dist, int x, int y) { return x < 0 || y < 0 || x >= width || y >= height ? 999f : dist[y * width + x]; }

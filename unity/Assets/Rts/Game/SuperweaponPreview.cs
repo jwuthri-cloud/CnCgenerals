@@ -26,9 +26,12 @@ namespace Rts.Game
         /// The projectile of each kind (none for the Reserve Depot).
         public static readonly string[] PROJECTILES = { "usa-glide-body-codex", "china-loitering-munition-codex", "soviet-heavy-shell-codex", null };
         public const string FORWARD_POST = "iraq-forward-post-codex";
-        /// The Reserve Depot's battle group (section 3.6: 3 Cavalry Tanks, 2 Launcher Crews, 1 Air Defence Truck), drawn with
-        /// the models at hand: the Iraq tank, two pickups and a truck.
-        public static readonly string[] CONVOY = { "iraq-tank-codex", "iraq-tank-codex", "iraq-tank-codex", "pickup-zsky", "pickup-zsky", "m939-truck-jtoastie" };
+        /// The Reserve Depot's battle group (section 3.6: 3 Cavalry Tanks, 2 Launcher Crews, 1 Air Defence Truck): the Iraq tank,
+        /// two crews of two soldiers that walk, and the truck.
+        public static readonly string[] CONVOY = { "iraq-tank-codex", "iraq-tank-codex", "iraq-tank-codex", CREW, CREW, TRUCK };
+        public const string CREW = "iraq-launcher-crew-codex";
+        public const string TRUCK = "iraq-air-defence-truck-codex";
+        private static readonly float[] CONVOY_SPEEDS = { 4.5f, 4.5f, 4.5f, 1.6f, 1.6f, 4.5f };
         private const float GAP_SECONDS = 1f;
         private static readonly Color TEAM = new Color(0.25f, 0.42f, 0.78f);
 
@@ -47,6 +50,7 @@ namespace Rts.Game
         private Transform forwardPost;
         private Transform[] convoy;
         private ModelManifest manifest;
+        private Crew[] crews;
         private int next;
         private readonly CameraPose pose = new CameraPose();
 
@@ -88,7 +92,8 @@ namespace Rts.Game
             forwardPost.gameObject.SetActive(kind == SuperweaponKind.ReserveDepot);
             current = new SuperweaponFx(kind, buildings[k], Place(TARGETS[k]), boot.app.ground, fx, SEED + k,
                 kind == SuperweaponKind.ReserveDepot ? convoy : null,
-                PROJECTILES[k] == null ? (Func<GameObject>)null : () => Spawn(manifest, PROJECTILES[k], false, 1f).gameObject);
+                PROJECTILES[k] == null ? (Func<GameObject>)null : () => Spawn(manifest, PROJECTILES[k], false, 1f).gameObject,
+                CONVOY_SPEEDS);
             next = (k + 1) % MODELS.Length;
         }
 
@@ -99,6 +104,7 @@ namespace Rts.Game
             if (current == null) Play(SuperweaponKind.GlideStrike);
             else if (!manual && current.time > current.duration + GAP_SECONDS) Play((SuperweaponKind)next);
             current.Advance(dt);
+            foreach (Crew crew in crews) crew.Animate(dt, current.time);
             int k = (int)current.kind;
             Vector2 middle = closeUp ? BUILDINGS[k] : (BUILDINGS[k] + TARGETS[k]) * 0.5f;
             MatchCamera camera = boot.app.camera;
@@ -128,10 +134,69 @@ namespace Rts.Game
             forwardPost = Spawn(manifest, FORWARD_POST, true, 1f);
             forwardPost.position = Place(TARGETS[(int)SuperweaponKind.ReserveDepot]);
             convoy = new Transform[CONVOY.Length];
+            System.Collections.Generic.List<Crew> made = new System.Collections.Generic.List<Crew>();
             for (int i = 0; i < CONVOY.Length; i++)
             {
-                convoy[i] = Spawn(manifest, CONVOY[i], false, LookModels.VEHICLE_LOOK_SCALE);
+                if (CONVOY[i] == CREW)
+                {
+                    Crew crew = new Crew(holder, manifest, this);
+                    made.Add(crew);
+                    convoy[i] = crew.root;
+                }
+                else convoy[i] = Spawn(manifest, CONVOY[i], false, LookModels.VEHICLE_LOOK_SCALE);
                 convoy[i].gameObject.SetActive(false);
+            }
+            crews = made.ToArray();
+        }
+
+        /// A Launcher Crew: two soldiers side by side under one root (which faces +x like a fitted model), playing their
+        /// walk clip while the root moves and their idle clip when it stands.
+        private sealed class Crew
+        {
+            public readonly Transform root;
+            private readonly GameObject[] soldiers = new GameObject[2];
+            private readonly AnimationClip walk, idle;
+            private Vector3 last;
+            private float walked;
+
+            public Crew(Transform parent, ModelManifest manifest, SuperweaponPreview preview)
+            {
+                root = new GameObject("LauncherCrew").transform;
+                root.SetParent(parent, false);
+                for (int s = 0; s < 2; s++)
+                {
+                    Transform soldier = preview.Spawn(manifest, CREW, false, LookModels.INFANTRY_LOOK_SCALE);
+                    soldier.SetParent(root, false);
+                    soldier.localPosition = new Vector3(-0.3f * s, 0f, s == 0 ? 0.32f : -0.32f);
+                    // The model instance under the fit: the object the clips are relative to.
+                    soldiers[s] = soldier.GetChild(0).GetChild(0).gameObject;
+                }
+                ModelEntry entry = manifest.Find(CREW);
+                walk = Clip(entry, entry.walkClip);
+                idle = Clip(entry, entry.idleClip);
+            }
+
+            public void Animate(float dt, float time)
+            {
+                if (!root.gameObject.activeInHierarchy) { last = root.position; return; }
+                bool moving = (root.position - last).sqrMagnitude > 1e-6f;
+                last = root.position;
+                if (moving) walked += dt;
+                AnimationClip clip = moving ? walk : idle;
+                if (clip == null) return;
+                for (int s = 0; s < 2; s++) clip.SampleAnimation(soldiers[s], ((moving ? walked : time) + 0.37f * s) % clip.length);
+            }
+
+            private static AnimationClip Clip(ModelEntry entry, string name)
+            {
+#if UNITY_EDITOR
+                foreach (UnityEngine.Object asset in UnityEditor.AssetDatabase.LoadAllAssetsAtPath("Assets/Rts/Models/" + entry.file))
+                {
+                    AnimationClip clip = asset as AnimationClip;
+                    if (clip != null && clip.name == name) return clip;
+                }
+#endif
+                return null;
             }
         }
 

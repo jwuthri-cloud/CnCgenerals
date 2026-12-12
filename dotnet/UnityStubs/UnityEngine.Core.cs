@@ -48,6 +48,8 @@ namespace UnityEngine
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/behaviour
     public class Behaviour : Component
     {
+        // .../unityengine/behaviour/enabled ("public bool enabled { get; set; }")
+        public bool enabled { get => throw null; set => throw null; }
     }
 
     // https://docs.unity.com/en-us/engine/6000.3/script-reference/unityengine/monobehaviour

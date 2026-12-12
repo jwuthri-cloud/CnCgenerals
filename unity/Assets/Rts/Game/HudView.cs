@@ -319,7 +319,7 @@ namespace Rts.Game
             if (raster == null) throw new System.InvalidOperationException("HudView: the frame shows the minimap image but HudFrame.minimap is null");
             if (raster.size <= 0) throw new System.InvalidOperationException("HudView: the minimap raster has no picture yet (size " + raster.size + ")");
             // The terrain stays readable under the fog: unseen ground at about 40 % of its colour, explored at 70 %.
-            raster.fogLimit = 150;
+            raster.fogLimit = 110;
 
             if (minimapTexture == null || minimapSize != raster.size)
             {

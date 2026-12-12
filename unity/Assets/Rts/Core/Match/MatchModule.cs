@@ -52,7 +52,8 @@ namespace Rts.Matches
             RequireInteger(seed, 0, UINT32_MAX, "seed");
             RequireInteger(maxTicks, 1, MAX_SAFE_INTEGER, "maxTicks");
             uint matchSeed = (uint)seed; // in [0, UINT32_MAX] after the check
-            WorldState world = SetupMatchWorld(matchSeed, map);
+            // TS: an absent resourcePercent takes the default of setupMatchWorld.
+            WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT);
             // TS: map.players.map(...): one factory call per player, in index order.
             AiPlayer[] players = new AiPlayer[map.players.Length];
             for (int player = 0; player < players.Length; player++)
@@ -151,6 +152,8 @@ namespace Rts.Matches
         public long seed; // checked in [0, UINT32_MAX]; long so that a negative value is refused as in the TypeScript
         public MatchMap map;
         public long maxTicks; // checked in [1, Number.MAX_SAFE_INTEGER]
+        /// The setting "Resources per deposit" (SetupModule); null = 100, the map's own amounts.
+        public int? resourcePercent;
     }
 
     /// TS: AiPlayer = { readonly player: number; think(world: World): void }.

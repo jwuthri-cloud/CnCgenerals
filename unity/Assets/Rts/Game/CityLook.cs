@@ -11,15 +11,15 @@ namespace Rts.Game
     {
         /// The overcast haze: the camera background and the scene fog.
         public static readonly Color HAZE = new Color(0.66f, 0.7f, 0.76f);
-        private static readonly Color SUN = new Color(0.9f, 0.93f, 1f);
-        private const float SUN_INTENSITY = 1.45f;
-        private const float SUN_ELEVATION_DEGREES = 58f;
-        private const float SHADOW_STRENGTH = 0.42f;
-        private static readonly Color FILL = new Color(0.72f, 0.78f, 0.88f);
-        private const float FILL_INTENSITY = 0.42f;
-        private static readonly Color AMBIENT_SKY = new Color(0.7f, 0.76f, 0.86f);
-        private static readonly Color AMBIENT_EQUATOR = new Color(0.6f, 0.62f, 0.66f);
-        private static readonly Color AMBIENT_GROUND = new Color(0.4f, 0.4f, 0.41f);
+        private static readonly Color SUN = new Color(0.96f, 0.95f, 0.93f);
+        private const float SUN_INTENSITY = 1.75f;
+        private const float SUN_ELEVATION_DEGREES = 47f;
+        private const float SHADOW_STRENGTH = 0.72f;
+        private static readonly Color FILL = new Color(0.78f, 0.79f, 0.82f);
+        private const float FILL_INTENSITY = 0.3f;
+        private static readonly Color AMBIENT_SKY = new Color(0.52f, 0.54f, 0.58f);
+        private static readonly Color AMBIENT_EQUATOR = new Color(0.46f, 0.46f, 0.47f);
+        private static readonly Color AMBIENT_GROUND = new Color(0.32f, 0.32f, 0.33f);
         /// The saved ground material of a city (CityAssets in the editor): paving for the streets, gravel and lawn in
         /// the gardens, stone on the blocks. Missing: the desert ground stays, tinted toward grey.
         public const string GROUND_MATERIAL = "Rts/Materials/Look/GroundCity";
@@ -54,14 +54,14 @@ namespace Rts.Game
                 if (profile.TryGet(out ColorAdjustments colour))
                 {
                     colour.postExposure.Override(0.85f);
-                    colour.contrast.Override(8f);
-                    colour.saturation.Override(-22f);
-                    colour.colorFilter.Override(new Color(0.96f, 0.98f, 1.02f));
+                    colour.contrast.Override(14f);
+                    colour.saturation.Override(-28f);
+                    colour.colorFilter.Override(new Color(1f, 0.99f, 0.97f));
                 }
-                if (profile.TryGet(out WhiteBalance balance)) balance.temperature.Override(-8f);
+                if (profile.TryGet(out WhiteBalance balance)) balance.temperature.Override(-2f);
                 if (profile.TryGet(out ShadowsMidtonesHighlights tones))
                 {
-                    tones.shadows.Override(new Vector4(0.98f, 1f, 1.05f, 0.04f));
+                    tones.shadows.Override(new Vector4(1f, 1f, 1.02f, 0.04f));
                     tones.highlights.Override(new Vector4(1f, 1f, 1.02f, 0f));
                 }
             }

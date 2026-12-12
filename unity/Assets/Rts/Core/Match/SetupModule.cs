@@ -17,6 +17,13 @@ namespace Rts.Matches
     {
         public const int MATCH_PLAYER_COUNT = 2;
 
+        /// Match setting "Resources per deposit": every node of the map holds amount * percent / 100 credits
+        /// (rounded down, at least 1, at most MAP_MAX_RESOURCE_AMOUNT), so near and middle nodes keep their ratio.
+        /// 100 is the map's own amounts: the world is the same as without the setting.
+        public const int RESOURCE_PERCENT_MIN = 10;
+        public const int RESOURCE_PERCENT_MAX = 400;
+        public const int RESOURCE_PERCENT_DEFAULT = 100;
+
         /// The exit-tile rule (section 4.5) searches rings 1 to 3 around the footprint.
         /// C#: hides ConstantsModule.EXIT_RING_LIMIT (same value), as the TypeScript declares its own.
         private const int EXIT_RING_LIMIT = 3;
@@ -24,7 +31,7 @@ namespace Rts.Matches
 
         /// Creates the world of a match: player p plays on team p, every player gets a complete start
         /// structure at its start tile and MATCH_START.harvesterCount harvesters next to it.
-        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap)
+        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap, int resourcePercent = RESOURCE_PERCENT_DEFAULT)
         {
             if (matchMap.players.Length != MATCH_PLAYER_COUNT)
             {
@@ -41,7 +48,7 @@ namespace Rts.Matches
                 unitTypes = MATCH_UNIT_TYPES,
                 armorTable = MATCH_ARMOR_TABLE,
                 playerTeams = playerTeams,
-                resources = matchMap.resources,
+                resources = ScaleResources(matchMap.resources, resourcePercent),
                 startCredits = MATCH_START.credits,
                 maxUnitsPerPlayer = MATCH_START.maxUnitsPerPlayer,
             });
@@ -67,6 +74,27 @@ namespace Rts.Matches
                 }
             }
             return world;
+        }
+
+        /// The nodes with the amounts of the setting; throws when percent is not in [MIN, MAX].
+        /// C#: an int is always an integer, so only the range check of the TypeScript stays.
+        public static ResourceNode[] ScaleResources(ResourceNode[] resources, int percent)
+        {
+            if (percent < RESOURCE_PERCENT_MIN || percent > RESOURCE_PERCENT_MAX)
+            {
+                throw new SimException(
+                    "match setup: resources per deposit must be an integer percent from " + RESOURCE_PERCENT_MIN + " to "
+                    + RESOURCE_PERCENT_MAX + ", got " + percent);
+            }
+            ResourceNode[] scaled = new ResourceNode[resources.Length];
+            for (int n = 0; n < resources.Length; n++)
+            {
+                ResourceNode node = resources[n];
+                // long: amount <= 1e9 times percent <= 400 passes 2^31. Both sides are positive: `/` is Math.floor.
+                long amount = Max(1L, (long)node.amount * percent / 100);
+                scaled[n] = new ResourceNode { tileX = node.tileX, tileY = node.tileY, amount = (int)Min(MapFileModule.MAP_MAX_RESOURCE_AMOUNT, amount) };
+            }
+            return scaled;
         }
 
         private static int TileCentre(int tile)

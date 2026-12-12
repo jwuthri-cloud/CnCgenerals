@@ -54,6 +54,11 @@ namespace Rts.Game
                 if (shape != null)
                 {
                     for (int v = 0; v < vertices.Length; v++) vertices[v].y += shape.LiftAt(vertices[v].x, vertices[v].z);
+                    // A city's river is drawn higher (MapShape.waterY): the fog stays over it.
+                    if (shape.city != null)
+                    {
+                        for (int v = 0; v < vertices.Length; v++) vertices[v].y = Mathf.Max(vertices[v].y, shape.waterY + (float)Rts.Run.TerrainData.FOG_LIFT);
+                    }
                 }
                 mesh.vertices = vertices;
                 mesh.uv = WorldViewParts.ToVector2(data.uvs, data.vertexCount, "FogView", "uvs");

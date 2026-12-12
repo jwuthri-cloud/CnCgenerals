@@ -107,8 +107,8 @@ namespace Rts.Tests
         [TestCase("humvee-madtrollstudio/humvee.glb", 8148, 1.500, 0.640, 0.865, 0.01)]
         [TestCase("hauler-codex/hauler.glb", 15805, 2.200, 0.899, 0.955, 0.01)]
         [TestCase("hq-codex/hq.glb", 15338, 4.000, 2.922, 4.000, 0.01)]
-        [TestCase("usa-infantry-codex/soldier.glb", 5904, 0.620, 1.300, 0.454, 0.05)]
-        [TestCase(ROCKET_SOLDIER_FILE, 5978, 1.024, 1.300, 0.454, 0.05)]
+        [TestCase("usa-infantry-codex/soldier.glb", 5904, 0.334, 0.700, 0.244, 0.05)]
+        [TestCase(ROCKET_SOLDIER_FILE, 5978, 0.551, 0.700, 0.244, 0.05)]
         public void ModelBuildsWithTheTableValues(string file, int triangles, double length, double height, double width, double tolerance)
         {
             List<BuiltModel> results = ResultsOf(file);

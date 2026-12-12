@@ -1,6 +1,7 @@
 // Query options of the match page (docs/spike/play-spec.md, section 13), parsed strictly: an unknown,
 // repeated or malformed parameter throws.
 import { MAP_NAME_PATTERN } from '../match/map-file.ts';
+import { RESOURCE_PERCENT_DEFAULT, RESOURCE_PERCENT_MAX, RESOURCE_PERCENT_MIN } from '../match/setup.ts';
 import type { Speed } from '../play/protocol.ts';
 
 export type PlayOptions = {
@@ -11,6 +12,8 @@ export type PlayOptions = {
   /** Fog of war for the human player. Always false in watch mode, where the sight shows everything. */
   fog: boolean;
   map: string;
+  /** The setting "Resources per deposit": percent of the map's amounts (src/match/setup.ts). */
+  resources: number;
   shadows: boolean;
   bloom: boolean;
   maxDpr: number;
@@ -21,7 +24,7 @@ export type PlayOptions = {
 const MAX_UINT32 = 0xffffffff;
 const INTEGER_PATTERN = /^\d+$/;
 const DECIMAL_PATTERN = /^\d+(\.\d+)?$/;
-const KNOWN_KEYS = ['seed', 'watch', 'speed', 'fog', 'map', 'shadows', 'bloom', 'maxDpr', 'models'] as const;
+const KNOWN_KEYS = ['seed', 'watch', 'speed', 'fog', 'map', 'resources', 'shadows', 'bloom', 'maxDpr', 'models'] as const;
 type Key = (typeof KNOWN_KEYS)[number];
 
 const SPEED_VALUES: Readonly<Record<string, Speed>> = { '1': 1, '2': 2, '4': 4, '8': 8, max: 'max' };
@@ -60,6 +63,14 @@ function readMaxDpr(raw: string): number {
   return value;
 }
 
+function readResources(raw: string): number {
+  const value = INTEGER_PATTERN.test(raw) ? Number(raw) : Number.NaN;
+  if (!(value >= RESOURCE_PERCENT_MIN && value <= RESOURCE_PERCENT_MAX)) {
+    throw new Error(`query parameter "resources" must be a percent from ${RESOURCE_PERCENT_MIN} to ${RESOURCE_PERCENT_MAX}, got "${raw}"`);
+  }
+  return value;
+}
+
 function readMapName(raw: string): string {
   if (!MAP_NAME_PATTERN.test(raw)) {
     throw new Error(`query parameter "map" must be a map name (lowercase letters, digits and hyphens), got "${raw}"`);
@@ -90,6 +101,7 @@ export function readPlayOptions(search: string): PlayOptions {
     speed,
     fog: watch ? false : read('fog', (value) => readFlag('fog', value), true),
     map: read('map', readMapName, 'spike-crossing'),
+    resources: read('resources', readResources, RESOURCE_PERCENT_DEFAULT),
     shadows: read('shadows', (value) => readFlag('shadows', value), true),
     bloom: read('bloom', (value) => readFlag('bloom', value), true),
     maxDpr: read('maxDpr', readMaxDpr, 2),

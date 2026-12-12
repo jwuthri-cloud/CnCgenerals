@@ -22,7 +22,8 @@ namespace Rts.Run
         private static readonly string[] PLAYER_NAMES = { "Blue", "Red" };
 
         /// Hotkeys of the build and train buttons by their position in the grid.
-        public static readonly string[] POSITION_HOTKEYS = { "Z", "X", "C", "V", "B", "N" };
+        // new: past N the top row, so every product slot of the 5 x 3 card has a key (A, S, P, F and H are taken).
+        public static readonly string[] POSITION_HOTKEYS = { "Z", "X", "C", "V", "B", "N", "M", "Q", "W", "E", "R", "T", "Y" };
 
         public static string PlayerName(int player)
         {
@@ -163,12 +164,14 @@ namespace Rts.Run
         }
 
         /// Why a button is disabled, in words; null when it is enabled. C#: an unknown reason throws (the TS returns undefined).
+        public const string REASON_CREDITS = "Not enough credits";
+
         public static string ReasonText(ButtonState button)
         {
             if (button.enabled) return null;
             switch (button.reason)
             {
-                case "credits": return "Not enough credits";
+                case "credits": return REASON_CREDITS;
                 case "requires":
                     if (button.missing.Length == 0) throw new SimException("button " + button.id + ": reason \"requires\" with no missing structure");
                     return "Needs " + string.Join(", ", button.missing);
@@ -322,7 +325,7 @@ namespace Rts.Run
         public string typeId; // type id for build and train buttons; null otherwise
         public string label;
         public string detail; // "<cost> <U+00B7> <seconds> s" for build and train buttons; null otherwise
-        public string hotkey; // one letter, or null past the sixth product button
+        public string hotkey; // one letter, or null past the last of POSITION_HOTKEYS
         public bool enabled;
         public string reason; // why the button is disabled, in words; null when enabled
         public string title;

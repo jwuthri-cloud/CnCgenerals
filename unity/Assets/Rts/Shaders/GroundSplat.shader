@@ -37,6 +37,8 @@ Shader "Rts/GroundSplat"
         _WaterY ("Water height", Float) = -100
         _MapSize ("Map size in world units (x, z)", Vector) = (128, 128, 0, 0)
         _HazeColor ("Haze past the map edge", Color) = (0.62, 0.68, 0.72, 1)
+        _PaveMix ("Paving: 0 desert khaki dirt, 1 grey paving (a city)", Range(0, 1)) = 0
+        _PaveTint ("Paving tint", Color) = (0.62, 0.63, 0.65, 1)
     }
 
     SubShader
@@ -55,6 +57,8 @@ Shader "Rts/GroundSplat"
             float _WaterY;
             float4 _MapSize;
             half4 _HazeColor;
+            half _PaveMix;
+            half4 _PaveTint;
         CBUFFER_END
         ENDHLSL
 
@@ -183,6 +187,9 @@ Shader "Rts/GroundSplat"
                 dirt.rgb = lerp(dot(dirt.rgb, half3(0.3h, 0.59h, 0.11h)).xxx, dirt.rgb, 0.62h) * half3(1.06h, 1.05h, 0.96h);
                 half4 rock = lerp(SAMPLE_TEXTURE2D(_RockColor, sampler_GrassColor, wuv * 0.6), SAMPLE_TEXTURE2D(_RockColor, sampler_GrassColor, wuv2 * 0.6), mixN);
                 half4 gravel = SAMPLE_TEXTURE2D(_GravelColor, sampler_GrassColor, wuv * 0.8);
+                // A city: the dirt and gravel sets become neutral grey paving (off, 0, on the desert maps).
+                dirt.rgb = lerp(dirt.rgb, dot(dirt.rgb, half3(0.3h, 0.59h, 0.11h)).xxx * _PaveTint.rgb * 1.6h, _PaveMix);
+                gravel.rgb = lerp(gravel.rgb, dot(gravel.rgb, half3(0.3h, 0.59h, 0.11h)).xxx * _PaveTint.rgb * 1.6h, _PaveMix);
 
                 // Height blend: each set's brightness lifts its weight, a fine noise frays the border, and only what
                 // is near the top weight shows. A set the map does not have here never shows.

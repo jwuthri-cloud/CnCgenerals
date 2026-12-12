@@ -28,7 +28,7 @@ namespace Rts.Run
         private const double WHEEL_PAGE_PIXELS = 800;
 
         /// Letters of the command buttons: A and S for units, then the build and train buttons by position.
-        public static readonly string[] COMMAND_HOTKEYS = { "A", "S", "Z", "X", "C", "V", "B", "N" };
+        public static readonly string[] COMMAND_HOTKEYS = { "A", "S", "Z", "X", "C", "V", "B", "N", "M", "Q", "W", "E", "R", "T", "Y" };
 
         public static bool IsClick(double startX, double startY, double endX, double endY)
         {
@@ -187,7 +187,7 @@ namespace Rts.Run
     }
 
     /// TS KeyCommand, union on `kind`. Fields per variant:
-    ///   "hotkey": letter ("A", "S", "Z", "X", "C", "V", "B", "N")
+    ///   "hotkey": letter (COMMAND_HOTKEYS)
     ///   "recall-group", "assign-group": group (1 to 9)
     ///   "cancel", "centre-base", "pause", "full-screen": no field
     public sealed class KeyCommand
