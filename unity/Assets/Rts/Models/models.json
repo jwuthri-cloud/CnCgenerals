@@ -458,6 +458,63 @@
       "lengthTiles": 2.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-forward-post-codex",
+      "file": "iraq-forward-post-codex/forward-post.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-infantry-camp-codex",
+      "file": "iraq-infantry-camp-codex/infantry-camp.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-motor-pool-codex",
+      "file": "iraq-motor-pool-codex/motor-pool.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-gun-post-codex",
+      "file": "iraq-gun-post-codex/gun-post.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-jet-apron-codex",
+      "file": "iraq-jet-apron-codex/jet-apron.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-staff-college-codex",
+      "file": "iraq-staff-college-codex/staff-college.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-trade-bazaar-codex",
+      "file": "iraq-trade-bazaar-codex/trade-bazaar.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-reserve-depot-codex",
+      "file": "iraq-reserve-depot-codex/reserve-depot.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
