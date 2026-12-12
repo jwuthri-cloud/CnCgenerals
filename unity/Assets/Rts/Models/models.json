@@ -103,6 +103,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-infantry-hall-codex",
+      "file": "china-infantry-hall-codex/infantry-hall.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
