@@ -537,6 +537,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-ground-attack-jet-codex",
+      "file": "iraq-ground-attack-jet-codex/ground-attack-jet.glb",
+      "lengthTiles": 1.9,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
