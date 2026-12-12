@@ -36,6 +36,8 @@ namespace Rts.Game
         private readonly Transform parent;
         private readonly string[] typeIds;
         private readonly GameObject[] prefabs;
+        /// Per type index, the top of a structure's drawn model above its base at full size; 0 until a copy is made.
+        public readonly float[] structureTop;
         // Indexed by the MatchMaterials index; only the slab entries are set.
         private readonly Material[] slabMaterials = new Material[MatchMaterials.COUNT];
         private readonly Dictionary<long, View> byKey = new Dictionary<long, View>();
@@ -55,6 +57,7 @@ namespace Rts.Game
             this.parent = parent;
             this.typeIds = typeIds;
             prefabs = new GameObject[typeIds.Length];
+            structureTop = new float[typeIds.Length];
             for (int t = 0; t < typeIds.Length; t++)
             {
                 prefabs[t] = MatchResources.LoadPrefab(typeIds[t]);
@@ -182,6 +185,8 @@ namespace Rts.Game
                 view.clips = PrepareClips(view.visual, typeIds[typeIndex]);
                 if (structure)
                 {
+                    // The drawn top above the base, at full size: the overlay puts the bars of the type above it.
+                    if (structureTop[typeIndex] == 0f) structureTop[typeIndex] = LookModels.BoundsOf(view.root).max.y - view.root.transform.position.y;
                     view.slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     view.slab.transform.SetParent(parent, false);
                     view.slabRenderer = view.slab.GetComponent<Renderer>();

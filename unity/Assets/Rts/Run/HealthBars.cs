@@ -173,6 +173,15 @@ namespace Rts.Run
         }
 
         /// structures.ts:326-330 constructionProgress, for constructionLeft > 0: 0..1. Throws for a type without a build time.
+        /// The drawn top of each structure type (0 = keep the table height). Units are not touched.
+        public void SetModelTops(float[] tops)
+        {
+            for (int t = 0; t < tops.Length && t < modelHeights.Length; t++)
+            {
+                if (tops[t] > 0f && unitTypes[t].structure != null) modelHeights[t] = tops[t];
+            }
+        }
+
         private static double ConstructionProgress(SeenStructure structure, UnitTypeDef type)
         {
             int buildTicks = type.build == null ? 0 : type.build.ticks;
