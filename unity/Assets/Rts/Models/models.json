@@ -330,6 +330,13 @@
       "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-research-lab-codex",
+      "file": "usa-research-lab-codex/research-lab.glb",
+      "lengthTiles": 3.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
