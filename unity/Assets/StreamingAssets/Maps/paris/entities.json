@@ -1,0 +1,67 @@
+{
+  "name": "paris",
+  "waterLevel": 48,
+  "maxSlope": 7,
+  "players": [
+    {
+      "tileX": 14,
+      "tileY": 14
+    },
+    {
+      "tileX": 14,
+      "tileY": 142
+    }
+  ],
+  "resources": [
+    {
+      "tileX": 25,
+      "tileY": 14,
+      "amount": 12000
+    },
+    {
+      "tileX": 14,
+      "tileY": 25,
+      "amount": 12000
+    },
+    {
+      "tileX": 41,
+      "tileY": 12,
+      "amount": 12000
+    },
+    {
+      "tileX": 90,
+      "tileY": 52,
+      "amount": 16000
+    },
+    {
+      "tileX": 104,
+      "tileY": 75,
+      "amount": 20000
+    },
+    {
+      "tileX": 25,
+      "tileY": 145,
+      "amount": 12000
+    },
+    {
+      "tileX": 14,
+      "tileY": 134,
+      "amount": 12000
+    },
+    {
+      "tileX": 41,
+      "tileY": 147,
+      "amount": 12000
+    },
+    {
+      "tileX": 90,
+      "tileY": 107,
+      "amount": 16000
+    },
+    {
+      "tileX": 104,
+      "tileY": 84,
+      "amount": 20000
+    }
+  ]
+}

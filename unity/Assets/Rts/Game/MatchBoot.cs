@@ -73,6 +73,8 @@ namespace Rts.Game
         public int seed = (int)MatchConfig.DEFAULT_SEED;
         public bool watch = false;
         public int speed = MatchConfig.DEFAULT_SPEED;
+        /// The map folder under StreamingAssets/Maps, e.g. "paris". The round and the oracle use the default.
+        public string map = MatchConfig.DEFAULT_MAP;
 
         /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
         [NonSerialized] public MatchBootOptions options;
@@ -106,6 +108,9 @@ namespace Rts.Game
         private OverlayView overlayView;
         private HudView hudView;
         private PropsView propsView;
+        /// The city plan of the map (null for a map that is not a city) and the city in place of the props.
+        private CityLayout cityLayout;
+        private CityView cityView;
         /// The look of the map past what the simulation knows (crags, skirt, roads); made with the terrain view.
         private MapShape mapShape;
         /// The haze of the land past the map edge, the camera background and the scene fog: one colour, so the
@@ -122,7 +127,7 @@ namespace Rts.Game
             {
                 MatchConfig config = options != null && options.config != null
                     ? options.config
-                    : MatchConfig.Create(seed, MatchConfig.DEFAULT_MAP, watch, speed, null);
+                    : MatchConfig.Create(seed, map, watch, speed, null);
                 clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;
@@ -179,6 +184,7 @@ namespace Rts.Game
                 if (inputSource == null) reader = new InputReader();
 
                 NewApp(config);
+                if (cityLayout != null) CityLook.Apply(matchCamera, sun, fill, lookProfile);
             }
             catch (Exception error)
             {
@@ -302,6 +308,15 @@ namespace Rts.Game
         {
             double clientWidth = InputFrame.ClientWidthOf(PixelWidth(), PixelHeight());
             app = new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
+            try
+            {
+                cityLayout = CityLayout.Load(config.mapName);
+            }
+            catch (Exception error)
+            {
+                cityLayout = null;
+                LogError("MatchBoot: the city plan of " + config.mapName + " could not be read; the map is drawn without it. " + error);
+            }
             app.ShowOverlayEffects(false); // FxView draws the effects
             // MatchApp placed the camera; the look brings it closer. A camera part that is off keeps its radius.
             try
@@ -400,7 +415,7 @@ namespace Rts.Game
             if (terrainView == null && output.terrain != null)
             {
                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
-                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources, cityLayout);
                 long shapeMs = watch.ElapsedMilliseconds;
                 terrainView = new TerrainView(root.transform, output.terrain, app.map, mapShape);
                 Debug.Log("[look] map shape " + shapeMs + " ms, terrain view " + (watch.ElapsedMilliseconds - shapeMs) + " ms");
@@ -455,9 +470,20 @@ namespace Rts.Game
         /// The props stand on the map of this match; they are made once, in the first frame.
         private void ApplyProps(FrameOutput output)
         {
+            if (cityLayout != null)
+            {
+                if (cityView == null && output.terrain != null)
+                {
+                    if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources, cityLayout);
+                    System.Diagnostics.Stopwatch cityWatch = System.Diagnostics.Stopwatch.StartNew();
+                    cityView = new CityView(root.transform, mapShape);
+                    Debug.Log("[look] city view " + cityWatch.ElapsedMilliseconds + " ms, " + cityView.count + " pieces, " + cityView.boxes + " boxes");
+                }
+                return;
+            }
             if (propsView == null && output.terrain != null)
             {
-                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources);
+                if (mapShape == null) mapShape = new MapShape(app.map, app.ground, app.view.latest, app.unitTypes, output.resources, cityLayout);
                 System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 propsView = new PropsView(root.transform, mapShape);
                 Debug.Log("[look] props view " + watch.ElapsedMilliseconds + " ms, " + propsView.count + " props, " + propsView.chimneys.Count + " smokestacks");
@@ -542,6 +568,8 @@ namespace Rts.Game
                 case VIEW_PROPS:
                     if (propsView != null) DisposeView(view, propsView.Dispose);
                     propsView = null;
+                    if (cityView != null) DisposeView(view, cityView.Dispose);
+                    cityView = null;
                     break;
                 case VIEW_FX:
                     if (fxView != null) DisposeView(view, fxView.Dispose);
