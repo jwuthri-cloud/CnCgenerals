@@ -79,8 +79,7 @@ Each model has four stage groups at the same origin: `Full`, `TwoThirds`, `OneTh
     dust and chips, brown ore in the bins); `-dig-wide` the same from higher up.
   - `match-*-third.jpg`: the most worked deposit when it drops to a third (OneThird stage).
   - `match-*-spent.jpg`: the same deposit once it is spent (Empty stage, the scraped pit or swept square).
-- The Paris pictures were taken on this branch, which has the Paris map but not yet the Paris kit models, so the city
-  blocks are plain boxes there.
+- The Paris pictures were taken after unity was merged in (the Paris city look and kits are in).
 
 ## Weak points
 
@@ -90,6 +89,7 @@ Each model has four stage groups at the same origin: `Full`, `TwoThirds`, `OneTh
 - The ore load in the bins is one flat material on the trucks' old crystal-chunk shapes: it reads as dark ore from the
   game camera, not up close.
 - The dust is a guess (a harvester standing still near a deposit), not a real "gathering" state.
-- Only the Unity build shows the new look; the browser build keeps its crystals.
+- Only the Unity build shows the new look; the browser build keeps its crystals, and its pile size still divides by
+  the map's amounts, not the amounts of "Resources per deposit".
 - Two matches in one edit-mode editor process break the look of the second (Unity does not destroy objects outside
   play mode, so look caches leak): this is why `DepositShots` takes one map per start. The game itself is not affected.
