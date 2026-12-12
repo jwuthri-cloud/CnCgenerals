@@ -222,6 +222,8 @@ namespace Rts.Editor
                 // A model with clips is measured in the first frame of idle (the browser build does the same);
                 // without idle it is measured in the pose of the file.
                 if (idle != null) idle.SampleAnimation(AnimatedRoot(model, idle), 0f);
+                // Before the measure: the hidden state nodes do not count in the size of the finished building.
+                FindParts(model, visual);
 
                 Vector3 min;
                 Vector3 max;
@@ -236,6 +238,7 @@ namespace Rts.Editor
                 }
                 else
                 {
+                    if (!(entry.lengthTiles > 0f) && type == null) throw new InvalidOperationException("the model has no lengthTiles or heightTiles and no type to take a size from");
                     float length = entry.lengthTiles > 0f ? entry.lengthTiles : TypeSide(type);
                     float side = Mathf.Max(size.x, size.z);
                     if (!(side > 0f)) throw new InvalidOperationException("the model has no horizontal extent, so it cannot be scaled to a length");
@@ -429,6 +432,7 @@ namespace Rts.Editor
             MeshRenderer[] plain = model.GetComponentsInChildren<MeshRenderer>(true);
             for (int i = 0; i < plain.Length; i++)
             {
+                if (!plain[i].gameObject.activeInHierarchy) continue; // a hidden state node (FindParts)
                 MeshFilter filter = plain[i].GetComponent<MeshFilter>();
                 if (filter == null || filter.sharedMesh == null) continue;
                 Matrix4x4 toWorld = plain[i].transform.localToWorldMatrix;
@@ -505,6 +509,65 @@ namespace Rts.Editor
         {
             min = Vector3.Min(min, point);
             max = Vector3.Max(max, point);
+        }
+
+        /// The building parts, generic by node name (the NOTES of the Codex buildings, docs/art): "Scaffold" and "Rubble"
+        /// are state nodes, hidden in the prefab; "Radar" and "Dish" turn slowly about the up axis; each fan or wheel
+        /// ("Fan", "Fan1", "Fan_1", "Wheel_1", or any piece under a node "Fans" or "Wheels") turns about its thinnest side.
+        /// ponytail: Crane stays still and Turret/Gun of defences do not aim: the match has no defence yet.
+        private static void FindParts(GameObject model, UnitVisual visual)
+        {
+            List<Transform> spinners = new List<Transform>();
+            List<Vector3> axes = new List<Vector3>();
+            List<float> speeds = new List<float>();
+            foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
+            {
+                string n = node.name;
+                string parent = node.parent == null ? "" : node.parent.name;
+                if (n == "Scaffold") { visual.scaffold = node.gameObject; node.gameObject.SetActive(false); }
+                else if (n == "Rubble") { visual.rubble = node.gameObject; node.gameObject.SetActive(false); }
+                else if (n == "Radar" || n == "Dish")
+                {
+                    spinners.Add(node);
+                    axes.Add(node.InverseTransformDirection(Vector3.up).normalized);
+                    speeds.Add(n == "Radar" ? 40f : 15f);
+                }
+                else if (IsPiece(n, "Fan") || IsPiece(n, "Wheel") || parent == "Fans" || parent == "Wheels")
+                {
+                    spinners.Add(node);
+                    axes.Add(ThinAxis(node));
+                    speeds.Add(n.StartsWith("Wheel") || parent == "Wheels" ? 30f : 120f);
+                }
+            }
+            visual.spinners = spinners.ToArray();
+            visual.spinAxes = axes.ToArray();
+            visual.spinDegrees = speeds.ToArray();
+        }
+
+        /// "Fan", "Fan1", "Fan_1", but not the group "Fans".
+        private static bool IsPiece(string name, string stem)
+        {
+            if (!name.StartsWith(stem, StringComparison.Ordinal)) return false;
+            if (name.Length == stem.Length) return true;
+            char next = name[stem.Length];
+            return next == '_' || char.IsDigit(next);
+        }
+
+        /// The axis of the node's own mesh box with the smallest size (a fan or a wheel is a flat disc); up without a mesh.
+        private static Vector3 ThinAxis(Transform node)
+        {
+            MeshFilter filter = node.GetComponent<MeshFilter>();
+            if (filter == null || filter.sharedMesh == null) return Vector3.up;
+            Vector3 size = filter.sharedMesh.bounds.size;
+            if (size.x <= size.y && size.x <= size.z) return Vector3.right;
+            return size.y <= size.z ? Vector3.up : Vector3.forward;
+        }
+
+        /// A fitted copy of a model that no type needs (the building grid of the round): the root at the origin with
+        /// its UnitVisual, as a prefab of BuildType would be. The entry must give lengthTiles or heightTiles.
+        public static GameObject BuildFitted(ModelEntry entry)
+        {
+            return BuildModel(entry.id, entry, null, new ModelBuildResult { typeId = entry.id, modelId = entry.id });
         }
 
         /// The one node of the model with this exact name.

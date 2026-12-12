@@ -134,6 +134,7 @@
     {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
+      "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
     },
@@ -236,6 +237,7 @@
     {
       "id": "soviet-hq-codex",
       "file": "soviet-hq-codex/hq.glb",
+      "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
     },

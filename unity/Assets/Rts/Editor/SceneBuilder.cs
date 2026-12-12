@@ -106,7 +106,7 @@ namespace Rts.Editor
             float rowLength = SPACING * (typeIds.Count - 1);
             Vector3 target = new Vector3(rowLength / 2f, 0f, 0f);
 
-            MakeGround(lit, target);
+            MakeGround(GROUND_MATERIAL_PATH, lit, target);
             MakeSun();
             MakeSkyLight();
             for (int i = 0; i < typeIds.Count; i++)
@@ -120,6 +120,53 @@ namespace Rts.Editor
                 throw new InvalidOperationException("SceneBuilder: the scene could not be saved to " + SCENE_PATH);
             }
             return SCENE_PATH;
+        }
+
+        /// The factions of the building grid, one row each, from the back of the picture to the front. A model is in a
+        /// faction's row when its id starts with the prefix (the USA HQ is "hq-codex") and it has a node "Scaffold".
+        private static readonly string[] GRID_FACTIONS = { "usa-", "china-", "soviet-", "iraq-" };
+        private const float GRID_SPACING = 5.5f;
+
+        /// Draws every building of models.json (a model with a "Scaffold" node) in a grid, one faction per row with
+        /// its HQ first, at the camera angle and light of the model row, into a PNG. The scene is not saved.
+        /// Returns the number of buildings drawn.
+        public static int CaptureBuildingGrid(string pngPath, int width, int height)
+        {
+            Shader lit = Shader.Find(LIT_SHADER);
+            if (lit == null) throw new InvalidOperationException("SceneBuilder: the shader \"" + LIT_SHADER + "\" was not found.");
+            ModelManifest manifest = ModelPipeline.LoadManifest();
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            int columns = 0;
+            int drawn = 0;
+            for (int row = 0; row < GRID_FACTIONS.Length; row++)
+            {
+                List<GameObject> buildings = new List<GameObject>();
+                foreach (ModelEntry entry in manifest.models)
+                {
+                    bool hq = entry.id == GRID_FACTIONS[row] + "hq-codex" || (row == 0 && entry.id == "hq-codex");
+                    if (!hq && !entry.id.StartsWith(GRID_FACTIONS[row], StringComparison.Ordinal)) continue;
+                    GameObject building = ModelPipeline.BuildFitted(entry);
+                    if (building.GetComponent<UnitVisual>().scaffold == null) { UnityEngine.Object.DestroyImmediate(building); continue; }
+                    if (hq) buildings.Insert(0, building); else buildings.Add(building);
+                }
+                for (int i = 0; i < buildings.Count; i++)
+                {
+                    buildings[i].transform.position = new Vector3(GRID_SPACING * i, 0f, GRID_SPACING * (GRID_FACTIONS.Length - 1 - row));
+                    LookModels.Apply(buildings[i], true); // the game's look of a structure
+                    buildings[i].GetComponent<UnitVisual>().SetTeamColor(ARMY_COLORS[0]);
+                }
+                columns = Math.Max(columns, buildings.Count);
+                drawn += buildings.Count;
+            }
+            Vector3 target = new Vector3(GRID_SPACING * (columns - 1) / 2f, 0f, GRID_SPACING * (GRID_FACTIONS.Length - 1) / 2f);
+            MakeGround(null, lit, target);
+            MakeSun();
+            MakeSkyLight();
+            MakeCamera(target, RowRadius(GRID_SPACING * (columns - 1)));
+            Camera camera = Camera.main;
+            if (camera == null) throw new InvalidOperationException("SceneBuilder: the building grid has no camera.");
+            Shots.Capture(camera, width, height, pngPath);
+            return drawn;
         }
 
         /// The keys of units.json, in the order of the file.
@@ -191,13 +238,14 @@ namespace Rts.Editor
             return prefabs;
         }
 
-        private static void MakeGround(Shader lit, Vector3 centre)
+        /// materialPath: where to save the ground material; null keeps it in memory.
+        private static void MakeGround(string materialPath, Shader lit, Vector3 centre)
         {
             Material material = new Material(lit);
             material.name = "ModelRowGround";
             material.SetColor("_BaseColor", GRASS);
             material.SetFloat("_Smoothness", 0.1f); // a weak highlight, as in appendix A.5
-            AssetDatabase.CreateAsset(material, GROUND_MATERIAL_PATH);
+            if (materialPath != null) AssetDatabase.CreateAsset(material, materialPath);
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";

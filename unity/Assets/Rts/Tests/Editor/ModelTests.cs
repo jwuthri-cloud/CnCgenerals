@@ -38,8 +38,8 @@ namespace Rts.Tests
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
         // read at run time with this list, so that a change of the data order shows.
-        // The free-source buildings were removed on 2026-12-11; these types are boxes until Codex buildings come.
-        private static readonly string[] BOX_TYPE_IDS = { "barracks", "factory" };
+        // The match types that the real units.json leaves to a plain box (none since the Codex buildings came).
+        private static readonly string[] BOX_TYPE_IDS = { };
 
         private static readonly string[] MATCH_TYPE_IDS =
         {
@@ -102,11 +102,11 @@ namespace Rts.Tests
             }
         }
 
-        // Appendix A.2: file, triangles, fitted length x height x width in tiles, and the tolerance of the size.
+        // Appendix A.2: file, triangles (without the hidden Scaffold and Rubble), fitted length x height x width in tiles, and the tolerance of the size.
         [TestCase(TANK_FILE, 19804, 2.300, 0.809, 0.893, 0.01)]
         [TestCase("humvee-madtrollstudio/humvee.glb", 8148, 1.500, 0.640, 0.865, 0.01)]
         [TestCase("hauler-codex/hauler.glb", 15805, 2.200, 0.899, 0.955, 0.01)]
-        [TestCase("hq-codex/hq.glb", 19678, 4.000, 2.922, 4.000, 0.01)]
+        [TestCase("hq-codex/hq.glb", 15338, 4.000, 2.922, 4.000, 0.01)]
         [TestCase("usa-infantry-codex/soldier.glb", 5904, 0.620, 1.300, 0.454, 0.05)]
         [TestCase(ROCKET_SOLDIER_FILE, 1420, 0.868, 1.300, 0.555, 0.05)]
         public void ModelBuildsWithTheTableValues(string file, int triangles, double length, double height, double width, double tolerance)

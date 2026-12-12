@@ -99,6 +99,9 @@ namespace Rts.Game
                 {
                     View view = Take(structures.key[j], structures.typeIndex[j], true);
                     PlaceStructure(view, structures, j);
+                    // The look only: the scaffold while built, the spinners of a structure in view.
+                    view.visual.ShowConstruction(structures.construction[j] != MatchFeed.COMPLETE);
+                    if (structures.current[j]) view.visual.Spin(animationSeconds);
                 }
             }
             RemoveOld();
