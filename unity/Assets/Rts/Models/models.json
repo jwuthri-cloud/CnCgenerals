@@ -514,6 +514,24 @@
       "lengthTiles": 4.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-glide-body-codex",
+      "file": "usa-glide-body-codex/glide-body.glb",
+      "lengthTiles": 1.2,
+      "yawDegrees": 0
+    },
+    {
+      "id": "china-loitering-munition-codex",
+      "file": "china-loitering-munition-codex/loitering-munition.glb",
+      "lengthTiles": 0.5,
+      "yawDegrees": 0
+    },
+    {
+      "id": "soviet-heavy-shell-codex",
+      "file": "soviet-heavy-shell-codex/heavy-shell.glb",
+      "lengthTiles": 0.6,
+      "yawDegrees": 0
     }
   ]
 }

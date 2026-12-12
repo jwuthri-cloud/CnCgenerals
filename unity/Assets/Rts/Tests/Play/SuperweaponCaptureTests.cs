@@ -32,7 +32,7 @@ namespace Rts.Tests.Play
         /// the close-ups.
         private static readonly float[][] TIMES =
         {
-            new[] { 1.5f, 2.8f, 3.3f, 3.7f, 7.5f, 8.85f, 9.6f, 12f },
+            new[] { 1.5f, 2.8f, 3.3f, 3.7f, 7.5f, 8.88f, 9.6f, 12f },
             new[] { 1.15f, 1.7f, 2.9f, 4.8f, 6.9f, 10.6f, 13f, 16.2f },
             new[] { 2.2f, 3.0f, 3.86f, 5f, 6.3f, 7.86f, 10.4f, 15f },
             new[] { 1f, 2.3f, 2.6f, 3.9f, 4.2f, 6.5f, 9.5f, 14f },

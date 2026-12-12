@@ -83,8 +83,10 @@ namespace Rts.Game
         private readonly Marker marker;
         private Material projectileMaterial;
         private readonly float[] carry = new float[64];
+        private readonly Func<GameObject> projectileModel;
 
-        public SuperweaponFx(SuperweaponKind kind, Transform building, Vector3 target, Heightfield ground, FxView fx, int seed, Transform[] convoy)
+        public SuperweaponFx(SuperweaponKind kind, Transform building, Vector3 target, Heightfield ground, FxView fx, int seed, Transform[] convoy,
+            Func<GameObject> projectileModel)
         {
             if (building == null) throw new ArgumentNullException("building");
             if (ground == null) throw new ArgumentNullException("ground");
@@ -95,6 +97,7 @@ namespace Rts.Game
             this.ground = ground;
             this.fx = fx;
             this.convoy = convoy ?? new Transform[0];
+            this.projectileModel = projectileModel;
             seeded = new System.Random(seed);
 
             GameObject light = Make("SuperweaponFlash");
@@ -167,7 +170,7 @@ namespace Rts.Game
             missileRise = Mathf.Max(0.5f, hatchL.position.y - missile.position.y);
             missileBase = missile.position + Vector3.up * missileRise;
             Vector3 across = Flat(target - building.position).normalized;
-            glideFrom = target - across * 34f + Vector3.up * 40f;
+            glideFrom = target - across * 22f + Vector3.up * 26f;
             glideBody = Projectile("GlideBody", new Vector3(0.32f, 0.75f, 0.32f));
         }
 
@@ -251,12 +254,12 @@ namespace Rts.Game
                 Vector3 b = Vector3.Lerp(glideFrom, target, Mathf.Pow(dive, 1.15f));
                 Vector3 along = (target - glideFrom).normalized;
                 glideBody.position = b;
-                glideBody.rotation = Quaternion.FromToRotation(Vector3.up, along);
+                glideBody.rotation = Quaternion.LookRotation(along);
                 float length = Vector3.Distance(a, b);
                 for (float d = 0f; d < length; d += 0.2f)
                 {
                     Vector3 at = Vector3.Lerp(a, b, d / length);
-                    fx.Glow(at, Vector3.zero, 0.22f, 0.55f, 0.15f, new Color(1f, 0.9f, 0.7f, 1f), new Color(1f, 0.45f, 0.15f, 0f), FxView.DISC);
+                    fx.Glow(at, Vector3.zero, 0.4f, 0.55f, 0.15f, new Color(1f, 0.9f, 0.7f, 1f), new Color(1f, 0.45f, 0.15f, 0f), FxView.DISC);
                     if (Rand() < 0.35f) fx.Smoke(at, Jitter(0.3f), 1.6f, 0.25f, 1.1f, Grey(0.92f, 0.55f), Grey(0.95f, 0f), 0f, 0.8f);
                 }
                 fx.Glow(b, Vector3.zero, 0.05f, 1.6f, 1.2f, new Color(1f, 0.92f, 0.75f, 1f), new Color(1f, 0.6f, 0.3f, 0.5f), FxView.DISC);
@@ -405,7 +408,9 @@ namespace Rts.Game
                     Vector3 at = MunitionAt(i, t1);
                     Vector3 step = at - lastPositions[i];
                     munitions[i].position = at;
-                    if (step.sqrMagnitude > 1e-6f) munitions[i].rotation = Quaternion.FromToRotation(Vector3.up, step);
+                    if (step.sqrMagnitude > 1e-6f) munitions[i].rotation = Quaternion.LookRotation(step);
+                    Transform propeller = Find(munitions[i], "Propeller");
+                    if (propeller != null) propeller.localRotation = Quaternion.Euler(0f, 0f, t1 * 2400f);
                     fx.Glow(at - step.normalized * 0.15f, Vector3.zero, 0.07f, 0.4f, 0.15f, FIRE, FIRE_END, FxView.DISC);
                     if (Rand() < 14f * dt) fx.Smoke(at, Jitter(0.15f), 1.3f, 0.12f, 0.6f, Grey(0.78f, 0.35f), Grey(0.82f, 0f), -0.02f, 0.6f);
                     lastPositions[i] = at;
@@ -502,7 +507,7 @@ namespace Rts.Game
                     Vector3 a = ShellAt(k, u0);
                     Vector3 b = ShellAt(k, u);
                     shell.position = b;
-                    if ((b - a).sqrMagnitude > 1e-6f) shell.rotation = Quaternion.FromToRotation(Vector3.up, b - a);
+                    if ((b - a).sqrMagnitude > 1e-6f) shell.rotation = Quaternion.LookRotation(b - a);
                     fx.Glow(b, Vector3.zero, 0.08f, 0.7f, 0.3f, FIRE, FIRE_END, FxView.DISC);
                     float length = Vector3.Distance(a, b);
                     for (float d = 0f; d < length; d += 0.5f)
@@ -767,25 +772,39 @@ namespace Rts.Game
             return thing;
         }
 
-        /// A projectile body: a dark grey capsule, its long axis along local y. Simple on purpose (see docs/art/superweapons/).
+        /// A projectile: a holder whose +z is the flight direction, holding the model the caller makes (front along +x, as
+        /// every fitted model) or, without one, a dark grey capsule.
         private Transform Projectile(string name, Vector3 size)
         {
-            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            body.name = name;
-            Collider collider = body.GetComponent<Collider>();
-            if (collider != null) UnityEngine.Object.Destroy(collider);
-            body.transform.SetParent(building.parent, false);
-            body.transform.localScale = size;
-            if (projectileMaterial == null)
+            GameObject holder = new GameObject(name);
+            holder.transform.SetParent(building.parent, false);
+            made.Add(holder);
+            if (projectileModel != null)
             {
-                projectileMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                projectileMaterial.SetColor("_BaseColor", new Color(0.24f, 0.25f, 0.23f));
-                projectileMaterial.SetFloat("_Smoothness", 0.35f);
+                Transform model = projectileModel().transform;
+                model.SetParent(holder.transform, false);
+                model.localPosition = Vector3.zero;
+                model.localRotation = Quaternion.Euler(0f, -90f, 0f);
             }
-            body.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
-            body.SetActive(false);
-            made.Add(body);
-            return body.transform;
+            else
+            {
+                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                body.name = "Capsule";
+                Collider collider = body.GetComponent<Collider>();
+                if (collider != null) UnityEngine.Object.Destroy(collider);
+                body.transform.SetParent(holder.transform, false);
+                body.transform.localScale = size;
+                body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                if (projectileMaterial == null)
+                {
+                    projectileMaterial = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                    projectileMaterial.SetColor("_BaseColor", new Color(0.24f, 0.25f, 0.23f));
+                    projectileMaterial.SetFloat("_Smoothness", 0.35f);
+                }
+                body.GetComponent<Renderer>().sharedMaterial = projectileMaterial;
+            }
+            holder.SetActive(false);
+            return holder.transform;
         }
 
         private Vector3 OnGround(Vector3 at)
