@@ -203,11 +203,14 @@ Made with Codex (`gpt-6.3-astra`) in Blender, ledger licence `own`, one kit per 
   [player 0 start](map-paris/engine-start-p0.jpg), [west bridges](map-paris/engine-bridges-west.jpg),
   [Eiffel Tower](map-paris/engine-eiffel.jpg), [Arc](map-paris/engine-arc.jpg), [Invalides](map-paris/engine-invalides.jpg),
   [obelisk](map-paris/engine-obelisk.jpg), [Notre-Dame](map-paris/engine-notre-dame.jpg).
-- **Weak:** the quay drop is 5.25 tiles (the heightfield's water level), so the Seine is a deep stone canyon; the
-  roofs carry many burn holes, so the city reads as heavily bombed; module ends leave some flat blank party walls on the
-  street; the gardens and base sites are gravel brown, not lawn; landmarks are small next to the street wall (the
-  Arc most); at the widest camera radius (95) the overview shows only part of the map. Buildings 2.8 tall hide some of
-  the street behind them at the game camera; no see-through yet.
+- **CTO review fixes (2026-12-12):** the Seine is full: the banks and the ground under the bridges drop to the bed,
+  and a city draws its water 1.1 under the street (visual only). The ground is a city: paved streets and squares,
+  lawns crossed by paths, through `GroundSplat._PaveMix` (0, unchanged, on the desert maps). A lower, stronger sun
+  gives firmer shadows between the blocks.
+- **Weak:** the roofs carry many burn holes, so the city reads as heavily bombed; module ends leave some flat blank
+  party walls on the street; the paving is dark and even (no lane marks or kerbs); landmarks are small next to the
+  street wall (the Arc most); at the widest camera radius (95) the overview shows only part of the map; buildings 2.8
+  tall hide some of the street behind them at the game camera (no see-through yet).
 
 ## 13. Open questions
 
