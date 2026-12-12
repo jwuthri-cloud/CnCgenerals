@@ -323,6 +323,13 @@
       "lengthTiles": 2.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-flight-line-codex",
+      "file": "usa-flight-line-codex/flight-line.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
