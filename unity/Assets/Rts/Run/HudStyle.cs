@@ -73,7 +73,7 @@ namespace Rts.Run
         public const uint FACE = 0x1B1E22D0, FACE_HOVER = 0x2B2F34E6, FACE_OFF = 0x121416B0, TRACK = 0xFFFFFF1A, SOCKET = 0xFFFFFF0C;
         /// The soft shadow under a floating panel.
         public const uint DROP = 0x0000005C;
-        public const uint REASON = 0xFF9A7AFF, END_BACKDROP = 0x05060899, STATUS_BG = 0x0F131ABF;
+        public const uint SHORT = 0xF0584AFF, REASON = 0xFF9A7AFF, END_BACKDROP = 0x05060899, STATUS_BG = 0x0F131ABF;
         public const uint DRAG_LINE = 0xF6EEDCC0, DRAG_FILL = 0xF6EEDC14;
         public const uint MINIMAP_SURROUND = 0x0C0D0EFF, MINIMAP_NODE = 0xCDEFF5FF, MINIMAP_OUTLINE = 0xFFFFFFE6;
         /// Old names that dotnet/Rts.Port.Tests/RunHudTest.cs still compiles against (that test checks the browser
