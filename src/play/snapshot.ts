@@ -8,6 +8,7 @@ import {
   productionQueueLength,
   productionTicksLeft,
   rememberedStructures,
+  unitCost,
   writeVision,
 } from '../sim/index.ts';
 import { MEMORY_FIELDS, type Snapshot } from './protocol.ts';
@@ -45,6 +46,7 @@ export function takeSnapshot(session: Session): Snapshot {
     rejected: Int32Array.from(world.rejected),
     defeated: Uint8Array.from(world.defeated),
     resourceAmount: Int32Array.from(world.resourceAmount),
+    unitCosts: unitCostsOf(session),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
   };
@@ -54,6 +56,17 @@ export function takeSnapshot(session: Session): Snapshot {
   }
   writeVision(world, snapshot.vision);
   return snapshot;
+}
+
+/** What each type costs each player now, types numbers per player. */
+function unitCostsOf(session: Session): Int32Array {
+  const { world } = session;
+  const types = world.config.unitTypes.length;
+  const costs = new Int32Array(world.credits.length * types);
+  for (let p = 0; p < world.credits.length; p++) {
+    for (let t = 0; t < types; t++) costs[p * types + t] = unitCost(world, p, t);
+  }
+  return costs;
 }
 
 /** The remembered structures of every player, MEMORY_FIELDS numbers each. */
@@ -123,6 +136,7 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     snapshot.rejected,
     snapshot.defeated,
     snapshot.resourceAmount,
+    ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
     snapshot.vision,
     snapshot.memory,
   ];

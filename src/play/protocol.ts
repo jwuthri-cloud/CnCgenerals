@@ -69,6 +69,11 @@ export type Snapshot = {
   /** Credits left per resource node, in the order of the map file. */
   resourceAmount: Int32Array;
   /**
+   * What each type costs each player now (production learning included): player p's costs start at
+   * p * types. Left out of hand-made snapshots; then the HUD shows the list price.
+   */
+  unitCosts?: Int32Array;
+  /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
    */

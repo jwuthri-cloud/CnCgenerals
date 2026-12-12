@@ -366,7 +366,7 @@ h 2400 p1 build 12/china_headquarters/Headquarters/3000/60/Z/false/credits/-;13/
 h 2400 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 2400 p1 queue 1 entries=- progress=0 waiting=false
 h 2400 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 2400 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 2400 p1 train 7 16/china_rifle_trooper/Rifle Trooper/96/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/211/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
 h 2400 p1 queue 7 entries=17:Rocket Trooper;17:Rocket Trooper progress=911111 waiting=false
 h 2400 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:1100:1100 single=1100:1100:null:null
 h 2400 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
@@ -398,10 +398,10 @@ h 3600 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/chin
 h 3600 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 3600 p1 queue 1 entries=- progress=0 waiting=false
 h 3600 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 3600 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 3600 p1 train 7 16/china_rifle_trooper/Rifle Trooper/96/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/202/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
 h 3600 p1 queue 7 entries=21:Mortar Crew;16:Rifle Trooper progress=923810 waiting=false
 h 3600 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:1100:1100 single=1100:1100:null:null
-h 3600 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 3600 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/672/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
 h 3600 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=815152 waiting=false
 h 3600 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
 h 3600 p1 units title="29 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:7:630:630;17:Rocket Trooper:10:800:800;19:Line Tank:6:2280:2280;21:Mortar Crew:1:80:80 single=null
@@ -430,10 +430,10 @@ h 4800 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/chin
 h 4800 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 4800 p1 queue 1 entries=- progress=0 waiting=false
 h 4800 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 4800 p1 train 7 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 4800 p1 train 7 16/china_rifle_trooper/Rifle Trooper/92/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/202/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
 h 4800 p1 queue 7 entries=17:Rocket Trooper;16:Rifle Trooper progress=411111 waiting=false
 h 4800 p1 single 7 title="Infantry Hall" groups=13:Infantry Hall:1:653:1100 single=653:1100:null:null
-h 4800 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 4800 p1 train 10 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/644/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
 h 4800 p1 queue 10 entries=19:Line Tank;19:Line Tank progress=451515 waiting=false
 h 4800 p1 single 10 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
 h 4800 p1 units title="31 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:6:438:540;17:Rocket Trooper:11:808:880;19:Line Tank:7:2379:2660;21:Mortar Crew:2:160:160 single=null
@@ -462,10 +462,10 @@ h 6000 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/chin
 h 6000 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
 h 6000 p1 queue 1 entries=- progress=0 waiting=false
 h 6000 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 6000 p1 train 5 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 6000 p1 train 5 16/china_rifle_trooper/Rifle Trooper/92/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/193/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
 h 6000 p1 queue 5 entries=16:Rifle Trooper;21:Mortar Crew progress=366667 waiting=false
 h 6000 p1 single 5 title="Infantry Hall" groups=13:Infantry Hall:1:252:1100 single=252:1100:null:null
-h 6000 p1 train 7 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 6000 p1 train 7 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/616/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
 h 6000 p1 queue 7 entries=19:Line Tank;18:Drone Launcher progress=87879 waiting=false
 h 6000 p1 single 7 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
 h 6000 p1 units title="21 units" groups=15:Ore Loader:5:1300:1300;16:Rifle Trooper:3:190:270;17:Rocket Trooper:7:518:560;19:Line Tank:5:1900:1900;21:Mortar Crew:1:80:80 single=null
@@ -488,13 +488,13 @@ h 7200 clock 4:00
 h 7200 p1 stats credits=3316 units=22 unitCap=80 structures=3 defeated=false
 h 7200 p1 cap 26
 h 7200 p1 build 12/china_headquarters/Headquarters/3000/60/Z/true/null/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
-h 7200 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
+h 7200 p1 train 1 15/china_ore_loader/Ore Loader/336/7/Z/true/null/-
 h 7200 p1 queue 1 entries=- progress=0 waiting=false
 h 7200 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 7200 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 7200 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/616/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
 h 7200 p1 queue 4 entries=18:Drone Launcher;18:Drone Launcher progress=580556 waiting=false
 h 7200 p1 single 4 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
-h 7200 p1 train 12 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 7200 p1 train 12 16/china_rifle_trooper/Rifle Trooper/88/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/193/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/288/7/C/true/null/-
 h 7200 p1 queue 12 entries=16:Rifle Trooper;17:Rocket Trooper progress=241667 waiting=false
 h 7200 p1 single 12 title="Infantry Hall" groups=13:Infantry Hall:1:450:1100 single=450:1100:null:null
 h 7200 p1 units title="22 units" groups=15:Ore Loader:5:1120:1300;16:Rifle Trooper:3:261:270;17:Rocket Trooper:6:431:480;18:Drone Launcher:1:220:220;19:Line Tank:5:1900:1900;21:Mortar Crew:2:160:160 single=null
@@ -513,13 +513,13 @@ h 7501 clock 4:10
 h 7501 p1 stats credits=2474 units=25 unitCap=80 structures=3 defeated=false
 h 7501 p1 cap 29
 h 7501 p1 build 12/china_headquarters/Headquarters/3000/60/Z/false/credits/-;13/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;14/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-
-h 7501 p1 train 1 15/china_ore_loader/Ore Loader/350/7/Z/true/null/-
+h 7501 p1 train 1 15/china_ore_loader/Ore Loader/336/7/Z/true/null/-
 h 7501 p1 queue 1 entries=- progress=0 waiting=false
 h 7501 p1 single 1 title="Headquarters" groups=12:Headquarters:1:3200:3200 single=3200:3200:null:null
-h 7501 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/700/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
+h 7501 p1 train 4 18/china_drone_launcher/Drone Launcher/750/12/Z/true/null/-;19/china_line_tank/Line Tank/616/11/X/true/null/-;20/china_aa_missile_carrier/AA Missile Carrier/650/10/C/true/null/-
 h 7501 p1 queue 4 entries=18:Drone Launcher;19:Line Tank progress=416667 waiting=false
 h 7501 p1 single 4 title="Vehicle Works" groups=14:Vehicle Works:1:1800:1800 single=1800:1800:null:null
-h 7501 p1 train 12 16/china_rifle_trooper/Rifle Trooper/100/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/220/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/300/7/C/true/null/-
+h 7501 p1 train 12 16/china_rifle_trooper/Rifle Trooper/88/4/Z/true/null/-;17/china_rocket_trooper/Rocket Trooper/193/6/X/true/null/-;21/china_mortar_crew/Mortar Crew/288/7/C/true/null/-
 h 7501 p1 queue 12 entries=21:Mortar Crew;16:Rifle Trooper progress=142857 waiting=false
 h 7501 p1 single 12 title="Infantry Hall" groups=13:Infantry Hall:1:450:1100 single=450:1100:null:null
 h 7501 p1 units title="25 units" groups=15:Ore Loader:5:1120:1300;16:Rifle Trooper:4:351:360;17:Rocket Trooper:7:511:560;18:Drone Launcher:2:440:440;19:Line Tank:5:1900:1900;21:Mortar Crew:2:160:160 single=null

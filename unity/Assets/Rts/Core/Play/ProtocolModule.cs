@@ -83,6 +83,9 @@ namespace Rts.Play
         public int[] rejected; // Int32Array, per player
         public byte[] defeated; // Uint8Array, per player; 1 = defeated
         public int[] resourceAmount; // Int32Array: credits left per resource node, in the order of the map file
+        /// Int32Array, optional: what each type costs each player now (production learning included); player p's
+        /// costs start at p * types. Null in hand-made snapshots; then the HUD shows the list price.
+        public int[] unitCosts;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array

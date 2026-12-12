@@ -137,6 +137,17 @@ test('trainButtons: credits, then queue-full, then unit-cap', () => {
   assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null, null]);
 });
 
+test('trainButtons: the cost and the credits check use the snapshot cost after production learning', () => {
+  const list = MATCH_UNIT_TYPES[RIFLE].build!.cost;
+  const snapshot = makeSnapshot({ credits: [list - 1, 0], entities: [structure(0, 0, BARRACKS, 2)] });
+  const unitCosts = Int32Array.from({ length: 2 * MATCH_UNIT_TYPES.length }, (_, k) => MATCH_UNIT_TYPES[k % MATCH_UNIT_TYPES.length].build?.cost ?? 0);
+  unitCosts[RIFLE] = list - 10;
+  const before = trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 0)[0];
+  assert.deepEqual([before.cost, before.reason], [list, 'credits'], 'no unitCosts: list price');
+  const after = trainButtons({ ...snapshot, unitCosts }, 0, MATCH_UNIT_TYPES, CAP, 0)[0];
+  assert.deepEqual([after.cost, after.reason], [list - 10, null]);
+});
+
 test('trainButtons: requires comes first, with the missing labels', () => {
   // A variant of the match data in which the tank also needs a barracks.
   const types: UnitTypeDef[] = MATCH_UNIT_TYPES.map((unitType, i) =>
