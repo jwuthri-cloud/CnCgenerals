@@ -50,6 +50,7 @@ namespace Rts.Run
         public bool enabled;    // false for a disabled grid button; true otherwise
         public int speed;       // action "speed": 1, 2, 4, 8 or ProtocolModule.SPEED_MAX; 0 otherwise
         public string typeId;   // action "build" or "train"; null otherwise
+        public int group;       // action "recall-group": 1 to 9; 0 otherwise
 
         /// Left and top edges are inside, right and bottom edges are outside.
         public bool Contains(double px, double py)

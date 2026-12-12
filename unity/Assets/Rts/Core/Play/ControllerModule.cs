@@ -546,6 +546,12 @@ namespace Rts.Play
             groups[ControllerModule.CheckGroup(group)] = ControllerModule.CopyRefs(selection);
         }
 
+        /// The stored group (1 to 9), dead entities already dropped by OnSnapshot. Read only: for the HUD's army list.
+        public EntityRef[] GroupOf(int group)
+        {
+            return groups[ControllerModule.CheckGroup(group)];
+        }
+
         public void RecallGroup(int group)
         {
             // The stored group is not replaced here.
