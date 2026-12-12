@@ -280,6 +280,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "soviet-engineering-bureau-codex",
+      "file": "soviet-engineering-bureau-codex/engineering-bureau.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "iraq-harvester-codex",
       "file": "iraq-harvester-codex/harvester.glb",
       "lengthTiles": 2.1,
