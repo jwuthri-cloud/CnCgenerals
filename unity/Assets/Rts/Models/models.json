@@ -776,6 +776,14 @@
       "lengthTiles": 2.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-scout-helicopter-codex",
+      "file": "iraq-scout-helicopter-codex/scout-helicopter.glb",
+      "lengthTiles": 1.6,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
