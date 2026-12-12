@@ -522,6 +522,13 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-strike-drone-codex",
+      "file": "china-strike-drone-codex/strike-drone.glb",
+      "lengthTiles": 1.25,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
