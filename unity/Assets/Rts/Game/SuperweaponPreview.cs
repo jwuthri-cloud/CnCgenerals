@@ -23,6 +23,8 @@ namespace Rts.Game
         private static readonly Vector2[] TARGETS = { new Vector2(70f, 67f), new Vector2(70f, 69f), new Vector2(71f, 67f), new Vector2(63f, 62f) };
         private static readonly float[] RADII = { 34f, 38f, 34f, 27f };
         public static readonly string[] MODELS = { "usa-glide-strike-silo-codex", "china-swarm-launcher-codex", "soviet-siege-cannon-codex", "iraq-reserve-depot-codex" };
+        /// The projectile of each kind (none for the Reserve Depot).
+        public static readonly string[] PROJECTILES = { "usa-glide-body-codex", "china-loitering-munition-codex", "soviet-heavy-shell-codex", null };
         public const string FORWARD_POST = "iraq-forward-post-codex";
         /// The Reserve Depot's battle group (section 3.6: 3 Cavalry Tanks, 2 Launcher Crews, 1 Air Defence Truck), drawn with
         /// the models at hand: the Iraq tank, two pickups and a truck.
@@ -44,6 +46,7 @@ namespace Rts.Game
         private Transform[] buildings;
         private Transform forwardPost;
         private Transform[] convoy;
+        private ModelManifest manifest;
         private int next;
         private readonly CameraPose pose = new CameraPose();
 
@@ -84,7 +87,8 @@ namespace Rts.Game
             for (int i = 0; i < buildings.Length; i++) buildings[i].gameObject.SetActive(i == k);
             forwardPost.gameObject.SetActive(kind == SuperweaponKind.ReserveDepot);
             current = new SuperweaponFx(kind, buildings[k], Place(TARGETS[k]), boot.app.ground, fx, SEED + k,
-                kind == SuperweaponKind.ReserveDepot ? convoy : null);
+                kind == SuperweaponKind.ReserveDepot ? convoy : null,
+                PROJECTILES[k] == null ? (Func<GameObject>)null : () => Spawn(manifest, PROJECTILES[k], false, 1f).gameObject);
             next = (k + 1) % MODELS.Length;
         }
 
@@ -114,7 +118,7 @@ namespace Rts.Game
             holder = new GameObject("SuperweaponPreview").transform;
             holder.SetParent(transform, false);
             fx = new FxView(holder, boot.app.ground);
-            ModelManifest manifest = ReadManifest();
+            manifest = ReadManifest();
             buildings = new Transform[MODELS.Length];
             for (int i = 0; i < MODELS.Length; i++)
             {
