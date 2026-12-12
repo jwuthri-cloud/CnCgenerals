@@ -26,8 +26,8 @@ namespace Rts.Tests.Play
         private const string MAP = "spike-crossing";
         /// The line of seed 1 in dotnet/oracle/engine-match-hashes.jsonl: a watched match of seed 1 ends so.
         private const long ORACLE_SEED = 1;
-        private const int ORACLE_TICKS = 8740;
-        private const uint ORACLE_HASH = 106007082;
+        private const int ORACLE_TICKS = 6910;
+        private const uint ORACLE_HASH = 1950229328;
         private const int MAX_FRAMES = 100000;
 
         private RenderTexture target;
