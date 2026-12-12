@@ -25,6 +25,7 @@ namespace Rts.Sim
     {
         public int damage; // hit points per shot before armor
         public int damageType; // row index into armorTable
+        public int targets; // bit mask of the armor classes it may target (bit a = class a), at least one bit
         public int range; // fixed point
         public int cooldownTicks; // ticks between shots, at least 1
     }

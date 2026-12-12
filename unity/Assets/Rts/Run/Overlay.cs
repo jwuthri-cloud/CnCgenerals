@@ -87,7 +87,7 @@ namespace Rts.Run
         }
 
         /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares, 3 order
-        /// markers, 4 effects, 5 structure bars, 6 unit bars; then OverlayGeometry.Append. Throws on a bad input; the
+        /// markers, 4 effects, 5 structure bars, 6 unit bars, 7 "ineffective" marks; then OverlayGeometry.Append. Throws on a bad input; the
         /// batch may then be partly filled.
         public void Build(OverlayInput input)
         {
@@ -114,6 +114,7 @@ namespace Rts.Run
             hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks);
             healthBars.Units(input.view, input.sight, input.alpha, ground, marks, controller != null ? controller.selection : null);
+            healthBars.Ineffective(input.view, input.sight, input.alpha, ground, Rts.Data.MatchDataModule.MATCH_ARMOR_TABLE, marks);
             OverlayGeometry.Append(batch, marks, ground, input.camera);
         }
     }

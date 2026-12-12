@@ -61,7 +61,8 @@ namespace Rts.Sim
         }
 
         /// The nearest live enemy of `i` (centre distance) within sight, measured to the edge of a
-        /// structure; ties go to the lower index. The target the unit gave up chasing is skipped
+        /// structure, whose armor class the weapon's target mask allows; ties go to the lower index.
+        /// The target the unit gave up chasing is skipped
         /// unless it is inside weapon range. Scans only the layers of other teams in the acquisition
         /// grid, far enough to see the edge of the largest structure.
         private static int NearestEnemy(WorldState state, int i)
@@ -81,6 +82,7 @@ namespace Rts.Sim
             int type = typeIndex[i];
             int sight = types.sight[type];
             int range = types.range[type];
+            int targets = types.targets[type];
             int ignored = state.ignoredTarget[i];
             int ownLayer = layerOf[owner[i]];
             int px = x[i];
@@ -107,6 +109,7 @@ namespace Rts.Sim
                             long d = DistSq(px, py, x[j], y[j]);
                             if (best != NO_ENTITY && (d > bestDistSq || (d == bestDistSq && j > best))) continue;
                             if (d > ReachSq(state, sight, j)) continue;
+                            if (((targets >> types.armorClass[typeIndex[j]]) & 1) == 0) continue;
                             if (j == ignored && d > ReachSq(state, range, j)) continue;
                             best = j;
                             bestDistSq = d;

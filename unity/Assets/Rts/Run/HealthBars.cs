@@ -26,6 +26,8 @@ namespace Rts.Run
         /// The delegate ground.HeightAt for FootprintGround_, made again only when another ground comes in.
         private Heightfield heightAtGround;
         private Func<double, double, double> heightAt;
+        /// Per row of the latest snapshot: hit by a weapon of INEFFECTIVE_PERCENT or less. Reused from frame to frame.
+        private bool[] ineffective = new bool[0];
 
         /// True when the entity of `row` is one of `always` (null: none).
         private static bool Always(Snapshot latest, int row, EntityRef[] always)
@@ -169,6 +171,55 @@ namespace Rts.Run
                     double[] colour = OverlayStyle.PROGRESS_COLOR;
                     AddStructureBar(out_, centerX, barY - OverlayStyle.PROGRESS_BAR_DROP, centerZ, barWidth, progress, colour[0], colour[1], colour[2]);
                 }
+            }
+        }
+
+        /// The "ineffective" mark (docs/design/milestone-1.md, section 3.2): one mark above each drawn target that an
+        /// attacking unit hits for INEFFECTIVE_PERCENT or less (armorTable[damageType][armorClass]), in target row order.
+        public void Ineffective(MatchView view, Sight sight, double alpha, Heightfield ground, int[][] armorTable, MarkList out_)
+        {
+            if (view == null || sight == null || ground == null || armorTable == null || out_ == null) throw new SimException("health bars: Ineffective needs a view, a sight, a ground, an armor table and a mark list");
+            Snapshot latest = view.latest;
+            if (latest == null) return;
+            if (ineffective.Length < latest.count) ineffective = new bool[latest.count];
+            for (int row = 0; row < latest.count; row++) ineffective[row] = false;
+            for (int row = 0; row < latest.count; row++)
+            {
+                int target = latest.targetRow[row];
+                if (latest.state[row] != STATE_ATTACKING || target < 0) continue;
+                WeaponDef weapon = unitTypes[TypeIndexOf(latest, row)].weapon;
+                if (weapon == null) continue;
+                int percent = armorTable[weapon.damageType][unitTypes[TypeIndexOf(latest, target)].armorClass];
+                if (percent <= Rts.Data.IndexModule.INEFFECTIVE_PERCENT) ineffective[target] = true;
+            }
+            Snapshot previous = view.previous;
+            for (int row = 0; row < latest.count; row++)
+            {
+                if (!ineffective[row] || sight.drawn[row] != 1) continue;
+                int typeIndex = TypeIndexOf(latest, row);
+                double x = FeedCoordinate(latest.x[row]);
+                double z = FeedCoordinate(latest.y[row]);
+                double y;
+                if (unitTypes[typeIndex].structure != null)
+                {
+                    y = ground.HeightAt(x, z) + modelHeights[typeIndex] + OverlayStyle.STRUCTURE_BAR_LIFT + OverlayStyle.INEFFECTIVE_LIFT;
+                }
+                else
+                {
+                    int previousRow = view.PreviousRow(row);
+                    if (previous != null && previousRow >= 0)
+                    {
+                        double prevX = FeedCoordinate(previous.x[previousRow]);
+                        double prevZ = FeedCoordinate(previous.y[previousRow]);
+                        x = prevX + (x - prevX) * alpha;
+                        z = prevZ + (z - prevZ) * alpha;
+                    }
+                    y = ground.HeightAt(x, z) + barLifts[typeIndex] + OverlayStyle.INEFFECTIVE_LIFT;
+                }
+                double size = OverlayStyle.INEFFECTIVE_SIZE;
+                AddQuad(out_, x, y, z, 0, size, size, OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY);
+                double[] colour = OverlayStyle.INEFFECTIVE_COLOR;
+                AddQuad(out_, x, y, z, 0, OverlayStyle.INEFFECTIVE_BAR_WIDTH, OverlayStyle.INEFFECTIVE_BAR_HEIGHT, colour[0], colour[1], colour[2]);
             }
         }
 

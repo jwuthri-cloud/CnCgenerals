@@ -151,7 +151,7 @@ namespace Rts.Data
                 radius = ExpectRadius(unit.Get("radius"), path + ".radius", structure),
                 speed = ExpectSpeed(unit.Get("speed"), path + ".speed", structure),
                 sight = ExpectInteger(unit.Get("sight"), path + ".sight", 1, MAX_DISTANCE),
-                weapon = ValidateWeapon(unit.Get("weapon"), path + ".weapon", names.damageTypes),
+                weapon = ValidateWeapon(unit.Get("weapon"), path + ".weapon", names.damageTypes, names.armorClasses),
             };
             if (unitType.weapon != null && unitType.weapon.range > unitType.sight)
             {

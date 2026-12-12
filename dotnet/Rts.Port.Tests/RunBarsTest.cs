@@ -38,6 +38,8 @@ namespace Rts.Port.Tests
             Guard(report, "bars: structure death", CheckStructureDeath);
             Guard(report, "bars: Overlay bounds", CheckOverlayBounds);
             Guard(report, "bars: Overlay alpha", CheckOverlayAlpha);
+            Guard(report, "bars: ineffective mark", CheckIneffective);
+            Guard(report, "bars: weak against", CheckWeakAgainst);
         }
 
         // ---------------------------------------------------------------- the oracle
@@ -608,6 +610,49 @@ namespace Rts.Port.Tests
                 total += marks.count;
             }
             report.Check(total == 0, "bars: a hidden attacker makes no flash and no puff", total + " marks in 9 updates");
+        }
+
+        /// Milestone 1 slice 2: a rifle (Bullet, 20% against Heavy) attacking an enemy tank puts one "ineffective" mark
+        /// (backing, then bar) over the tank at (5.5, 6.5); a rocket team (Rocket, 175%) or a rifle that is not
+        /// attacking puts none.
+        private static void CheckIneffective(Report report)
+        {
+            const string TANK = "0,1,7,1,5632,6656,0,0,300,-1,0,0,0,-";
+            Heightfield ground = FlatGround(10);
+            Func<string, int> count = attackers =>
+            {
+                Snapshot s = Snap(1, "0,0", TANK + ";" + attackers);
+                MatchView view = ViewModule.CreateMatchView(1);
+                Sight sight = SightOf(0);
+                view.Push(s, 0);
+                sight.Update(s);
+                HealthBars bars = new HealthBars(MatchDataModule.MATCH_UNIT_TYPES, TableHeights());
+                MarkList marks = new MarkList(4);
+                bars.Ineffective(view, sight, 1, ground, MatchDataModule.MATCH_ARMOR_TABLE, marks);
+                bool placed = marks.count == 0 || (marks.count == 2 && Close(marks.items[0].x, 5.5) && Close(marks.items[0].z, 6.5)
+                    && Close(marks.items[0].size, OverlayStyle.INEFFECTIVE_SIZE) && Close(marks.items[1].size, OverlayStyle.INEFFECTIVE_BAR_WIDTH));
+                return placed ? marks.count : -1;
+            };
+            const string RIFLE_ATTACKING = "1,1,4,0,3584,6656,2,0,100,0,0,0,0,-";
+            const string RIFLE_IDLE = "1,1,4,0,3584,6656,0,0,100,0,0,0,0,-";
+            const string ROCKET_ATTACKING = "2,1,5,0,3584,5632,2,0,90,0,0,0,0,-";
+            report.Check(count(RIFLE_ATTACKING + ";" + ROCKET_ATTACKING) == 2, "bars: a rifle on a tank marks it ineffective", "marks " + count(RIFLE_ATTACKING + ";" + ROCKET_ATTACKING));
+            report.Check(count(ROCKET_ATTACKING) == 0, "bars: a rocket team on a tank makes no ineffective mark", "marks " + count(ROCKET_ATTACKING));
+            report.Check(count(RIFLE_IDLE) == 0, "bars: a rifle that does not attack makes no ineffective mark", "marks " + count(RIFLE_IDLE));
+        }
+
+        /// The card's "weak against" text of the four armed match types (Bullet G, Rocket GA, Bullet G, Cannon G).
+        private static void CheckWeakAgainst(Report report)
+        {
+            string[] ids = { "infantry_rifle", "infantry_rocket", "vehicle_scout", "vehicle_tank" };
+            string[] expected = { "Heavy, Structure, Air", "Infantry", "Heavy, Structure, Air", "Infantry, Air" };
+            for (int k = 0; k < ids.Length; k++)
+            {
+                string text = Hud.WeakAgainst(MatchDataModule.MATCH_UNIT_TYPES[MatchDataModule.MatchTypeIndex(ids[k])], MatchDataModule.MATCH_ARMOR_TABLE);
+                report.Check(text == expected[k], "bars: " + ids[k] + " is weak against " + expected[k], text);
+            }
+            report.Check(Hud.WeakAgainst(MatchDataModule.MATCH_UNIT_TYPES[MatchDataModule.MatchTypeIndex("harvester")], MatchDataModule.MATCH_ARMOR_TABLE) == "",
+                "bars: an unarmed type has no weak-against text", "not empty");
         }
 
         /// Player 1's headquarters (footprint 4) with its centre at (4, 4) is gone from the next snapshot. After 16 ms the
