@@ -532,6 +532,14 @@
       "file": "soviet-heavy-shell-codex/heavy-shell.glb",
       "lengthTiles": 0.6,
       "yawDegrees": 0
+    },
+    {
+      "id": "ore-deposit-codex",
+      "file": "ore-deposit-codex/ore-deposit.glb"
+    },
+    {
+      "id": "salvage-dump-codex",
+      "file": "salvage-dump-codex/salvage-dump.glb"
     }
   ]
 }
