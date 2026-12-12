@@ -316,6 +316,13 @@
       "lengthTiles": 2.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-missile-battery-codex",
+      "file": "usa-missile-battery-codex/missile-battery.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
