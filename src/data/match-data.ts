@@ -208,7 +208,7 @@ function validateMatchUnitType(value: unknown, path: string, names: TypeNames): 
     radius: expectRadius(unit.radius, `${path}.radius`, structure),
     speed: expectSpeed(unit.speed, `${path}.speed`, structure),
     sight: expectInteger(unit.sight, `${path}.sight`, 1, MAX_DISTANCE),
-    weapon: validateWeapon(unit.weapon, `${path}.weapon`, names.damageTypes),
+    weapon: validateWeapon(unit.weapon, `${path}.weapon`, names.damageTypes, names.armorClasses),
   };
   if (unitType.weapon !== null && unitType.weapon.range > unitType.sight) {
     fail(`${path}.weapon.range`, `range ${unitType.weapon.range} exceeds sight ${unitType.sight}`);

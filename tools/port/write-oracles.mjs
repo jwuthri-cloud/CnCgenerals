@@ -37,10 +37,10 @@ const UNITS_PER_SIDE = 250;
 const SCENARIO_TICKS = 10_020;
 const MATCH_MAX_TICKS = 54_000;
 const MATCH_HASH_INTERVAL_TICKS = 300;
-// First 12 hex digits of the SHA-256 of the two outputs (docs/handoff.md, section 4). The match output
-// changed on purpose with milestone-1 slice 1 (the computer player obeys the fog; it was 19f51f1a9224):
-// docs/unity/round-log.md, "Slice 1". The scenario output is unchanged.
-const EXPECTED_SHA = { 'engine-hashes.jsonl': '6c4ba2a8afb6', 'engine-match-hashes.jsonl': 'ec54a2639667' };
+// First 12 hex digits of the SHA-256 of the two outputs (docs/handoff.md, section 4). Both changed on
+// purpose with milestone-1 slice 2 (the 5 x 5 damage table and target flags; they were 6c4ba2a8afb6
+// and ec54a2639667): docs/unity/round-log.md, "Slice 2".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '96dc69fff34f' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 

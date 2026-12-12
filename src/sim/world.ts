@@ -48,6 +48,7 @@ type UnitTypeTable = {
   readonly hasWeapon: Uint8Array;
   readonly damage: Int32Array;
   readonly damageType: Int32Array;
+  readonly targets: Int32Array; // armor class bit mask
   readonly range: Int32Array;
   readonly cooldownTicks: Int32Array;
   /** Largest radius of a type that is not a structure: the reach of separation. */
@@ -276,6 +277,7 @@ function copyUnitType(def: UnitTypeDef): UnitTypeDef {
       : Object.freeze({
           damage: weapon.damage,
           damageType: weapon.damageType,
+          targets: weapon.targets,
           range: weapon.range,
           cooldownTicks: weapon.cooldownTicks,
         });
@@ -327,6 +329,7 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     hasWeapon: new Uint8Array(count),
     damage: new Int32Array(count),
     damageType: new Int32Array(count),
+    targets: new Int32Array(count),
     range: new Int32Array(count),
     cooldownTicks: new Int32Array(count),
     isStructure: new Uint8Array(count),
@@ -353,6 +356,7 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
       table.hasWeapon[t] = 1;
       table.damage[t] = def.weapon.damage;
       table.damageType[t] = def.weapon.damageType;
+      table.targets[t] = def.weapon.targets;
       table.range[t] = def.weapon.range;
       table.cooldownTicks[t] = def.weapon.cooldownTicks;
     }

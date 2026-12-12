@@ -72,7 +72,7 @@ const UNIT_TYPES: readonly UnitTypeDef[] = [
     radius: TILE >> 2,
     speed: 64,
     sight: 6 * TILE,
-    weapon: { damage: 1, damageType: 0, range: 4 * TILE, cooldownTicks: 3 },
+    weapon: { damage: 1, damageType: 0, targets: 3, range: 4 * TILE, cooldownTicks: 3 },
   },
 ];
 

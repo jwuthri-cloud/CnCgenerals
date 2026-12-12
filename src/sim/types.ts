@@ -9,6 +9,7 @@ export type MapData = {
 export type WeaponDef = {
   damage: number; // hit points per shot before armor
   damageType: number; // row index into armorTable
+  targets: number; // bit mask of the armor classes it may target (bit a = class a), at least one bit
   range: number; // fixed point
   cooldownTicks: number; // ticks between shots, at least 1
 };

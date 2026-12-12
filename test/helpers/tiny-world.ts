@@ -39,6 +39,7 @@ function armedType(id: string, damageType: number): UnitTypeDef {
     weapon: {
       damage: GUNNER_DAMAGE,
       damageType,
+      targets: (1 << TEST_ARMOR_TABLE[0].length) - 1, // every armor class
       range: GUNNER_RANGE_TILES * TILE,
       cooldownTicks: GUNNER_COOLDOWN_TICKS,
     },

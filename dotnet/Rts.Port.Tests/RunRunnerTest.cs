@@ -29,10 +29,10 @@ namespace Rts.Port.Tests
         private const int FREE_TILE_X = 21;
         private const int FREE_TILE_Y = 16;
         // The watched match of seed 4 (dotnet/oracle/play/session-watch.txt, its last "replay result" line);
-        // milestone-1 slice 1 changed it on purpose (the computer player obeys the fog; it was winner 1, 6314, 2581276989): docs/unity/round-log.md.
-        private const int WATCH_WINNER = 0;
-        private const int WATCH_TICKS = 7183;
-        private const uint WATCH_FINAL_HASH = 1764136411;
+        // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411): docs/unity/round-log.md.
+        private const int WATCH_WINNER = 1;
+        private const int WATCH_TICKS = 12006;
+        private const uint WATCH_FINAL_HASH = 1639972452;
 
         public static void Run(string root, Report report)
         {
@@ -509,8 +509,8 @@ namespace Rts.Port.Tests
             report.Check(last.Count == 3 && ReferenceEquals(last[1].result, result) && ReferenceEquals(last[2].replay, runner.finalReplay),
                 "runner: watched: the events hold the kept objects", EventsText(last));
             ReplayFile replay = runner.finalReplay;
-            // 7183 / 300 = 23 interval hashes; no person, so no command.
-            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 23,
+            // 12006 / 300 = 40 interval hashes; no person, so no command.
+            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 40,
                 "runner: watched: final replay", replay == null ? "null" : ReplayFields(replay));
             Expect(report, "runner: watched: no event after the end", EventsText(runner.Pump(ms)), "-");
             // An intent after the end is ignored before anything else, even in a watched match.
