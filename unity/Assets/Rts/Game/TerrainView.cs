@@ -82,7 +82,8 @@ namespace Rts.Game
                 }
                 groundMesh.tangents = tangents;
                 // The textured ground when LookAssets made it, else the detail grain on the map colours.
-                Material splat = map != null ? LookMaterials.LoadGround() : null;
+                Material splat = map == null ? null
+                    : (shape != null && shape.city != null ? CityLook.LoadGround() : null) ?? LookMaterials.LoadGround();
                 if (splat != null)
                 {
                     WorldViewParts.DestroyIfAlive(groundMaterial);
@@ -173,7 +174,7 @@ namespace Rts.Game
                 for (int x = 0; x <= w; x++)
                 {
                     float up = shape.CornerLift(x, z);
-                    if (up <= 0) continue;
+                    if (up == 0) continue; // a city lowers its blocks (MapShape.CityLift): negative
                     vertices[z * columns + x].y += up;
                     for (int oz = -1; oz <= 1; oz++)
                         for (int ox = -1; ox <= 1; ox++)

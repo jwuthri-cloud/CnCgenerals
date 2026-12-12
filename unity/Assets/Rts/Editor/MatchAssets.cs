@@ -58,6 +58,7 @@ namespace Rts.Editor
             for (int m = 0; m < Rts.Run.MatchMaterials.COUNT; m++) BuildMaterial(m, result);
             AssetDatabase.SaveAssets();
             result.problems.AddRange(LookAssets.Build());
+            result.problems.AddRange(CityAssets.Build());
 
             BuildPrefabs(result);
             BuildScene(result);

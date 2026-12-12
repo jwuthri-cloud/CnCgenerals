@@ -31,12 +31,16 @@ namespace Rts.Game
         public readonly List<List<Vector2>> roads = new List<List<Vector2>>();
         public readonly List<Vector3> craters = new List<Vector3>(); // x, z, radius
         public readonly List<Vector2> bases = new List<Vector2>();
+        /// The city plan of the map, or null. A city has no crags, woods or dirt roads: its blocks are flattened to
+        /// just above the street so the buildings of CityView stand on them (docs/design/map-paris.md).
+        public readonly CityLayout city;
 
-        public MapShape(MapRender map, Heightfield ground, Snapshot start, Rts.Sim.UnitTypeDef[] units, Rts.Run.FeedResources resources)
+        public MapShape(MapRender map, Heightfield ground, Snapshot start, Rts.Sim.UnitTypeDef[] units, Rts.Run.FeedResources resources, CityLayout city = null)
         {
             if (map == null || ground == null) throw new InvalidOperationException("MapShape needs the map and the heightfield.");
             this.map = map;
             this.ground = ground;
+            this.city = city != null && city.size == map.width && city.size == map.height ? city : null;
             width = map.width;
             height = map.height;
             waterY = (float)ground.waterHeight;
@@ -63,7 +67,7 @@ namespace Rts.Game
             lift = BuildLift();
             roadDistance = new float[width * height];
             for (int i = 0; i < roadDistance.Length; i++) roadDistance[i] = 999f;
-            PlanRoads(crystals);
+            if (this.city == null) PlanRoads(crystals);
             PlaceCraters();
         }
 
@@ -128,6 +132,9 @@ namespace Rts.Game
             float cx = Mathf.Clamp(x, 0, width), cz = Mathf.Clamp(z, 0, height);
             float edge = (float)ground.HeightAt(cx, cz) + LiftAt(cx, cz);
             float d = Outside(x, z);
+            // A city goes on past the edge: the river runs straight out and the streets stay flat (CityView puts
+            // blocks on them); far out a low rise closes the view.
+            if (city != null) return edge + (edge < waterY ? 0f : 6f * Smooth(70f, 110f, d));
             float hills = 9f * Fbm(x * 0.022f, z * 0.022f, 3) + 3.5f * Fbm(x * 0.08f + 17f, z * 0.08f, 2);
             float ring = 14f * Smooth(35f, 100f, d) * (0.6f + 0.8f * Fbm(x * 0.012f + 5f, z * 0.012f, 2));
             // Where the edge is water, a lake whose shore rises from 14 to 40 units out; where it is land, hills from
@@ -140,6 +147,7 @@ namespace Rts.Game
 
         private float[] BuildLift()
         {
+            if (city != null) return CityLift();
             // Distance in tiles from each ridge tile to the nearest tile that is not ridge (a two-pass chamfer).
             int n = width * height;
             float[] dist = new float[n];
@@ -175,6 +183,35 @@ namespace Rts.Game
                     if (depth <= 0 || depth > 900) continue;
                     float crag = 0.55f + 0.9f * Fbm(cx * 0.21f, cz * 0.21f, 3) + 0.35f * Hash(cx, cz, 61);
                     result[cz * (width + 1) + cx] = Smooth(0.5f, 3f, depth) * 3.2f * crag;
+                }
+            }
+            return result;
+        }
+
+        /// A city: each ground corner with only block or landmark tiles around it is lowered to CITY_GROUND above the
+        /// street, so the raised rings of the heightfield never poke through a roof. Corners next to a tile units can
+        /// enter keep their height (the rule of this class).
+        private float[] CityLift()
+        {
+            const float CITY_GROUND = 0.2f;
+            float street = float.MaxValue;
+            for (int t = 0; t < width * height && street == float.MaxValue; t++)
+            {
+                if (city.At(t % width, t / width) == CityLayout.STREET) street = (float)ground.HeightAt(t % width + 0.5, t / width + 0.5);
+            }
+            float[] result = new float[(width + 1) * (height + 1)];
+            if (street == float.MaxValue) return result;
+            for (int cz = 0; cz <= height; cz++)
+            {
+                for (int cx = 0; cx <= width; cx++)
+                {
+                    bool raised = true;
+                    for (int oz = -1; oz <= 0 && raised; oz++)
+                        for (int ox = -1; ox <= 0 && raised; ox++)
+                            raised = city.Raised(Mathf.Clamp(cx + ox, 0, width - 1), Mathf.Clamp(cz + oz, 0, height - 1));
+                    if (!raised) continue;
+                    float here = (float)ground.HeightAt(cx, cz);
+                    result[cz * (width + 1) + cx] = Math.Min(0f, street + CITY_GROUND - here);
                 }
             }
             return result;
@@ -358,7 +395,7 @@ namespace Rts.Game
                     float ruts = road * Mathf.Exp(-Sq((Math.Abs(best[i]) - 0.42f) / 0.11f));
                     int tx = Math.Min(width - 1, (int)wx), tz = Math.Min(height - 1, (int)wz);
                     // Forest floor under the ridge woods: the ridge tiles and a band around them.
-                    float forest = Ridge(tx, tz) ? 1f : NearRidge(tx, tz) ? 0.55f : 0f;
+                    float forest = city != null ? 0f : Ridge(tx, tz) ? 1f : NearRidge(tx, tz) ? 0.55f : 0f;
                     px[p] = ToByte(road);
                     px[p + 1] = ToByte(ruts);
                     px[p + 3] = ToByte(forest * (0.7f + 0.3f * Fbm(wx * 0.4f, wz * 0.4f, 2)));

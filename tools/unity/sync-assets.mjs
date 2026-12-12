@@ -27,6 +27,8 @@ const UNITY_MODELS = join(REPO, 'unity', 'Assets', 'Rts', 'Models');
 const MAP_NAMES = ['spike-crossing', 'paris'];
 /** The files of a map folder; the browser build fetches the same four (src/render/match/map-loader.ts). */
 const MAP_FILES = ['map.json', 'entities.json', 'height.png', 'blend.png'];
+/** The optional fifth file of a city map. */
+const CITY_FILE = 'layout.json';
 const BROWSER_MAPS = join(REPO, 'maps');
 const UNITY_MAPS = join(REPO, 'unity', 'Assets', 'StreamingAssets', 'Maps');
 /** The map folder of an earlier layout; nothing reads it any more. */
@@ -121,6 +123,8 @@ function plannedCopies() {
   }
   for (const map of MAP_NAMES) {
     for (const file of MAP_FILES) pairs.push([join(BROWSER_MAPS, map, file), join(UNITY_MAPS, map, file)]);
+    // The city plan of a city map (tools/make-paris.mjs); the Unity look reads it (CityLayout), the simulation never.
+    if (existsSync(join(BROWSER_MAPS, map, CITY_FILE))) pairs.push([join(BROWSER_MAPS, map, CITY_FILE), join(UNITY_MAPS, map, CITY_FILE)]);
   }
   return pairs;
 }

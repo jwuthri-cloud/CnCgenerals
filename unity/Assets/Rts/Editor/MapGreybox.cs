@@ -56,6 +56,71 @@ namespace Rts.Editor
             EditorApplication.Exit(code);
         }
 
+        /// A real match on Paris (watch, seed 4) driven in the editor: MatchBoot's Start and Update are called by hand
+        /// with a fake clock, and the match camera is drawn at chosen places into Report/paris/match-*.png. Run after a
+        /// round (the match step makes the materials and CityAssets the city prefabs).
+        /// Usage: Unity -batchmode -projectPath unity -executeMethod Rts.Editor.MapGreybox.ParisMatch -logFile <file>
+        public static void ParisMatch()
+        {
+            int code = 0;
+            try
+            {
+                ShootMatch();
+            }
+            catch (Exception error)
+            {
+                Debug.LogError("MapGreybox: " + error);
+                code = 1;
+            }
+            EditorApplication.Exit(code);
+        }
+
+        private static void ShootMatch()
+        {
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            const int W = 1920, H = 1080;
+            RenderTexture target = new RenderTexture(W, H, 24, RenderTextureFormat.ARGB32);
+            target.Create();
+            double clock = 0;
+            Rts.Run.InputFrame frame = new Rts.Run.InputFrame();
+            GameObject holder = new GameObject("Paris match");
+            Rts.Game.MatchBoot boot = holder.AddComponent<Rts.Game.MatchBoot>();
+            boot.options = new Rts.Game.MatchBootOptions
+            {
+                config = Rts.Run.MatchConfig.Create(4, MAP, true, 8, null),
+                target = target,
+                clockMs = () => clock,
+                input = (app, last) => { frame.Clear(); frame.SetScreen(W, H); return frame; },
+            };
+            System.Reflection.MethodInfo start = typeof(Rts.Game.MatchBoot).GetMethod("Start", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            System.Reflection.MethodInfo update = typeof(Rts.Game.MatchBoot).GetMethod("Update", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            start.Invoke(boot, null);
+            if (boot.startError != null) throw new InvalidOperationException("the match did not start: " + boot.startError);
+            Action step = () => { clock += 50; update.Invoke(boot, null); };
+            for (int i = 0; i < 10; i++) step();
+            string folder = Path.Combine(Path.GetDirectoryName(Application.dataPath), "Report", MAP);
+            Directory.CreateDirectory(folder);
+            Action<string, double, double, double> shoot = (name, x, z, radius) =>
+            {
+                boot.app.camera.LookAt(x, z);
+                boot.app.camera.SetRadius(radius);
+                for (int i = 0; i < 3; i++) step();
+                Shots.Capture(boot.matchCamera, W, H, Path.Combine(folder, "match-" + name + ".png"));
+            };
+            shoot("start-p0", 18, 28, 44);
+            shoot("cite", 104, 74, 72);
+            shoot("bridges-west", 52, 66, 72);
+            shoot("eiffel", 40, 26, 60);
+            shoot("overview", 80, 60, 95);
+            // Later in the match: the armies out in the streets.
+            for (int i = 0; i < 600; i++) step();
+            shoot("later-cite", 100, 70, 72);
+            shoot("later-p1", 30, 120, 72);
+            Debug.Log("MapGreybox: match pictures in " + folder + ", tick of the latest snapshot " + (boot.lastOutput != null ? boot.lastOutput.frame : -1));
+            UnityEngine.Object.DestroyImmediate(holder);
+            target.Release();
+        }
+
         /// The game's own path loads the map (MatchApp: map files, heightfield, terrain), and the C# port plays the
         /// match of seed 4 to its end, so its result can be compared with the TypeScript build.
         public static void CheckMatch()
