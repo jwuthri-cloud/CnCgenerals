@@ -30,7 +30,8 @@ namespace Rts.Game
         private readonly List<Hit> buttons = new List<Hit>();
         private readonly Font medium, semiBold, bold;
 
-        /// A canvas on `camera`, drawn over the match HUD (planeDistance 1 is in front of the HUD's 2).
+        /// A canvas on `camera`, drawn over the match HUD: 1.5 is in front of the HUD's plane (2) and past the match
+        /// camera's near plane (MatchCamera.CAMERA_NEAR, 1), where the canvas would be clipped.
         public ShellUi(Transform parent, Camera camera)
         {
             this.camera = camera;
@@ -42,7 +43,7 @@ namespace Rts.Game
             Canvas canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = camera;
-            canvas.planeDistance = 1f;
+            canvas.planeDistance = 1.5f;
             canvas.sortingOrder = 10;
             canvas.vertexColorAlwaysGammaSpace = true;
             canvas.updateRectTransformForStandalone = StandaloneRenderResize.Enabled;
