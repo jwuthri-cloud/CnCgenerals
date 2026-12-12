@@ -29,8 +29,40 @@ namespace Rts.Game
         /// True when this prefab is a plain box of the type's size: the model failed to load, or units.json
         /// gives the type no model.
         public bool placeholder;
+        /// The state nodes of a building (by name, ModelPipeline): "Scaffold" shows while it is built, "Rubble" is the
+        /// destroyed state. Both are hidden in the prefab. Null when the model has no such node.
+        public GameObject scaffold;
+        public GameObject rubble;
+        /// Cosmetic parts that turn (radar, dish, fans, wheels): each turns about spinAxes[i], in its own space, at
+        /// spinDegrees[i] per second. The look only: nothing here reaches the simulation.
+        public Transform[] spinners = new Transform[0];
+        public Vector3[] spinAxes = new Vector3[0];
+        public float[] spinDegrees = new float[0];
 
         private MaterialPropertyBlock block;
+        private Quaternion[] spinRest;
+
+        /// Shows the scaffold while the structure is built.
+        public void ShowConstruction(bool building)
+        {
+            if (scaffold != null && scaffold.activeSelf != building) scaffold.SetActive(building);
+        }
+
+        /// Turns the spinners to their angle at `seconds` of a shared clock.
+        public void Spin(double seconds)
+        {
+            if (spinners.Length == 0) return;
+            if (spinRest == null)
+            {
+                spinRest = new Quaternion[spinners.Length];
+                for (int i = 0; i < spinners.Length; i++) spinRest[i] = spinners[i].localRotation;
+            }
+            for (int i = 0; i < spinners.Length; i++)
+            {
+                float angle = (float)((seconds * spinDegrees[i]) % 360.0);
+                spinners[i].localRotation = spinRest[i] * Quaternion.AngleAxis(angle, spinAxes[i]);
+            }
+        }
 
         /// Gives every team material slot the army colour. The colour replaces the material's base colour
         /// (the browser build makes it white and multiplies it by the army colour, which is the same).

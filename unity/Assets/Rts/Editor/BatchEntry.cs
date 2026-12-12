@@ -23,6 +23,7 @@ namespace Rts.Editor
     public static class BatchEntry
     {
         public const string ShotFile = "model-row.png";
+        public const string GridFile = "building-grid.png";
         public const int ShotWidth = 1920;
         public const int ShotHeight = 1080;
 
@@ -114,6 +115,12 @@ namespace Rts.Editor
                 details.AddNumber("width", ShotWidth);
                 details.AddNumber("height", ShotHeight);
                 details.AddNumber("bytes", new FileInfo(pngPath).Length);
+
+                // Every Codex building of models.json in one picture, for review (not measured by the round).
+                string gridPath = Path.Combine(reportFolder, GridFile);
+                if (File.Exists(gridPath)) File.Delete(gridPath);
+                details.AddNumber("gridBuildings", SceneBuilder.CaptureBuildingGrid(gridPath, ShotWidth, ShotHeight));
+                details.AddText("gridPicture", "Report/" + GridFile);
                 return null;
             });
         }

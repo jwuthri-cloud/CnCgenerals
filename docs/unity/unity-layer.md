@@ -55,7 +55,7 @@ tools/unity/sync-assets.mjs       copies the models and the maps of the browser 
 
 The game draws every unit type and structure type with a model. Two JSON files under `unity/Assets/Rts/Models/` decide which one:
 
-The free-source buildings (CC0 and CC-BY downloads) were removed on 2026-12-11; Codex buildings replace them: the headquarters uses `hq-codex`, and the barracks and the factory are team-coloured boxes until their Codex models come.
+The free-source buildings (CC0 and CC-BY downloads) were removed on 2026-12-11; Codex buildings replace them: the headquarters uses `hq-codex`, the barracks `usa-training-ground-codex` and the factory `usa-vehicle-plant-codex`.
 
 **`models.json`**: one entry per model file.
 
@@ -111,6 +111,64 @@ The editor script `ModelPipeline` then makes one prefab per type under `Assets/R
 - A model that fails to load, or a missing file, gives a clear error with the `id`, and the type keeps a plain box of its size, so that one bad model never stops the game.
 - Only models with a licence that allows the use may be added, and the licence is written into `public/assets/ledger.json` as for the models of the browser build. A model that was taken out of another game is not added to the repository.
 
+### 4.1 Building parts, by node name
+
+`ModelPipeline` reads these nodes in any model, by their exact names (the NOTES of the Codex buildings under `docs/art/`). They are the look only: nothing reaches the simulation.
+
+| Node | What the game does |
+|---|---|
+| `Scaffold` | Hidden in the prefab; shown while the structure is under construction (`FeedStructures.construction` is not `COMPLETE`) |
+| `Rubble` | Hidden in the prefab and kept hidden: the feed drops a structure when it dies, so there is no destroyed state to show yet |
+| `Radar`, `Dish` | Turn slowly about the up axis (40 and 15 degrees per second) |
+| `Fan`, `Fan1`, `Fan_1`, `Wheel_1`, any piece under `Fans` or `Wheels` | Turn about the thinnest side of their own mesh (fans 120, wheels 30 degrees per second) |
+| `Crane`, `Door`, `Smoke`, `Turret` and `Gun` of a defence | Nothing yet: the match has no defence, and no particle setup is tied to a model node |
+
+Only structures turn their parts, and only while they are in view. A hidden state node does not count in the measured size or the triangle count.
+
+### 4.2 Structure models per faction
+
+Only USA is playable today, so only its three match types are in `units.json`. The other rows are for design slice 3: map each structure type to its id when the type exists. Names from `docs/design/milestone-1.md`, 4.2.
+
+| Faction | Structure | Model id | In `units.json` |
+|---|---|---|---|
+| USA | Headquarters | `hq-codex` | `headquarters` |
+| USA | Training Ground | `usa-training-ground-codex` | `barracks` |
+| USA | Vehicle Plant | `usa-vehicle-plant-codex` | `factory` |
+| USA | Fuel Cell Array | `usa-fuel-cell-array-codex` | |
+| USA | Flight Line | `usa-flight-line-codex` | |
+| USA | Research Lab | `usa-research-lab-codex` | |
+| USA | Missile Battery | `usa-missile-battery-codex` | |
+| USA | Oil Well | `usa-oil-well-codex` | |
+| USA | Glide Strike Silo | `usa-glide-strike-silo-codex` | |
+| China | Headquarters | `china-hq-codex` | |
+| China | Grid Station | `china-grid-station-codex` | |
+| China | Infantry Hall | `china-infantry-hall-codex` | |
+| China | Vehicle Works | `china-vehicle-works-codex` | |
+| China | Drone Hangar | `china-drone-hangar-codex` | |
+| China | Planning Bureau | `china-planning-bureau-codex` | |
+| China | Cannon Tower | `china-cannon-tower-codex` | |
+| China | Coal Mine | `china-coal-mine-codex` | |
+| China | Swarm Launcher | `china-swarm-launcher-codex` | |
+| Soviet | Headquarters | `soviet-hq-codex` | |
+| Soviet | Muster Hall | `soviet-muster-hall-codex` | |
+| Soviet | Tank Works | `soviet-tank-works-codex` | |
+| Soviet | Rotor Pad | `soviet-rotor-pad-codex` | |
+| Soviet | Engineering Bureau | `soviet-engineering-bureau-codex` | |
+| Soviet | Crypto Farm | `soviet-crypto-farm-codex` | |
+| Soviet | Gun Emplacement | `soviet-gun-emplacement-codex` | |
+| Soviet | Siege Cannon | `soviet-siege-cannon-codex` | |
+| Iraq | Headquarters | `iraq-hq-codex` | |
+| Iraq | Forward Post | `iraq-forward-post-codex` | |
+| Iraq | Infantry Camp | `iraq-infantry-camp-codex` | |
+| Iraq | Motor Pool | `iraq-motor-pool-codex` | |
+| Iraq | Jet Apron | `iraq-jet-apron-codex` | |
+| Iraq | Staff College | `iraq-staff-college-codex` | |
+| Iraq | Gun Post | `iraq-gun-post-codex` | |
+| Iraq | Trade Bazaar | `iraq-trade-bazaar-codex` | |
+| Iraq | Reserve Depot | `iraq-reserve-depot-codex` | |
+
+The step `shot` of the test round also draws all of them in `unity/Report/building-grid.png`: one row per faction, its HQ first, at the camera angle and light of the model row, with the materials of the files (the in-match pictures show the game's look).
+
 ## 5. Names that the files share
 
 | Name | Where | What |
@@ -143,7 +201,7 @@ It finds the editor (the default folders of the Unity Hub, or the path in the en
 | `setup` | `ProjectSetup.Apply()` | It ends with `ok` |
 | `tests` | The edit-mode tests, with a result file | No failed test |
 | `models` | `ModelPipeline.BuildAll()` | Every type of `units.json` has a prefab that is not a placeholder |
-| `shot` | The model row scene and one picture of 1920 x 1080 | The PNG exists and has more than 1,000 colours |
+| `shot` | The model row scene and one picture of 1920 x 1080, then the building grid (`building-grid.png`, not measured) | The PNG exists and has more than 1,000 colours |
 | `match` | `MatchAssets.Build()`: the materials and the match scene (section 7.5) | It ends with `ok`, and the match scene is first in the build list |
 | `playtests` | The play-mode tests (section 7.7): a watched match to its end, a scripted match of a person, pictures of both | No failed test |
 

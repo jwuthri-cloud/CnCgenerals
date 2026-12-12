@@ -111,13 +111,6 @@ namespace Rts.Tests
             foreach (UnitTypeDef type in Rts.Data.MatchDataModule.MATCH_UNIT_TYPES)
             {
                 string modelId = manifest.ModelOf(type.id);
-                // The free-source buildings were removed on 2026-12-11: these types are boxes until Codex buildings come.
-                bool boxType = type.id == "barracks" || type.id == "factory";
-                if (boxType)
-                {
-                    if (modelId != null) faults.Add("type " + type.id + ": expected no model (a box), found " + modelId);
-                    continue;
-                }
                 if (modelId == null)
                 {
                     faults.Add("type " + type.id + ": units.json names no model");
@@ -126,7 +119,7 @@ namespace Rts.Tests
                 if (manifest.Find(modelId) == null) faults.Add("type " + type.id + ": models.json has no entry " + modelId);
             }
             Check(faults.Count == 0, "expected a model for each of the " + Rts.Data.MatchDataModule.MATCH_UNIT_TYPES.Length
-                + " types of the match data but barracks and factory; faults:\n" + string.Join("\n", faults.ToArray()));
+                + " types of the match data; faults:\n" + string.Join("\n", faults.ToArray()));
         }
 
         [Test]
