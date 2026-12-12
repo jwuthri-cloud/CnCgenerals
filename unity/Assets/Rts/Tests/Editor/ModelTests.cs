@@ -106,7 +106,7 @@ namespace Rts.Tests
         [TestCase("research-center-rudorff/research-center.glb", 1735, 4.000, 2.663, 4.000, 0.01)]
         [TestCase("armory-rakshaan/armory.glb", 7341, 3.000, 2.058, 2.699, 0.01)]
         [TestCase("vehicle-factory-rakshaan/vehicle-factory.glb", 7233, 1.907, 1.377, 3.000, 0.01)]
-        [TestCase("soldier-slagperch/soldier.glb", 2004, 0.567, 1.300, 0.540, 0.05)]
+        [TestCase("usa-infantry-codex/soldier.glb", 5904, 0.620, 1.300, 0.454, 0.05)]
         [TestCase(ROCKET_SOLDIER_FILE, 1420, 0.868, 1.300, 0.555, 0.05)]
         public void ModelBuildsWithTheTableValues(string file, int triangles, double length, double height, double width, double tolerance)
         {

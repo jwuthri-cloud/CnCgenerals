@@ -33,8 +33,14 @@ everything = []
 for spec in specs:
     path, length, yaw = (spec.split(':') + ['', ''])[:3]
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=path)
+    actions_before = set(bpy.data.actions)
+    bpy.ops.import_scene.gltf(filepath=path, disable_bone_shape=True)
     new = [o for o in bpy.data.objects if o not in before]
+    # An animated model is shown in the first frame of its idle clip, the pose the game measures.
+    idle = [a for a in bpy.data.actions if a not in actions_before and a.name.split('.')[0] == 'idle']
+    for o in new:
+        if idle and o.type == 'ARMATURE' and o.animation_data:
+            o.animation_data.action = idle[0]
     roots = [o for o in new if o.parent is None or o.parent not in new]
     pivot = bpy.data.objects.new('pivot_' + os.path.basename(path), None)
     scene.collection.objects.link(pivot)

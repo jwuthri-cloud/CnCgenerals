@@ -223,6 +223,38 @@
       "yawDegrees": 0,
       "turret": "Turret",
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-infantry-codex",
+      "file": "usa-infantry-codex/soldier.glb",
+      "heightTiles": 1.3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"],
+      "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "china-infantry-codex",
+      "file": "china-infantry-codex/soldier.glb",
+      "heightTiles": 1.24,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"],
+      "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "soviet-infantry-codex",
+      "file": "soviet-infantry-codex/soldier.glb",
+      "heightTiles": 1.36,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"],
+      "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "iraq-infantry-codex",
+      "file": "iraq-infantry-codex/soldier.glb",
+      "heightTiles": 1.26,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"],
+      "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
     }
   ]
 }
