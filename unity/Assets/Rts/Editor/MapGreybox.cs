@@ -75,6 +75,16 @@ namespace Rts.Editor
             EditorApplication.Exit(code);
         }
 
+        /// Imports every model again. A worktree whose first import ran before the glTF shaders were ready draws the
+        /// unit models magenta until they are imported again (a local cache fault, not a fault of the files).
+        /// Usage: Unity -batchmode -projectPath unity -executeMethod Rts.Editor.MapGreybox.ReimportModels -logFile <file>
+        public static void ReimportModels()
+        {
+            AssetDatabase.ImportAsset("Assets/Rts/Models", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
+            AssetDatabase.Refresh();
+            EditorApplication.Exit(0);
+        }
+
         private static void ShootMatch()
         {
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
