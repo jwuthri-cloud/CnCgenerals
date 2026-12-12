@@ -221,6 +221,13 @@ namespace Rts.Game
             }
             lastOutput = output;
             frames++;
+            if (frames == 30 && inputSource == null)
+            {
+                // What live play renders at, to compare with the round's pictures (1920 x 1080, MSAA 4).
+                Debug.Log("MatchBoot: live view " + matchCamera.pixelWidth + " x " + matchCamera.pixelHeight + " px, screen "
+                    + Screen.width + " x " + Screen.height + ", MSAA " + QualitySettings.antiAliasing + "/" + UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.name
+                    + ", quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + ", dpi " + Screen.dpi);
+            }
             if (inputSource == null && input.pointerInside)
             {
                 try { MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY)); } catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }

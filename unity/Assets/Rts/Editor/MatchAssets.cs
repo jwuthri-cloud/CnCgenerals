@@ -87,6 +87,8 @@ namespace Rts.Editor
                 throw new InvalidOperationException("MatchAssets: the match cannot start: " + string.Join("; ", result.problems.ToArray()));
             }
             EditorSceneManager.OpenScene(MatchResources.MATCH_SCENE, OpenSceneMode.Single);
+            // The Game view must be set before play: it cannot change in play mode.
+            LivePlay.SetGameView();
             EditorApplication.EnterPlaymode();
         }
 

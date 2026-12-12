@@ -41,6 +41,8 @@ namespace Rts.Run
         public Controller controller;    // null in watch mode
         public HitTester hitTester;
         public CameraControl camera;     // the MatchCamera
+        /// new: the same MatchCamera, for the turn of the view (middle drag, turn keys, Home); null = no turning.
+        public MatchCamera turner;
         /// TS deps.groundAt: the placement ghost follows the ground, not the units on it. The MatchCamera.
         public ScreenMapper mapper;
         public MatchView view;
@@ -66,6 +68,11 @@ namespace Rts.Run
         private readonly Controller controller;
         private readonly HitTester hitTester;
         private readonly CameraControl camera;
+        private readonly MatchCamera turner;
+        private double turnX;                                   // the pointer x of the last middle-drag frame
+        private double lastMiddlePressMs = double.NegativeInfinity;
+        private const double DOUBLE_MIDDLE_MS = 350;
+        private static readonly string[] TURN_LEFT_CODES = { "Comma", "PageDown" }, TURN_RIGHT_CODES = { "Period", "PageUp" };
         private readonly ScreenMapper mapper;
         private readonly MatchView view;
         private readonly UnitTypeDef[] unitTypes;
@@ -98,6 +105,7 @@ namespace Rts.Run
             controller = deps.controller;
             hitTester = Required(deps.hitTester, "hitTester");
             camera = Required(deps.camera, "camera");
+            turner = deps.turner;
             mapper = Required(deps.mapper, "mapper");
             view = Required(deps.view, "view");
             unitTypes = Required(deps.unitTypes, "unitTypes");
@@ -169,6 +177,8 @@ namespace Rts.Run
                 hud.ShowDragBox(false, 0, 0, 0, 0);
             }
 
+            if (turner != null) Turn(frame, nowMs);
+
             // Pan (input.ts:196-203): edge pan only in full screen and while the pointer is known.
             bool known = frame.pointerInside;
             PanInput edge = frame.fullScreen && known ? EdgePan(x, y, frame.clientWidth, frame.clientHeight) : noEdge;
@@ -176,6 +186,32 @@ namespace Rts.Run
             camera.SetPan(pan.across, pan.ahead);
 
             UpdatePlacement(known, x, y);
+        }
+
+        /// new: the turn of the view. A middle drag turns with the pointer; a double middle click or Home resets it.
+        /// Comma and PageDown turn left, Period and PageUp right, as do Alt+Left and Alt+Right (by key position, so
+        /// AZERTY works the same).
+        private void Turn(InputFrame frame, double nowMs)
+        {
+            if (frame.middle.pressed)
+            {
+                if (nowMs - lastMiddlePressMs <= DOUBLE_MIDDLE_MS) { turner.ResetHeading(); lastMiddlePressMs = double.NegativeInfinity; }
+                else lastMiddlePressMs = nowMs;
+                turnX = frame.pointerX;
+            }
+            else if (frame.middle.held)
+            {
+                if (frame.pointerX != turnX) turner.Rotate((frame.pointerX - turnX) * MatchCamera.TURN_PER_CLIENT_UNIT);
+                turnX = frame.pointerX;
+            }
+            for (int i = 0; i < frame.keysPressedCount; i++)
+            {
+                if (frame.keysPressed[i] == "Home") turner.ResetHeading();
+            }
+            double spin = 0;
+            if (frame.IsHeld(TURN_RIGHT_CODES[0]) || frame.IsHeld(TURN_RIGHT_CODES[1]) || (frame.alt && frame.IsHeld("ArrowRight"))) spin += 1;
+            if (frame.IsHeld(TURN_LEFT_CODES[0]) || frame.IsHeld(TURN_LEFT_CODES[1]) || (frame.alt && frame.IsHeld("ArrowLeft"))) spin -= 1;
+            turner.SetSpin(spin);
         }
 
         /// Ends everything that is under way, with no action: the drag (no selection), the HUD gesture
@@ -194,6 +230,7 @@ namespace Rts.Run
             }
             hud.ShowDragBox(false, 0, 0, 0, 0);
             camera.SetPan(0, 0);
+            if (turner != null) turner.SetSpin(0);
         }
 
         /// The pointer events of one button in one frame, in time order, from the state `down` (the button was down

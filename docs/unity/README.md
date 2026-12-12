@@ -144,9 +144,22 @@ The full logs stay on the machine, in `unity/Report/logs/`. They are never pushe
 
 1. Run the test round once (`node tools/unity/run.mjs`). It sets the project up and makes the prefabs, the materials and the match scene.
 2. Open the project in the editor (section "How to open the project by hand").
-3. In the toolbar of the Game view, choose the aspect **16:9** and **Play Maximized**. The HUD is laid out for a screen that is 1080 units high, and it scales with the height of the Game view: a small docked Game view gives very small text. Set it before play: Unity's page of the Game view says that these settings cannot change in play mode.
-4. Use the menu **Rts > Play Match**. It makes what is missing, asks to save the scenes you changed, opens the match scene and starts play mode. Leave play mode with the Play button of the editor.
-5. Click into the Game view first, so that it gets the mouse and the keys.
+3. Use the menu **Rts > Play Match**. It makes what is missing, asks to save the scenes you changed, opens the match scene, sets the Game view (see below) and starts play mode. Leave play mode with the Play button of the editor.
+4. Click into the Game view first, so that it gets the mouse and the keys.
+
+### Why live play can look worse than the round's pictures, and the fix
+
+The round draws its pictures off-screen at 1920 x 1080 pixels with 4x MSAA. Live play in the editor draws at the pixel size of the Game view, so it looks worse when:
+
+- **The Game view is small.** A docked Game view on a 2560 x 1440 screen is often about 1300 x 730 pixels. The world then has about half the pixels of a picture. The HUD is laid out for a screen 1080 units high, so it shrinks with the view and its text gets small and soft.
+- **The Game view is zoomed in.** A Scale slider above 1x enlarges the pixels.
+- **On a Retina screen, "Low Resolution Aspect Ratios" is on.** The Game view then draws at half the resolution and doubles each pixel.
+
+The fixes:
+
+- **Rts > Game View 1920 x 1080** selects a fixed 1920 x 1080 size (it adds the size once), turns "Low Resolution Aspect Ratios" off and sets the scale to 1x. **Rts > Play Match** does this before each start. These settings cannot change during play. If the editor window is smaller than 1920 x 1080, the view is scaled down to fit and is still soft. Use **Play Maximized** in the Game view's toolbar, or a larger screen.
+- **Rts > Build and Play** builds a macOS player into `unity/Builds/macOS/Rts.app` (not committed) and opens it. It runs full screen at the screen's own resolution with 4x MSAA, and it is the sharpest way to play. Quit it with Cmd+Q.
+- At frame 30 of a live match, the Console logs the size the camera draws at, the MSAA, the quality level and the screen's dpi. Check it there.
 
 The settings of the match are on the component `MatchBoot` of the object `Match` in the scene `Assets/Rts/Generated/Scenes/Match.unity`. Select the object and change them in the Inspector:
 
@@ -173,13 +186,16 @@ The controls are those of the browser build:
 | Right click | The selected units move there. On an enemy: they attack-move to it |
 | A, then left click | Attack move to that point |
 | S | The selected units stop |
-| Z, X, C, V, B, N | The train and build buttons, in the order the command bar shows them |
+| Z, X, C, V, B, N, M, Q, W, E, R, T, Y | The train and build buttons, in the order the command bar shows them |
 | Left click after a build button | Places the structure. With Shift: you can place another one |
 | Escape, or right click | Cancels the attack move or the placing. With neither, Escape clears the selection |
 | Ctrl and 1 to 9 | Stores the selection as a group. Cmd works too, but not in the Unity editor on a Mac (see below) |
-| 1 to 9 | Selects the group |
+| 1 to 9 | Selects the group. The same digit twice quickly centres the camera on it. With nothing selected, the panel lists the groups; a click selects one |
 | H or Space | Centres the camera on your base |
-| Arrow keys | Pan the camera. In full screen, the pointer at a screen edge also pans |
+| Arrow keys | Pan the camera, relative to the screen. In full screen, the pointer at a screen edge also pans |
+| Middle drag | Turns the view about the point it looks at |
+| Comma and Period, or PageDown and PageUp, or Alt with Left and Right | Turn the view left and right while held |
+| Home, or a double middle click | Turns the view back to the default heading |
 | Mouse wheel | Zooms |
 | P | Pause on or off |
 | F | Full screen on or off |

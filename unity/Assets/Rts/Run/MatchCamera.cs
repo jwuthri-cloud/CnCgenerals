@@ -44,6 +44,10 @@ namespace Rts.Run
         public const double CAMERA_NEAR = 1;                          // world units (scene.ts:24)
         public const double CAMERA_FAR = 800;                         // world units (scene.ts:25)
         public const double WATCH_RADIUS = 95;                        // play-page.ts:60
+        /// new: the view turns about the target (yaw). Radians per second of a held turn key, and per client unit of
+        /// a middle-button drag. The heading is view only: the simulation never reads it.
+        public const double SPIN_SPEED = 1.6;
+        public const double TURN_PER_CLIENT_UNIT = 0.006;
 
         /// JavaScript's Number.EPSILON (camera.ts:60). Not double.Epsilon, which is 4.9e-324.
         private const double NUMBER_EPSILON = 2.220446049250313e-16;
@@ -59,6 +63,8 @@ namespace Rts.Run
         private double panAcross;
         private double panAhead;
         private double wheelPixels;
+        private double heading_;    // new: radians added to FIXED_ALPHA; 0 = the browser's fixed view
+        private double spin;        // new: the held turn input, in [-1, 1]
         // The view of the current target, radius and angles: the eye and three unit axes.
         private double eyeX, eyeY, eyeZ;
         private double forwardX, forwardY, forwardZ;
@@ -133,6 +139,43 @@ namespace Rts.Run
             return corners;
         }
 
+        /// new: the turn of the view from the default heading, radians, in (-pi, pi].
+        public double heading
+        {
+            get { return heading_; }
+        }
+
+        /// new: the held turn input in [-1, 1] (positive turns the view to the right); it stays until the next call.
+        public void SetSpin(double value)
+        {
+            if (!(Abs(value) <= 1)) throw new SimException("camera: spin input must be in [-1, 1], got " + value);
+            spin = value;
+        }
+
+        /// new: turns the view by `radians` about the target (positive to the right).
+        public void Rotate(double radians)
+        {
+            if (!IsFinite(radians)) throw new SimException("camera: invalid turn " + radians);
+            heading_ = Wrap(heading_ + radians);
+            Refresh();
+        }
+
+        /// new: back to the default heading.
+        public void ResetHeading()
+        {
+            heading_ = 0;
+            Refresh();
+        }
+
+        private static double Wrap(double radians)
+        {
+            double turn = 2 * JsNumber.PI;
+            radians = radians % turn;
+            if (radians > JsNumber.PI) radians -= turn;
+            if (radians <= -JsNumber.PI) radians += turn;
+            return radians;
+        }
+
         /// camera.ts:88-95. Milliseconds. The zoom of the wheel first, then the pan at the new radius.
         /// The TypeScript has no check of dtMs; this one refuses a value that is not finite or is negative.
         public void Update(double dtMs)
@@ -140,8 +183,12 @@ namespace Rts.Run
             if (!IsFinite(dtMs) || dtMs < 0) throw new SimException("camera: the time step must be finite and >= 0, got " + dtMs);
             radius_ = ZoomedRadius(radius_, wheelPixels);
             wheelPixels = 0;
+            if (spin != 0) heading_ = Wrap(heading_ + spin * SPIN_SPEED * dtMs / 1000);
+            Refresh();
             double step = (PAN_SPEED_PER_RADIUS * radius_ * dtMs) / 1000;
-            MoveTarget(target_.x + panAcross * step, target_.z + panAhead * step);
+            // The pan is relative to the screen: across along the view's right, ahead along the ground direction
+            // the view looks. At heading 0 they are +x and +z, as in camera.ts.
+            MoveTarget(target_.x + (panAcross * rightX - panAhead * rightZ) * step, target_.z + (panAcross * rightZ + panAhead * rightX) * step);
         }
 
         // ---- ScreenMapper
@@ -286,8 +333,8 @@ namespace Rts.Run
         /// (0, 1, 0). sin(beta) is never 0 here (beta is fixed at 40 degrees), so Babylon's guard is not needed.
         private void Refresh()
         {
-            double cosa = Cos(FIXED_ALPHA);
-            double sina = Sin(FIXED_ALPHA);
+            double cosa = Cos(FIXED_ALPHA - heading_);
+            double sina = Sin(FIXED_ALPHA - heading_);
             double cosb = Cos(beta_);
             double sinb = Sin(beta_);
             eyeX = target_.x + radius_ * cosa * sinb;
@@ -304,7 +351,7 @@ namespace Rts.Run
             forwardZ = fz * scale;
 
             // Right (Babylon's x axis): normalize(cross(worldUp, forward)) = normalize(forward.z, 0, -forward.x).
-            // forward.z > 0 for this camera, so the length is never 0.
+            // beta > 0, so the view always has a ground direction and the length is never 0.
             double rx = forwardZ;
             double rz = -forwardX;
             scale = 1.0 / Sqrt(rx * rx + rz * rz);

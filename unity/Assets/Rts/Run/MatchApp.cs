@@ -215,6 +215,7 @@ namespace Rts.Run
                 controller = controller,
                 hitTester = hitTester,
                 camera = camera,
+                turner = camera,
                 mapper = camera,
                 view = view,
                 unitTypes = unitTypes,
