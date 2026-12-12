@@ -8,9 +8,10 @@ const NO_TEAM = -1;
 const SEVERAL_TEAMS = -2;
 
 /**
- * Tick step 10: a player that has owned a structure and has no live structure left is
- * defeated, and its remaining units are removed. A player that never owned a structure is
- * never defeated.
+ * Tick step 10: a player that has owned a structure that counts for survival and has no live one
+ * left is defeated, and its remaining units and structures are removed (milestone-1 section 3.9:
+ * defences, income buildings and forward posts do not count). A player that never owned a
+ * counting structure is never defeated.
  */
 export function applyDefeat(state: WorldState): void {
   if (!state.types.anyStructure) return;

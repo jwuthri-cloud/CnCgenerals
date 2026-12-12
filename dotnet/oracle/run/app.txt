@@ -3,29 +3,29 @@ viewer => null
 sightViewer => null
 tick => 0
 over => false
-players => 2500/2/1/false/0;2500/2/1/false/0
+players => 3000/2/1/false/0;3000/2/1/false/0
 cameraTarget => 64000000,64000000
 ## start person seed=4 speed=1 fog=on
 viewer => 0
 sightViewer => 0
 tick => 0
 over => false
-players => 2500/2/1/false/0;2500/2/1/false/0
+players => 3000/2/1/false/0;3000/2/1/false/0
 cameraTarget => 18000000,18000000
 ## start person seed=4 speed=1 fog=off
 viewer => 0
 sightViewer => null
 tick => 0
 over => false
-players => 2500/2/1/false/0;2500/2/1/false/0
+players => 3000/2/1/false/0;3000/2/1/false/0
 cameraTarget => 18000000,18000000
 ## end watch seed=4 speed=max
-result => seed=4 ticks=12006 winner=1 reason=elimination finalHash=1639972452 players=450/0/0/true;250/25/2/false
-tick => 12006
+result => seed=4 ticks=7501 winner=1 reason=elimination finalHash=2388238927 players=110/0/0/true;2474/25/3/false
+tick => 7501
 over => true
-players => 450/0/0/true/0;250/25/2/false/0
+players => 110/0/0/true/0;2474/25/3/false/0
 ## controller person seed=4 speed=1 fog=on
-selection => 2/1/harvester/20500000/20500000;3/1/harvester/20500000/19500000
+selection => 2/1/usa_cargo_hauler/20500000/20500000;3/1/usa_cargo_hauler/20500000/19500000
 selectionKind => units
 intentsSent => 1
 mode asked => place type=1 tile=17,20 refusal=pending

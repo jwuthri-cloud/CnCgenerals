@@ -8,7 +8,7 @@ import { THINK_INTERVAL, createAiBrain, createAiPlayer } from '../src/ai/index.t
 import type { AiBrain } from '../src/ai/index.ts';
 import { NO_SITE, findSite } from '../src/ai/placement.ts';
 import { findRoles } from '../src/ai/roles.ts';
-import { MATCH_ARMOR_TABLE, MATCH_START, MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
+import { MATCH_ARMOR_TABLE, MATCH_FACTIONS, MATCH_START, MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
 import { parseMapFile } from '../src/match/map-file.ts';
 import {
   FP_ONE,
@@ -25,13 +25,15 @@ import {
 import type { AnyCommand, World } from '../src/sim/index.ts';
 
 const MAP = parseMapFile(JSON.parse(readFileSync(join(import.meta.dirname, '..', 'maps', 'spike-crossing', 'map.json'), 'utf8')));
-const HEADQUARTERS = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const FACTORY = matchTypeIndex('factory');
-const HARVESTER = matchTypeIndex('harvester');
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const FACTORY = matchTypeIndex('usa_vehicle_plant');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
 const HALF_TILE = FP_ONE >> 1;
 /** The start tiles, public map data that every computer player gets. */
 const STARTS = MAP.players;
+/** Both computer players play the USA, as a match without factions named. */
+const USA = MATCH_FACTIONS[0];
 
 /**
  * Two players on different teams, each with a complete headquarters at its start tile and
@@ -49,9 +51,9 @@ function matchWorld(): World {
     maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
   });
   MAP.players.forEach((start, player) => {
-    spawnStructure(world, MATCH_START.structure, player, start.tileX, start.tileY);
+    spawnStructure(world, USA.startStructure, player, start.tileX, start.tileY);
     for (const tile of ringTilesNearCentre(start.tileX, start.tileY, 4).slice(0, MATCH_START.harvesterCount)) {
-      spawnUnit(world, MATCH_START.harvester, player, tile.x * FP_ONE + HALF_TILE, tile.y * FP_ONE + HALF_TILE);
+      spawnUnit(world, USA.startHarvester, player, tile.x * FP_ONE + HALF_TILE, tile.y * FP_ONE + HALF_TILE);
     }
   });
   return world;
@@ -113,7 +115,7 @@ function startRun(seeds: readonly (number | null)[]): Run {
   const recorders: Recorder[] = [];
   seeds.forEach((seed, player) => {
     if (seed === null) return;
-    brains.push(createAiBrain({ player, seed, starts: STARTS }));
+    brains.push(createAiBrain({ player, seed, starts: STARTS, faction: USA }));
     recorders.push(recorder(player));
   });
   return { world, brains, recorders };
@@ -127,13 +129,15 @@ function advance(run: Run, untilTick: number): void {
 }
 
 test('roles come from the definitions: headquarters, harvester, build order barracks then factory', () => {
-  const roles = findRoles(MATCH_UNIT_TYPES);
+  const roles = findRoles(MATCH_UNIT_TYPES, USA);
   assert.equal(roles.headquartersType, HEADQUARTERS);
   assert.equal(roles.harvesterType, HARVESTER);
   assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY]);
   assert.deepEqual(
     [...roles.category],
-    MATCH_UNIT_TYPES.map((def) => (def.id.startsWith('infantry') ? 0 : def.id.startsWith('vehicle') ? 1 : -1)),
+    MATCH_UNIT_TYPES.map((_, t) =>
+      USA.armyWeight[t] === 0 ? -1 : MATCH_UNIT_TYPES[BARRACKS].structure?.produces.includes(t) === true ? 0 : 1,
+    ),
   );
 });
 
@@ -149,7 +153,7 @@ test('same seed and same world: same command stream and same world hash after 3,
 });
 
 test('a different seed gives a different doctrine or timing', () => {
-  const profiles = [1, 2, 3, 4, 5, 6].map((seed) => createAiBrain({ player: 0, seed, starts: STARTS }).profile);
+  const profiles = [1, 2, 3, 4, 5, 6].map((seed) => createAiBrain({ player: 0, seed, starts: STARTS, faction: USA }).profile);
   assert.notDeepEqual(profiles[0], profiles[1]);
   assert.ok(new Set(profiles.map((p) => p.doctrine)).size >= 2, 'six seeds give one doctrine only');
   assert.ok(new Set(profiles.map((p) => p.firstAttackSize)).size >= 2, 'six seeds give one attack size only');
@@ -164,7 +168,7 @@ test('a different seed gives a different doctrine or timing', () => {
 
 /** Puts `count` rifles of player 1 next to its headquarters: an enemy army that never moves. */
 function addEnemyGuards(world: World, count: number): void {
-  const rifle = matchTypeIndex('infantry_rifle');
+  const rifle = matchTypeIndex('usa_rifleman');
   const { tileX, tileY } = MAP.players[1];
   for (let k = 0; k < count; k++) {
     spawnUnit(world, rifle, 1, (tileX - 8 + (k % 5)) * FP_ONE + HALF_TILE, (tileY - 8 + Math.floor(k / 5)) * FP_ONE + HALF_TILE);
@@ -237,7 +241,7 @@ for (const seed of [1, 2, 3]) {
  */
 function addScoutReport(world: World): void {
   const { tileX, tileY } = MAP.players[1];
-  spawnUnit(world, matchTypeIndex('infantry_rifle'), 0, (tileX - 3) * FP_ONE + HALF_TILE, (tileY - 3) * FP_ONE + HALF_TILE);
+  spawnUnit(world, matchTypeIndex('usa_rifleman'), 0, (tileX - 3) * FP_ONE + HALF_TILE, (tileY - 3) * FP_ONE + HALF_TILE);
   updateVision(world);
 }
 
@@ -313,7 +317,7 @@ test('structures keep a free ring of one tile and stay clear of resource nodes',
 
 test('point-symmetric starts give point-symmetric first sites for every structure of the build order', () => {
   const world = matchWorld();
-  const roles = findRoles(MATCH_UNIT_TYPES);
+  const roles = findRoles(MATCH_UNIT_TYPES, USA);
   const { width, height } = MAP.map;
   const blocked = new Uint8Array(width * height);
   const headquarters = [0, 1].map((player) => {
@@ -352,8 +356,8 @@ test('thinks every THINK_INTERVAL ticks, the first time at tick = player index',
 
 test('createAiPlayer issues its commands to the world', () => {
   const world = matchWorld();
-  const player = createAiPlayer({ player: 1, seed: 3, starts: STARTS });
-  const { harvesterTarget } = createAiBrain({ player: 1, seed: 3, starts: STARTS }).profile;
+  const player = createAiPlayer({ player: 1, seed: 3, starts: STARTS, faction: USA });
+  const { harvesterTarget } = createAiBrain({ player: 1, seed: 3, starts: STARTS, faction: USA }).profile;
   assert.equal(player.player, 1);
   for (let tick = 0; tick < 3; tick++) {
     player.think(world);
@@ -364,19 +368,22 @@ test('createAiPlayer issues its commands to the world', () => {
     if (world.alive[i] === 1 && world.owner[i] === 1 && world.typeIndex[i] === BARRACKS) barracks += 1;
   }
   assert.equal(barracks, 1);
-  // The first think (tick 1) places the barracks, then queues harvesters up to the target.
-  const harvestersQueued = harvesterTarget - MATCH_START.harvesterCount;
-  const spent = MATCH_UNIT_TYPES[BARRACKS].build!.cost + harvestersQueued * MATCH_UNIT_TYPES[HARVESTER].build!.cost;
+  // The first think (tick 1) places the barracks, then queues harvesters up to the target, as far as the credits go.
+  const barracksCost = MATCH_UNIT_TYPES[BARRACKS].build!.cost;
+  const harvesterCost = MATCH_UNIT_TYPES[HARVESTER].build!.cost;
+  const affordable = Math.floor((MATCH_START.credits - barracksCost) / harvesterCost);
+  const harvestersQueued = Math.min(harvesterTarget - MATCH_START.harvesterCount, affordable);
+  const spent = barracksCost + harvestersQueued * harvesterCost;
   assert.equal(world.credits[1], MATCH_START.credits - spent);
   assert.equal(world.rejected[1], 0);
 });
 
 test('invalid use throws a clear error', () => {
-  assert.throws(() => createAiPlayer({ player: -1, seed: 1, starts: STARTS }), /player must be a non-negative integer/);
-  assert.throws(() => createAiPlayer({ player: 0, seed: 1.5, starts: STARTS }), /seed must be an unsigned 32-bit integer/);
-  assert.throws(() => createAiPlayer({ player: 0, seed: 2 ** 32, starts: STARTS }), /seed must be an unsigned 32-bit integer/);
-  assert.throws(() => createAiPlayer({ player: 2, seed: 1, starts: STARTS }).think(matchWorld()), /player 2 is not in a world of 2 players/);
-  const player = createAiPlayer({ player: 0, seed: 1, starts: STARTS });
+  assert.throws(() => createAiPlayer({ player: -1, seed: 1, starts: STARTS, faction: USA }), /player must be a non-negative integer/);
+  assert.throws(() => createAiPlayer({ player: 0, seed: 1.5, starts: STARTS, faction: USA }), /seed must be an unsigned 32-bit integer/);
+  assert.throws(() => createAiPlayer({ player: 0, seed: 2 ** 32, starts: STARTS, faction: USA }), /seed must be an unsigned 32-bit integer/);
+  assert.throws(() => createAiPlayer({ player: 2, seed: 1, starts: STARTS, faction: USA }).think(matchWorld()), /player 2 is not in a world of 2 players/);
+  const player = createAiPlayer({ player: 0, seed: 1, starts: STARTS, faction: USA });
   const world = matchWorld();
   player.think(world);
   assert.throws(() => player.think(world), /think called twice at tick 0/);

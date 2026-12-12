@@ -440,14 +440,14 @@ function caseLines(t) {
 
   // Type indices of MATCH_UNIT_TYPES.
   const index = (id) => MATCH_UNIT_TYPES.findIndex((type) => type.id === id);
-  const HQ = index('headquarters');
-  const BARRACKS = index('barracks');
-  const FACTORY = index('factory');
-  const HARVESTER = index('harvester');
-  const RIFLE = index('infantry_rifle');
-  const ROCKET = index('infantry_rocket');
-  const SCOUT = index('vehicle_scout');
-  const TANK = index('vehicle_tank');
+  const HQ = index('usa_headquarters');
+  const BARRACKS = index('usa_training_ground');
+  const FACTORY = index('usa_vehicle_plant');
+  const HARVESTER = index('usa_cargo_hauler');
+  const RIFLE = index('usa_rifleman');
+  const ROCKET = index('usa_missile_team');
+  const SCOUT = index('usa_recon_car');
+  const TANK = index('usa_strike_tank');
 
   defineMap('hills', mapRender(12, 8, Array.from({ length: 96 }, (_, tile) => (tile * 37 + (tile % 7) * 11) % 256)));
   defineMap('wide', mapRender(40, 8, Array.from({ length: 320 }, (_, tile) => (tile % 40) * 3 + (tile % 3) * 20)));
@@ -464,7 +464,7 @@ function caseLines(t) {
   ]);
   defineTypes('zero', [
     ['depot', 500, 2, null],
-    ['infantry_rifle', 100, null, 150],
+    ['usa_rifleman', 100, null, 150],
   ]);
   defineTypes('tower', [['tower', 100, null, 10]]);
 

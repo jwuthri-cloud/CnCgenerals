@@ -21,8 +21,8 @@ const MAP_SOURCES = readMapSources(mapJson);
 const MAX_TICKS = 54_000;
 const SAMPLE_EVERY_TICKS = 97;
 const HUMAN = 0;
-const BARRACKS = matchTypeIndex('barracks');
-const RIFLEMAN = matchTypeIndex('infantry_rifle');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const RIFLEMAN = matchTypeIndex('usa_rifleman');
 const CAP = MATCH_START.maxUnitsPerPlayer;
 
 /** How often each verdict was compared, so that the test shows which refusals the states reached. */

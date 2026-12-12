@@ -44,7 +44,7 @@ const EDGE_MARGIN = 4;
  */
 const PLACE_X = 18.5;
 const PLACE_Z = 21.5;
-const PLACE_TYPE = 'barracks';
+const PLACE_TYPE = 'usa_training_ground';
 
 const mapJson = JSON.parse(readFileSync(fileURLToPath(new URL('../../../maps/spike-crossing/map.json', import.meta.url)), 'utf8'));
 const MAP = parseMapFile(mapJson);

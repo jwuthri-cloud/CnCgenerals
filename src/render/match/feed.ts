@@ -1,6 +1,7 @@
 // The units of the match as a UnitFeed, so that the unit parts of the benchmark draw them
 // (contract: docs/spike/play-spec.md, section 11 "Feed"). Pure: no DOM and no Babylon.js at run time.
 import { FP_ONE, type UnitTypeDef } from '../../sim/index.ts';
+import { MATCH_DATA, MATCH_UNIT_TYPES } from '../../data/match-data.ts';
 import type { Snapshot } from '../../play/protocol.ts';
 import type { MatchView, Sight } from '../../play/types.ts';
 import {
@@ -17,14 +18,21 @@ export type MatchFeed = UnitFeed & {
   readonly row: Int32Array;
 };
 
-/** The drawn model of each unit type id. Structures are drawn by structures.ts, not through the feed. */
-const KIND_BY_TYPE_ID: Readonly<Record<string, number>> = {
-  infantry_rifle: KIND_INFANTRY_RIFLE,
-  infantry_rocket: KIND_INFANTRY_ROCKET,
-  vehicle_scout: KIND_VEHICLE_SCOUT,
-  vehicle_tank: KIND_VEHICLE_TANK,
-  harvester: KIND_VEHICLE_HARVESTER,
-};
+/**
+ * The built-in drawn shape of each unit type id of the match data, by its role: harvesters, rocket
+ * infantry, other infantry, heavy vehicles (tanks), other vehicles (cars). Structures are drawn by
+ * structures.ts, not through the feed.
+ */
+const KIND_BY_TYPE_ID: Readonly<Record<string, number>> = Object.fromEntries(
+  MATCH_UNIT_TYPES.filter((type) => type.structure === undefined).map((type) => [type.id, builtInKind(type)]),
+);
+
+function builtInKind(type: UnitTypeDef): number {
+  const armour = MATCH_DATA.armorClasses[type.armorClass];
+  if (type.harvester !== undefined) return KIND_VEHICLE_HARVESTER;
+  if (armour === 'infantry') return type.weapon !== null && MATCH_DATA.damageTypes[type.weapon.damageType] === 'rocket' ? KIND_INFANTRY_ROCKET : KIND_INFANTRY_RIFLE;
+  return armour === 'heavy' ? KIND_VEHICLE_TANK : KIND_VEHICLE_SCOUT;
+}
 
 const FULL_HP = 255;
 const RADIANS_PER_FACING = (2 * Math.PI) / 1024;

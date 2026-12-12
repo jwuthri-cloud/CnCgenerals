@@ -1,7 +1,7 @@
 // Read-only views of the private world state for the match page (play-spec section 5).
 // Nothing here changes the world, so no rule and no hash depends on this file.
 import { QUEUE_LIMIT } from './constants.ts';
-import { buildCheck, trainCheck } from './production.ts';
+import { buildCheck, trainCheck, trainCost } from './production.ts';
 import type { BuildRefusal, TrainRefusal, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { toState } from './world.ts';
@@ -30,6 +30,14 @@ export function trainRefusal(world: World, player: number, structure: number, ty
   requireEntity(state, structure, 'trainRefusal structure');
   requireTypeIndex(state, typeIndex, 'trainRefusal');
   return trainCheck(state, player, structure, typeIndex);
+}
+
+/** What `player` pays now to train `typeIndex` (its build cost less production learning). */
+export function unitCost(world: World, player: number, typeIndex: number): number {
+  const state = toState(world);
+  requirePlayer(state, player, 'unitCost');
+  requireTypeIndex(state, typeIndex, 'unitCost');
+  return trainCost(state, player, typeIndex);
 }
 
 /** The entity index the entity aims at, or -1. */

@@ -1,9 +1,15 @@
-// Type definitions of the match (docs/spike/match-spec.md, section 5): one set of
-// types for both players, with structures, a harvester and build blocks.
-// The raw data names other types by id; validation turns ids into type indices
-// and returns the shape the simulation takes. The numbers are spike placeholders.
+// The match data (docs/design/milestone-1.md, section 5): the shared damage table of
+// src/data/index.ts, the match constants, and the four faction files of src/data/factions/,
+// which share one shape. Validation is strict: an unknown or missing key fails, and so does a
+// type that no structure of its faction produces. The result is one list of unit types for the
+// simulation (all factions, faction by faction, in file order), and per faction its mechanisms
+// (as the simulation's FactionDef), its start types and the computer player's plan.
 
-import type { BuildDef, HarvesterDef, StructureDef, UnitTypeDef } from '../sim/index.ts';
+import type { BuildDef, FactionDef, HarvesterDef, RepairDef, StructureDef, UnitTypeDef, WeaponDef } from '../sim/index.ts';
+import { RAW_CHINA } from './factions/china.ts';
+import { RAW_IRAQ } from './factions/iraq.ts';
+import { RAW_SOVIET } from './factions/soviet.ts';
+import { RAW_USA } from './factions/usa.ts';
 import {
   MAX_DISTANCE,
   MAX_HP,
@@ -32,152 +38,206 @@ const MAX_CAPACITY = 1_000_000;
 const MAX_GATHER_TICKS = 100_000;
 const MAX_START_CREDITS = 1_000_000_000;
 const MAX_UNITS_CAP = 10_000;
+const MAX_WEIGHT = 100;
+const MAX_TICKS = 100_000;
 
-const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'unitTypes', 'start'] as const;
-const UNIT_KEYS = [
-  'id',
-  'armorClass',
-  'maxHp',
-  'radius',
-  'speed',
-  'sight',
-  'weapon',
-  'structure',
-  'harvester',
-  'build',
-] as const;
-const STRUCTURE_KEYS = ['footprint', 'dropOff', 'produces'] as const;
+const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'factions'] as const;
+const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
+const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'ai'] as const;
+const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'sharedLessons'] as const;
+const LEARNING_KEYS = ['everyUnits', 'percent', 'maxPercent'] as const;
+const FIELD_REPAIR_KEYS = ['capPercent', 'delayTicks', 'percentPerSecond'] as const;
+const SHARED_LESSONS_KEYS = ['percent', 'radius'] as const;
+const FACTION_START_KEYS = ['structure', 'harvester'] as const;
+const TYPE_KEYS = ['id', 'name', 'armorClass', 'maxHp', 'radius', 'speed', 'sight', 'weapon', 'structure', 'harvester', 'repair', 'build'] as const;
+const WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks', 'minRange', 'splash', 'indirect'] as const;
+const BASE_WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks'] as const;
+const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces'] as const;
 const HARVESTER_KEYS = ['capacity', 'gatherTicks'] as const;
+const REPAIR_KEYS = ['range', 'hpPerSecond', 'targets'] as const;
 const BUILD_KEYS = ['cost', 'ticks', 'requires'] as const;
-const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'structure', 'harvester', 'harvesterCount'] as const;
+const AI_KEYS = ['buildOrder', 'armyMix'] as const;
+const DROP_OFF_RULES = ['listed', 'any_structure'] as const;
+const REPAIR_TARGETS = ['all', 'one'] as const;
+const INFANTRY_CLASS = 'infantry';
+const STRUCTURE_CLASS = 'structure';
 
-/** How each player starts a match. Type fields are type indices. */
+/** Match constants: the same for every faction (section 4). */
 export type MatchStart = {
   credits: number;
   maxUnitsPerPlayer: number;
-  structure: number; // one complete structure of this type at the player's start tile
-  harvester: number; // harvesterCount units of this type next to it
-  harvesterCount: number;
+  harvesterCount: number; // start harvesters of the player's faction next to its start structure
 };
 
-export type MatchData = UnitData & { start: MatchStart };
+/** One faction, validated. Type fields are type indices of MatchData.unitTypes. */
+export type FactionData = {
+  readonly id: string;
+  readonly name: string;
+  readonly mechanisms: FactionDef;
+  readonly startStructure: number;
+  readonly startHarvester: number;
+  /** The faction's types, ascending. */
+  readonly types: readonly number[];
+  /** The computer player's plan: structures to build in order, and a training weight per type index (0 = never). */
+  readonly buildOrder: readonly number[];
+  readonly armyWeight: readonly number[];
+};
 
-/** A combat unit of src/data/index.ts with its values unchanged, ready for a build block. */
-function combatUnit(id: string) {
-  const unit = RAW_UNIT_DATA.unitTypes.find((entry) => entry.id === id);
-  if (unit === undefined) throw new Error(`match data: no combat unit ${JSON.stringify(id)} in RAW_UNIT_DATA`);
-  return { ...unit, structure: null, harvester: null };
-}
+export type MatchData = UnitData & {
+  start: MatchStart;
+  factions: readonly FactionData[];
+  /** The name shown for each type, by type index. */
+  typeNames: readonly string[];
+};
 
+/** The shared damage table, the match constants and the four factions. */
 export const RAW_MATCH_DATA = {
   damageTypes: RAW_UNIT_DATA.damageTypes,
   armorClasses: RAW_UNIT_DATA.armorClasses,
   armorTable: RAW_UNIT_DATA.armorTable,
-  unitTypes: [
-    {
-      id: 'headquarters',
-      armorClass: 'structure',
-      maxHp: 3000,
-      radius: 4 * HALF_TILE,
-      speed: 0,
-      sight: 8 * TILE,
-      weapon: null,
-      structure: { footprint: 4, dropOff: true, produces: ['harvester'] },
-      harvester: null,
-      build: { cost: 3000, ticks: 1800, requires: [] },
-    },
-    {
-      id: 'barracks',
-      armorClass: 'structure',
-      maxHp: 1200,
-      radius: 3 * HALF_TILE,
-      speed: 0,
-      sight: 6 * TILE,
-      weapon: null,
-      structure: { footprint: 3, dropOff: false, produces: ['infantry_rifle', 'infantry_rocket'] },
-      harvester: null,
-      build: { cost: 500, ticks: 450, requires: ['headquarters'] },
-    },
-    {
-      id: 'factory',
-      armorClass: 'structure',
-      maxHp: 1800,
-      radius: 3 * HALF_TILE,
-      speed: 0,
-      sight: 6 * TILE,
-      weapon: null,
-      structure: { footprint: 3, dropOff: false, produces: ['vehicle_scout', 'vehicle_tank'] },
-      harvester: null,
-      build: { cost: 1200, ticks: 750, requires: ['barracks'] },
-    },
-    {
-      id: 'harvester',
-      armorClass: 'light',
-      maxHp: 300,
-      radius: HALF_TILE,
-      speed: 72,
-      sight: 5 * TILE,
-      weapon: null,
-      structure: null,
-      harvester: { capacity: 250, gatherTicks: 90 },
-      build: { cost: 500, ticks: 300, requires: [] },
-    },
-    { ...combatUnit('infantry_rifle'), build: { cost: 100, ticks: 150, requires: [] } },
-    { ...combatUnit('infantry_rocket'), build: { cost: 200, ticks: 210, requires: [] } },
-    { ...combatUnit('vehicle_scout'), build: { cost: 400, ticks: 300, requires: [] } },
-    { ...combatUnit('vehicle_tank'), build: { cost: 800, ticks: 450, requires: [] } },
-  ],
-  start: {
-    credits: 2500,
-    maxUnitsPerPlayer: 80,
-    structure: 'headquarters',
-    harvester: 'harvester',
-    harvesterCount: 2,
-  },
+  start: { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 },
+  factions: [RAW_USA, RAW_CHINA, RAW_SOVIET, RAW_IRAQ],
 };
+
+type RawRecord = Record<string, unknown>;
+type Names = { damageTypes: readonly string[]; armorClasses: readonly string[] };
 
 function expectBoolean(value: unknown, path: string): boolean {
   if (typeof value !== 'boolean') fail(path, `expected a boolean, got ${typeof value}`);
   return value;
 }
 
-/** A possibly empty list of distinct type ids, turned into type indices. */
-function expectTypeIdList(value: unknown, path: string, typeIds: readonly string[]): number[] {
+function expectText(value: unknown, path: string): string {
+  if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) fail(path, 'expected a non-empty trimmed text');
+  return value;
+}
+
+/** A possibly empty list of distinct ids of `allowed`, turned into indices of `allowed`. */
+function expectIdList(value: unknown, path: string, allowed: readonly string[]): number[] {
   if (!Array.isArray(value)) fail(path, `expected an array, got ${value === null ? 'null' : typeof value}`);
-  const indices = value.map((entry, i) => expectNameIndex(entry, `${path}[${i}]`, typeIds));
+  const indices = value.map((entry, i) => expectNameIndex(entry, `${path}[${i}]`, allowed));
   indices.forEach((index, i) => {
-    if (indices.indexOf(index) !== i) fail(`${path}[${i}]`, `duplicate id ${JSON.stringify(typeIds[index])}`);
+    if (indices.indexOf(index) !== i) fail(`${path}[${i}]`, `duplicate id ${JSON.stringify(allowed[index])}`);
   });
   return indices;
 }
 
-function validateStructure(value: unknown, path: string, typeIds: readonly string[]): StructureDef | null {
+function nullOr<T>(value: unknown, read: (record: unknown) => T): T | null {
+  return value === null ? null : read(value);
+}
+
+function validateMechanisms(value: unknown, path: string): { def: FactionDef; anyStructureDropOff: boolean } {
+  const raw = expectRecord(value, path, MECHANISM_KEYS);
+  const dropOff = expectNameIndex(raw.dropOff, `${path}.dropOff`, DROP_OFF_RULES);
+  const learning = nullOr(raw.productionLearning, (v) => expectRecord(v, `${path}.productionLearning`, LEARNING_KEYS));
+  const repair = nullOr(raw.fieldRepair, (v) => expectRecord(v, `${path}.fieldRepair`, FIELD_REPAIR_KEYS));
+  const lessons = nullOr(raw.sharedLessons, (v) => expectRecord(v, `${path}.sharedLessons`, SHARED_LESSONS_KEYS));
+  const def: FactionDef = {
+    learningEvery: learning === null ? 0 : expectInteger(learning.everyUnits, `${path}.productionLearning.everyUnits`, 1, MAX_UNITS_CAP),
+    learningPercent: learning === null ? 0 : expectInteger(learning.percent, `${path}.productionLearning.percent`, 1, 100),
+    learningMaxPercent: learning === null ? 0 : expectInteger(learning.maxPercent, `${path}.productionLearning.maxPercent`, 1, 100),
+    fieldRepairCapPercent: repair === null ? 0 : expectInteger(repair.capPercent, `${path}.fieldRepair.capPercent`, 1, 100),
+    fieldRepairDelayTicks: repair === null ? 0 : expectInteger(repair.delayTicks, `${path}.fieldRepair.delayTicks`, 0, MAX_TICKS),
+    fieldRepairPercentPerSecond: repair === null ? 0 : expectInteger(repair.percentPerSecond, `${path}.fieldRepair.percentPerSecond`, 1, 100),
+    refundPercent: expectInteger(raw.recoveryRefundPercent, `${path}.recoveryRefundPercent`, 0, 100),
+    sharedXpPercent: lessons === null ? 0 : expectInteger(lessons.percent, `${path}.sharedLessons.percent`, 1, 100),
+    sharedXpRadius: lessons === null ? 0 : expectInteger(lessons.radius, `${path}.sharedLessons.radius`, 1, MAX_DISTANCE),
+  };
+  return { def, anyStructureDropOff: DROP_OFF_RULES[dropOff] === 'any_structure' };
+}
+
+/** The shared weapon of src/data/index.ts plus minimum range, splash and indirect fire (section 3.2). */
+function validateFactionWeapon(value: unknown, path: string, names: Names): WeaponDef | null {
   if (value === null) return null;
-  const structure = expectRecord(value, path, STRUCTURE_KEYS);
+  const raw = expectRecord(value, path, WEAPON_KEYS);
+  const base: RawRecord = {};
+  for (const key of BASE_WEAPON_KEYS) base[key] = raw[key];
+  const weapon = validateWeapon(base, path, names.damageTypes, names.armorClasses);
+  if (weapon === null) fail(path, 'expected a weapon');
+  weapon.minRange = expectInteger(raw.minRange, `${path}.minRange`, 0, weapon.range - 1);
+  weapon.splash = expectInteger(raw.splash, `${path}.splash`, 0, MAX_RADIUS);
+  weapon.indirect = expectBoolean(raw.indirect, `${path}.indirect`);
+  return weapon;
+}
+
+function validateRepair(value: unknown, path: string): RepairDef | null {
+  if (value === null) return null;
+  const raw = expectRecord(value, path, REPAIR_KEYS);
   return {
-    footprint: expectInteger(structure.footprint, `${path}.footprint`, 1, MAX_FOOTPRINT),
-    dropOff: expectBoolean(structure.dropOff, `${path}.dropOff`),
-    produces: expectTypeIdList(structure.produces, `${path}.produces`, typeIds),
+    range: expectInteger(raw.range, `${path}.range`, 1, MAX_DISTANCE),
+    hpPerSecond: expectInteger(raw.hpPerSecond, `${path}.hpPerSecond`, 1, MAX_HP),
+    single: REPAIR_TARGETS[expectNameIndex(raw.targets, `${path}.targets`, REPAIR_TARGETS)] === 'one',
+  };
+}
+
+function validateStructure(value: unknown, path: string, typeIds: readonly string[], anyStructureDropOff: boolean): StructureDef | null {
+  if (value === null) return null;
+  const raw = expectRecord(value, path, STRUCTURE_KEYS);
+  // With the faction's 'any_structure' rule every structure is a drop-off, so the structure leaves it to the faction.
+  if (anyStructureDropOff && raw.dropOff !== null) fail(`${path}.dropOff`, 'the faction makes every structure a drop-off; expected null');
+  return {
+    footprint: expectInteger(raw.footprint, `${path}.footprint`, 1, MAX_FOOTPRINT),
+    dropOff: anyStructureDropOff ? true : expectBoolean(raw.dropOff, `${path}.dropOff`),
+    produces: expectIdList(raw.produces, `${path}.produces`, typeIds),
+    survival: expectBoolean(raw.survival, `${path}.survival`),
   };
 }
 
 function validateHarvester(value: unknown, path: string): HarvesterDef | null {
   if (value === null) return null;
-  const harvester = expectRecord(value, path, HARVESTER_KEYS);
+  const raw = expectRecord(value, path, HARVESTER_KEYS);
   return {
-    capacity: expectInteger(harvester.capacity, `${path}.capacity`, 1, MAX_CAPACITY),
-    gatherTicks: expectInteger(harvester.gatherTicks, `${path}.gatherTicks`, 1, MAX_GATHER_TICKS),
+    capacity: expectInteger(raw.capacity, `${path}.capacity`, 1, MAX_CAPACITY),
+    gatherTicks: expectInteger(raw.gatherTicks, `${path}.gatherTicks`, 1, MAX_GATHER_TICKS),
   };
 }
 
-function validateBuild(value: unknown, path: string, typeIds: readonly string[]): BuildDef | null {
-  if (value === null) return null;
-  const build = expectRecord(value, path, BUILD_KEYS);
+function validateBuild(value: unknown, path: string, typeIds: readonly string[]): BuildDef {
+  const raw = expectRecord(value, path, BUILD_KEYS);
   return {
-    cost: expectInteger(build.cost, `${path}.cost`, 0, MAX_COST),
-    ticks: expectInteger(build.ticks, `${path}.ticks`, 1, MAX_BUILD_TICKS),
-    requires: expectTypeIdList(build.requires, `${path}.requires`, typeIds),
+    cost: expectInteger(raw.cost, `${path}.cost`, 0, MAX_COST),
+    ticks: expectInteger(raw.ticks, `${path}.ticks`, 1, MAX_BUILD_TICKS),
+    requires: expectIdList(raw.requires, `${path}.requires`, typeIds),
   };
+}
+
+type FactionContext = { names: Names; typeIds: readonly string[]; faction: number; anyStructureDropOff: boolean };
+
+/** One type of a faction; indices in `produces` and `requires` are local to the faction until shifted by the caller. */
+function validateType(value: unknown, path: string, context: FactionContext): { def: UnitTypeDef; name: string } {
+  const raw = expectRecord(value, path, TYPE_KEYS);
+  const { names, typeIds } = context;
+  const structure = validateStructure(raw.structure, `${path}.structure`, typeIds, context.anyStructureDropOff);
+  const harvester = validateHarvester(raw.harvester, `${path}.harvester`);
+  const repair = validateRepair(raw.repair, `${path}.repair`);
+  const weapon = validateFactionWeapon(raw.weapon, `${path}.weapon`, names);
+  const armorClass = expectNameIndex(raw.armorClass, `${path}.armorClass`, names.armorClasses);
+  const isStructureClass = names.armorClasses[armorClass] === STRUCTURE_CLASS;
+  if ((structure !== null) !== isStructureClass) fail(`${path}.armorClass`, 'a structure, and only a structure, has the armour class "structure"');
+  const def: UnitTypeDef = {
+    id: expectName(raw.id, `${path}.id`),
+    armorClass,
+    maxHp: expectInteger(raw.maxHp, `${path}.maxHp`, 1, MAX_HP),
+    radius: expectRadius(raw.radius, `${path}.radius`, structure),
+    speed: structure === null ? expectInteger(raw.speed, `${path}.speed`, 1, MAX_SPEED) : expectZero(raw.speed, `${path}.speed`),
+    sight: expectInteger(raw.sight, `${path}.sight`, 1, MAX_DISTANCE),
+    weapon,
+    faction: context.faction,
+  };
+  // A direct-fire weapon acquires within sight, so a longer range could never be used.
+  if (weapon !== null && weapon.indirect !== true && weapon.range > def.sight) {
+    fail(`${path}.weapon.range`, `range ${weapon.range} exceeds sight ${def.sight}; only an indirect weapon may outrange its sight`);
+  }
+  if (harvester !== null && (structure !== null || weapon !== null || repair !== null)) {
+    fail(`${path}.harvester`, 'a harvester is a unit without a weapon or a repair block');
+  }
+  if (repair !== null && structure !== null) fail(`${path}.repair`, 'a structure does not repair');
+  if (structure === null && names.armorClasses[armorClass] !== INFANTRY_CLASS) def.vehicle = true;
+  if (repair !== null) def.repair = repair;
+  if (structure !== null) def.structure = structure;
+  if (harvester !== null) def.harvester = harvester;
+  def.build = validateBuild(raw.build, `${path}.build`, typeIds);
+  return { def, name: expectText(raw.name, `${path}.name`) };
 }
 
 /** A structure's radius is half its footprint side, so that range to its edge works. */
@@ -188,84 +248,94 @@ function expectRadius(value: unknown, path: string, structure: StructureDef | nu
   return radius;
 }
 
-function expectSpeed(value: unknown, path: string, structure: StructureDef | null): number {
-  if (structure === null) return expectInteger(value, path, 1, MAX_SPEED);
+function expectZero(value: unknown, path: string): number {
   if (value !== 0) fail(path, `a structure needs speed 0, got ${String(value)}`);
   return 0;
 }
 
-type TypeNames = { damageTypes: readonly string[]; armorClasses: readonly string[]; typeIds: readonly string[] };
+/** Local type references: produces names units, requires names structures; every unit is produced by a structure. */
+function checkFactionReferences(types: readonly UnitTypeDef[], path: string): void {
+  const produced = new Uint8Array(types.length);
+  types.forEach((type, i) => {
+    type.structure?.produces.forEach((t, j) => {
+      if (types[t].structure !== undefined) fail(`${path}.types[${i}].structure.produces[${j}]`, `${types[t].id} is a structure`);
+      produced[t] = 1;
+    });
+    type.build?.requires.forEach((t, j) => {
+      if (types[t].structure === undefined) fail(`${path}.types[${i}].build.requires[${j}]`, `${types[t].id} is not a structure`);
+    });
+  });
+  types.forEach((type, i) => {
+    if (type.structure === undefined && produced[i] === 0) fail(`${path}.types[${i}]`, `no structure of the faction produces ${type.id}; an unused type`);
+  });
+}
 
-function validateMatchUnitType(value: unknown, path: string, names: TypeNames): UnitTypeDef {
-  const unit = expectRecord(value, path, UNIT_KEYS);
-  const structure = validateStructure(unit.structure, `${path}.structure`, names.typeIds);
-  const harvester = validateHarvester(unit.harvester, `${path}.harvester`);
-  const build = validateBuild(unit.build, `${path}.build`, names.typeIds);
-  const unitType: UnitTypeDef = {
-    id: expectName(unit.id, `${path}.id`),
-    armorClass: expectNameIndex(unit.armorClass, `${path}.armorClass`, names.armorClasses),
-    maxHp: expectInteger(unit.maxHp, `${path}.maxHp`, 1, MAX_HP),
-    radius: expectRadius(unit.radius, `${path}.radius`, structure),
-    speed: expectSpeed(unit.speed, `${path}.speed`, structure),
-    sight: expectInteger(unit.sight, `${path}.sight`, 1, MAX_DISTANCE),
-    weapon: validateWeapon(unit.weapon, `${path}.weapon`, names.damageTypes, names.armorClasses),
+function isArmyType(type: UnitTypeDef): boolean {
+  return type.structure === undefined && type.harvester === undefined;
+}
+
+function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>) {
+  const raw = expectRecord(value, path, FACTION_KEYS);
+  const id = expectName(raw.id, `${path}.id`);
+  const name = expectText(raw.name, `${path}.name`);
+  const { def: mechanisms, anyStructureDropOff } = validateMechanisms(raw.mechanisms, `${path}.mechanisms`);
+  const entries = expectNonEmptyArray(raw.types, `${path}.types`);
+  const typeIds = entries.map((entry, i) => expectName(expectRecord(entry, `${path}.types[${i}]`, TYPE_KEYS).id, `${path}.types[${i}].id`));
+  typeIds.forEach((typeId, i) => {
+    if (!typeId.startsWith(`${id}_`)) fail(`${path}.types[${i}].id`, `expected an id that starts with "${id}_", got ${JSON.stringify(typeId)}`);
+    if (usedIds.has(typeId)) fail(`${path}.types[${i}].id`, `duplicate id ${JSON.stringify(typeId)}`);
+    usedIds.add(typeId);
+  });
+  const context: FactionContext = { names, typeIds, faction, anyStructureDropOff };
+  const validated = entries.map((entry, i) => validateType(entry, `${path}.types[${i}]`, context));
+  const local = validated.map((v) => v.def);
+  checkFactionReferences(local, path);
+
+  const start = expectRecord(raw.start, `${path}.start`, FACTION_START_KEYS);
+  const startStructure = expectNameIndex(start.structure, `${path}.start.structure`, typeIds);
+  const startHarvester = expectNameIndex(start.harvester, `${path}.start.harvester`, typeIds);
+  const hq = local[startStructure].structure;
+  if (hq === undefined || !hq.dropOff || !hq.produces.includes(startHarvester)) {
+    fail(`${path}.start.structure`, `${typeIds[startStructure]} must be a drop-off structure that trains the start harvester`);
+  }
+  if (local[startHarvester].harvester === undefined) fail(`${path}.start.harvester`, `${typeIds[startHarvester]} is not a harvester`);
+
+  const ai = expectRecord(raw.ai, `${path}.ai`, AI_KEYS);
+  const buildOrder = expectIdList(ai.buildOrder, `${path}.ai.buildOrder`, typeIds);
+  buildOrder.forEach((t, k) => {
+    if (local[t].structure === undefined || t === startStructure) fail(`${path}.ai.buildOrder[${k}]`, `${typeIds[t]} is not a structure to build`);
+  });
+  const armyIds = typeIds.filter((_, t) => isArmyType(local[t]));
+  const mix = expectRecord(ai.armyMix, `${path}.ai.armyMix`, armyIds);
+  const armyWeight = local.map((type, t) => (isArmyType(type) ? expectInteger(mix[typeIds[t]], `${path}.ai.armyMix.${typeIds[t]}`, 0, MAX_WEIGHT) : 0));
+
+  // Shift the local indices to indices of the whole type list.
+  const shift = (t: number) => t + offset;
+  for (const type of local) {
+    if (type.structure !== undefined) type.structure.produces = type.structure.produces.map(shift);
+    if (type.build !== undefined) type.build.requires = type.build.requires.map(shift);
+  }
+  const data: Omit<FactionData, 'armyWeight'> & { localWeight: readonly number[] } = {
+    id,
+    name,
+    mechanisms,
+    startStructure: shift(startStructure),
+    startHarvester: shift(startHarvester),
+    types: local.map((_, t) => shift(t)),
+    buildOrder: buildOrder.map(shift),
+    localWeight: armyWeight,
   };
-  if (unitType.weapon !== null && unitType.weapon.range > unitType.sight) {
-    fail(`${path}.weapon.range`, `range ${unitType.weapon.range} exceeds sight ${unitType.sight}`);
-  }
-  if (harvester !== null) {
-    if (structure !== null) fail(`${path}.harvester`, 'a structure cannot be a harvester');
-    if (unitType.weapon !== null) fail(`${path}.harvester`, 'a harvester cannot have a weapon');
-  }
-  // The simulation treats a missing optional block and an absent field alike.
-  if (structure !== null) unitType.structure = structure;
-  if (harvester !== null) unitType.harvester = harvester;
-  if (build !== null) unitType.build = build;
-  return unitType;
+  return { data, types: local, typeNames: validated.map((v) => v.name) };
 }
 
-/** Ids of the unit types, read before full validation so that types can name each other. */
-function readTypeIds(entries: readonly unknown[]): string[] {
-  const ids = entries.map((entry, i) => expectName(expectRecord(entry, `unitTypes[${i}]`, UNIT_KEYS).id, `unitTypes[${i}].id`));
-  ids.forEach((id, i) => {
-    if (ids.indexOf(id) !== i) fail(`unitTypes[${i}].id`, `duplicate id ${JSON.stringify(id)}`);
-  });
-  return ids;
-}
-
-function checkTypeReferences(unitTypes: readonly UnitTypeDef[]): void {
-  unitTypes.forEach((unitType, i) => {
-    unitType.structure?.produces.forEach((target, j) => {
-      const path = `unitTypes[${i}].structure.produces[${j}]`;
-      if (unitTypes[target].structure !== undefined) fail(path, `${unitTypes[target].id} is a structure`);
-      if (unitTypes[target].build === undefined) fail(path, `${unitTypes[target].id} has no build block`);
-    });
-    unitType.build?.requires.forEach((target, j) => {
-      if (unitTypes[target].structure === undefined) {
-        fail(`unitTypes[${i}].build.requires[${j}]`, `${unitTypes[target].id} is not a structure`);
-      }
-    });
-  });
-}
-
-function validateStart(value: unknown, unitTypes: readonly UnitTypeDef[]): MatchStart {
+function validateStart(value: unknown): MatchStart {
   const start = expectRecord(value, 'start', START_KEYS);
-  const typeIds = unitTypes.map((unitType) => unitType.id);
   const maxUnitsPerPlayer = expectInteger(start.maxUnitsPerPlayer, 'start.maxUnitsPerPlayer', 1, MAX_UNITS_CAP);
-  const result: MatchStart = {
+  return {
     credits: expectInteger(start.credits, 'start.credits', 0, MAX_START_CREDITS),
     maxUnitsPerPlayer,
-    structure: expectNameIndex(start.structure, 'start.structure', typeIds),
-    harvester: expectNameIndex(start.harvester, 'start.harvester', typeIds),
     harvesterCount: expectInteger(start.harvesterCount, 'start.harvesterCount', 0, maxUnitsPerPlayer),
   };
-  if (unitTypes[result.structure].structure === undefined) {
-    fail('start.structure', `${typeIds[result.structure]} is not a structure`);
-  }
-  if (unitTypes[result.harvester].harvester === undefined) {
-    fail('start.harvester', `${typeIds[result.harvester]} is not a harvester`);
-  }
-  return result;
 }
 
 export function validateMatchData(raw: unknown): MatchData {
@@ -273,21 +343,52 @@ export function validateMatchData(raw: unknown): MatchData {
   const damageTypes = expectUniqueNames(data.damageTypes, 'damageTypes');
   const armorClasses = expectUniqueNames(data.armorClasses, 'armorClasses');
   const armorTable = validateArmorTable(data.armorTable, damageTypes, armorClasses);
-  const entries = expectNonEmptyArray(data.unitTypes, 'unitTypes');
-  const names: TypeNames = { damageTypes, armorClasses, typeIds: readTypeIds(entries) };
-  const unitTypes = entries.map((entry, i) => validateMatchUnitType(entry, `unitTypes[${i}]`, names));
-  checkTypeReferences(unitTypes);
-  const start = validateStart(data.start, unitTypes);
-  return { damageTypes, armorClasses, armorTable, unitTypes, start };
+  if (!armorClasses.includes(INFANTRY_CLASS) || !armorClasses.includes(STRUCTURE_CLASS)) {
+    fail('armorClasses', `expected the classes "${INFANTRY_CLASS}" and "${STRUCTURE_CLASS}"`);
+  }
+  const start = validateStart(data.start);
+  const names: Names = { damageTypes, armorClasses };
+  const usedIds = new Set<string>();
+  const factionIds: string[] = [];
+  const unitTypes: UnitTypeDef[] = [];
+  const typeNames: string[] = [];
+  const parts = expectNonEmptyArray(data.factions, 'factions').map((entry, f) => {
+    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds);
+    if (factionIds.includes(part.data.id)) fail(`factions[${f}].id`, `duplicate faction id ${JSON.stringify(part.data.id)}`);
+    factionIds.push(part.data.id);
+    unitTypes.push(...part.types);
+    typeNames.push(...part.typeNames);
+    return part.data;
+  });
+  const factions: FactionData[] = parts.map(({ localWeight, ...rest }) => {
+    const armyWeight = new Array<number>(unitTypes.length).fill(0);
+    localWeight.forEach((w, t) => {
+      armyWeight[rest.types[t]] = w;
+    });
+    return { ...rest, armyWeight };
+  });
+  return { damageTypes, armorClasses, armorTable, unitTypes, start, factions, typeNames };
 }
 
 export const MATCH_DATA: MatchData = validateMatchData(RAW_MATCH_DATA);
 export const MATCH_UNIT_TYPES = MATCH_DATA.unitTypes;
 export const MATCH_ARMOR_TABLE = MATCH_DATA.armorTable;
 export const MATCH_START = MATCH_DATA.start;
+export const MATCH_FACTIONS = MATCH_DATA.factions;
+export const MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
+/** The faction ids in data order: 'usa', 'china', 'soviet', 'iraq'. */
+export const FACTION_IDS: readonly string[] = MATCH_FACTIONS.map((faction) => faction.id);
+/** The faction of every player when a match names none. */
+export const DEFAULT_FACTION = 'usa';
 
 export function matchTypeIndex(id: string): number {
   const index = MATCH_UNIT_TYPES.findIndex((unitType) => unitType.id === id);
   if (index < 0) throw new Error(`unknown match type id ${JSON.stringify(id)}`);
+  return index;
+}
+
+export function factionIndex(id: string): number {
+  const index = FACTION_IDS.indexOf(id);
+  if (index < 0) throw new Error(`unknown faction id ${JSON.stringify(id)}; expected one of ${FACTION_IDS.join(', ')}`);
   return index;
 }

@@ -1,6 +1,7 @@
 // Prints, for seeds 1 to 20, the result of a full match between two computer players on maps/spike-crossing
 // and the world hash every 300 ticks, one JSON line per seed. For comparing JavaScript engines outside a
-// browser: the rules, the economy and the computer player must give the same match on every engine.
+// browser: the rules, the economy and the computer player must give the same match on every engine. Each seed
+// plays the faction pairing of oraclePairing (src/match/match.ts), so the 20 matches cover all 16 pairings.
 // Plain JavaScript that reads the built code in dist/ (run "node tools/build.mjs" first).
 //
 //   node bench/engine-match-hashes.mjs > results/engine-match-hashes-node.jsonl
@@ -10,7 +11,7 @@
 import mapJson from '../maps/spike-crossing/map.json' with { type: 'json' };
 import { createAiPlayer } from '../dist/src/ai/index.js';
 import { parseMapFile } from '../dist/src/match/map-file.js';
-import { createMatch } from '../dist/src/match/match.js';
+import { createMatch, oraclePairing } from '../dist/src/match/match.js';
 import { hashWorld } from '../dist/src/sim/index.js';
 
 const SEEDS = 20;
@@ -43,7 +44,7 @@ if (typeof atob !== 'function') {
 const writeLine = typeof print === 'function' ? print : console.log;
 
 for (let seed = 1; seed <= SEEDS; seed++) {
-  const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MAX_TICKS }, createAiPlayer);
+  const match = createMatch({ seed, map: parseMapFile(mapJson), maxTicks: MAX_TICKS, factions: oraclePairing(seed) }, createAiPlayer);
   const hashes = [];
   while (!match.over) {
     match.step();

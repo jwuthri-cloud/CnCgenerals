@@ -71,8 +71,10 @@ export function placeStructure(
     state.constructionLeft[index] = constructionTicks;
     state.hp[index] = constructionStartHp(state.types.maxHp[typeIndex]);
   }
-  state.ownedStructure[owner] = 1;
-  state.liveStructures[owner] += 1;
+  if (state.types.survival[typeIndex] === 1) {
+    state.ownedStructure[owner] = 1;
+    state.liveStructures[owner] += 1;
+  }
   setFootprintBlocked(state, index, true);
   return index;
 }

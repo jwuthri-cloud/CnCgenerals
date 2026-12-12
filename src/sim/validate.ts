@@ -15,7 +15,7 @@ import {
   MAX_SPEED,
   MAX_START_CREDITS,
 } from './constants.ts';
-import type { BuildDef, HarvesterDef, MapData, ResourceNode, SimConfig, StructureDef, UnitTypeDef, WeaponDef } from './types.ts';
+import type { BuildDef, FactionDef, HarvesterDef, MapData, RepairDef, ResourceNode, SimConfig, StructureDef, UnitTypeDef, WeaponDef } from './types.ts';
 
 const INT32_MAX = 2147483647;
 const UINT32_MAX = 4294967295;
@@ -32,8 +32,10 @@ export function validateConfig(config: SimConfig): void {
   requireInt(config.seed, 0, UINT32_MAX, 'config.seed');
   validateMap(config.map);
   const armorClasses = validateArmorTable(config.armorTable);
-  validateUnitTypes(config.unitTypes, config.armorTable.length, armorClasses);
+  const factionCount = validateFactions(config);
+  validateUnitTypes(config.unitTypes, config.armorTable.length, armorClasses, factionCount);
   validatePlayerTeams(config.playerTeams);
+  if (config.playerFactions !== undefined) validatePlayerFactions(config.playerFactions, config.playerTeams.length, factionCount);
   if (config.maxEntities !== undefined) {
     requireInt(config.maxEntities, 1, MAX_ENTITIES_LIMIT, 'config.maxEntities');
   }
@@ -85,7 +87,7 @@ function validateArmorTable(table: readonly (readonly number[])[]): number {
   return columns;
 }
 
-function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, armorClasses: number): void {
+function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, armorClasses: number, factionCount: number): void {
   if (!Array.isArray(types) || types.length === 0 || types.length > 65535) {
     throw new Error('config.unitTypes must be an array of 1 to 65535 unit types');
   }
@@ -102,6 +104,10 @@ function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, a
     requireInt(type.radius, 1, MAX_RADIUS, `${label}.radius`);
     requireInt(type.sight, 0, MAX_MAP_SIDE << 10, `${label}.sight`);
     if (type.weapon !== null) validateWeapon(type.weapon, damageTypes, armorClasses, `${label}.weapon`);
+    // Without factions in the config a type's faction restricts nothing, so it only needs to be a faction index.
+    if (type.faction !== undefined) requireInt(type.faction, 0, factionCount > 0 ? factionCount - 1 : MAX_PLAYERS - 1, `${label}.faction`);
+    if (type.vehicle !== undefined && typeof type.vehicle !== 'boolean') throw new Error(`${label}.vehicle must be a boolean`);
+    if (type.repair !== undefined) validateRepair(type, type.repair, label);
     if (type.structure !== undefined) {
       validateStructure(type, type.structure, label);
     } else {
@@ -132,6 +138,9 @@ function validateStructure(type: UnitTypeDef, structure: StructureDef, label: st
   requireObject(structure, `${label}.structure`);
   const footprint = requireInt(structure.footprint, 1, MAX_FOOTPRINT, `${label}.structure.footprint`);
   if (typeof structure.dropOff !== 'boolean') throw new Error(`${label}.structure.dropOff must be a boolean`);
+  if (structure.survival !== undefined && typeof structure.survival !== 'boolean') {
+    throw new Error(`${label}.structure.survival must be a boolean`);
+  }
   requireInt(type.speed, 0, 0, `${label}.speed (a structure does not move)`);
   const radius = (footprint * FP_ONE) >> 1;
   requireInt(type.radius, radius, radius, `${label}.radius (footprint * 512 for a structure)`);
@@ -199,6 +208,56 @@ function validateWeapon(weapon: WeaponDef, damageTypes: number, armorClasses: nu
   requireInt(weapon.targets, 1, (1 << armorClasses) - 1, `${label}.targets`);
   requireInt(weapon.range, 1, MAX_MAP_SIDE << 10, `${label}.range`);
   requireInt(weapon.cooldownTicks, 1, 65535, `${label}.cooldownTicks`);
+  if (weapon.minRange !== undefined) requireInt(weapon.minRange, 0, weapon.range, `${label}.minRange`);
+  if (weapon.splash !== undefined) requireInt(weapon.splash, 0, MAX_RADIUS, `${label}.splash`);
+  if (weapon.indirect !== undefined && typeof weapon.indirect !== 'boolean') throw new Error(`${label}.indirect must be a boolean`);
+}
+
+/** A unit (not a structure) without a weapon; range and hit points per second at least 1. */
+function validateRepair(type: UnitTypeDef, repair: RepairDef, label: string): void {
+  requireObject(repair, `${label}.repair`);
+  if (type.structure !== undefined) throw new Error(`${label}: a structure does not repair`);
+  requireInt(repair.range, 1, MAX_MAP_SIDE << 10, `${label}.repair.range`);
+  requireInt(repair.hpPerSecond, 1, 1000000, `${label}.repair.hpPerSecond`);
+  if (typeof repair.single !== 'boolean') throw new Error(`${label}.repair.single must be a boolean`);
+}
+
+const FACTION_KEYS: readonly (keyof FactionDef)[] = [
+  'learningEvery',
+  'learningPercent',
+  'learningMaxPercent',
+  'fieldRepairCapPercent',
+  'fieldRepairDelayTicks',
+  'fieldRepairPercentPerSecond',
+  'refundPercent',
+  'sharedXpPercent',
+  'sharedXpRadius',
+];
+
+/** Factions and player factions come together; every mechanism value is a non-negative integer, percents at most 100. Returns the count. */
+function validateFactions(config: SimConfig): number {
+  if ((config.factions === undefined) !== (config.playerFactions === undefined)) {
+    throw new Error('config.factions and config.playerFactions must be given together');
+  }
+  if (config.factions === undefined) return 0;
+  if (!Array.isArray(config.factions) || config.factions.length === 0 || config.factions.length > MAX_PLAYERS) {
+    throw new Error(`config.factions must list 1 to ${MAX_PLAYERS} factions`);
+  }
+  config.factions.forEach((faction, f) => {
+    requireObject(faction, `config.factions[${f}]`);
+    for (const key of FACTION_KEYS) {
+      const max = key.endsWith('Percent') || key.endsWith('PerSecond') ? 100 : key === 'sharedXpRadius' ? MAX_MAP_SIDE << 10 : INT32_MAX;
+      requireInt(faction[key], 0, max, `config.factions[${f}].${key}`);
+    }
+  });
+  return config.factions.length;
+}
+
+function validatePlayerFactions(playerFactions: readonly number[], players: number, factionCount: number): void {
+  if (!Array.isArray(playerFactions) || playerFactions.length !== players) {
+    throw new Error(`config.playerFactions must list one faction per player (${players})`);
+  }
+  playerFactions.forEach((f, p) => requireInt(f, 0, factionCount - 1, `config.playerFactions[${p}]`));
 }
 
 function validatePlayerTeams(teams: readonly number[]): void {

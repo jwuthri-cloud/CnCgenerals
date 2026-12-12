@@ -2,19 +2,14 @@
 // The button checks repeat checks of the simulation for display only; the simulation decides.
 
 import { FP_ONE, QUEUE_LIMIT, TICKS_PER_SECOND, type BuildDef, type UnitTypeDef } from '../sim/index.ts';
+import { MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import type { EntityRef, Snapshot } from './protocol.ts';
 import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, QueueView, RingItem, SelectionSummary } from './types.ts';
 
-export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  headquarters: 'Headquarters',
-  barracks: 'Barracks',
-  factory: 'Factory',
-  harvester: 'Harvester',
-  infantry_rifle: 'Rifleman',
-  infantry_rocket: 'Rocket soldier',
-  vehicle_scout: 'Scout car',
-  vehicle_tank: 'Tank',
-});
+/** The shown name of every type of the match data, by type id (the faction files' `name`). */
+export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(MATCH_UNIT_TYPES.map((unitType, t) => [unitType.id, MATCH_TYPE_NAMES[t]])),
+);
 
 /** Hotkeys of the buttons by their position in a list. */
 const HOTKEYS = ['Z', 'X', 'C', 'V', 'B', 'N'] as const;
@@ -112,14 +107,29 @@ export function buildButtons(snapshot: Snapshot, player: number, unitTypes: read
   checkPlayer(snapshot, player);
   const owned = completeStructureTypes(snapshot, player, unitTypes);
   const credits = snapshot.credits[player];
+  const faction = factionOf(snapshot, player, unitTypes);
+  if (faction === null) return [];
   const buttons: ButtonState[] = [];
   unitTypes.forEach((unitType, typeIndex) => {
     if (unitType.structure === undefined || unitType.build === undefined) return;
+    if (faction !== undefined && unitType.faction !== undefined && unitType.faction !== faction) return;
     const missing = missingLabels(unitType.build, owned, unitTypes);
     const reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < unitType.build.cost ? 'credits' : null;
     buttons.push(button(unitTypes, typeIndex, buttons.length, reason, missing));
   });
   return buttons;
+}
+
+/**
+ * The player's faction: the faction of the type of its first own row (a player sees all its own
+ * entities); undefined when that type carries no faction; null when the player has no entity
+ * (it is defeated, or the snapshot is empty) and so builds nothing.
+ */
+function factionOf(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): number | undefined | null {
+  for (let row = 0; row < snapshot.count; row++) {
+    if (snapshot.owner[row] === player) return typeAt(unitTypes, snapshot.typeIndex[row]).faction;
+  }
+  return null;
 }
 
 /** Checks 4 to 7 of match-spec 4.5, in that order. Empty for a row that is not a complete structure of the player. */

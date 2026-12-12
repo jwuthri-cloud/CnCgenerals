@@ -1,12 +1,13 @@
 // Deaths (tick step 9): remove entities whose hit points reached 0.
-import { HARVEST_NONE, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
+import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
 import { clearOrder, setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
 
 /**
  * Frees dead entities in ascending index order, so the highest index that died this tick is
- * the next one reused. Then clears every reference to a freed index, so that a later spawn
+ * the next one reused. Before it goes, each dead entity pays its killer's XP and its owner's
+ * recovery refund (awardDeath). Then clears every reference to a freed index, so that a later spawn
  * into that index is never mistaken for the old entity. When a structure died, its tiles are
  * free again and flow fields and orders follow at once (section 4.1).
  */
@@ -15,6 +16,7 @@ export function removeDead(state: WorldState): void {
   let anyDied = false;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1 || hp[i] > 0) continue;
+    awardDeath(state, i);
     freeEntity(state, i);
     anyDied = true;
   }
@@ -24,13 +26,50 @@ export function removeDead(state: WorldState): void {
 }
 
 /**
+ * Milestone-1 section 3.4: the unit that dealt the killing hit, if it is a unit with a weapon and
+ * still alive, gains XP equal to the victim's cost (0 for a structure under construction or a type
+ * without a build block). When its owner's faction shares lessons, every other own unit with a
+ * weapon within sharedXpRadius of the victim gains sharedXpPercent of it, rounded down, by
+ * ascending index. A destroyed vehicle returns refundPercent of its cost to its owner (section 2.1).
+ */
+function awardDeath(state: WorldState, victim: number): void {
+  const { types, typeIndex, alive, hp, owner } = state;
+  const victimType = typeIndex[victim];
+  const cost = types.buildCost[victimType];
+  const refund = state.playerFaction[owner[victim]].refundPercent;
+  if (refund > 0 && types.isVehicle[victimType] === 1 && types.isStructure[victimType] !== 1) {
+    const player = owner[victim];
+    state.credits[player] = Math.min(INT32_MAX, state.credits[player] + Math.trunc((cost * refund) / 100));
+  }
+  const killer = state.killer[victim];
+  if (killer === NO_ENTITY || !isLiveArmedUnit(state, killer)) return;
+  const xp = state.constructionLeft[victim] > 0 ? 0 : cost;
+  state.xp[killer] = Math.min(INT32_MAX, state.xp[killer] + xp);
+  const faction = state.playerFaction[owner[killer]];
+  if (faction.sharedXpPercent === 0) return;
+  const share = Math.trunc((xp * faction.sharedXpPercent) / 100);
+  const radiusSq = faction.sharedXpRadius * faction.sharedXpRadius;
+  for (let j = 0; j < state.highWater; j++) {
+    if (j === killer || alive[j] !== 1 || hp[j] <= 0 || owner[j] !== owner[killer] || !isLiveArmedUnit(state, j)) continue;
+    const dx = state.x[j] - state.x[victim];
+    const dy = state.y[j] - state.y[victim];
+    if (dx * dx + dy * dy <= radiusSq) state.xp[j] = Math.min(INT32_MAX, state.xp[j] + share);
+  }
+}
+
+function isLiveArmedUnit(state: WorldState, i: number): boolean {
+  const type = state.typeIndex[i];
+  return state.alive[i] === 1 && state.hp[i] > 0 && state.types.hasWeapon[type] === 1 && state.types.isStructure[type] !== 1;
+}
+
+/**
  * Removes entity `i` from the world. A structure frees its tiles and loses its production
  * queue without refund. Call clearDanglingReferences after the last removal of a step.
  */
 export function freeEntity(state: WorldState, i: number): void {
   if (state.types.isStructure[state.typeIndex[i]] === 1) {
     setFootprintBlocked(state, i, false);
-    state.liveStructures[state.owner[i]] -= 1;
+    if (state.types.survival[state.typeIndex[i]] === 1) state.liveStructures[state.owner[i]] -= 1;
     state.constructionLeft[i] = 0;
     state.queueLength[i] = 0;
     state.queueTimer[i] = 0;
@@ -45,6 +84,7 @@ export function freeEntity(state: WorldState, i: number): void {
   state.harvestTimer[i] = 0;
   state.harvestNode[i] = NO_NODE;
   state.harvestDock[i] = NO_ENTITY;
+  state.killer[i] = NO_ENTITY;
   state.freeStack[state.freeCount] = i;
   state.freeCount += 1;
 }

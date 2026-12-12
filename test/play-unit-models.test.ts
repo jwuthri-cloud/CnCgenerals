@@ -185,7 +185,7 @@ test('every model of UNIT_MODEL_IDS names a unit type of the match and a manifes
     }
   }
   // Both infantry types have a model.
-  assert.deepEqual([UNIT_MODEL_IDS.infantry_rifle, UNIT_MODEL_IDS.infantry_rocket], [RIFLEMAN, ROCKET_SOLDIER]);
+  assert.deepEqual([UNIT_MODEL_IDS.usa_rifleman, UNIT_MODEL_IDS.usa_missile_team], [RIFLEMAN, ROCKET_SOLDIER]);
   // The free-source buildings were removed on 2026-12-11: every structure type keeps its built-in shape.
   const structureIds = MATCH_UNIT_TYPES.filter((type) => type.structure !== undefined).map((type) => type.id);
   assert.ok(structureIds.length > 0);
@@ -193,37 +193,37 @@ test('every model of UNIT_MODEL_IDS names a unit type of the match and a manifes
 });
 
 test('kindOfTypeId gives the kind of each drawn unit type and nothing for structures or other ids', () => {
-  assert.equal(kindOfTypeId('vehicle_scout'), KIND_VEHICLE_SCOUT);
-  assert.equal(kindOfTypeId('vehicle_tank'), KIND_VEHICLE_TANK);
-  assert.equal(kindOfTypeId('harvester'), KIND_VEHICLE_HARVESTER);
-  assert.equal(kindOfTypeId('infantry_rifle'), KIND_INFANTRY_RIFLE);
-  assert.equal(kindOfTypeId('headquarters'), undefined);
+  assert.equal(kindOfTypeId('usa_recon_car'), KIND_VEHICLE_SCOUT);
+  assert.equal(kindOfTypeId('usa_strike_tank'), KIND_VEHICLE_TANK);
+  assert.equal(kindOfTypeId('usa_cargo_hauler'), KIND_VEHICLE_HARVESTER);
+  assert.equal(kindOfTypeId('usa_rifleman'), KIND_INFANTRY_RIFLE);
+  assert.equal(kindOfTypeId('usa_headquarters'), undefined);
   assert.equal(kindOfTypeId('constructor'), undefined);
 });
 
 test('the unit model table lists vehicles and soldiers by their kind and structures, in table order; other types are errors', () => {
   assert.deepEqual(listedModels(UNIT_MODEL_IDS, MATCH_UNIT_TYPES), [
-    { typeId: 'vehicle_scout', modelId: JEEP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_SCOUT } },
-    { typeId: 'vehicle_tank', modelId: TANK, drawer: { part: 'vehicle', kind: KIND_VEHICLE_TANK } },
-    { typeId: 'harvester', modelId: PICKUP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_HARVESTER } },
-    { typeId: 'infantry_rifle', modelId: RIFLEMAN, drawer: { part: 'infantry', kind: KIND_INFANTRY_RIFLE } },
-    { typeId: 'infantry_rocket', modelId: ROCKET_SOLDIER, drawer: { part: 'infantry', kind: KIND_INFANTRY_ROCKET } },
+    { typeId: 'usa_recon_car', modelId: JEEP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_SCOUT } },
+    { typeId: 'usa_strike_tank', modelId: TANK, drawer: { part: 'vehicle', kind: KIND_VEHICLE_TANK } },
+    { typeId: 'usa_cargo_hauler', modelId: PICKUP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_HARVESTER } },
+    { typeId: 'usa_rifleman', modelId: RIFLEMAN, drawer: { part: 'infantry', kind: KIND_INFANTRY_RIFLE } },
+    { typeId: 'usa_missile_team', modelId: ROCKET_SOLDIER, drawer: { part: 'infantry', kind: KIND_INFANTRY_ROCKET } },
   ]);
   // A structure line is drawn by the structures part, by type id.
-  assert.deepEqual(listedModels({ vehicle_scout: JEEP, barracks: BUILDING }, MATCH_UNIT_TYPES), [
-    { typeId: 'vehicle_scout', modelId: JEEP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_SCOUT } },
-    { typeId: 'barracks', modelId: BUILDING, drawer: { part: 'structure' } },
+  assert.deepEqual(listedModels({ usa_recon_car: JEEP, usa_training_ground: BUILDING }, MATCH_UNIT_TYPES), [
+    { typeId: 'usa_recon_car', modelId: JEEP, drawer: { part: 'vehicle', kind: KIND_VEHICLE_SCOUT } },
+    { typeId: 'usa_training_ground', modelId: BUILDING, drawer: { part: 'structure' } },
   ]);
-  assert.throws(() => listedModels({ vehicle_scout: JEEP, no_such_unit: PICKUP }, MATCH_UNIT_TYPES), {
+  assert.throws(() => listedModels({ usa_recon_car: JEEP, no_such_unit: PICKUP }, MATCH_UNIT_TYPES), {
     message: `unit models: "no_such_unit" (model ${PICKUP}) is not a unit type of the match`,
   });
   // The ids are checked against the unit types given, not against a fixed list.
-  const withoutBarracks = MATCH_UNIT_TYPES.filter((type) => type.id !== 'barracks');
-  assert.throws(() => listedModels({ barracks: BUILDING }, withoutBarracks), {
-    message: `unit models: "barracks" (model ${BUILDING}) is not a unit type of the match`,
+  const withoutBarracks = MATCH_UNIT_TYPES.filter((type) => type.id !== 'usa_training_ground');
+  assert.throws(() => listedModels({ usa_training_ground: BUILDING }, withoutBarracks), {
+    message: `unit models: "usa_training_ground" (model ${BUILDING}) is not a unit type of the match`,
   });
   // A unit type that is not a structure and has no feed kind.
-  const strayType = { ...MATCH_UNIT_TYPES[matchTypeIndex('vehicle_scout')], id: 'stray' };
+  const strayType = { ...MATCH_UNIT_TYPES[matchTypeIndex('usa_recon_car')], id: 'stray' };
   assert.throws(() => listedModels({ stray: JEEP }, [...MATCH_UNIT_TYPES, strayType]), {
     message: `unit models: "stray" (model ${JEEP}) is not a vehicle, a soldier or a structure; only those can be drawn by a model`,
   });
@@ -260,11 +260,11 @@ test('loadUnitModels rejects a listed model that is missing from the manifest, o
   const cases = [
     {
       url: manifestWith('/assets/without-pickup.json', manifestJson.models.filter((model) => model.id !== PICKUP)),
-      message: `unit models: model "${PICKUP}" for "harvester" is not in the manifest`,
+      message: `unit models: model "${PICKUP}" for "usa_cargo_hauler" is not in the manifest`,
     },
     {
       url: manifestWith('/assets/pickup-as-building.json', manifestJson.models.map((model) => (model.id === PICKUP ? { ...model, kind: 'building' } : model))),
-      message: `unit models: model "${PICKUP}" for "harvester" has kind "building" in the manifest, not "vehicle"`,
+      message: `unit models: model "${PICKUP}" for "usa_cargo_hauler" has kind "building" in the manifest, not "vehicle"`,
     },
     {
       // A valid vehicle entry: heightTiles and animations are for infantry only.
@@ -276,14 +276,14 @@ test('loadUnitModels rejects a listed model that is missing from the manifest, o
           return { ...vehicle, kind: 'vehicle', lengthTiles: 0.5 };
         }),
       ),
-      message: `unit models: model "${RIFLEMAN}" for "infantry_rifle" has kind "vehicle" in the manifest, not "infantry"`,
+      message: `unit models: model "${RIFLEMAN}" for "usa_rifleman" has kind "vehicle" in the manifest, not "infantry"`,
     },
     {
       url: manifestWith(
         '/assets/rocket-soldier-idle-only.json',
         manifestJson.models.map((model) => (model.id === ROCKET_SOLDIER ? { ...model, animations: { idle: 'idle' } } : model)),
       ),
-      message: `unit models: model "${ROCKET_SOLDIER}" for "infantry_rocket" names no clip for walk, fire in the manifest; a soldier needs idle, walk, fire`,
+      message: `unit models: model "${ROCKET_SOLDIER}" for "usa_missile_team" names no clip for walk, fire in the manifest; a soldier needs idle, walk, fire`,
     },
   ];
   for (const { url, message } of cases) {

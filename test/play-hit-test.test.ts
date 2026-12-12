@@ -10,9 +10,9 @@ import type { ScreenMapper } from '../src/play/types.ts';
 import type { Snapshot } from '../src/play/protocol.ts';
 import { fixed, footprintCentre, makeSnapshot, type EntitySpec } from './helpers/snapshots.ts';
 
-const HQ = matchTypeIndex('headquarters');
-const RIFLE = matchTypeIndex('infantry_rifle');
-const TANK = matchTypeIndex('vehicle_tank');
+const HQ = matchTypeIndex('usa_headquarters');
+const RIFLE = matchTypeIndex('usa_rifleman');
+const TANK = matchTypeIndex('usa_strike_tank');
 const MAP = { width: 40, height: 40 };
 const PIXELS_PER_TILE = 10;
 

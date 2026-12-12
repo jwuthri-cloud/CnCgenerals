@@ -22,8 +22,8 @@ import type { RenderContext } from '../src/render/types.ts';
 import { FLOAT, GltfBuilder } from './helpers/glb-writer.ts';
 import { prepareMesh } from './helpers/prepare-mesh.ts';
 
-const BARRACKS = matchTypeIndex('barracks');
-const HEADQUARTERS = matchTypeIndex('headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const HEADQUARTERS = matchTypeIndex('usa_headquarters');
 const BARRACKS_TYPE = MATCH_UNIT_TYPES[BARRACKS];
 const MAP = { width: 256, height: 256 };
 const PAGE_URL = 'http://localhost/play.html';
@@ -74,6 +74,14 @@ function structure(k: number, typeIndex: number, changes: Partial<SeenStructure>
   };
 }
 
+/** The structure type ids of the match data, in type order. */
+const STRUCTURE_IDS = MATCH_UNIT_TYPES.filter((type) => type.structure !== undefined).map((type) => type.id);
+
+/** The built-in meshes of every structure type but those of `skipped`, in type order. */
+function shapeMeshes(skipped: readonly string[]): string[] {
+  return STRUCTURE_IDS.filter((id) => !skipped.includes(id)).flatMap((id) => [`${id}-team`, `${id}-neutral`]);
+}
+
 function barracks(count: number): SeenStructure[] {
   return Array.from({ length: count }, (_, k) => structure(k, BARRACKS));
 }
@@ -116,7 +124,7 @@ async function loadHut(ctx: RenderContext): Promise<LoadedModel> {
 
 /** The hut's meshes, in group order: "Paint", then "Trim". */
 function hutMeshes(ctx: RenderContext): Mesh[] {
-  return ctx.scene.meshes.filter((mesh) => mesh.name.startsWith(`barracks-${HUT}/`)) as Mesh[];
+  return ctx.scene.meshes.filter((mesh) => mesh.name.startsWith(`usa_training_ground-${HUT}/`)) as Mesh[];
 }
 
 /** The world matrix of one copy as the mesh holds it. */
@@ -157,18 +165,18 @@ test('more structures of one type than the first buffers hold are all drawn', ()
   const ctx = context();
   const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP);
   structures.update(barracks(10));
-  assert.equal(drawn(ctx, 'barracks-team'), 10);
+  assert.equal(drawn(ctx, 'usa_training_ground-team'), 10);
   const many = barracks(200);
   many.push({ ...many[0], ref: { id: 500, serial: 1 }, typeIndex: HEADQUARTERS, tileX: 0, tileY: 100, hp: 1, row: 200 });
   structures.update(many);
-  assert.equal(drawn(ctx, 'barracks-team'), 200);
-  assert.equal(drawn(ctx, 'barracks-neutral'), 200);
-  assert.equal(drawn(ctx, 'headquarters-team'), 1);
+  assert.equal(drawn(ctx, 'usa_training_ground-team'), 200);
+  assert.equal(drawn(ctx, 'usa_training_ground-neutral'), 200);
+  assert.equal(drawn(ctx, 'usa_headquarters-team'), 1);
   assert.equal(drawn(ctx, 'structure-slab'), 201);
   assert.equal(drawn(ctx, 'structure-bars'), 2, 'one damaged headquarters: backing and bar');
   structures.update(barracks(3));
-  assert.equal(drawn(ctx, 'barracks-team'), 3);
-  assert.equal(drawn(ctx, 'headquarters-team'), 0);
+  assert.equal(drawn(ctx, 'usa_training_ground-team'), 3);
+  assert.equal(drawn(ctx, 'usa_headquarters-team'), 0);
   structures.dispose();
   assert.equal(ctx.scene.meshes.length, 0, 'every mesh is disposed, also those of the replaced buffers');
   ctx.engine.dispose();
@@ -177,16 +185,7 @@ test('more structures of one type than the first buffers hold are all drawn', ()
 test('without models the meshes are the built-in ones, shaded per copy, and the fog texture touches no material', () => {
   const ctx = context();
   const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP);
-  assert.deepEqual(ctx.scene.meshes.map((mesh) => mesh.name), [
-    'headquarters-team',
-    'headquarters-neutral',
-    'barracks-team',
-    'barracks-neutral',
-    'factory-team',
-    'factory-neutral',
-    'structure-slab',
-    'structure-bars',
-  ]);
+  assert.deepEqual(ctx.scene.meshes.map((mesh) => mesh.name), [...shapeMeshes([]), 'structure-slab', 'structure-bars']);
   assert.deepEqual(ctx.scene.materials.map((material) => material.name), ['structure-material', 'structure-bars']);
   structures.setFogTexture(fogMask(ctx));
   for (const material of ctx.scene.materials) assert.equal(material.pluginManager?.getPlugin(MATCH_FOG_PLUGIN_NAME) ?? null, null, material.name);
@@ -196,10 +195,10 @@ test('without models the meshes are the built-in ones, shaded per copy, and the 
   const team = teamColor(1);
   const shade = 0.55;
   assert.deepEqual(
-    instanceData(ctx.scene.getMeshByName('barracks-team') as Mesh, 'instanceColor').slice(0, 4),
+    instanceData(ctx.scene.getMeshByName('usa_training_ground-team') as Mesh, 'instanceColor').slice(0, 4),
     [team.r * shade, team.g * shade, team.b * shade, 1].map(Math.fround),
   );
-  assert.deepEqual(instanceData(ctx.scene.getMeshByName('barracks-neutral') as Mesh, 'instanceColor').slice(0, 4), [shade, shade, shade, 1].map(Math.fround));
+  assert.deepEqual(instanceData(ctx.scene.getMeshByName('usa_training_ground-neutral') as Mesh, 'instanceColor').slice(0, 4), [shade, shade, shade, 1].map(Math.fround));
   structures.dispose();
   ctx.engine.dispose();
 });
@@ -208,14 +207,14 @@ test('a type with a model is drawn by a batch of it: one copy per structure, pla
   const ctx = context();
   const hut = await loadHut(ctx);
   assert.deepEqual(hut.prepared.groups.map((group) => group.team), ['paint', 'none']);
-  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['barracks', hut]]));
+  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['usa_training_ground', hut]]));
   // The barracks' built-in meshes are not made; the other types keep theirs.
   assert.deepEqual(
     ctx.scene.meshes.map((mesh) => mesh.name).filter((name) => name.endsWith('-team') || name.endsWith('-neutral')),
-    ['headquarters-team', 'headquarters-neutral', 'factory-team', 'factory-neutral'],
+    shapeMeshes(['usa_training_ground']),
   );
   const meshes = hutMeshes(ctx);
-  assert.deepEqual(meshes.map((mesh) => mesh.name), [`barracks-${HUT}/body/0`, `barracks-${HUT}/body/1`]);
+  assert.deepEqual(meshes.map((mesh) => mesh.name), [`usa_training_ground-${HUT}/body/0`, `usa_training_ground-${HUT}/body/1`]);
 
   const ticks = BARRACKS_TYPE.build?.ticks ?? 0;
   const list = [
@@ -237,7 +236,7 @@ test('a type with a model is drawn by a batch of it: one copy per structure, pla
   assert.deepEqual(instanceData(meshes[0], 'instanceColor').slice(0, colors.length), colors, 'the painted mesh reads the team colours');
   assert.equal(meshes[1].isVerticesDataPresent('instanceColor'), false, 'the trim reads no colour');
   assert.equal(drawn(ctx, 'structure-slab'), list.length, 'every structure stands on a slab');
-  assert.equal(drawn(ctx, 'headquarters-team'), 1);
+  assert.equal(drawn(ctx, 'usa_headquarters-team'), 1);
 
   structures.dispose();
   assert.deepEqual(hutMeshes(ctx), [], 'dispose removes the batch');
@@ -249,7 +248,7 @@ test('a type with a model is drawn by a batch of it: one copy per structure, pla
 test('a full model batch is made again, twice as large, and every copy keeps its colour and the fog mask', async () => {
   const ctx = context();
   const hut = await loadHut(ctx);
-  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['barracks', hut]]));
+  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['usa_training_ground', hut]]));
   const mask = fogMask(ctx);
   structures.setFogTexture(mask);
 
@@ -292,7 +291,7 @@ test('a full model batch is made again, twice as large, and every copy keeps its
 test('setFogTexture reaches every material of the models; dispose clears it', async () => {
   const ctx = context();
   const hut = await loadHut(ctx);
-  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['barracks', hut]]));
+  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['usa_training_ground', hut]]));
   const mask = fogMask(ctx);
   assert.equal(hut.materials.length, hut.prepared.groups.length);
   for (const material of hut.materials) assert.equal(fogPluginOf(material).hasTexture(mask), false, material.name);
@@ -311,31 +310,31 @@ test('createStructures rejects a model that cannot draw its type, before it make
   const attempt = (typeId: string, model: LoadedModel): void => {
     createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([[typeId, model]]));
   };
-  assert.throws(() => attempt('vehicle_tank', hut), {
-    message: `createStructures: model "${HUT}" is given for "vehicle_tank", which is not a structure type (structure types: headquarters, barracks, factory)`,
+  assert.throws(() => attempt('usa_strike_tank', hut), {
+    message: `createStructures: model "${HUT}" is given for "usa_strike_tank", which is not a structure type (structure types: ${STRUCTURE_IDS.join(', ')})`,
   });
   assert.throws(() => attempt('no_such_type', hut), {
-    message: `createStructures: model "${HUT}" is given for "no_such_type", which is not a structure type (structure types: headquarters, barracks, factory)`,
+    message: `createStructures: model "${HUT}" is given for "no_such_type", which is not a structure type (structure types: ${STRUCTURE_IDS.join(', ')})`,
   });
-  assert.throws(() => attempt('barracks', withPrepared({ kind: 'vehicle' })), {
-    message: `createStructures: model "${HUT}" for "barracks" has kind "vehicle", not "building"`,
+  assert.throws(() => attempt('usa_training_ground', withPrepared({ kind: 'vehicle' })), {
+    message: `createStructures: model "${HUT}" for "usa_training_ground" has kind "vehicle", not "building"`,
   });
   const pivot: [number, number, number] = [0, 0, 0];
-  assert.throws(() => attempt('barracks', withPrepared({ parts: [{ name: 'body', pivot }, { name: 'Turret', pivot }] })), {
-    message: `createStructures: model "${HUT}" for "barracks" has 2 parts (body, Turret); a structure model has one`,
+  assert.throws(() => attempt('usa_training_ground', withPrepared({ parts: [{ name: 'body', pivot }, { name: 'Turret', pivot }] })), {
+    message: `createStructures: model "${HUT}" for "usa_training_ground" has 2 parts (body, Turret); a structure model has one`,
   });
-  assert.throws(() => attempt('barracks', withPrepared({ size: { length: 3.5, height: 2, width: 1.25 } })), {
-    message: `createStructures: model "${HUT}" is 3.50 tiles long and 1.25 tiles wide; the footprint of "barracks" is 3 x 3 tiles`,
+  assert.throws(() => attempt('usa_training_ground', withPrepared({ size: { length: 3.5, height: 2, width: 1.25 } })), {
+    message: `createStructures: model "${HUT}" is 3.50 tiles long and 1.25 tiles wide; the footprint of "usa_training_ground" is 3 x 3 tiles`,
   });
-  assert.throws(() => attempt('barracks', withPrepared({ size: { length: 2, height: 2, width: 3.01 } })), {
-    message: `createStructures: model "${HUT}" is 2.00 tiles long and 3.01 tiles wide; the footprint of "barracks" is 3 x 3 tiles`,
+  assert.throws(() => attempt('usa_training_ground', withPrepared({ size: { length: 2, height: 2, width: 3.01 } })), {
+    message: `createStructures: model "${HUT}" is 2.00 tiles long and 3.01 tiles wide; the footprint of "usa_training_ground" is 3 x 3 tiles`,
   });
   assert.deepEqual(ctx.scene.meshes.map((mesh) => mesh.name), [], 'the checks run before any mesh is made');
   for (const material of hut.materials) assert.equal(material.pluginManager?.getPlugin(MATCH_FOG_PLUGIN_NAME) ?? null, null, material.name);
 
   // A model serves one structures part at most: a second one would share its fog plugins.
-  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['barracks', hut]]));
-  assert.throws(() => attempt('factory', hut), {
+  const structures = createStructures(ctx, MATCH_UNIT_TYPES, MAP, new Map([['usa_training_ground', hut]]));
+  assert.throws(() => attempt('usa_vehicle_plant', hut), {
     message: `createStructures: model "${HUT}" already serves another structures part; a model serves one at most`,
   });
   structures.dispose();

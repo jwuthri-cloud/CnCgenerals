@@ -7,9 +7,10 @@ import { createSight } from '../src/play/sight.ts';
 import { VISION_EXPLORED, VISION_UNSEEN, VISION_VISIBLE, type Sight } from '../src/play/types.ts';
 import { footprintCentre, makeSnapshot, tileCentre, type EntitySpec, type MemorySpec } from './helpers/snapshots.ts';
 
-const HQ = matchTypeIndex('headquarters'); // 4 x 4, sight 8 tiles + radius 2 tiles
-const BARRACKS = matchTypeIndex('barracks'); // 3 x 3
-const RIFLE = matchTypeIndex('infantry_rifle'); // sight 6 tiles
+const HQ = matchTypeIndex('usa_headquarters'); // 4 x 4, sight 8 tiles + radius 2 tiles
+const BARRACKS = matchTypeIndex('usa_training_ground'); // 3 x 3
+// A unit with a sight of 6 tiles, the radius the tile checks below are drawn for.
+const RIFLE = matchTypeIndex('iraq_recovery_crew'); // sight 6 tiles
 const MAP = { width: 40, height: 40 };
 
 function unitAt(id: number, owner: number, tileX: number, tileY: number, typeIndex = RIFLE): EntitySpec {
@@ -90,7 +91,7 @@ test('drawn: another structure when at least one footprint tile is in view', () 
 
 // The viewer's barracks at tiles 2..4 sees 7.5 tiles from its centre (3.5, 3.5); the enemy tank
 // at tile (20, 3) is far outside that.
-const TANK = matchTypeIndex('vehicle_tank');
+const TANK = matchTypeIndex('usa_strike_tank');
 
 function attacker(targetRow: number, state = STATE_ATTACKING): EntitySpec {
   return { ...unitAt(5, 1, 20, 3, TANK), state, targetRow };

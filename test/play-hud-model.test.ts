@@ -16,15 +16,21 @@ import {
 import { createMatchView } from '../src/play/view.ts';
 import { fixed, footprintCentre, makeSnapshot, type EntitySpec } from './helpers/snapshots.ts';
 
-const HQ = matchTypeIndex('headquarters');
-const BARRACKS = matchTypeIndex('barracks');
-const FACTORY = matchTypeIndex('factory');
-const HARVESTER = matchTypeIndex('harvester');
-const RIFLE = matchTypeIndex('infantry_rifle');
-const ROCKET = matchTypeIndex('infantry_rocket');
-const SCOUT = matchTypeIndex('vehicle_scout');
-const TANK = matchTypeIndex('vehicle_tank');
+const HQ = matchTypeIndex('usa_headquarters');
+const BARRACKS = matchTypeIndex('usa_training_ground');
+const FACTORY = matchTypeIndex('usa_vehicle_plant');
+const HARVESTER = matchTypeIndex('usa_cargo_hauler');
+const RIFLE = matchTypeIndex('usa_rifleman');
+const ROCKET = matchTypeIndex('usa_missile_team');
+const SCOUT = matchTypeIndex('usa_recon_car');
+const TANK = matchTypeIndex('usa_strike_tank');
+const LONG_RIFLE = matchTypeIndex('usa_long_rifle');
 const CAP = 80;
+/** A unit of player 0 and one of player 1: the snapshot then tells each player's faction (USA). */
+const PRESENT = [
+  { id: 90, typeIndex: HARVESTER, owner: 0, x: fixed(30), y: fixed(30) },
+  { id: 91, typeIndex: HARVESTER, owner: 1, x: fixed(32), y: fixed(30) },
+];
 
 function structure(id: number, owner: number, typeIndex: number, tileX: number, extra: Partial<EntitySpec> = {}): EntitySpec {
   const footprint = MATCH_UNIT_TYPES[typeIndex].structure!.footprint;
@@ -39,30 +45,40 @@ function reasons(buttons: { reason: string | null }[]): (string | null)[] {
   return buttons.map((b) => b.reason);
 }
 
-test('labels of the eight types', () => {
+test('labels of the USA types come from the faction file', () => {
   assert.deepEqual(
-    MATCH_UNIT_TYPES.map((unitType) => TYPE_LABELS[unitType.id]),
-    ['Headquarters', 'Barracks', 'Factory', 'Harvester', 'Rifleman', 'Rocket soldier', 'Scout car', 'Tank'],
+    MATCH_UNIT_TYPES.slice(0, 12).map((unitType) => TYPE_LABELS[unitType.id]),
+    ['Headquarters', 'Training Ground', 'Vehicle Plant', 'Cargo Hauler', 'Rifleman', 'Missile Team', 'Recon Car', 'Strike Tank', 'Repair Truck', 'Long Rifle', 'Missile Car', 'Guided Howitzer'],
+  );
+  assert.equal(TYPE_LABELS[MATCH_UNIT_TYPES[matchTypeIndex('iraq_motor_pool')].id], 'Motor Pool');
+});
+
+test("buildButtons: only the player's faction's structures", () => {
+  const china = matchTypeIndex('china_ore_loader');
+  const snapshot = makeSnapshot({ credits: [10_000, 0], entities: [{ id: 0, typeIndex: china, owner: 0, x: fixed(30), y: fixed(30) }] });
+  assert.deepEqual(
+    buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
+    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works'],
   );
 });
 
 test('buildButtons: one per buildable structure type, ascending, with cost, seconds and hotkeys', () => {
-  const buttons = buildButtons(makeSnapshot({ credits: [10_000, 0] }), 0, MATCH_UNIT_TYPES);
+  const buttons = buildButtons(makeSnapshot({ credits: [10_000, 0], entities: PRESENT }), 0, MATCH_UNIT_TYPES);
   assert.deepEqual(
     buttons.map((b) => [b.typeIndex, b.id, b.label, b.cost, b.seconds, b.hotkey]),
     [
-      [HQ, 'headquarters', 'Headquarters', 3000, 60, 'Z'],
-      [BARRACKS, 'barracks', 'Barracks', 500, 15, 'X'],
-      [FACTORY, 'factory', 'Factory', 1200, 25, 'C'],
+      [HQ, 'usa_headquarters', 'Headquarters', 3000, 60, 'Z'],
+      [BARRACKS, 'usa_training_ground', 'Training Ground', 500, 15, 'X'],
+      [FACTORY, 'usa_vehicle_plant', 'Vehicle Plant', 1200, 25, 'C'],
     ],
   );
 });
 
 test('buildButtons: requires (with the missing labels) comes before credits', () => {
-  const nothing = buildButtons(makeSnapshot({ credits: [100, 0] }), 0, MATCH_UNIT_TYPES);
+  const nothing = buildButtons(makeSnapshot({ credits: [100, 0], entities: PRESENT }), 0, MATCH_UNIT_TYPES);
   assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires']);
   assert.deepEqual(nothing[1].missing, ['Headquarters']);
-  assert.deepEqual(nothing[2].missing, ['Barracks']);
+  assert.deepEqual(nothing[2].missing, ['Training Ground']);
   assert.equal(nothing[1].enabled, false);
 
   const withHq = buildButtons(makeSnapshot({ credits: [600, 0], entities: [structure(0, 0, HQ, 2)] }), 0, MATCH_UNIT_TYPES);
@@ -95,8 +111,9 @@ test('trainButtons: one per produced type with hotkeys by position; empty for an
   assert.deepEqual(
     buttons.map((b) => [b.typeIndex, b.label, b.cost, b.seconds, b.hotkey, b.enabled]),
     [
-      [RIFLE, 'Rifleman', 100, 5, 'Z', true],
-      [ROCKET, 'Rocket soldier', 200, 7, 'X', true],
+      [RIFLE, 'Rifleman', 120, 5, 'Z', true],
+      [ROCKET, 'Missile Team', 300, 8, 'X', true],
+      [LONG_RIFLE, 'Long Rifle', 400, 10, 'C', true],
     ],
   );
   assert.deepEqual(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 1), [], 'under construction');
@@ -113,11 +130,11 @@ test('trainButtons: credits, then queue-full, then unit-cap', () => {
   const full = [RIFLE, RIFLE, RIFLE, RIFLE, RIFLE];
   const at = (credits: number, queue: number[], cap: number) =>
     reasons(trainButtons(makeSnapshot({ credits: [credits, 0], entities: [structure(0, 0, BARRACKS, 2, { queue })] }), 0, MATCH_UNIT_TYPES, cap, 0));
-  assert.deepEqual(at(150, [], CAP), [null, 'credits']);
-  assert.deepEqual(at(50, full, 5), ['credits', 'credits'], 'credits before queue-full and unit-cap');
-  assert.deepEqual(at(5000, full, 5), ['queue-full', 'queue-full'], 'queue-full before unit-cap');
-  assert.deepEqual(at(5000, [RIFLE, RIFLE], 2), ['unit-cap', 'unit-cap']);
-  assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null]);
+  assert.deepEqual(at(150, [], CAP), [null, 'credits', 'credits']);
+  assert.deepEqual(at(50, full, 5), ['credits', 'credits', 'credits'], 'credits before queue-full and unit-cap');
+  assert.deepEqual(at(5000, full, 5), ['queue-full', 'queue-full', 'queue-full'], 'queue-full before unit-cap');
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 2), ['unit-cap', 'unit-cap', 'unit-cap']);
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null, null]);
 });
 
 test('trainButtons: requires comes first, with the missing labels', () => {
@@ -127,9 +144,9 @@ test('trainButtons: requires comes first, with the missing labels', () => {
   );
   const snapshot = makeSnapshot({ credits: [10, 0], entities: [structure(0, 0, FACTORY, 2)] });
   const buttons = trainButtons(snapshot, 0, types, CAP, 0);
-  assert.deepEqual(reasons(buttons), ['credits', 'requires']);
-  assert.deepEqual(buttons[1].missing, ['Barracks']);
-  assert.deepEqual(buttons.map((b) => b.typeIndex), [SCOUT, TANK]);
+  assert.deepEqual(reasons(buttons), ['credits', 'requires', 'credits', 'credits', 'credits']);
+  assert.deepEqual(buttons[1].missing, ['Training Ground']);
+  assert.deepEqual(buttons.slice(0, 2).map((b) => b.typeIndex), [SCOUT, TANK]);
 });
 
 test('the unit cap counts live non-structure units plus every queue entry of the player', () => {
@@ -143,8 +160,8 @@ test('the unit cap counts live non-structure units plus every queue entry of the
   ];
   const snapshot = makeSnapshot({ credits: [5000, 5000], entities });
   // 1 + 2 queued, 2 units: 5.
-  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 5, 0)), ['unit-cap', 'unit-cap']);
-  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 6, 0)), [null, null]);
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 5, 0)), ['unit-cap', 'unit-cap', 'unit-cap']);
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 6, 0)), [null, null, null]);
 });
 
 test('queueOf: entries, progress of the first entry, waiting', () => {
@@ -156,10 +173,10 @@ test('queueOf: entries, progress of the first entry, waiting', () => {
   const snapshot = makeSnapshot({ entities });
   assert.deepEqual(queueOf(snapshot, 0, MATCH_UNIT_TYPES), {
     entries: [
-      { typeIndex: ROCKET, label: 'Rocket soldier' },
+      { typeIndex: ROCKET, label: 'Missile Team' },
       { typeIndex: RIFLE, label: 'Rifleman' },
     ],
-    progress: 1 - 63 / 210,
+    progress: 1 - 63 / 240,
     waiting: false,
   });
   assert.deepEqual(queueOf(snapshot, 1, MATCH_UNIT_TYPES), { entries: [{ typeIndex: RIFLE, label: 'Rifleman' }], progress: 1, waiting: true });
@@ -190,18 +207,18 @@ test('summarize: titles, groups by ascending type, details for one entity', () =
   assert.deepEqual(mixed.groups.map((g) => [g.typeIndex, g.count]), [[HARVESTER, 1], [RIFLE, 3], [TANK, 1]]);
 
   const tank = summarize(snapshot, [1], MATCH_UNIT_TYPES);
-  assert.equal(tank.title, 'Tank');
+  assert.equal(tank.title, 'Strike Tank');
   assert.deepEqual(tank.single, { hp: 700, maxHp: tankMax, cargo: null, construction: null });
 
-  assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 300, cargo: { carried: 120, capacity: 250 }, construction: null });
+  assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 450, cargo: { carried: 120, capacity: 300 }, construction: null });
   assert.deepEqual(summarize(snapshot, [0], MATCH_UNIT_TYPES), {
-    title: 'Barracks',
-    groups: [{ typeIndex: BARRACKS, label: 'Barracks', count: 1, hp: 500, maxHp: 1200 }],
+    title: 'Training Ground',
+    groups: [{ typeIndex: BARRACKS, label: 'Training Ground', count: 1, hp: 500, maxHp: 1200 }],
     single: { hp: 500, maxHp: 1200, cargo: null, construction: 1 - 90 / 450 },
   });
   assert.equal(summarize(snapshot, [6], MATCH_UNIT_TYPES).single?.construction, null);
   assert.deepEqual(summarize(snapshot, [], MATCH_UNIT_TYPES), { title: '', groups: [], single: null });
-  assert.equal(summarize(makeSnapshot({ entities: [unit(0, 0, SCOUT), unit(1, 0, SCOUT)] }), [0, 1], MATCH_UNIT_TYPES).title, '2 Scout cars');
+  assert.equal(summarize(makeSnapshot({ entities: [unit(0, 0, SCOUT), unit(1, 0, SCOUT)] }), [0, 1], MATCH_UNIT_TYPES).title, '2 Recon Cars');
 });
 
 test('playerStats: credits, live units, the cap, structures, defeat', () => {

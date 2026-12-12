@@ -3,6 +3,7 @@
 // STRUCTURE_MODELS is the one place that picks a model per type id; real models replace entries here later.
 import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
 import { box, cylinder, mergeShapes, type Rgb } from '../units/shapes.ts';
+import { MATCH_FACTIONS, MATCH_UNIT_TYPES } from '../../data/match-data.ts';
 
 export type StructureModel = {
   /** Footprint side in tiles that the model is made for. */
@@ -93,9 +94,14 @@ function buildFactory(): StructureModel {
   };
 }
 
-/** Model builder per structure type id. */
-export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = {
-  headquarters: buildHeadquarters,
-  barracks: buildBarracks,
-  factory: buildFactory,
-};
+/**
+ * Model builder per structure type id, by role: every faction's headquarters, infantry building
+ * (first of its build order) and vehicle building (second) share one built-in shape.
+ */
+export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = Object.fromEntries(
+  MATCH_FACTIONS.flatMap((faction) => [
+    [MATCH_UNIT_TYPES[faction.startStructure].id, buildHeadquarters],
+    [MATCH_UNIT_TYPES[faction.buildOrder[0]].id, buildBarracks],
+    [MATCH_UNIT_TYPES[faction.buildOrder[1]].id, buildFactory],
+  ]),
+);

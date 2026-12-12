@@ -28,9 +28,9 @@ import {
   type World,
 } from '../src/sim/index.ts';
 
-const HQ = matchTypeIndex('headquarters'); // 4 x 4, sight 8 tiles + radius 2 tiles
-const BARRACKS = matchTypeIndex('barracks'); // 3 x 3
-const RIFLE = matchTypeIndex('infantry_rifle'); // sight 6 tiles
+const HQ = matchTypeIndex('usa_headquarters'); // 4 x 4, sight 8 tiles + radius 2 tiles
+const BARRACKS = matchTypeIndex('usa_training_ground'); // 3 x 3
+const RIFLE = matchTypeIndex('usa_rifleman'); // sight 6 tiles
 const SIDE = 40;
 const HALF_TILE = FP_ONE >> 1;
 
@@ -58,10 +58,10 @@ test('a unit sees the tiles whose centre is within its sight; nothing is seen be
   rifleAt(world, 0, 10, 10);
   assert.equal(vision(world, 0, 10, 10), VISION_UNSEEN, 'no vision before the first update');
   updateVision(world);
-  assert.equal(vision(world, 0, 16, 10), VISION_SEEN, 'distance 6');
-  assert.equal(vision(world, 0, 17, 10), VISION_UNSEEN, 'distance 7');
-  assert.equal(vision(world, 0, 14, 14), VISION_SEEN, '4, 4: 32 <= 36');
-  assert.equal(vision(world, 0, 15, 14), VISION_UNSEEN, '5, 4: 41 > 36');
+  assert.equal(vision(world, 0, 17, 10), VISION_SEEN, 'distance 7');
+  assert.equal(vision(world, 0, 18, 10), VISION_UNSEEN, 'distance 8');
+  assert.equal(vision(world, 0, 14, 15), VISION_SEEN, '4, 5: 41 <= 49');
+  assert.equal(vision(world, 0, 15, 15), VISION_UNSEEN, '5, 5: 50 > 49');
   assert.equal(vision(world, 1, 10, 10), VISION_UNSEEN, 'another player sees nothing');
 });
 
@@ -107,7 +107,7 @@ test('an enemy structure is remembered as last seen until its tile is seen again
   const scout = rifleAt(world, 0, 10, 11);
   const barracks = spawnStructure(world, BARRACKS, 1, 14, 10);
   // A harvester without resources stays where it is, and the rifle cannot reach it (range 5, sight 6).
-  const enemyUnit = spawnUnit(world, matchTypeIndex('harvester'), 1, 10 * FP_ONE + HALF_TILE, 17 * FP_ONE + HALF_TILE);
+  const enemyUnit = spawnUnit(world, matchTypeIndex('usa_cargo_hauler'), 1, 10 * FP_ONE + HALF_TILE, 17 * FP_ONE + HALF_TILE);
   updateVision(world);
   assert.equal(seesEntity(world, 0, barracks), true);
   assert.equal(seesEntity(world, 0, enemyUnit), true);

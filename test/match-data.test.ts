@@ -1,151 +1,211 @@
+// The match data of milestone 1 slice 3 (docs/design/milestone-1.md, sections 2, 4 and 5): four
+// faction files of one shape, strictly validated, on the shared damage table.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARMOR_TABLE, TILE, UNIT_TYPES } from '../src/data/index.ts';
+import { ARMOR_TABLE, TILE } from '../src/data/index.ts';
 import {
+  FACTION_IDS,
   MATCH_ARMOR_TABLE,
   MATCH_DATA,
+  MATCH_FACTIONS,
   MATCH_START,
+  MATCH_TYPE_NAMES,
   MATCH_UNIT_TYPES,
   RAW_MATCH_DATA,
+  factionIndex,
   matchTypeIndex,
   validateMatchData,
 } from '../src/data/match-data.ts';
 
-const COMBAT_IDS = ['infantry_rifle', 'infantry_rocket', 'vehicle_scout', 'vehicle_tank'];
+const ARMOR = (name: string) => MATCH_DATA.armorClasses.indexOf(name);
 
-test('the match data holds the types of section 5 in order', () => {
-  assert.deepEqual(
-    MATCH_UNIT_TYPES.map((unitType) => unitType.id),
-    ['headquarters', 'barracks', 'factory', 'harvester', ...COMBAT_IDS],
-  );
+test('the four factions in file order, each with its own types, all on the shared damage table', () => {
+  assert.deepEqual(FACTION_IDS, ['usa', 'china', 'soviet', 'iraq']);
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
-  assert.equal(matchTypeIndex('factory'), 2);
+  assert.deepEqual(
+    MATCH_FACTIONS.map((faction) => faction.types.length),
+    [12, 10, 11, 11],
+  );
+  MATCH_FACTIONS.forEach((faction, f) => {
+    for (const t of faction.types) {
+      assert.equal(MATCH_UNIT_TYPES[t].faction, f, MATCH_UNIT_TYPES[t].id);
+      assert.ok(MATCH_UNIT_TYPES[t].id.startsWith(`${faction.id}_`));
+    }
+  });
+  assert.equal(MATCH_TYPE_NAMES.length, MATCH_UNIT_TYPES.length);
+  assert.equal(factionIndex('iraq'), 3);
+  assert.throws(() => factionIndex('rome'), /unknown faction id "rome"/);
   assert.throws(() => matchTypeIndex('tower'), /unknown match type id "tower"/);
 });
 
-test('structures have the footprint, cost, prerequisites and products of section 5', () => {
-  const structureClass = MATCH_DATA.armorClasses.indexOf('structure');
-  const expected = [
-    { id: 'headquarters', footprint: 4, maxHp: 3000, cost: 3000, ticks: 1800, requires: [], produces: ['harvester'], dropOff: true },
-    { id: 'barracks', footprint: 3, maxHp: 1200, cost: 500, ticks: 450, requires: ['headquarters'], produces: ['infantry_rifle', 'infantry_rocket'], dropOff: false },
-    { id: 'factory', footprint: 3, maxHp: 1800, cost: 1200, ticks: 750, requires: ['barracks'], produces: ['vehicle_scout', 'vehicle_tank'], dropOff: false },
+test('the match constants of section 4: 3,000 credits, a cap of 80, two harvesters', () => {
+  assert.deepEqual(MATCH_START, { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 });
+});
+
+test('each faction starts with its Headquarters and harvester, and builds the infantry then the vehicle building', () => {
+  const ids = (list: readonly number[]) => list.map((t) => MATCH_UNIT_TYPES[t].id);
+  assert.deepEqual(
+    MATCH_FACTIONS.map((f) => [MATCH_UNIT_TYPES[f.startStructure].id, MATCH_UNIT_TYPES[f.startHarvester].id, ...ids(f.buildOrder)]),
+    [
+      ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant'],
+      ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works'],
+      ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works'],
+      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool'],
+    ],
+  );
+});
+
+test('structures of section 4.2: hit points, cost, time; only Iraq makes every structure a drop-off', () => {
+  const rows: [string, number, number, number, boolean][] = [
+    ['usa_headquarters', 3000, 3000, 1800, true],
+    ['usa_training_ground', 1200, 500, 450, false],
+    ['usa_vehicle_plant', 1800, 1200, 750, false],
+    ['china_headquarters', 3200, 3000, 1800, true],
+    ['china_infantry_hall', 1100, 400, 360, false],
+    ['china_vehicle_works', 1800, 1000, 660, false],
+    ['soviet_headquarters', 3800, 3000, 1800, true],
+    ['soviet_muster_hall', 1400, 550, 450, false],
+    ['soviet_tank_works', 2200, 1400, 840, false],
+    ['iraq_headquarters', 3000, 3000, 1800, true],
+    ['iraq_infantry_camp', 1000, 450, 360, true],
+    ['iraq_motor_pool', 1600, 1100, 660, true],
   ];
-  for (const row of expected) {
-    const unitType = MATCH_UNIT_TYPES[matchTypeIndex(row.id)];
-    assert.equal(unitType.armorClass, structureClass, row.id);
-    assert.equal(unitType.weapon, null, row.id);
-    assert.equal(unitType.maxHp, row.maxHp, row.id);
-    assert.equal(unitType.radius, row.footprint * 512, row.id);
-    assert.equal(unitType.speed, 0, row.id);
-    assert.deepEqual(unitType.structure, {
-      footprint: row.footprint,
-      dropOff: row.dropOff,
-      produces: row.produces.map(matchTypeIndex),
+  for (const [id, maxHp, cost, ticks, dropOff] of rows) {
+    const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
+    assert.deepEqual([type.maxHp, type.build?.cost, type.build?.ticks, type.structure?.dropOff, type.structure?.survival], [maxHp, cost, ticks, dropOff, true], id);
+    assert.equal(type.armorClass, ARMOR('structure'), id);
+  }
+});
+
+test('harvester shapes of section 4.1: load, gather time, speed, armour', () => {
+  const rows: [string, number, number, number, string, number][] = [
+    ['usa_cargo_hauler', 300, 75, 80, 'light', 700],
+    ['china_ore_loader', 150, 45, 96, 'light', 350],
+    ['soviet_ore_carrier', 500, 120, 56, 'heavy', 1000],
+    ['iraq_ore_runner', 200, 60, 110, 'light', 550],
+  ];
+  for (const [id, capacity, gatherTicks, speed, armour, cost] of rows) {
+    const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
+    assert.deepEqual(
+      [type.harvester, type.speed, type.armorClass, type.build?.cost, type.weapon, type.vehicle],
+      [{ capacity, gatherTicks }, speed, ARMOR(armour), cost, null, true],
+      id,
+    );
+  }
+});
+
+test('weapons of section 4.1: indirect fire with minimum range and splash, the AA trucks hit air only', () => {
+  const howitzer = MATCH_UNIT_TYPES[matchTypeIndex('usa_guided_howitzer')].weapon;
+  assert.deepEqual(howitzer, {
+    damage: 120,
+    damageType: MATCH_DATA.damageTypes.indexOf('blast'),
+    targets: 0b01111,
+    range: 13 * TILE,
+    cooldownTicks: 150,
+    minRange: 4 * TILE,
+    splash: TILE,
+    indirect: true,
+  });
+  assert.equal(MATCH_UNIT_TYPES[matchTypeIndex('iraq_air_defence_truck')].weapon?.targets, 1 << ARMOR('air'));
+  assert.equal(MATCH_UNIT_TYPES[matchTypeIndex('soviet_assault_gunner')].weapon?.splash, TILE);
+  assert.equal(MATCH_UNIT_TYPES[matchTypeIndex('soviet_assault_gunner')].weapon?.indirect, false);
+  assert.equal(MATCH_UNIT_TYPES[matchTypeIndex('usa_rifleman')].vehicle, undefined, 'infantry is not a vehicle');
+});
+
+test('repair units and the faction mechanisms come out as the simulation shapes', () => {
+  assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex('usa_repair_truck')].repair, { range: 3 * TILE, hpPerSecond: 6, single: false });
+  assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex('iraq_recovery_crew')].repair, { range: 2 * TILE, hpPerSecond: 8, single: true });
+  const off = { learningEvery: 0, learningPercent: 0, learningMaxPercent: 0, fieldRepairCapPercent: 0, fieldRepairDelayTicks: 0, fieldRepairPercentPerSecond: 0, refundPercent: 0, sharedXpPercent: 0, sharedXpRadius: 0 };
+  assert.deepEqual(
+    MATCH_FACTIONS.map((faction) => faction.mechanisms),
+    [
+      off,
+      { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20 },
+      { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2 },
+      { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE },
+    ],
+  );
+});
+
+test('the army mix weights only own army types; the anti-air trucks wait for aircraft (weight 0)', () => {
+  MATCH_FACTIONS.forEach((faction) => {
+    faction.armyWeight.forEach((weight, t) => {
+      if (weight > 0) assert.ok(faction.types.includes(t) && MATCH_UNIT_TYPES[t].structure === undefined && MATCH_UNIT_TYPES[t].harvester === undefined);
     });
-    assert.deepEqual(unitType.build, { cost: row.cost, ticks: row.ticks, requires: row.requires.map(matchTypeIndex) });
-    assert.equal(unitType.harvester, undefined, row.id);
-  }
-});
-
-test('the harvester and the combat units match section 5', () => {
-  assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex('harvester')], {
-    id: 'harvester',
-    armorClass: MATCH_DATA.armorClasses.indexOf('light'),
-    maxHp: 300,
-    radius: 512,
-    speed: 72,
-    sight: 5 * TILE,
-    weapon: null,
-    harvester: { capacity: 250, gatherTicks: 90 },
-    build: { cost: 500, ticks: 300, requires: [] },
   });
-  const builds: Record<string, [number, number]> = {
-    infantry_rifle: [100, 150],
-    infantry_rocket: [200, 210],
-    vehicle_scout: [400, 300],
-    vehicle_tank: [800, 450],
-  };
-  for (const id of COMBAT_IDS) {
-    const base = UNIT_TYPES.find((unitType) => unitType.id === id);
-    const [cost, ticks] = builds[id];
-    assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex(id)], { ...base, build: { cost, ticks, requires: [] } }, id);
-  }
+  assert.equal(MATCH_FACTIONS[1].armyWeight[matchTypeIndex('china_aa_missile_carrier')], 0);
+  assert.equal(MATCH_FACTIONS[3].armyWeight[matchTypeIndex('iraq_air_defence_truck')], 0);
 });
 
-test('the match constants are those of section 5', () => {
-  assert.deepEqual(MATCH_START, {
-    credits: 2500,
-    maxUnitsPerPlayer: 80,
-    structure: matchTypeIndex('headquarters'),
-    harvester: matchTypeIndex('harvester'),
-    harvesterCount: 2,
-  });
+test('valid raw data passes and gives the exported data', () => {
+  assert.deepEqual(validateMatchData(structuredClone(RAW_MATCH_DATA)), MATCH_DATA);
 });
 
-// Each change to a copy of the raw data must be rejected with the given message.
-type Raw = {
-  unitTypes: Record<string, unknown>[];
-  start: Record<string, unknown>;
-  [key: string]: unknown;
-};
+// ---- bad data ----
+
+type RawFaction = { types: Record<string, unknown>[]; [key: string]: unknown };
+type Raw = { factions: RawFaction[]; start: Record<string, unknown>; [key: string]: unknown };
 
 function rawCopy(): Raw {
   return structuredClone(RAW_MATCH_DATA) as unknown as Raw;
 }
 
-function unit(raw: Raw, id: string): Record<string, unknown> {
-  const entry = raw.unitTypes.find((candidate) => candidate.id === id);
+function faction(raw: Raw, id: string): RawFaction {
+  const entry = raw.factions.find((candidate) => candidate.id === id);
+  if (entry === undefined) throw new Error(`test: no raw faction ${id}`);
+  return entry;
+}
+
+function type(raw: Raw, id: string): Record<string, unknown> {
+  const entry = raw.factions.flatMap((f) => f.types).find((candidate) => candidate.id === id);
   if (entry === undefined) throw new Error(`test: no raw type ${id}`);
   return entry;
 }
 
-function block(raw: Raw, id: string, key: 'structure' | 'harvester' | 'build'): Record<string, unknown> {
-  return unit(raw, id)[key] as Record<string, unknown>;
+function block(raw: Raw, id: string, key: string): Record<string, unknown> {
+  return type(raw, id)[key] as Record<string, unknown>;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value as Record<string, unknown>;
 }
 
 const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['unknown root key', (raw) => { raw.extra = 1; }, /at root: unknown key "extra"/],
-  ['missing start', (raw: Record<string, unknown>) => { delete raw.start; }, /at root: missing key "start"/],
-  ['unknown unit key', (raw) => { unit(raw, 'barracks').power = 5; }, /unitTypes\[1\]: unknown key "power"/],
-  ['missing build key', (raw) => { delete unit(raw, 'harvester').build; }, /unitTypes\[3\]: missing key "build"/],
-  ['cost as text', (raw) => { block(raw, 'factory', 'build').cost = '1200'; }, /unitTypes\[2\].build.cost: expected an integer, got "1200"/],
-  ['negative cost', (raw) => { block(raw, 'factory', 'build').cost = -1; }, /build.cost: expected a value in \[0, 1000000\], got -1/],
-  ['zero build ticks', (raw) => { block(raw, 'barracks', 'build').ticks = 0; }, /build.ticks: expected a value in \[1, 100000\], got 0/],
-  ['footprint 9', (raw) => { block(raw, 'barracks', 'structure').footprint = 9; }, /structure.footprint: expected a value in \[1, 8\], got 9/],
-  ['dropOff as number', (raw) => { block(raw, 'barracks', 'structure').dropOff = 1; }, /structure.dropOff: expected a boolean, got number/],
-  ['structure radius', (raw) => { unit(raw, 'barracks').radius = 1024; }, /unitTypes\[1\].radius: a structure with footprint 3 needs radius 1536, got 1024/],
-  ['structure speed', (raw) => { unit(raw, 'factory').speed = 10; }, /unitTypes\[2\].speed: a structure needs speed 0, got 10/],
-  ['unit speed 0', (raw) => { unit(raw, 'vehicle_tank').speed = 0; }, /unitTypes\[7\].speed: expected a value in \[1, 1024\], got 0/],
-  ['zero capacity', (raw) => { block(raw, 'harvester', 'harvester').capacity = 0; }, /harvester.capacity: expected a value in \[1, 1000000\], got 0/],
-  ['zero gather ticks', (raw) => { block(raw, 'harvester', 'harvester').gatherTicks = 0; }, /harvester.gatherTicks: expected a value in \[1, 100000\], got 0/],
-  [
-    'armed harvester',
-    (raw) => { unit(raw, 'harvester').weapon = { damage: 5, damageType: 'bullet', targets: 'ground', range: 1024, cooldownTicks: 10 }; },
-    /unitTypes\[3\].harvester: a harvester cannot have a weapon/,
-  ],
-  [
-    'structure harvester',
-    (raw) => { unit(raw, 'barracks').harvester = { capacity: 10, gatherTicks: 10 }; },
-    /unitTypes\[1\].harvester: a structure cannot be a harvester/,
-  ],
-  ['produces unknown id', (raw) => { block(raw, 'barracks', 'structure').produces = ['infantry_laser']; }, /produces\[0\]: unknown name "infantry_laser"/],
-  ['produces a structure', (raw) => { block(raw, 'headquarters', 'structure').produces = ['barracks']; }, /unitTypes\[0\].structure.produces\[0\]: barracks is a structure/],
-  ['produces a type without build', (raw) => { unit(raw, 'vehicle_scout').build = null; }, /unitTypes\[2\].structure.produces\[0\]: vehicle_scout has no build block/],
-  ['produces twice', (raw) => { block(raw, 'factory', 'structure').produces = ['vehicle_tank', 'vehicle_tank']; }, /produces\[1\]: duplicate id "vehicle_tank"/],
-  ['requires a unit', (raw) => { block(raw, 'factory', 'build').requires = ['harvester']; }, /unitTypes\[2\].build.requires\[0\]: harvester is not a structure/],
-  ['requires as text', (raw) => { block(raw, 'factory', 'build').requires = 'barracks'; }, /build.requires: expected an array, got string/],
-  ['duplicate id', (raw) => { unit(raw, 'factory').id = 'barracks'; }, /unitTypes\[2\].id: duplicate id "barracks"/],
-  ['unknown armor class', (raw) => { unit(raw, 'factory').armorClass = 'concrete'; }, /unitTypes\[2\].armorClass: unknown name "concrete"/],
-  ['start type not a structure', (raw) => { raw.start.structure = 'harvester'; }, /start.structure: harvester is not a structure/],
-  ['start harvester not a harvester', (raw) => { raw.start.harvester = 'vehicle_scout'; }, /start.harvester: vehicle_scout is not a harvester/],
+  ['missing factions', (raw) => { delete (raw as Record<string, unknown>).factions; }, /at root: missing key "factions"/],
+  ['unknown faction key', (raw) => { faction(raw, 'china').power = 'surplus'; }, /factions\[1\]: unknown key "power"/],
+  ['unknown mechanism key', (raw) => { record(faction(raw, 'usa').mechanisms).grace = 20; }, /factions\[0\].mechanisms: unknown key "grace"/],
+  ['unknown drop-off rule', (raw) => { record(faction(raw, 'usa').mechanisms).dropOff = 'anywhere'; }, /mechanisms.dropOff: unknown name "anywhere"/],
+  ['learning without a percent', (raw) => { delete record(record(faction(raw, 'china').mechanisms).productionLearning).percent; }, /productionLearning: missing key "percent"/],
+  ['refund above 100', (raw) => { record(faction(raw, 'iraq').mechanisms).recoveryRefundPercent = 101; }, /recoveryRefundPercent: expected a value in \[0, 100\], got 101/],
+  ['duplicate faction id', (raw) => { raw.factions.push(structuredClone(raw.factions[0])); }, /factions\[4\].types\[0\].id: duplicate id "usa_headquarters"/],
+  ['unknown type key', (raw) => { type(raw, 'usa_rifleman').power = 5; }, /factions\[0\].types\[4\]: unknown key "power"/],
+  ['missing type key', (raw) => { delete type(raw, 'usa_rifleman').repair; }, /factions\[0\].types\[4\]: missing key "repair"/],
+  ['id of another faction', (raw) => { type(raw, 'usa_rifleman').id = 'china_rifleman'; }, /expected an id that starts with "usa_", got "china_rifleman"/],
+  ['missing name', (raw) => { type(raw, 'usa_rifleman').name = ''; }, /types\[4\].name: expected a non-empty trimmed text/],
+  ['unused type', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['usa_rifleman', 'usa_missile_team']; }, /no structure of the faction produces usa_long_rifle; an unused type/],
+  ['produces another faction', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['china_rifle_trooper']; }, /produces\[0\]: unknown name "china_rifle_trooper"/],
+  ['produces a structure', (raw) => { block(raw, 'usa_headquarters', 'structure').produces = ['usa_training_ground', 'usa_cargo_hauler']; }, /produces\[0\]: usa_training_ground is a structure/],
+  ['requires a unit', (raw) => { block(raw, 'usa_vehicle_plant', 'build').requires = ['usa_rifleman']; }, /build.requires\[0\]: usa_rifleman is not a structure/],
+  ['dropOff under any_structure', (raw) => { block(raw, 'iraq_motor_pool', 'structure').dropOff = true; }, /the faction makes every structure a drop-off; expected null/],
+  ['dropOff null under listed', (raw) => { block(raw, 'usa_vehicle_plant', 'structure').dropOff = null; }, /structure.dropOff: expected a boolean, got object/],
+  ['survival missing', (raw) => { delete block(raw, 'usa_vehicle_plant', 'structure').survival; }, /structure: missing key "survival"/],
+  ['footprint 9', (raw) => { block(raw, 'usa_training_ground', 'structure').footprint = 9; }, /structure.footprint: expected a value in \[1, 8\], got 9/],
+  ['structure radius', (raw) => { type(raw, 'usa_training_ground').radius = 1024; }, /a structure with footprint 3 needs radius 1536, got 1024/],
+  ['structure class on a unit', (raw) => { type(raw, 'usa_rifleman').armorClass = 'structure'; }, /a structure, and only a structure, has the armour class "structure"/],
+  ['weapon without indirect', (raw) => { delete block(raw, 'usa_rifleman', 'weapon').indirect; }, /weapon: missing key "indirect"/],
+  ['minimum range at the range', (raw) => { block(raw, 'usa_guided_howitzer', 'weapon').minRange = 13 * TILE; }, /weapon.minRange: expected a value in \[0, 13311\], got 13312/],
+  ['direct fire beyond sight', (raw) => { block(raw, 'usa_guided_howitzer', 'weapon').indirect = false; }, /range 13312 exceeds sight 7168; only an indirect weapon may outrange its sight/],
+  ['armed harvester', (raw) => { type(raw, 'usa_cargo_hauler').repair = { range: 1024, hpPerSecond: 1, targets: 'all' }; }, /harvester: a harvester is a unit without a weapon or a repair block/],
+  ['repair targets', (raw) => { block(raw, 'usa_repair_truck', 'repair').targets = 'some'; }, /repair.targets: unknown name "some"/],
+  ['no build block', (raw) => { type(raw, 'usa_rifleman').build = null; }, /types\[4\].build: expected an object, got null/],
+  ['start harvester not a harvester', (raw) => { record(faction(raw, 'usa').start).harvester = 'usa_rifleman'; }, /start.structure: usa_headquarters must be a drop-off structure that trains the start harvester/],
+  ['build order of a unit', (raw) => { record(faction(raw, 'usa').ai).buildOrder = ['usa_rifleman']; }, /ai.buildOrder\[0\]: usa_rifleman is not a structure to build/],
+  ['army mix of a structure', (raw) => { record(record(faction(raw, 'usa').ai).armyMix).usa_vehicle_plant = 1; }, /ai.armyMix: unknown key "usa_vehicle_plant"/],
+  ['army mix missing a unit', (raw) => { delete record(record(faction(raw, 'usa').ai).armyMix).usa_long_rifle; }, /ai.armyMix: missing key "usa_long_rifle"/],
   ['start credits negative', (raw) => { raw.start.credits = -5; }, /start.credits: expected a value in \[0, 1000000000\], got -5/],
-  ['unit cap 0', (raw) => { raw.start.maxUnitsPerPlayer = 0; }, /start.maxUnitsPerPlayer: expected a value in \[1, 10000\], got 0/],
-  ['start key unknown', (raw) => { raw.start.power = 5; }, /at start: unknown key "power"/],
+  ['start key unknown', (raw) => { raw.start.structure = 'usa_headquarters'; }, /at start: unknown key "structure"/],
 ];
-
-test('valid raw data passes and gives the exported data', () => {
-  assert.deepEqual(validateMatchData(rawCopy()), MATCH_DATA);
-});
 
 for (const [label, change, message] of BAD_DATA) {
   test(`bad match data is rejected: ${label}`, () => {
