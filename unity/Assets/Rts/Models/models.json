@@ -544,6 +544,13 @@
       "lengthTiles": 1.9,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "china-escort-drone-codex",
+      "file": "china-escort-drone-codex/escort-drone.glb",
+      "lengthTiles": 1.05,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
