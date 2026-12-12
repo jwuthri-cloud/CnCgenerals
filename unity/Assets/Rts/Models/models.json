@@ -117,6 +117,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-grid-station-codex",
+      "file": "china-grid-station-codex/grid-station.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
