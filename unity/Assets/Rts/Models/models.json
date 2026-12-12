@@ -529,6 +529,14 @@
       "lengthTiles": 1.25,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "soviet-assault-helicopter-codex",
+      "file": "soviet-assault-helicopter-codex/assault-helicopter.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
