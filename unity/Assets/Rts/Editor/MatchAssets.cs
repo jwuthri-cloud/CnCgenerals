@@ -192,12 +192,14 @@ namespace Rts.Editor
             }
         }
 
-        /// A new scene with one object that carries MatchBoot. No camera and no light: MatchBoot makes them.
+        /// A new scene with one object that carries MatchBoot, off, and the MatchSetupScreen that turns it on with the
+        /// chosen settings. No camera and no light: MatchBoot makes them.
         private static void BuildScene(MatchAssetsResult result)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject match = new GameObject(SCENE_OBJECT);
-            match.AddComponent<MatchBoot>();
+            match.AddComponent<MatchBoot>().enabled = false;
+            match.AddComponent<MatchSetupScreen>();
             if (!EditorSceneManager.SaveScene(scene, MatchResources.MATCH_SCENE, false))
             {
                 throw new InvalidOperationException("MatchAssets: the scene could not be saved to " + MatchResources.MATCH_SCENE + ".");

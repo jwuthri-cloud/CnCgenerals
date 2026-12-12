@@ -75,6 +75,9 @@ namespace Rts.Game
         public int speed = MatchConfig.DEFAULT_SPEED;
         /// The map folder under StreamingAssets/Maps, e.g. "paris". The round and the oracle use the default.
         public string map = MatchConfig.DEFAULT_MAP;
+        /// The setting "Resources per deposit", in percent of the map's amounts (10 to 400; 100 = the map's own).
+        /// MatchSetupScreen starts at this value.
+        public int resourcePercent = Rts.Matches.SetupModule.RESOURCE_PERCENT_DEFAULT;
 
         /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
         [NonSerialized] public MatchBootOptions options;
@@ -127,7 +130,7 @@ namespace Rts.Game
             {
                 MatchConfig config = options != null && options.config != null
                     ? options.config
-                    : MatchConfig.Create(seed, map, watch, speed, null);
+                    : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent);
                 clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;
@@ -218,6 +221,10 @@ namespace Rts.Game
             }
             lastOutput = output;
             frames++;
+            if (inputSource == null && input.pointerInside)
+            {
+                try { MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY)); } catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
+            }
             for (int i = 0; i < output.newErrors.Count; i++) LogError(output.newErrors[i].Text());
 
             if (Usable(VIEW_CAMERA))

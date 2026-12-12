@@ -60,7 +60,9 @@ namespace Rts.Editor
                 "_CrackColor", "Ground/ConcreteFloor02/ConcreteFloor02_Color.jpg", "_CrackNormal", "Ground/ConcreteFloor02/ConcreteFloor02_NormalGL.jpg",
                 "_GravelColor", "Ground/ConcreteFloor02/ConcreteFloor02_Color.jpg", "_GravelNormal", "Ground/ConcreteFloor02/ConcreteFloor02_NormalGL.jpg",
                 "_RockColor", "Ground/ConcreteFloor02/ConcreteFloor02_Color.jpg", "_RockNormal", "Ground/ConcreteFloor02/ConcreteFloor02_NormalGL.jpg",
-                "_MeadowColor", "Ground/GravellySand/GravellySand_Color.jpg", "_MeadowNormal", "Ground/GravellySand/GravellySand_NormalGL.jpg",
+                // The lawns stay green: the meadow and dry-grass mixes of the desert ground take the lawn too.
+                "_MeadowColor", "Ground/Grass001/Grass001_Color.jpg", "_MeadowNormal", "Ground/Grass001/Grass001_NormalGL.jpg",
+                "_DryGrassColor", "Ground/Grass001/Grass001_Color.jpg", "_DryGrassNormal", "Ground/Grass001/Grass001_NormalGL.jpg",
                 "_SandColor", "Ground/GravellySand/GravellySand_Color.jpg",
             };
             for (int i = 0; i + 1 < pairs.Length; i += 2)
@@ -69,6 +71,9 @@ namespace Rts.Editor
                 if (texture == null) { problems.Add("the city ground texture " + pairs[i + 1] + " is missing"); continue; }
                 if (city.HasProperty(pairs[i])) city.SetTexture(pairs[i], texture);
             }
+            // Grey paving instead of the desert's khaki (GroundSplat _PaveMix).
+            if (city.HasProperty("_PaveMix")) city.SetFloat("_PaveMix", 1f);
+            if (city.HasProperty("_PaveTint")) city.SetColor("_PaveTint", new Color(0.6f, 0.61f, 0.63f));
             string path = LookAssets.FOLDER + "/GroundCity.mat";
             AssetDatabase.DeleteAsset(path);
             AssetDatabase.CreateAsset(city, path);

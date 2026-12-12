@@ -72,7 +72,7 @@ export type Snapshot = {
 
 /** Page to worker. */
 export type PlayRequest =
-  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed }
+  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed; resourcePercent?: number }
   | { kind: 'intent'; intent: PlayerIntent }
   | { kind: 'speed'; speed: Speed }
   | { kind: 'pause'; paused: boolean }
