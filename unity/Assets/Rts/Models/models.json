@@ -110,6 +110,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "china-vehicle-works-codex",
+      "file": "china-vehicle-works-codex/vehicle-works.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "china-hq-codex",
       "file": "china-hq-codex/hq.glb",
       "yawDegrees": 0,
