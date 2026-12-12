@@ -128,7 +128,8 @@ namespace Rts.Editor
         private const float GRID_SPACING = 5.5f;
 
         /// Draws every building of models.json (a model with a "Scaffold" node) in a grid, one faction per row with
-        /// its HQ first, at the camera angle and light of the model row, into a PNG. The scene is not saved.
+        /// its HQ first, at the camera angle and light of the model row, into a PNG. The materials are those of the files:
+        /// the game's grime look (LookModels) draws magenta in this editor capture. The scene is not saved.
         /// Returns the number of buildings drawn.
         public static int CaptureBuildingGrid(string pngPath, int width, int height)
         {
@@ -152,7 +153,6 @@ namespace Rts.Editor
                 for (int i = 0; i < buildings.Count; i++)
                 {
                     buildings[i].transform.position = new Vector3(GRID_SPACING * i, 0f, GRID_SPACING * (GRID_FACTIONS.Length - 1 - row));
-                    LookModels.Apply(buildings[i], true); // the game's look of a structure
                     buildings[i].GetComponent<UnitVisual>().SetTeamColor(ARMY_COLORS[0]);
                 }
                 columns = Math.Max(columns, buildings.Count);
@@ -162,7 +162,8 @@ namespace Rts.Editor
             MakeGround(null, lit, target);
             MakeSun();
             MakeSkyLight();
-            MakeCamera(target, RowRadius(GRID_SPACING * (columns - 1)));
+            // RowRadius fits one row; the front row of the grid is nearer the camera and wider, so step back.
+            MakeCamera(target, RowRadius(GRID_SPACING * (columns - 1)) * 1.1f);
             Camera camera = Camera.main;
             if (camera == null) throw new InvalidOperationException("SceneBuilder: the building grid has no camera.");
             Shots.Capture(camera, width, height, pngPath);

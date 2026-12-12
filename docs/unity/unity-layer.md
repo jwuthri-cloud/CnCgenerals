@@ -167,7 +167,7 @@ Only USA is playable today, so only its three match types are in `units.json`. T
 | Iraq | Trade Bazaar | `iraq-trade-bazaar-codex` | |
 | Iraq | Reserve Depot | `iraq-reserve-depot-codex` | |
 
-The step `shot` of the test round also draws all of them in `unity/Report/building-grid.png`: one row per faction, its HQ first, at the camera angle and light of the model row, with the game's structure look.
+The step `shot` of the test round also draws all of them in `unity/Report/building-grid.png`: one row per faction, its HQ first, at the camera angle and light of the model row, with the materials of the files (the in-match pictures show the game's look).
 
 ## 5. Names that the files share
 
