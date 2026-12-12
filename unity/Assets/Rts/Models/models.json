@@ -591,6 +591,14 @@
       "lengthTiles": 1.8,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-air-defence-truck-codex",
+      "file": "iraq-air-defence-truck-codex/air-defence-truck.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
