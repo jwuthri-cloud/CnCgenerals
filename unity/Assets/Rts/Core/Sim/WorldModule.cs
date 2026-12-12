@@ -190,6 +190,7 @@ namespace Rts.Sim
                     {
                         damage = weapon.damage,
                         damageType = weapon.damageType,
+                        targets = weapon.targets,
                         range = weapon.range,
                         cooldownTicks = weapon.cooldownTicks,
                     };
@@ -270,6 +271,7 @@ namespace Rts.Sim
                 hasWeapon = new byte[count],
                 damage = new int[count],
                 damageType = new int[count],
+                targets = new int[count],
                 range = new int[count],
                 cooldownTicks = new int[count],
                 isStructure = new byte[count],
@@ -298,6 +300,7 @@ namespace Rts.Sim
                     table.hasWeapon[t] = 1;
                     table.damage[t] = def.weapon.damage;
                     table.damageType[t] = def.weapon.damageType;
+                    table.targets[t] = def.weapon.targets;
                     table.range[t] = def.weapon.range;
                     table.cooldownTicks[t] = def.weapon.cooldownTicks;
                 }
@@ -505,6 +508,7 @@ namespace Rts.Sim
         public byte[] hasWeapon;
         public int[] damage;
         public int[] damageType;
+        public int[] targets; // armor class bit mask
         public int[] range;
         public int[] cooldownTicks;
         /// Largest radius of a type that is not a structure: the reach of separation.

@@ -201,6 +201,8 @@ namespace Rts.Run
         private int cameraGridZ = -1;
         private string timecodeText = "";
         private readonly string[] cameraNames;
+        /// Per type index: the card's "weak against" line, made once; "" for a type with no weak class.
+        private readonly string[] weakLines;
         private readonly Dictionary<string, string> trackedTexts = new Dictionary<string, string>();
 
         // Places of the last Build that the pointer rules need.
@@ -293,6 +295,7 @@ namespace Rts.Run
             }
 
             cameraNames = new string[deps.unitTypes.Length];
+            weakLines = new string[deps.unitTypes.Length];
             raster = new MinimapRaster(deps.map, deps.nodes, deps.unitTypes);
             minimapLayout = new MinimapLayout { size = MINIMAP_MAX, mapWidth = deps.map.width, mapHeight = deps.map.height };
             HudItem[] items = new HudItem[INITIAL_ITEMS];
@@ -1331,6 +1334,16 @@ namespace Rts.Run
             AddText(ix + chip + 10, py + 36, Max(0, iw - chip - 10), 18, INK_DIM, RoleOf(type.id), FONT_HUD, false, HudAlign.MiddleLeft, false);
 
             double ly = py + 70;
+            if (weakLines[typeIndex] == null)
+            {
+                string weak = WeakAgainst(type, Rts.Data.MatchDataModule.MATCH_ARMOR_TABLE);
+                weakLines[typeIndex] = weak.Length == 0 ? "" : TrackedUpper("Weak against " + weak);
+            }
+            if (weakLines[typeIndex].Length > 0)
+            {
+                AddText(ix, py + 58, iw, 16, RED, weakLines[typeIndex], FONT_TINY, true, HudAlign.MiddleLeft, false);
+                ly += 18;
+            }
             List<PanelLine> lines = panel.lines;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -1703,6 +1716,21 @@ namespace Rts.Run
         }
 
         /// The short role of a type, for the selection panel and the tooltips.
+        /// The armour classes a weapon hits for INEFFECTIVE_PERCENT or less, or cannot target at all (its target flag),
+        /// as "Heavy, Structure, Air" (docs/design/milestone-1.md, section 3.2); "" for an unarmed type.
+        public static string WeakAgainst(UnitTypeDef type, int[][] armorTable)
+        {
+            if (type.weapon == null) return "";
+            int[] row = armorTable[type.weapon.damageType];
+            List<string> names = new List<string>();
+            for (int a = 0; a < row.Length && a < ARMOR_NAMES.Length; a++)
+            {
+                bool canTarget = ((type.weapon.targets >> a) & 1) == 1;
+                if (!canTarget || row[a] <= Rts.Data.IndexModule.INEFFECTIVE_PERCENT) names.Add(ARMOR_NAMES[a]);
+            }
+            return string.Join(", ", names);
+        }
+
         private static string RoleOf(string typeId)
         {
             string role;

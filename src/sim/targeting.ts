@@ -42,7 +42,7 @@ export function acquireTargets(state: WorldState): void {
 
 /**
  * The nearest live enemy of `i` (centre distance) within sight, measured to the edge of a
- * structure; ties go to the lower index. The target the unit gave up chasing is skipped
+ * structure, whose armor class the weapon's target mask allows; ties go to the lower index. The target the unit gave up chasing is skipped
  * unless it is inside weapon range. Scans only the layers of other teams in the acquisition
  * grid, far enough to see the edge of the largest structure.
  */
@@ -52,6 +52,7 @@ function nearestEnemy(state: WorldState, i: number): number {
   const type = typeIndex[i];
   const sight = types.sight[type];
   const range = types.range[type];
+  const targets = types.targets[type];
   const ignored = state.ignoredTarget[i];
   const ownLayer = layerOf[owner[i]];
   const px = x[i];
@@ -73,6 +74,7 @@ function nearestEnemy(state: WorldState, i: number): number {
           const d = distSq(px, py, x[j], y[j]);
           if (best !== NO_ENTITY && (d > bestDistSq || (d === bestDistSq && j > best))) continue;
           if (d > reachSq(state, sight, j)) continue;
+          if (((targets >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
           if (j === ignored && d > reachSq(state, range, j)) continue;
           best = j;
           bestDistSq = d;

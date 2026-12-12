@@ -19,7 +19,14 @@ namespace Rts.Data
         // TS: /^[a-z][a-z0-9_]*$/ (a RegExp). Kept as text for the error message; the test is the
         // private helper IsName (a char loop): no regular expressions (conventions 10.10).
         private const string NAME_PATTERN = "/^[a-z][a-z0-9_]*$/";
-        private const int MAX_PERCENT = 1000;
+        /// The only percent values of the armour table (docs/design/milestone-1.md, section 3.2).
+        public static readonly int[] ARMOR_PERCENTS = { 0, 20, 50, 100, 175 };
+        /// At or below this percent a hit is "ineffective": the overlay marks the target, the card says "weak against".
+        public const int INEFFECTIVE_PERCENT = 20;
+        /// The armour class that only weapons with the flag 'air' or 'both' can hit.
+        public const string AIR_CLASS = "air";
+        /// A weapon's target flag: G, A or GA (section 3.2).
+        public static readonly string[] TARGET_FLAGS = { "ground", "air", "both" };
         public const int MAX_HP = 1_000_000;
         private const int MAX_DAMAGE = 1_000_000;
         public const int MAX_RADIUS = 2 * TILE;
@@ -29,11 +36,10 @@ namespace Rts.Data
 
         private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "unitTypes" };
         private static readonly string[] UNIT_KEYS = { "id", "armorClass", "maxHp", "radius", "speed", "sight", "weapon" };
-        private static readonly string[] WEAPON_KEYS = { "damage", "damageType", "range", "cooldownTicks" };
+        private static readonly string[] WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks" };
 
-        // Counter table: rifles shred infantry, rockets crack heavy armor,
-        // shells punish vehicles but splash poorly against spread-out infantry.
-        // The 'structure' class is reserved for buildings; no spike unit uses it yet.
+        // The shared damage table of milestone 1 (docs/design/milestone-1.md, section 3.2): one damage
+        // type and one target flag per weapon, one armour class per target. Faction data reuses it.
         // TS: an object literal. The port tool writes it as JSON text (conventions 4.4 and 10.7).
         public static readonly JsonValue RAW_UNIT_DATA = JsonValue.Parse(RawDataGenerated.RAW_UNIT_DATA_JSON);
 
@@ -159,24 +165,49 @@ namespace Rts.Data
                 for (int a = 0; a < armorClasses.Length; a++)
                 {
                     string armorClass = armorClasses[a];
-                    percents[a] = ExpectInteger(row.Get(armorClass), rowPath + "." + armorClass, 0, MAX_PERCENT);
+                    string path = rowPath + "." + armorClass;
+                    JsonValue percent = row.Get(armorClass);
+                    // TS: typeof percent === 'number' && ARMOR_PERCENTS.includes(percent).
+                    if (!(percent != null && percent.kind == JsonKind.Number && percent.isInteger && IsArmorPercent(percent.intValue)))
+                    {
+                        throw Fail(path, "expected one of " + string.Join(", ", ARMOR_PERCENTS) + ", got " + Describe(percent));
+                    }
+                    percents[a] = (int)percent.intValue;
                 }
                 result[d] = percents;
             }
             return result;
         }
 
+        private static bool IsArmorPercent(long value)
+        {
+            foreach (int allowed in ARMOR_PERCENTS) if (value == allowed) return true;
+            return false;
+        }
+
+        /// The armour classes a target flag may hit, as a bit mask (bit a = class a): 'air' only the air
+        /// class, 'ground' every other class, 'both' all of them.
+        public static int TargetMask(JsonValue value, string path, string[] armorClasses)
+        {
+            int flag = ExpectNameIndex(value, path, TARGET_FLAGS);
+            int air = IndexOf(armorClasses, AIR_CLASS);
+            if (air < 0) throw Fail(path, "the armour classes have no \"" + AIR_CLASS + "\"");
+            int all = (1 << armorClasses.Length) - 1;
+            return flag == 0 ? all & ~(1 << air) : flag == 1 ? 1 << air : all;
+        }
+
         /// Returns null for a JSON null (TS: WeaponDef | null).
-        public static WeaponDef ValidateWeapon(JsonValue value, string path, string[] damageTypes)
+        public static WeaponDef ValidateWeapon(JsonValue value, string path, string[] damageTypes, string[] armorClasses)
         {
             if (value != null && value.kind == JsonKind.Null) return null;
             JsonValue weapon = ExpectRecord(value, path, WEAPON_KEYS);
             // The fields are checked in the order of the TS literal: it decides which error comes first.
             int damage = ExpectInteger(weapon.Get("damage"), path + ".damage", 1, MAX_DAMAGE);
             int damageType = ExpectNameIndex(weapon.Get("damageType"), path + ".damageType", damageTypes);
+            int targets = TargetMask(weapon.Get("targets"), path + ".targets", armorClasses);
             int range = ExpectInteger(weapon.Get("range"), path + ".range", 1, MAX_DISTANCE);
             int cooldownTicks = ExpectInteger(weapon.Get("cooldownTicks"), path + ".cooldownTicks", 1, MAX_COOLDOWN_TICKS);
-            return new WeaponDef { damage = damage, damageType = damageType, range = range, cooldownTicks = cooldownTicks };
+            return new WeaponDef { damage = damage, damageType = damageType, targets = targets, range = range, cooldownTicks = cooldownTicks };
         }
 
         private static UnitTypeDef ValidateUnitType(JsonValue value, string path, string[] damageTypes, string[] armorClasses)
@@ -189,7 +220,7 @@ namespace Rts.Data
             int radius = ExpectInteger(unit.Get("radius"), path + ".radius", 1, MAX_RADIUS);
             int speed = ExpectInteger(unit.Get("speed"), path + ".speed", 1, MAX_SPEED);
             int sight = ExpectInteger(unit.Get("sight"), path + ".sight", 1, MAX_DISTANCE);
-            WeaponDef weapon = ValidateWeapon(unit.Get("weapon"), path + ".weapon", damageTypes);
+            WeaponDef weapon = ValidateWeapon(unit.Get("weapon"), path + ".weapon", damageTypes, armorClasses);
             UnitTypeDef unitType = new UnitTypeDef
             {
                 id = id,

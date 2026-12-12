@@ -80,6 +80,8 @@ namespace Rts.Sim
             if (passableCount == 0) throw new SimException("config.map has no passable tile");
         }
 
+        private const int MAX_ARMOR_CLASSES = 30;
+
         /// Returns the number of armor classes (columns).
         private static int ValidateArmorTable(int[][] table)
         {
@@ -87,9 +89,10 @@ namespace Rts.Sim
             {
                 throw new SimException("config.armorTable must be a non-empty array of rows");
             }
-            if (table[0] == null || table[0].Length == 0)
+            // At most 30 armor classes: a weapon's target mask holds one bit per class.
+            if (table[0] == null || table[0].Length == 0 || table[0].Length > MAX_ARMOR_CLASSES)
             {
-                throw new SimException("config.armorTable[0] must be a non-empty array of percent values");
+                throw new SimException("config.armorTable[0] must be an array of 1 to " + MAX_ARMOR_CLASSES + " percent values");
             }
             int columns = table[0].Length;
             for (int row = 0; row < table.Length; row++)
@@ -128,7 +131,7 @@ namespace Rts.Sim
                 RequireInt(type.radius, 1, MAX_RADIUS, label + ".radius");
                 RequireInt(type.sight, 0, MAX_MAP_SIDE << 10, label + ".sight");
                 // TS: an undefined weapon (not null) reaches validateWeapon and throws; C# has only null.
-                if (type.weapon != null) ValidateWeapon(type.weapon, damageTypes, label + ".weapon");
+                if (type.weapon != null) ValidateWeapon(type.weapon, damageTypes, armorClasses, label + ".weapon");
                 if (type.structure != null)
                 {
                     ValidateStructure(type, type.structure, label);
@@ -242,11 +245,12 @@ namespace Rts.Sim
             }
         }
 
-        private static void ValidateWeapon(WeaponDef weapon, int damageTypes, string label)
+        private static void ValidateWeapon(WeaponDef weapon, int damageTypes, int armorClasses, string label)
         {
             if (weapon == null) throw new SimException(label + " must be an object or null");
             RequireInt(weapon.damage, 0, 1000000, label + ".damage");
             RequireInt(weapon.damageType, 0, damageTypes - 1, label + ".damageType");
+            RequireInt(weapon.targets, 1, (1 << armorClasses) - 1, label + ".targets");
             RequireInt(weapon.range, 1, MAX_MAP_SIDE << 10, label + ".range");
             RequireInt(weapon.cooldownTicks, 1, 65535, label + ".cooldownTicks");
         }

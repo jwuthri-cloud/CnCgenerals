@@ -70,6 +70,14 @@ namespace Rts.Run
         public const double STRUCTURE_BAR_BORDER = 0.05; // new (structures.ts:53 has 0.06)
         public const double STRUCTURE_BAR_LIFT = 0.5; // structures.ts:55
         public const double PROGRESS_BAR_DROP = 0.3; // structures.ts:57
+
+        // The "ineffective" mark (docs/design/milestone-1.md, section 3.2), new: a dark square with a muted red bar, a
+        // "no effect" sign, above a target that a weapon of 20% or less hits.
+        public const double INEFFECTIVE_LIFT = 0.45; // above the unit's bar height, or above a structure's bar
+        public const double INEFFECTIVE_SIZE = 0.34; // side of the backing square
+        public const double INEFFECTIVE_BAR_WIDTH = 0.24;
+        public const double INEFFECTIVE_BAR_HEIGHT = 0.07;
+        public static readonly double[] INEFFECTIVE_COLOR = { 0.86, 0.33, 0.27 };
         public static readonly double[] PROGRESS_COLOR = { 0.94, 0.65, 0.23 }; // new: the HUD amber (structures.ts:58 is yellow)
         // particles.ts and play-page.ts (kept), and the look of the first version (new)
         public const int EFFECT_SLOTS = 8; // play-page.ts:53

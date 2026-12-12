@@ -62,13 +62,16 @@ function validateMap(map: MapData): void {
   if (passableCount === 0) throw new Error('config.map has no passable tile');
 }
 
+const MAX_ARMOR_CLASSES = 30;
+
 /** Returns the number of armor classes (columns). */
 function validateArmorTable(table: readonly (readonly number[])[]): number {
   if (!Array.isArray(table) || table.length === 0) {
     throw new Error('config.armorTable must be a non-empty array of rows');
   }
-  if (!Array.isArray(table[0]) || table[0].length === 0) {
-    throw new Error('config.armorTable[0] must be a non-empty array of percent values');
+  // At most 30 armor classes: a weapon's target mask holds one bit per class.
+  if (!Array.isArray(table[0]) || table[0].length === 0 || table[0].length > MAX_ARMOR_CLASSES) {
+    throw new Error(`config.armorTable[0] must be an array of 1 to ${MAX_ARMOR_CLASSES} percent values`);
   }
   const columns = table[0].length;
   for (let row = 0; row < table.length; row++) {
@@ -98,7 +101,7 @@ function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, a
     requireInt(type.maxHp, 1, INT32_MAX, `${label}.maxHp`);
     requireInt(type.radius, 1, MAX_RADIUS, `${label}.radius`);
     requireInt(type.sight, 0, MAX_MAP_SIDE << 10, `${label}.sight`);
-    if (type.weapon !== null) validateWeapon(type.weapon, damageTypes, `${label}.weapon`);
+    if (type.weapon !== null) validateWeapon(type.weapon, damageTypes, armorClasses, `${label}.weapon`);
     if (type.structure !== undefined) {
       validateStructure(type, type.structure, label);
     } else {
@@ -189,10 +192,11 @@ function validateResources(resources: readonly ResourceNode[], map: MapData): vo
   });
 }
 
-function validateWeapon(weapon: WeaponDef, damageTypes: number, label: string): void {
+function validateWeapon(weapon: WeaponDef, damageTypes: number, armorClasses: number, label: string): void {
   if (typeof weapon !== 'object' || weapon === null) throw new Error(`${label} must be an object or null`);
   requireInt(weapon.damage, 0, 1000000, `${label}.damage`);
   requireInt(weapon.damageType, 0, damageTypes - 1, `${label}.damageType`);
+  requireInt(weapon.targets, 1, (1 << armorClasses) - 1, `${label}.targets`);
   requireInt(weapon.range, 1, MAX_MAP_SIDE << 10, `${label}.range`);
   requireInt(weapon.cooldownTicks, 1, 65535, `${label}.cooldownTicks`);
 }

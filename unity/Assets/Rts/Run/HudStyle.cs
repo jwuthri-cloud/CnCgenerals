@@ -87,7 +87,7 @@ namespace Rts.Run
         /// Alert pings: their life, the time before another ping near the same place, and how near is near (minimap units).
         public const double PING_MS = 2400, PING_GAP_MS = 5000, PING_NEAR = 24;
         /// The names of the armour classes of units.json, by index.
-        public static readonly string[] ARMOR_NAMES = { "Infantry", "Light", "Heavy", "Structure" };
+        public static readonly string[] ARMOR_NAMES = { "Infantry", "Light", "Heavy", "Structure", "Air" };
         /// What each type is for, in a few words: the selection screen and the tooltips show it.
         public static readonly IReadOnlyDictionary<string, string> TYPE_ROLES = new Dictionary<string, string>
         {

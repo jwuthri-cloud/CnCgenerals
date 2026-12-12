@@ -120,7 +120,7 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['zero gather ticks', (raw) => { block(raw, 'harvester', 'harvester').gatherTicks = 0; }, /harvester.gatherTicks: expected a value in \[1, 100000\], got 0/],
   [
     'armed harvester',
-    (raw) => { unit(raw, 'harvester').weapon = { damage: 5, damageType: 'bullet', range: 1024, cooldownTicks: 10 }; },
+    (raw) => { unit(raw, 'harvester').weapon = { damage: 5, damageType: 'bullet', targets: 'ground', range: 1024, cooldownTicks: 10 }; },
     /unitTypes\[3\].harvester: a harvester cannot have a weapon/,
   ],
   [
