@@ -309,6 +309,13 @@
       "lengthTiles": 3.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "usa-fuel-cell-array-codex",
+      "file": "usa-fuel-cell-array-codex/fuel-cell-array.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
