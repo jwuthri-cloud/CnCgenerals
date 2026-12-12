@@ -397,6 +397,8 @@ namespace Rts.Port.Tests
                 rejected = new int[2],
                 defeated = new byte[2],
                 resourceAmount = resourceAmount,
+                vision = new byte[0], // no sight of a viewer reads it here
+                memory = new int[0],
             };
             for (int row = 0; row < count; row++)
             {
@@ -416,7 +418,7 @@ namespace Rts.Port.Tests
         private static Sight SightOf(int? viewer, Snapshot snapshot)
         {
             Sight sight = SightModule.CreateSight(new MapSize { width = 4, height = 4 }, Types(), viewer);
-            sight.Update(snapshot);
+            sight.Update(Lines.SeeNow(snapshot, Types(), 4, 4));
             return sight;
         }
 
@@ -554,6 +556,14 @@ namespace Rts.Port.Tests
             Snapshot first = MakeSnapshot(new int[][] { new int[] { 0, 0, 3072, 3072 }, new int[] { 1, 1, 3072, 3072 } }, new int[0]);
             Snapshot second = MakeSnapshot(new int[][] { new int[] { 0, 0, 512, 512 }, new int[] { 1, 1, 3072, 3072 } }, new int[0]);
             Sight sight = SightOf(0, first);
+            // The vision of the simulation after the move: the tiles seen in snapshot 1 are remembered, and player 0
+            // remembers the structure as it saw it.
+            Lines.SeeNow(second, Types(), 4, 4);
+            for (int t = 0; t < second.vision.Length; t++)
+            {
+                if (second.vision[t] == ConstantsModule.VISION_UNSEEN && first.vision[t] != ConstantsModule.VISION_UNSEEN) second.vision[t] = (byte)ConstantsModule.VISION_REMEMBERED;
+            }
+            second.memory = new int[] { 0, second.id[1], (int)second.serial[1], second.typeIndex[1], second.owner[1], second.x[1], second.y[1], second.hp[1], second.constructionLeft[1] };
             sight.Update(second);
             report.Check(sight.structures.Count == 1 && !sight.structures[0].current, "hud-text minimap remembered: the sight remembers the structure",
                 sight.structures.Count + " structures");
@@ -641,7 +651,7 @@ namespace Rts.Port.Tests
         private static Sight SightFor(MapRender map, UnitTypeDef[] types, int? viewer, Snapshot snapshot)
         {
             Sight sight = SightModule.CreateSight(new MapSize { width = map.width, height = map.height }, types, viewer);
-            sight.Update(snapshot);
+            sight.Update(Lines.SeeNow(snapshot, types, map.width, map.height));
             return sight;
         }
 

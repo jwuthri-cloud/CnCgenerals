@@ -51,7 +51,7 @@ import { KIND_INFANTRY_RIFLE, KIND_INFANTRY_ROCKET } from '../../../src/render/t
 import { slotPhase } from '../../../src/render/units/instancing.ts';
 import { writeVehicleMatrices } from '../../../src/render/units/vehicle-matrices.ts';
 import { FP_ONE, STATE_ATTACKING, STATE_IDLE, STATE_MOVING } from '../../../src/sim/index.ts';
-import { footprintCentre, mapRender } from '../../../test/helpers/snapshots.ts';
+import { footprintCentre, makeSnapshot, mapRender } from '../../../test/helpers/snapshots.ts';
 import { decodePng } from '../../lib/png.mjs';
 import { R, Text, attempt, bool, list, runs } from './lib/format.mjs';
 import { mapLine, snapshotLine } from './lib/play-lines.mjs';
@@ -570,8 +570,19 @@ function caseLines(t) {
       { id: 5, typeIndex: FACTORY, owner: 0, x: footprintCentre(1, 3), y: footprintCentre(1, 3), hp: 400, constructionLeft: 375 },
     ],
   });
-  defineSnapshot('fog0', fog(0, 24.5, 2000, [800, 2000, 0]));
-  defineSnapshot('fog1', fog(3, 3.5, 1500, [500, 2000, 0]));
+  // The fog is the simulation's vision, carried by the snapshot: fog1 has what the simulation would
+  // give after fog0, the tiles seen at fog0 remembered and the headquarters as it was seen then.
+  const FOG_MAP = { width: 40, height: 8 };
+  defineSnapshot('fog0', { ...fog(0, 24.5, 2000, [800, 2000, 0]), map: FOG_MAP });
+  const fog1 = { ...fog(3, 3.5, 1500, [500, 2000, 0]), map: FOG_MAP };
+  const area = FOG_MAP.width * FOG_MAP.height;
+  const seenNow = makeSnapshot(fog1).vision;
+  const seenBefore = snapshots.get('fog0').vision;
+  fog1.vision = [0, 1].map((p) =>
+    Array.from({ length: area }, (_, tile) => (seenNow[p * area + tile] === 2 ? 2 : seenBefore[p * area + tile] === 0 ? 0 : 1)),
+  );
+  fog1.memory = [{ player: 0, id: 2, typeIndex: HQ, owner: 1, x: footprintCentre(28, 4), y: footprintCentre(2, 4), hp: 2000 }];
+  defineSnapshot('fog1', fog1);
   push('fog', 'fog0', 0);
   frame('fog', 10, 10);
   push('fog', 'fog1', 100);

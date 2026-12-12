@@ -9,6 +9,7 @@ using static Rts.Sim.Js;
 using Rts.Sim;
 using static Rts.Sim.HashModule;
 using static Rts.Sim.DefeatModule;
+using static Rts.Sim.VisionModule;
 using static Rts.Matches.SetupModule;
 
 namespace Rts.Matches
@@ -54,11 +55,19 @@ namespace Rts.Matches
             uint matchSeed = (uint)seed; // in [0, UINT32_MAX] after the check
             // TS: an absent resourcePercent takes the default of setupMatchWorld.
             WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT);
-            // TS: map.players.map(...): one factory call per player, in index order.
+            // Vision of tick 0, so that the first thinks see what the start structures see.
+            UpdateVision(world);
+            StartTile[] starts = new StartTile[map.players.Length];
+            for (int player = 0; player < starts.Length; player++)
+            {
+                starts[player] = new StartTile { tileX = map.players[player].tileX, tileY = map.players[player].tileY };
+            }
+            // TS: map.players.map(...): one factory call per player, in index order. TS freezes `starts`;
+            // the computer player only reads it.
             AiPlayer[] players = new AiPlayer[map.players.Length];
             for (int player = 0; player < players.Length; player++)
             {
-                players[player] = CreateCheckedAi(createAi, player, AiSeed(matchSeed, player));
+                players[player] = CreateCheckedAi(createAi, new AiOptions { player = player, seed = AiSeed(matchSeed, player), starts = starts });
             }
             return new Match(world, players, maxTicks, matchSeed);
         }
@@ -70,9 +79,10 @@ namespace Rts.Matches
             return match.Result();
         }
 
-        private static AiPlayer CreateCheckedAi(AiFactory createAi, int player, uint seed)
+        private static AiPlayer CreateCheckedAi(AiFactory createAi, AiOptions options)
         {
-            AiPlayer ai = createAi(new AiOptions { player = player, seed = seed });
+            int player = options.player;
+            AiPlayer ai = createAi(options);
             if (ai.player != player)
             {
                 throw new SimException("AI factory returned a player for index " + ai.player + ", expected " + player);
@@ -164,14 +174,22 @@ namespace Rts.Matches
         public Action<WorldState> Think; // TS: think(world)
     }
 
-    /// TS: the parameter of AiFactory, { player: number; seed: number }.
+    /// A start of the map: the top-left tile of a player's start structure. Public map data.
+    public sealed class StartTile
+    {
+        public int tileX;
+        public int tileY;
+    }
+
+    /// TS: AiOptions = { player: number; seed: number; starts: readonly StartTile[] }, the parameter of AiFactory.
     public sealed class AiOptions
     {
         public int player;
         public uint seed; // an AiSeed result, unsigned 32-bit
+        public StartTile[] starts; // by player index
     }
 
-    /// TS: AiFactory = (options: { player: number; seed: number }) => AiPlayer.
+    /// TS: AiFactory = (options: AiOptions) => AiPlayer.
     public delegate AiPlayer AiFactory(AiOptions options);
 
     public sealed class MatchResult

@@ -457,6 +457,53 @@ namespace Rts.Port.Tests
             return Join(items);
         }
 
+        /// A hand-made snapshot without vision gets what its entities see now, by the rule of the simulation's
+        /// VisionModule (units and complete structures; a structure sees from its edge): the default vision of
+        /// makeSnapshot in test/helpers/snapshots.ts. A snapshot that has vision is left as it is. Returns `s`.
+        public static Snapshot SeeNow(Snapshot s, UnitTypeDef[] types, int width, int height)
+        {
+            if (s.vision != null && s.vision.Length > 0) return s;
+            int players = s.credits.Length;
+            int area = width * height;
+            byte[] vision = new byte[players * area];
+            for (int row = 0; row < s.count; row++)
+            {
+                if (s.typeIndex[row] >= types.Length || s.owner[row] >= players) continue;
+                UnitTypeDef type = types[s.typeIndex[row]];
+                if (type.structure != null && s.constructionLeft[row] != 0) continue;
+                long reach = type.sight + (type.structure == null ? 0 : type.radius);
+                for (int tileY = 0; tileY < height; tileY++)
+                {
+                    for (int tileX = 0; tileX < width; tileX++)
+                    {
+                        long dx = (long)tileX * ConstantsModule.FP_ONE + (ConstantsModule.FP_ONE >> 1) - s.x[row];
+                        long dy = (long)tileY * ConstantsModule.FP_ONE + (ConstantsModule.FP_ONE >> 1) - s.y[row];
+                        if (dx * dx + dy * dy <= reach * reach) vision[s.owner[row] * area + tileY * width + tileX] = (byte)ConstantsModule.VISION_SEEN;
+                    }
+                }
+            }
+            s.vision = vision;
+            if (s.memory == null) s.memory = new int[0];
+            return s;
+        }
+
+        /// The text of Runs: "<value>x<count>,...", "-" when empty.
+        public static byte[] ParseRuns(string text)
+        {
+            List<byte> values = new List<byte>();
+            if (text == "-") return values.ToArray();
+            foreach (string part in text.Split(','))
+            {
+                int x = part.IndexOf('x');
+                if (x < 0) throw new FormatException("not a run: " + part);
+                int value = Int(part.Substring(0, x));
+                int count = Int(part.Substring(x + 1));
+                if (value < 0 || value > 255 || count < 1) throw new FormatException("not a run: " + part);
+                for (int k = 0; k < count; k++) values.Add((byte)value);
+            }
+            return values.ToArray();
+        }
+
         public static string Runs(byte[] values)
         {
             List<string> parts = new List<string>();
@@ -750,9 +797,11 @@ namespace Rts.Port.Tests
             return intent;
         }
 
-        /// "snapshot <name> tick= over= credits= rejected= defeated= resources= entities=": makeSnapshot of
+        /// "snapshot <name> tick= over= credits= rejected= defeated= resources= entities= vision= memory=": makeSnapshot of
         /// test/helpers/snapshots.ts. An entity is id,serial,typeIndex,owner,x,y,state,facing,hp,targetRow,
-        /// constructionLeft,cargo,queueTicksLeft,queue (queue entries joined by "/", "-" when empty).
+        /// constructionLeft,cargo,queueTicksLeft,queue (queue entries joined by "/", "-" when empty). vision is
+        /// in runs ("<value>x<count>,..."), memory a list of MEMORY_FIELDS numbers per entry. A line without
+        /// them (a hand-made line of a run test) gets none: only a sight of a viewer reads them.
         public static Snapshot ParseSnapshot(string line, out string name)
         {
             string[] words = line.Split(' ');
@@ -785,6 +834,8 @@ namespace Rts.Port.Tests
                 rejected = Ints(keys["rejected"]),
                 defeated = Bytes(keys["defeated"]),
                 resourceAmount = Ints(keys["resources"]),
+                vision = keys.ContainsKey("vision") ? ParseRuns(keys["vision"]) : new byte[0],
+                memory = keys.ContainsKey("memory") ? Ints(keys["memory"]) : new int[0],
             };
             for (int row = 0; row < count; row++)
             {

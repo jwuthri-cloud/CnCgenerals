@@ -9,6 +9,8 @@ using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.InspectModule;
 using static Rts.Sim.ProductionModule;
+using static Rts.Sim.VisionModule;
+using static Rts.Play.ProtocolModule;
 
 namespace Rts.Play
 {
@@ -49,13 +51,45 @@ namespace Rts.Play
                 rejected = Js.Copy(world.rejected),
                 defeated = Js.Copy(world.defeated),
                 resourceAmount = Js.Copy(world.resourceAmount),
+                vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
+                memory = MemoryOf(session),
             };
             for (int i = 0; i < world.highWater; i++)
             {
                 int row = rowOf[i];
                 if (row != NO_ROW) WriteRow(snapshot, session, i, row, rowOf);
             }
+            WriteVision(world, snapshot.vision);
             return snapshot;
+        }
+
+        /// The remembered structures of every player, MEMORY_FIELDS numbers each.
+        private static int[] MemoryOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int total = 0;
+            for (int player = 0; player < players; player++) total += RememberedStructures(world, player).Count;
+            int[] memory = new int[total * MEMORY_FIELDS];
+            int at = 0;
+            for (int player = 0; player < players; player++)
+            {
+                foreach (StructureMemory m in RememberedStructures(world, player))
+                {
+                    memory[at] = player;
+                    memory[at + 1] = m.entity;
+                    // Int32Array.set of a serial: below 2^31 in any match (one index used 2^31 times cannot happen).
+                    memory[at + 2] = (int)m.serial;
+                    memory[at + 3] = m.typeIndex;
+                    memory[at + 4] = m.owner;
+                    memory[at + 5] = m.x;
+                    memory[at + 6] = m.y;
+                    memory[at + 7] = m.hp;
+                    memory[at + 8] = m.constructionLeft;
+                    at += MEMORY_FIELDS;
+                }
+            }
+            return memory;
         }
 
         /// The narrowing stores are plain checked casts (play decision 26): the session refuses a world

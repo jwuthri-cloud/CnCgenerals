@@ -75,6 +75,8 @@ function snapshotOf(rows: { id: number; typeIndex: number; owner: number; x: num
     rejected: new Int32Array(2),
     defeated: new Uint8Array(2),
     resourceAmount: new Int32Array(0),
+    vision: new Uint8Array(0), // no sight of a viewer reads it here
+    memory: new Int32Array(0),
   };
 }
 
@@ -109,7 +111,8 @@ test('the drag box spans both corners whatever the drag direction', () => {
 test('letter keys give the one-shot commands of the contract', () => {
   assert.deepEqual(keyCommand(key({ key: 'a', code: 'KeyA' }), true), { kind: 'hotkey', letter: 'A' });
   assert.deepEqual(keyCommand(key({ key: 's', code: 'KeyS' }), true), { kind: 'hotkey', letter: 'S' });
-  for (const letter of ['z', 'x', 'c', 'v', 'b', 'n']) {
+  // The product slots of the 5 x 3 command card of Rts.Run: Z to N, then M and the top row Q to Y.
+  for (const letter of ['z', 'x', 'c', 'v', 'b', 'n', 'm', 'q', 'w', 'e', 'r', 't', 'y']) {
     assert.deepEqual(keyCommand(key({ key: letter }), true), { kind: 'hotkey', letter: letter.toUpperCase() });
   }
   assert.deepEqual(keyCommand(key({ key: 'Escape', code: 'Escape' }), true), { kind: 'cancel' });
@@ -117,7 +120,7 @@ test('letter keys give the one-shot commands of the contract', () => {
   assert.deepEqual(keyCommand(key({ key: ' ', code: 'Space' }), true), { kind: 'centre-base' });
   assert.deepEqual(keyCommand(key({ key: 'p', code: 'KeyP' }), true), { kind: 'pause' });
   assert.deepEqual(keyCommand(key({ key: 'f', code: 'KeyF' }), true), { kind: 'full-screen' });
-  assert.equal(keyCommand(key({ key: 'q', code: 'KeyQ' }), true), null);
+  assert.equal(keyCommand(key({ key: 'u', code: 'KeyU' }), true), null);
 });
 
 test('shift does not change a letter command', () => {
@@ -270,11 +273,11 @@ test('train buttons come before build buttons and the hotkeys follow the shown o
   assert.equal(entries[1].reason, 'Not enough credits');
 });
 
-test('buttons past the sixth have no hotkey', () => {
-  const many = Array.from({ length: 7 }, (_, i) => buttonState({ typeIndex: i, id: `type${i}`, label: `Type ${i}` }));
+test('buttons past the thirteenth have no hotkey', () => {
+  const many = Array.from({ length: 14 }, (_, i) => buttonState({ typeIndex: i, id: `type${i}`, label: `Type ${i}` }));
   const entries = commandEntries('none', IDLE, [], many);
-  assert.deepEqual(entries.map((entry) => entry.hotkey), ['Z', 'X', 'C', 'V', 'B', 'N', null]);
-  assert.doesNotMatch(entries[6].title, /\[/);
+  assert.deepEqual(entries.map((entry) => entry.hotkey), ['Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y', null]);
+  assert.doesNotMatch(entries[13].title, /\[/);
 });
 
 test('the build button of the structure being placed is active', () => {

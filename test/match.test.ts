@@ -123,7 +123,7 @@ function costOf(world: World, typeIndex: number): number {
   return build.cost;
 }
 
-const attackerVsPassive: AiFactory = ({ player }) => (player === 0 ? createAttacker(player) : passive({ player, seed: 0 }));
+const attackerVsPassive: AiFactory = ({ player }) => (player === 0 ? createAttacker(player) : passive({ player, seed: 0, starts: [] }));
 
 /** First tile, in rings 5 to 12 around the headquarters, where a barracks may be placed. */
 function placementNear(world: World, headquarters: EntitySummary): { tileX: number; tileY: number } {
@@ -242,8 +242,11 @@ describe('match setup', () => {
 
   test('each computer player gets the documented seed mix, different per player', () => {
     const seen: { player: number; seed: number }[] = [];
-    createMatch({ seed: 7, map: smallMap(), maxTicks: 10 }, (options) => {
-      seen.push(options);
+    const map = smallMap();
+    createMatch({ seed: 7, map, maxTicks: 10 }, (options) => {
+      seen.push({ player: options.player, seed: options.seed });
+      // Every player gets the start tiles of the map: public map data (milestone-1 section 3.8, rule 2).
+      assert.deepEqual(options.starts, map.players);
       return { player: options.player, think() {} };
     });
     assert.deepEqual(seen, [

@@ -57,6 +57,7 @@ export type MatchView = {
   positionOf(row: number, alpha: number, out: GroundPoint): GroundPoint;
 };
 
+// The vision codes of the simulation (src/sim/constants.ts): VISION_UNSEEN, VISION_REMEMBERED, VISION_SEEN.
 export const VISION_UNSEEN = 0;
 export const VISION_EXPLORED = 1;
 export const VISION_VISIBLE = 2;
@@ -71,7 +72,7 @@ export type SeenStructure = {
   tileY: number;
   hp: number;
   constructionLeft: number;
-  /** false: an enemy structure as it was last seen; none of its tiles is in view now. */
+  /** false: an enemy structure as the viewer remembers it (simulation vision); none of its tiles is in view now. */
   current: boolean;
   /** Row in the latest snapshot; -1 when `current` is false. */
   row: number;

@@ -1,7 +1,8 @@
 // Hand-made snapshots for the page-logic tests: a short list of entities fills every array of
 // the Snapshot type (src/play/protocol.ts). No dependency on the session or the simulation.
-import { FP_ONE, QUEUE_LIMIT, STATE_IDLE } from '../../src/sim/index.ts';
-import type { Snapshot } from '../../src/play/protocol.ts';
+import { MATCH_UNIT_TYPES } from '../../src/data/match-data.ts';
+import { FP_ONE, QUEUE_LIMIT, STATE_IDLE, VISION_SEEN, VISION_UNSEEN } from '../../src/sim/index.ts';
+import { MEMORY_FIELDS, type Snapshot } from '../../src/play/protocol.ts';
 import type { MapRender } from '../../src/play/types.ts';
 
 export type EntitySpec = {
@@ -31,7 +32,21 @@ export type SnapshotSpec = {
   rejected?: readonly number[];
   defeated?: readonly number[];
   resourceAmount?: readonly number[];
+  /** The map of the vision; default 40 x 40. */
+  map?: { width: number; height: number };
+  /**
+   * Vision codes per player (width * height each, row-major). Default: what the entities see
+   * now, by the rule of src/sim/vision.ts (units and complete structures of the match types;
+   * a structure sees from its edge). No tile is remembered.
+   */
+  vision?: readonly (readonly number[])[];
+  /** Remembered enemy structures (Snapshot.memory); default none. */
+  memory?: readonly MemorySpec[];
 };
+
+export type MemorySpec = { player: number; id: number; serial?: number; typeIndex: number; owner: number; x: number; y: number; hp?: number; constructionLeft?: number };
+
+export const DEFAULT_SNAPSHOT_MAP = { width: 40, height: 40 };
 
 /** Fixed-point centre of a tile on one axis. */
 export function tileCentre(tile: number): number {
@@ -52,6 +67,43 @@ function perPlayer(values: readonly number[] | undefined, players: number, name:
   if (values === undefined) return new Array<number>(players).fill(0);
   if (values.length !== players) throw new Error(`makeSnapshot: ${name} needs ${players} entries, got ${values.length}`);
   return [...values];
+}
+
+/** What the entities of each player see now, as src/sim/vision.ts reveals it. */
+function seenNow(entities: readonly EntitySpec[], players: number, width: number, height: number): Uint8Array {
+  const vision = new Uint8Array(players * width * height).fill(VISION_UNSEEN);
+  for (const e of entities) {
+    const type = MATCH_UNIT_TYPES[e.typeIndex];
+    if (type === undefined || e.owner >= players) continue;
+    if (type.structure !== undefined && (e.constructionLeft ?? 0) !== 0) continue;
+    const reach = type.sight + (type.structure === undefined ? 0 : type.radius);
+    for (let tileY = 0; tileY < height; tileY++) {
+      for (let tileX = 0; tileX < width; tileX++) {
+        const dx = tileX * FP_ONE + (FP_ONE >> 1) - e.x;
+        const dy = tileY * FP_ONE + (FP_ONE >> 1) - e.y;
+        if (dx * dx + dy * dy <= reach * reach) vision[e.owner * width * height + tileY * width + tileX] = VISION_SEEN;
+      }
+    }
+  }
+  return vision;
+}
+
+function visionOf(spec: SnapshotSpec, entities: readonly EntitySpec[], players: number): Uint8Array {
+  const { width, height } = spec.map ?? DEFAULT_SNAPSHOT_MAP;
+  if (spec.vision === undefined) return seenNow(entities, players, width, height);
+  if (spec.vision.length !== players) throw new Error(`makeSnapshot: vision needs ${players} players, got ${spec.vision.length}`);
+  for (const tiles of spec.vision) {
+    if (tiles.length !== width * height) throw new Error(`makeSnapshot: vision needs ${width * height} tiles per player, got ${tiles.length}`);
+  }
+  return Uint8Array.from(spec.vision.flat());
+}
+
+function memoryOf(spec: SnapshotSpec): Int32Array {
+  const memory = new Int32Array((spec.memory?.length ?? 0) * MEMORY_FIELDS);
+  (spec.memory ?? []).forEach((m, k) => {
+    memory.set([m.player, m.id, m.serial ?? 1, m.typeIndex, m.owner, m.x, m.y, m.hp ?? 100, m.constructionLeft ?? 0], k * MEMORY_FIELDS);
+  });
+  return memory;
 }
 
 export function makeSnapshot(spec: SnapshotSpec = {}): Snapshot {
@@ -88,6 +140,8 @@ export function makeSnapshot(spec: SnapshotSpec = {}): Snapshot {
     rejected: Int32Array.from(perPlayer(spec.rejected, players, 'rejected')),
     defeated: Uint8Array.from(perPlayer(spec.defeated, players, 'defeated')),
     resourceAmount: Int32Array.from(spec.resourceAmount ?? []),
+    vision: visionOf(spec, entities, players),
+    memory: memoryOf(spec),
   };
 }
 

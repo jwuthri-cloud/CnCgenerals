@@ -16,6 +16,9 @@ namespace Rts.Ai
             byte[] isStructure = new byte[typeCount];
             byte[] isCombat = new byte[typeCount];
             int[] footprint = new int[typeCount];
+            // TS: Int32Array.from(types, (def) => def.speed).
+            int[] speed = new int[typeCount];
+            for (int t = 0; t < typeCount; t++) speed[t] = types[t].speed;
             byte[] isDropOff = new byte[typeCount];
             int[] cost = new int[typeCount];
             for (int t = 0; t < typeCount; t++)
@@ -110,6 +113,7 @@ namespace Rts.Ai
                 isStructure = isStructure,
                 isCombat = isCombat,
                 footprint = footprint,
+                speed = speed,
                 isDropOff = isDropOff,
                 cost = cost,
                 requires = requires,
@@ -153,6 +157,7 @@ namespace Rts.Ai
         /// A unit (not a structure, not a harvester) with a weapon.
         public byte[] isCombat;
         public int[] footprint; // tiles; 0 for a unit
+        public int[] speed; // fixed point per tick
         public byte[] isDropOff;
         public int[] cost; // build cost; 0 without a build block
         public int[][] requires;

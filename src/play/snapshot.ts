@@ -7,8 +7,10 @@ import {
   productionQueueEntry,
   productionQueueLength,
   productionTicksLeft,
+  rememberedStructures,
+  writeVision,
 } from '../sim/index.ts';
-import type { Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -43,12 +45,30 @@ export function takeSnapshot(session: Session): Snapshot {
     rejected: Int32Array.from(world.rejected),
     defeated: Uint8Array.from(world.defeated),
     resourceAmount: Int32Array.from(world.resourceAmount),
+    vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
+    memory: memoryOf(session),
   };
   for (let i = 0; i < world.highWater; i++) {
     const row = rowOf[i];
     if (row !== NO_ROW) writeRow(snapshot, session, i, row, rowOf);
   }
+  writeVision(world, snapshot.vision);
   return snapshot;
+}
+
+/** The remembered structures of every player, MEMORY_FIELDS numbers each. */
+function memoryOf(session: Session): Int32Array {
+  const { world } = session;
+  const lists = Array.from(world.credits, (_, player) => rememberedStructures(world, player));
+  const memory = new Int32Array(lists.reduce((sum, list) => sum + list.length, 0) * MEMORY_FIELDS);
+  let at = 0;
+  lists.forEach((list, player) => {
+    for (const m of list) {
+      memory.set([player, m.entity, m.serial, m.typeIndex, m.owner, m.x, m.y, m.hp, m.constructionLeft], at);
+      at += MEMORY_FIELDS;
+    }
+  });
+  return memory;
 }
 
 function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, rowOf: Int32Array): void {
@@ -103,6 +123,8 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     snapshot.rejected,
     snapshot.defeated,
     snapshot.resourceAmount,
+    snapshot.vision,
+    snapshot.memory,
   ];
   return arrays.map((array) => {
     if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');

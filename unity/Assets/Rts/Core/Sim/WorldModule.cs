@@ -127,8 +127,21 @@ namespace Rts.Sim
                 pushX = new int[capacity],
                 pushY = new int[capacity],
                 commandMark = new byte[capacity],
+                serial = new uint[capacity],
+                // players * width * height: at most 255 * 4096 * 4096 would pass 2^31, but validateConfig
+                // and the match keep the product far below it; a checked build throws if it does not.
+                seenTick = Js.Filled(players * map.width * map.height, NEVER_SEEN),
+                memory = NewMemoryLists(players),
             };
             return state;
+        }
+
+        /// TS: own.playerTeams.map(() => []).
+        private static List<StructureMemory>[] NewMemoryLists(int players)
+        {
+            List<StructureMemory>[] lists = new List<StructureMemory>[players];
+            for (int p = 0; p < players; p++) lists[p] = new List<StructureMemory>();
+            return lists;
         }
 
         /// A deep copy of a validated config; the map gets its own passable array.
@@ -379,6 +392,8 @@ namespace Rts.Sim
         public static int AddEntity(WorldState state, int typeIndex, int owner, int x, int y)
         {
             int index = TakeFreeIndex(state);
+            // JS: a Uint32Array wraps at 2^32; the checked build would throw there. That needs 2^32 births of one index.
+            state.serial[index] += 1;
             state.alive[index] = 1;
             // typeIndex 0..65534 and owner 0..254 are checked by the callers: no wrap.
             state.typeIndex[index] = (ushort)typeIndex;
@@ -610,5 +625,12 @@ namespace Rts.Sim
         public int[] pushY;
         /// Scratch for duplicate checks in issueCommand; all zero between calls.
         public byte[] commandMark;
+        // Vision (vision.ts). Not hashed: no rule of the simulation reads it.
+        /// Per entity index: how many entities have used the index (the play layer's entity serial).
+        public uint[] serial;
+        /// Per player and tile, at player * width * height + tile: the last tick the tile was seen, or NEVER_SEEN.
+        public int[] seenTick;
+        /// Per player: the enemy structures it knows of, as last seen (VisionModule).
+        public List<StructureMemory>[] memory;
     }
 }

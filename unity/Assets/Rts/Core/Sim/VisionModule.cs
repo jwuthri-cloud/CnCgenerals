@@ -1,0 +1,170 @@
+// Port of src/sim/vision.ts (docs/unity/port-conventions.md).
+// Vision (milestone-1 section 3.8): per player and per tile, never seen, remembered or seen now,
+// and the enemy structures each player remembers. Updated at the end of every tick (tick step
+// 12). No rule of the simulation reads it, so it is not hashed; the computer player and the
+// play layer read it through the query functions below, so the picture and the rules agree.
+using System;
+using System.Collections.Generic;
+using static Rts.Sim.Js;
+using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.ValidateModule;
+using static Rts.Sim.WorldModule;
+
+namespace Rts.Sim
+{
+    public static class VisionModule
+    {
+        private const int HALF_TILE = 1 << (FP_SHIFT - 1);
+
+        /// Stamps the tiles that each player sees now with the current tick, then refreshes the enemy
+        /// structures each player remembers. Units and complete structures reveal the tiles whose centre
+        /// is within their sight; a structure's sight counts from its edge. Calling it twice in one tick
+        /// gives the same state as calling it once.
+        public static void UpdateVision(WorldState world)
+        {
+            WorldState state = ToState(world);
+            int area = state.map.width * state.map.height;
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.alive[i] != 1) continue;
+                int type = state.typeIndex[i];
+                if (state.types.isStructure[type] == 1 && state.constructionLeft[i] != 0) continue;
+                Reveal(state, state.owner[i] * area, state.x[i], state.y[i], state.types.sight[type] + state.types.edgeRadius[type]);
+            }
+            for (int p = 0; p < state.playerCount; p++) RefreshMemory(state, p);
+        }
+
+        /// Stamps every tile whose centre is within `reach` (fixed point) of the point (x, y).
+        private static void Reveal(WorldState state, int baseSlot, int x, int y, int reach)
+        {
+            int width = state.map.width;
+            int height = state.map.height;
+            // long: reach * reach passes 2^31 for a sight above 45 tiles (JavaScript keeps it exact).
+            long reachSquared = (long)reach * reach;
+            // >> on an int is the arithmetic shift of JavaScript: a floor for negative values too.
+            int firstX = Js.Max(0, (x - reach) >> FP_SHIFT);
+            int lastX = Js.Min(width - 1, (x + reach) >> FP_SHIFT);
+            int firstY = Js.Max(0, (y - reach) >> FP_SHIFT);
+            int lastY = Js.Min(height - 1, (y + reach) >> FP_SHIFT);
+            int[] seen = state.seenTick;
+            for (int tileY = firstY; tileY <= lastY; tileY++)
+            {
+                long dy = (tileY << FP_SHIFT) + HALF_TILE - y;
+                int row = baseSlot + tileY * width;
+                for (int tileX = firstX; tileX <= lastX; tileX++)
+                {
+                    long dx = (tileX << FP_SHIFT) + HALF_TILE - x;
+                    if (dx * dx + dy * dy <= reachSquared) seen[row + tileX] = state.tick;
+                }
+            }
+        }
+
+        /// A remembered structure is dropped once a tile of its footprint is seen now; every enemy
+        /// structure with a footprint tile seen now is (re)added as it is now, by ascending index. So the
+        /// list holds the enemy structures seen now and, before them, the ones last seen earlier.
+        private static void RefreshMemory(WorldState state, int player)
+        {
+            int[] teams = state.config.playerTeams;
+            List<StructureMemory> kept = new List<StructureMemory>();
+            foreach (StructureMemory memory in state.memory[player])
+            {
+                if (!FootprintSeen(state, player, memory.x, memory.y, state.types.footprint[memory.typeIndex])) kept.Add(memory);
+            }
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (!IsStructure(state, i) || teams[state.owner[i]] == teams[player]) continue;
+                if (!FootprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[state.typeIndex[i]])) continue;
+                kept.Add(new StructureMemory
+                {
+                    entity = i,
+                    serial = state.serial[i],
+                    typeIndex = state.typeIndex[i],
+                    owner = state.owner[i],
+                    x = state.x[i],
+                    y = state.y[i],
+                    hp = state.hp[i],
+                    constructionLeft = state.constructionLeft[i],
+                });
+            }
+            state.memory[player] = kept;
+        }
+
+        private static bool SeenNow(WorldState state, int player, int tile)
+        {
+            int seen = state.seenTick[player * state.map.width * state.map.height + tile];
+            return seen != NEVER_SEEN && state.tick - seen <= VISION_LINGER_TICKS;
+        }
+
+        /// A tile of the footprint centred on (x, y) is seen now. Footprints lie inside the map.
+        private static bool FootprintSeen(WorldState state, int player, int x, int y, int footprint)
+        {
+            int width = state.map.width;
+            int left = (x - footprint * HALF_TILE) >> FP_SHIFT;
+            int top = (y - footprint * HALF_TILE) >> FP_SHIFT;
+            for (int tileY = top; tileY < top + footprint; tileY++)
+            {
+                for (int tileX = left; tileX < left + footprint; tileX++)
+                {
+                    if (SeenNow(state, player, tileY * width + tileX)) return true;
+                }
+            }
+            return false;
+        }
+
+        // ---- Queries ----
+
+        /// VISION_UNSEEN, VISION_REMEMBERED or VISION_SEEN of one tile (row-major index) for `player`.
+        public static int VisionAt(WorldState world, int player, int tile)
+        {
+            WorldState state = ToState(world);
+            RequireInt(player, 0, state.playerCount - 1, "visionAt player");
+            RequireInt(tile, 0, state.map.width * state.map.height - 1, "visionAt tile");
+            return VisionCode(state, player * state.map.width * state.map.height + tile);
+        }
+
+        private static int VisionCode(WorldState state, int slot)
+        {
+            int seen = state.seenTick[slot];
+            if (seen == NEVER_SEEN) return VISION_UNSEEN;
+            return state.tick - seen <= VISION_LINGER_TICKS ? VISION_SEEN : VISION_REMEMBERED;
+        }
+
+        /// The vision codes of every player: player p's tiles, row-major, at p * width * height.
+        public static void WriteVision(WorldState world, byte[] output)
+        {
+            WorldState state = ToState(world);
+            if (output.Length != state.seenTick.Length) throw new SimException("writeVision: out needs " + state.seenTick.Length + " entries, got " + output.Length);
+            for (int slot = 0; slot < output.Length; slot++) output[slot] = (byte)VisionCode(state, slot);
+        }
+
+        /// Player `player` sees live entity `i` now: an entity of its own team always; another unit when
+        /// the tile under it is seen now; another structure when a tile of its footprint is seen now.
+        public static bool SeesEntity(WorldState world, int player, int i)
+        {
+            WorldState state = ToState(world);
+            RequireInt(player, 0, state.playerCount - 1, "seesEntity player");
+            RequireInt(i, 0, state.capacity - 1, "seesEntity entity");
+            if (state.alive[i] != 1) throw new SimException("seesEntity: entity " + i + " is not alive");
+            int[] teams = state.config.playerTeams;
+            if (teams[state.owner[i]] == teams[player]) return true;
+            int type = state.typeIndex[i];
+            if (state.types.isStructure[type] == 1) return FootprintSeen(state, player, state.x[i], state.y[i], state.types.footprint[type]);
+            return SeenNow(state, player, TileOf(state, state.x[i], state.y[i]));
+        }
+
+        /// The enemy structures that `player` knows of: seen now (as they are) or remembered (as last seen).
+        /// The list is replaced, never changed, by the next UpdateVision; callers only read it.
+        public static List<StructureMemory> RememberedStructures(WorldState world, int player)
+        {
+            WorldState state = ToState(world);
+            RequireInt(player, 0, state.playerCount - 1, "rememberedStructures player");
+            return state.memory[player];
+        }
+
+        /// Per entity index: how many entities have used the index; 0 = never used. Read-only.
+        public static uint[] EntitySerials(WorldState world)
+        {
+            return ToState(world).serial;
+        }
+    }
+}

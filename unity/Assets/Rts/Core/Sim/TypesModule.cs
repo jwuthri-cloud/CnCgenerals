@@ -105,4 +105,18 @@ namespace Rts.Sim
         public int tileY;
         public int structure; // train: entity index of the producing structure
     }
+
+    /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;
+    /// nothing in the port writes it after VisionModule creates it.
+    public sealed class StructureMemory
+    {
+        public int entity; // entity index
+        public uint serial; // EntitySerials of the index when seen
+        public int typeIndex;
+        public int owner;
+        public int x; // fixed point centre
+        public int y;
+        public int hp; // last known hit points
+        public int constructionLeft;
+    }
 }

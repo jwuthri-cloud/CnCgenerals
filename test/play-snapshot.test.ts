@@ -16,6 +16,8 @@ import {
   productionQueueEntry,
   productionQueueLength,
   productionTicksLeft,
+  rememberedStructures,
+  visionAt,
 } from '../src/sim/index.ts';
 
 const mapJson: unknown = JSON.parse(readFileSync(join(import.meta.dirname, '..', 'maps', 'spike-crossing', 'map.json'), 'utf8'));
@@ -86,6 +88,16 @@ function assertMatchesWorld(snapshot: Snapshot, session: Session): void {
   assert.deepEqual(Array.from(snapshot.rejected), Array.from(world.rejected));
   assert.deepEqual(Array.from(snapshot.defeated), Array.from(world.defeated));
   assert.deepEqual(Array.from(snapshot.resourceAmount), Array.from(world.resourceAmount));
+  const area = world.config.map.width * world.config.map.height;
+  assert.equal(snapshot.vision.length, world.credits.length * area);
+  for (let player = 0; player < world.credits.length; player++) {
+    for (let tile = 0; tile < area; tile += 97) assert.equal(snapshot.vision[player * area + tile], visionAt(world, player, tile), `vision of player ${player}, tile ${tile}`);
+  }
+  const memory: number[] = [];
+  for (let player = 0; player < world.credits.length; player++) {
+    for (const m of rememberedStructures(world, player)) memory.push(player, m.entity, m.serial, m.typeIndex, m.owner, m.x, m.y, m.hp, m.constructionLeft);
+  }
+  assert.deepEqual(Array.from(snapshot.memory), memory);
 }
 
 test('the snapshot of tick 0 holds the setup', () => {
@@ -154,7 +166,7 @@ test('each call makes new arrays, and snapshotBuffers lists each buffer once', (
   const first = takeSnapshot(session);
   const second = takeSnapshot(session);
   const buffers = snapshotBuffers(first);
-  assert.equal(buffers.length, 19);
+  assert.equal(buffers.length, 21);
   assert.equal(new Set(buffers).size, buffers.length, 'no buffer twice');
   for (const buffer of snapshotBuffers(second)) assert.ok(!buffers.includes(buffer), 'the second snapshot has its own buffers');
   // Changing one snapshot leaves the world and the other snapshot as they are.

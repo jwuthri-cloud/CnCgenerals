@@ -1072,6 +1072,15 @@ namespace Rts.Port.Tests
                 return true;
             }
 
+            /// The real Hud selects the army through the controller (Hud.RecallArmy); the double press that also moves
+            /// the camera is the Hud's own and is not modelled here.
+            public Action<int> recallArmy;
+
+            public void RecallArmy(int group)
+            {
+                recallArmy(group);
+            }
+
             public void ShowDragBox(bool shown, double left, double top, double right, double bottom)
             {
                 boxes.Add(shown ? "box " + Num(left) + " " + Num(top) + " " + Num(right) + " " + Num(bottom) : "hidden");
@@ -1189,7 +1198,7 @@ namespace Rts.Port.Tests
                 MapSize size = new MapSize { width = MAP_SIDE, height = MAP_SIDE };
                 view = ViewModule.CreateMatchView(1);
                 sight = SightModule.CreateSight(size, types, 0);
-                Snapshot snapshot = World(wide);
+                Snapshot snapshot = Lines.SeeNow(World(wide), types, MAP_SIDE, MAP_SIDE);
                 view.Push(snapshot, 0);
                 sight.Update(snapshot);
                 if (person)
@@ -1209,6 +1218,7 @@ namespace Rts.Port.Tests
                     });
                     controller.OnSnapshot();
                 }
+                hud.recallArmy = group => controller.RecallGroup(group);
                 hitTester = HitTestModule.CreateHitTester(new HitTesterDeps { view = view, sight = sight, mapper = mapper, unitTypes = types, viewer = 0 });
                 input = new MatchInput(new MatchInputDeps
                 {
@@ -1291,6 +1301,8 @@ namespace Rts.Port.Tests
                     rejected = new int[] { 0, 0 },
                     defeated = new byte[] { 0, 0 },
                     resourceAmount = new int[0],
+                    vision = new byte[0], // no sight of a viewer reads it here
+                    memory = new int[0],
                 };
             }
 

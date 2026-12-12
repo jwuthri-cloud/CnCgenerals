@@ -1,6 +1,6 @@
 // Port of src/play/session.ts (docs/unity/port-conventions.md).
 // A match with an optional human player (play-spec section 6): the match of src/match/match.ts,
-// plus entity serials, the interval hashes and the human player's commands for the replay.
+// plus entity serials (the simulation's), the interval hashes and the human player's commands for the replay.
 // No clock, no randomness and no floating-point value: the session is as deterministic as the
 // simulation. The computer players come from the factory the caller passes; this file never
 // imports src/ai.
@@ -56,18 +56,6 @@ namespace Rts.Play
             return new AiPlayer { player = player, Think = world => { } };
         }
 
-        /// serial[i] grows by 1 each time index i goes from not alive to alive.
-        /// JS: a Uint32Array wraps at 2^32; the checked build would throw there instead. That needs 2^32
-        /// births of one index, which cannot happen, so no unchecked.
-        internal static void UpdateSerials(WorldState world, uint[] serial, byte[] wasAlive)
-        {
-            for (int i = 0; i < world.highWater; i++)
-            {
-                byte alive = world.alive[i];
-                if (alive == 1 && wasAlive[i] == 0) serial[i] += 1;
-                wasAlive[i] = alive;
-            }
-        }
 
         /// TS: Object.entries(sources). The Dictionary has no JS key order; the copy is again a lookup-only
         /// Dictionary, so only which bad key an error names can differ (play decision 22).
@@ -198,13 +186,13 @@ namespace Rts.Play
         public readonly int? humanPlayer;
         public bool over { get { return match.over; } } // TS: getter over match.over (a live read)
         /// Per entity index (length world.capacity): how many entities have used the index. 0 = never used.
+        /// The simulation's VisionModule.EntitySerials.
         public readonly uint[] serial; // TS Uint32Array
 
         private readonly long seed; // the options seed as given, for the replay
         private readonly MatchMap map;
         private readonly Dictionary<string, string> sources; // CopySources of options.mapSources
         private readonly Match match;
-        private readonly byte[] wasAlive; // TS Uint8Array, length world.capacity, 0 or 1
         private readonly List<uint> hashes; // TS number[]: HashWorld after every HASH_INTERVAL_TICKS ticks
         private readonly List<Command> commands; // TS AnyCommand[]: copies, in submit order; seq = index
         /// hashWorld before the first command scheduled for the current tick. hashWorld covers the
@@ -220,12 +208,10 @@ namespace Rts.Play
             this.map = map;
             this.sources = sources;
             this.match = match;
-            serial = new uint[world.capacity];
-            wasAlive = new byte[world.capacity];
+            serial = VisionModule.EntitySerials(world);
             hashes = new List<uint>();
             commands = new List<Command>();
             hashBeforeWaiting = null;
-            SessionModule.UpdateSerials(world, serial, wasAlive);
         }
 
         /// Schedules the intent as a command for the tick of the next step. false = nothing was scheduled.
@@ -306,7 +292,6 @@ namespace Rts.Play
         public void Step()
         {
             match.Step();
-            SessionModule.UpdateSerials(world, serial, wasAlive);
             if (world.tick % HASH_INTERVAL_TICKS == 0) hashes.Add(HashWorld(world));
         }
 

@@ -271,7 +271,8 @@ namespace Rts.Port.Tests
         private static Snapshot Snap(int tick, string credits, string entities)
         {
             string line = "snapshot hand tick=" + tick + " over=false credits=" + credits + " rejected=0,0 defeated=0,0 resources=- entities=" + entities;
-            return Lines.ParseSnapshot(line, out _);
+            // The 16 x 16 map of SightOf; the entities see what the simulation's rule gives.
+            return Lines.SeeNow(Lines.ParseSnapshot(line, out _), MatchDataModule.MATCH_UNIT_TYPES, 16, 16);
         }
 
         private static Sight SightOf(int? viewer)

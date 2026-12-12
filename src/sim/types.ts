@@ -101,6 +101,18 @@ export type TrainCommand = {
 
 export type AnyCommand = Command | BuildCommand | TrainCommand;
 
+/** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
+export type StructureMemory = {
+  readonly entity: number; // entity index
+  readonly serial: number; // entitySerials of the index when seen
+  readonly typeIndex: number;
+  readonly owner: number;
+  readonly x: number; // fixed point centre
+  readonly y: number;
+  readonly hp: number; // last known hit points
+  readonly constructionLeft: number;
+};
+
 /** Why a build command would fail now: the first failed check of match-spec section 4.4, in that order. */
 export type BuildRefusal = 'defeated' | 'not-buildable' | 'requires' | 'credits' | 'placement';
 

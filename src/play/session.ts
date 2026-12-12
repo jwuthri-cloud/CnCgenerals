@@ -7,7 +7,7 @@
 import { MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import type { MatchMap } from '../match/map-file.ts';
 import { createMatch, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
-import { FP_SHIFT, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import { FP_SHIFT, entitySerials, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent, type ReplayFile } from './protocol.ts';
 
 export type SessionOptions = {
@@ -24,7 +24,7 @@ export type Session = {
   readonly world: World;
   readonly humanPlayer: number | null;
   readonly over: boolean;
-  /** Per entity index (length world.capacity): how many entities have used the index. 0 = never used. */
+  /** Per entity index (length world.capacity): how many entities have used the index. 0 = never used. The simulation's entitySerials. */
   readonly serial: Uint32Array;
   /** Schedules the intent as a command for the tick of the next step. false = nothing was scheduled. */
   submit(intent: PlayerIntent): boolean;
@@ -54,8 +54,7 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
   if (world.capacity > MAX_CAPACITY) {
     throw new Error(`session: world capacity ${world.capacity} is above ${MAX_CAPACITY}; a snapshot holds 16-bit entity indices`);
   }
-  const serial = new Uint32Array(world.capacity);
-  const wasAlive = new Uint8Array(world.capacity);
+  const serial = entitySerials(world);
   const hashes: number[] = [];
   const commands: AnyCommand[] = [];
   /**
@@ -64,7 +63,6 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
    * hash must be the hash of the world without them.
    */
   let hashBeforeWaiting: { tick: number; hash: number } | null = null;
-  updateSerials(world, serial, wasAlive);
 
   function submit(intent: PlayerIntent): boolean {
     if (humanPlayer === null) throw new Error('submit: this session has no human player');
@@ -135,7 +133,6 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
     submit,
     step() {
       match.step();
-      updateSerials(world, serial, wasAlive);
       if (world.tick % HASH_INTERVAL_TICKS === 0) hashes.push(hashWorld(world));
     },
     result: () => match.result(),
@@ -160,15 +157,6 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
 
 function idlePlayer(player: number): AiPlayer {
   return { player, think() {} };
-}
-
-/** serial[i] grows by 1 each time index i goes from not alive to alive. */
-function updateSerials(world: World, serial: Uint32Array, wasAlive: Uint8Array): void {
-  for (let i = 0; i < world.highWater; i++) {
-    const alive = world.alive[i];
-    if (alive === 1 && wasAlive[i] === 0) serial[i] += 1;
-    wasAlive[i] = alive;
-  }
 }
 
 function copySources(sources: Readonly<Record<string, string>>): Record<string, string> {

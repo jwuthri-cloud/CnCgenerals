@@ -154,14 +154,19 @@ class Text extends BaseText {
       defeated: spec.defeated ?? zeros(),
       resourceAmount: spec.resourceAmount ?? [],
       entities,
+      map: spec.map,
+      vision: spec.vision,
+      memory: spec.memory,
     };
+    // Built first: the line writes its vision and memory, the default vision included.
+    const snapshot = makeSnapshot(full);
     const entityText = (e) =>
       [e.id, e.serial, e.typeIndex, e.owner, e.x, e.y, e.state, e.facing, e.hp, e.targetRow, e.constructionLeft, e.cargo, e.queueTicksLeft, e.queue.length === 0 ? '-' : e.queue.join('/')].join(',');
     this.line(
       `snapshot ${name} tick=${full.tick} over=${bool(full.over)} credits=${list(full.credits)} rejected=${list(full.rejected)}` +
-        ` defeated=${list(full.defeated)} resources=${list(full.resourceAmount)} entities=${entities.length === 0 ? '-' : entities.map(entityText).join(';')}`,
+        ` defeated=${list(full.defeated)} resources=${list(full.resourceAmount)} entities=${entities.length === 0 ? '-' : entities.map(entityText).join(';')}` +
+        ` vision=${runs(snapshot.vision) || '-'} memory=${list(snapshot.memory)}`,
     );
-    const snapshot = makeSnapshot(full);
     this.snapshots.set(name, snapshot);
     return snapshot;
   }

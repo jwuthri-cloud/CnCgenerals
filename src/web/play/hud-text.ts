@@ -10,8 +10,11 @@ export const TEAM_COLORS: readonly string[] = ['#2f6fe4', '#d8433a'];
 export const REMEMBERED_COLORS: readonly string[] = ['#1d438a', '#83291f'];
 const PLAYER_NAMES: readonly string[] = ['Blue', 'Red'];
 
-/** Hotkeys of the build and train buttons by their position in the grid. */
-export const POSITION_HOTKEYS: readonly string[] = ['Z', 'X', 'C', 'V', 'B', 'N'];
+/**
+ * Hotkeys of the build and train buttons by their position in the grid. Past N the top row, so every product
+ * slot of the 5 x 3 command card of Rts.Run has a key (A, S, P, F and H are taken); the C# HUD added them first.
+ */
+export const POSITION_HOTKEYS: readonly string[] = ['Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y'];
 
 export function playerName(player: number): string {
   return lookUpPlayer(PLAYER_NAMES, player);

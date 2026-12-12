@@ -155,6 +155,7 @@ A player that never owned a structure is never defeated. So worlds without struc
 9. Deaths. If a structure died, the blocked tiles change: apply section 4.1 now.
 10. Defeat.
 11. `tick += 1`.
+12. Vision (milestone-1 section 3.8, `src/sim/vision.ts`): each player's tiles seen now get the new tick, then each player's remembered enemy structures are refreshed. Not hashed: no rule reads it.
 
 ### 4.10 Hash and regression
 
