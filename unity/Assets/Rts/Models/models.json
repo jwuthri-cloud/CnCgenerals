@@ -345,6 +345,13 @@
       "lengthTiles": 3.0,
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-reserve-depot-codex",
+      "file": "iraq-reserve-depot-codex/reserve-depot.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
