@@ -37,6 +37,8 @@ namespace Rts.Run
         public const double PAN_SPEED_PER_RADIUS = 0.9;               // world units per second per unit of radius (camera.ts:15)
         public const double WHEEL_TICK_PIXELS = 100;                  // the one wheel-notch constant (camera.ts:17)
         public const double TICKS_START_TO_CLOSEST = 7;               // camera.ts:19
+        /// new: the setting "Camera scroll speed" (Rts.Game.GameSettings), a factor of the pan speed; 1 is camera.ts.
+        public double panSpeedScale = 1;
         public static readonly double ZOOM_PER_WHEEL_PIXEL = Log(START_RADIUS / MIN_RADIUS) / (TICKS_START_TO_CLOSEST * WHEEL_TICK_PIXELS); // camera.ts:20
         public const double HORIZON_DISTANCE = 10000;                 // world units (camera.ts:22)
         public const double CAMERA_BETA = (40 * JsNumber.PI) / 180;   // radians from +y (scene.ts:21)
@@ -185,7 +187,7 @@ namespace Rts.Run
             wheelPixels = 0;
             if (spin != 0) heading_ = Wrap(heading_ + spin * SPIN_SPEED * dtMs / 1000);
             Refresh();
-            double step = (PAN_SPEED_PER_RADIUS * radius_ * dtMs) / 1000;
+            double step = (PAN_SPEED_PER_RADIUS * panSpeedScale * radius_ * dtMs) / 1000;
             // The pan is relative to the screen: across along the view's right, ahead along the ground direction
             // the view looks. At heading 0 they are +x and +z, as in camera.ts.
             MoveTarget(target_.x + (panAcross * rightX - panAhead * rightZ) * step, target_.z + (panAcross * rightZ + panAhead * rightX) * step);

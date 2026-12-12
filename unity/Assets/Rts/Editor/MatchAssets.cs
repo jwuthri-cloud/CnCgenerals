@@ -1,7 +1,8 @@
 // Makes the assets of the match (docs/unity/unity-layer.md, section 7.5): the materials of the table
 // Rts.Run.MatchMaterials under Assets/Rts/Generated/Resources/Rts/Materials/, the match scene with one
-// MatchBoot, the build list with the match scene first, and the prefabs when one is missing.
-// The menu Rts > Play Match makes what is missing, opens the match scene and starts play mode.
+// MatchBoot, the main menu scene, the build list with the match scene first, and the prefabs when one is missing.
+// The menu Rts > Play Match makes what is missing, opens the match scene and starts play mode; Rts > Play Game
+// starts at the main menu.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,9 +38,6 @@ namespace Rts.Editor
 
     public static class MatchAssets
     {
-        /// The name of the one object of the match scene.
-        private const string SCENE_OBJECT = "Match";
-
         /// Makes every material (or updates it in place, so that it keeps its GUID), the match scene, the build
         /// list, and the prefabs when one is missing. It can run again without harm. It replaces the open scenes.
         /// Throws on a fault that stops it: no render pipeline, a shader not found, a property not on its
@@ -89,6 +87,22 @@ namespace Rts.Editor
             }
             EditorSceneManager.OpenScene(MatchResources.MATCH_SCENE, OpenSceneMode.Single);
             // The Game view must be set before play: it cannot change in play mode.
+            LivePlay.SetGameView();
+            EditorApplication.EnterPlaymode();
+        }
+
+        /// The menu Rts > Play Game: as Play Match, from the main menu.
+        [MenuItem("Rts/Play Game")]
+        public static void PlayGame()
+        {
+            if (EditorApplication.isPlaying) return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            MatchAssetsResult result = BuildMissing();
+            if (result != null && result.problems.Count > 0)
+            {
+                throw new InvalidOperationException("MatchAssets: the game cannot start: " + string.Join("; ", result.problems.ToArray()));
+            }
+            EditorSceneManager.OpenScene(MatchResources.MENU_SCENE, OpenSceneMode.Single);
             LivePlay.SetGameView();
             EditorApplication.EnterPlaymode();
         }
@@ -195,19 +209,24 @@ namespace Rts.Editor
             }
         }
 
-        /// A new scene with one object that carries MatchBoot, off, and the MatchSetupScreen that turns it on with the
-        /// chosen settings. No camera and no light: MatchBoot makes them.
+        /// The match scene: one object that carries MatchBoot, off, the MatchSetupScreen that turns it on with the
+        /// chosen settings, and the GameShell (GameFlow.MakeMatch). The menu scene: one MainMenu (GameFlow.MakeMenu).
+        /// No camera and no light: MatchBoot makes them.
         private static void BuildScene(MatchAssetsResult result)
         {
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GameObject match = new GameObject(SCENE_OBJECT);
-            match.AddComponent<MatchBoot>().enabled = false;
-            match.AddComponent<MatchSetupScreen>();
-            if (!EditorSceneManager.SaveScene(scene, MatchResources.MATCH_SCENE, false))
-            {
-                throw new InvalidOperationException("MatchAssets: the scene could not be saved to " + MatchResources.MATCH_SCENE + ".");
-            }
+            SaveNewScene(MatchResources.MATCH_SCENE, () => GameFlow.MakeMatch());
+            SaveNewScene(MatchResources.MENU_SCENE, () => GameFlow.MakeMenu());
             result.scenePath = MatchResources.MATCH_SCENE;
+        }
+
+        private static void SaveNewScene(string path, Action fill)
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            fill();
+            if (!EditorSceneManager.SaveScene(scene, path, false))
+            {
+                throw new InvalidOperationException("MatchAssets: the scene could not be saved to " + path + ".");
+            }
         }
 
         /// The match scene first, then every other scene of the old list in its old order.
@@ -215,10 +234,12 @@ namespace Rts.Editor
         {
             List<EditorBuildSettingsScene> list = new List<EditorBuildSettingsScene>();
             list.Add(new EditorBuildSettingsScene(MatchResources.MATCH_SCENE, true));
+            // The menu second: the editor's play mode loads it by path. The standalone build puts it first (LivePlay).
+            list.Add(new EditorBuildSettingsScene(MatchResources.MENU_SCENE, true));
             EditorBuildSettingsScene[] old = EditorBuildSettings.scenes;
             for (int i = 0; i < old.Length; i++)
             {
-                if (old[i] != null && old[i].path != MatchResources.MATCH_SCENE) list.Add(old[i]);
+                if (old[i] != null && old[i].path != MatchResources.MATCH_SCENE && old[i].path != MatchResources.MENU_SCENE) list.Add(old[i]);
             }
             EditorBuildSettings.scenes = list.ToArray();
 
@@ -238,9 +259,11 @@ namespace Rts.Editor
                 if (AssetDatabase.LoadAssetAtPath<Material>(MatchResources.MaterialAssetPath(m)) == null) return true;
             }
             if (!File.Exists(Path.Combine(ProjectFolder(), MatchResources.MATCH_SCENE))) return true;
+            if (!File.Exists(Path.Combine(ProjectFolder(), MatchResources.MENU_SCENE))) return true;
             if (DepositAssets.Missing()) return true;
             EditorBuildSettingsScene[] scenes = EditorBuildSettings.scenes;
-            if (scenes.Length == 0 || scenes[0] == null || scenes[0].path != MatchResources.MATCH_SCENE) return true;
+            if (scenes.Length < 2 || scenes[0] == null || scenes[0].path != MatchResources.MATCH_SCENE
+                || scenes[1] == null || scenes[1].path != MatchResources.MENU_SCENE) return true;
             return MissingPrefabs(ModelPipeline.TypesToBuild(ReadManifest())).Count > 0;
         }
 
