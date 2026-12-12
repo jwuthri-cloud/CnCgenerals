@@ -110,8 +110,13 @@ namespace Rts.Editor
             shoot("start-p0", 18, 28, 44);
             shoot("cite", 104, 74, 72);
             shoot("bridges-west", 52, 66, 72);
-            shoot("eiffel", 40, 26, 60);
-            shoot("overview", 80, 60, 95);
+            shoot("overview", 80, 72, 95);
+            // Each landmark, close: the target sits a little south of it, so the camera (looking north) frames it.
+            shoot("eiffel", 40.5f, 26, 40);
+            shoot("arc", 40.5f, 117, 32);
+            shoot("invalides", 76.5f, 51, 30);
+            shoot("obelisk", 76.5f, 97, 30);
+            shoot("notre-dame", 114.5f, 74, 30);
             // Later in the match: the armies out in the streets.
             for (int i = 0; i < 600; i++) step();
             shoot("later-cite", 100, 70, 72);
