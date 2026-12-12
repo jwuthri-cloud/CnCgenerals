@@ -18,6 +18,8 @@ namespace Rts.Game
         public const string MATERIALS_FOLDER = "Assets/Rts/Generated/Resources/Rts/Materials";
         public const string SCENES_FOLDER = "Assets/Rts/Generated/Scenes";
         public const string MATCH_SCENE = "Assets/Rts/Generated/Scenes/Match.unity";
+        /// The main menu (Rts.Game.MainMenu): the first scene of the standalone build.
+        public const string MENU_SCENE = "Assets/Rts/Generated/Scenes/Menu.unity";
 
         /// The menu items that make the assets, named in the error texts.
         public const string MENU_PLAY = "Rts > Play Match";

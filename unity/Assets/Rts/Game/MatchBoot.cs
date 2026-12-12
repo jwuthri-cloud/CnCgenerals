@@ -79,6 +79,11 @@ namespace Rts.Game
         /// MatchSetupScreen starts at this value.
         public int resourcePercent = Rts.Matches.SetupModule.RESOURCE_PERCENT_DEFAULT;
 
+        /// False hides the heads-up display (the menu background, the shell's end screen).
+        [NonSerialized] public bool hud = true;
+        /// True gives the match an empty input frame: a menu of the shell is open over it.
+        [NonSerialized] public bool inputBlocked;
+
         /// Set by a test right after AddComponent; read in Start. Unity does not serialize it.
         [NonSerialized] public MatchBootOptions options;
 
@@ -384,7 +389,7 @@ namespace Rts.Game
         /// off, an empty frame of the camera's pixel size.
         private InputFrame ReadInput()
         {
-            if (Usable(VIEW_INPUT))
+            if (Usable(VIEW_INPUT) && !inputBlocked)
             {
                 try
                 {
@@ -516,8 +521,8 @@ namespace Rts.Game
 
         private void ApplyHud(FrameOutput output)
         {
-            if (hudView == null && output.hud != null) hudView = new HudView(root.transform, matchCamera);
-            if (hudView != null) hudView.Apply(output.hud);
+            if (hudView == null && output.hud != null && hud) hudView = new HudView(root.transform, matchCamera);
+            if (hudView != null) hudView.Apply(hud ? output.hud : null);
         }
 
         private void ApplyFullScreen(FrameOutput output)

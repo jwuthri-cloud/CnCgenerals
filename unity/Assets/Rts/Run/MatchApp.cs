@@ -723,8 +723,9 @@ namespace Rts.Run
             }
         }
 
-        /// The runner keeps the person's pause, also while it holds the start (play-page.ts:343-346).
-        private void SetPaused(bool paused)
+        /// The runner keeps the person's pause, also while it holds the start (play-page.ts:343-346). Public for the
+        /// pause menu of Rts.Game.GameShell; the runner's pause stops the ticks and changes nothing of the match.
+        public void SetPaused(bool paused)
         {
             if (!IsOn(PartKeys.RUNNER)) return;
             try

@@ -73,7 +73,7 @@ namespace Rts.Editor
             else Debug.LogWarning("LivePlay: no GameView." + name + "; set it by hand.");
         }
 
-        /// Builds the macOS player of the match scene, full screen at the screen's native resolution, and opens it.
+        /// Builds the macOS player of the game (main menu, then the match scene), full screen at the screen's native resolution, and opens it.
         [MenuItem("Rts/Build and Play")]
         public static void BuildAndPlay()
         {
@@ -97,7 +97,8 @@ namespace Rts.Editor
             PlayerSettings.macRetinaSupport = true;
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { Rts.Game.MatchResources.MATCH_SCENE },
+                // The main menu first: the game starts there. The build list of the editor stays as MatchAssets makes it.
+                scenes = new[] { Rts.Game.MatchResources.MENU_SCENE, Rts.Game.MatchResources.MATCH_SCENE },
                 locationPathName = PLAYER_PATH,
                 target = BuildTarget.StandaloneOSX,
                 options = BuildOptions.None,
