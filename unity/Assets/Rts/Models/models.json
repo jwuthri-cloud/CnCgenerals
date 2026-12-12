@@ -287,6 +287,13 @@
       "teamMaterials": ["TeamColor"]
     },
     {
+      "id": "soviet-crypto-farm-codex",
+      "file": "soviet-crypto-farm-codex/crypto-farm.glb",
+      "lengthTiles": 3,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
       "id": "iraq-harvester-codex",
       "file": "iraq-harvester-codex/harvester.glb",
       "lengthTiles": 2.1,
