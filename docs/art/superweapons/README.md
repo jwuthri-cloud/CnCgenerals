@@ -34,13 +34,13 @@ Close-ups are marked *c*.
 | `usa-glide-strike-silo-codex.jpg` | 1.5, 2.8 *c*, 3.3 *c*, 3.7, 7.5, 8.88, 9.6, 12 | `HatchL`/`HatchR` slide 0.8 out (0.3-1.7); `Missile` rises (1.6-3.0); ignition at 3.0 with a ground billow and a smoke column; out of view by about 6; 3 s marker at the target 6-9 (radius 2.5); the glide body dives in 8.5-9.0, steep, with a glowing trail; impact at 9.0: flash, shock ring, dust wave, dust column, scorch, light and camera shake |
 | `china-swarm-launcher-codex.jpg` | 1.15 *c*, 1.7 *c*, 2.9, 4.8, 6.9, 10.6, 13, 16.2 | `Hatches` lift and `Crane` travels back (0-1); 24 munitions pop out in 4 volleys of 6 (1.0, 1.6, 2.2, 2.8) with puffs; they loiter as a loose swarm over the target (each at its own speed and radius, a few the other way round); marker 3-6 (radius 8); they pitch over and dive one by one, hits at 6.0 + 0.5 i (24 over 12 s) at seeded points within 8 tiles |
 | `soviet-siege-cannon-codex.jpg` | 2.2, 3.0 *c*, 3.86, 5.0, 6.3, 7.86 *c*, 10.4, 15.0 | `Turret` turns to the target (0.3-2.3), `Gun` rises 12 degrees (1.3-2.8); shots at 3.8, 7.8, 11.8 (4 s apart): muzzle blast, smoke ring, recoil, dust round the pit, `Hoist` reloads; shells arc 2.2 s and land at 6, 10, 14 at seeded points within 3 tiles; marker 3-6; diesel smoke from `Smoke` throughout |
-| `iraq-reserve-depot-codex.jpg` | 1.0, 2.3 *c*, 2.6, 3.9 *c*, 4.2, 6.5, 9.5, 14.0 | marker on the own Forward Post 0-3; `Nets` roll up (local Y to 0.12, 0.4-2.2); engine smoke at the sheds from 1.2; six vehicles drive out from 2.0, one every 1.1 s, with dust and exhaust, and park round the Forward Post by about 13. No explosion |
+| `iraq-reserve-depot-codex.jpg` | 1.0, 2.3 *c*, 2.6, 4.2, 9.0 *c*, 10.5, 13.5, 17.5 | marker on the own Forward Post 0-3; `Nets` roll up (local Y to 0.12, 0.4-2.2); engine smoke at the sheds from 1.2; the battle group leaves from 2.0, one every 1.1 s: three Iraq tanks, two Launcher Crews (two soldiers each, walking, by about 17) and the Air Defence Truck, the vehicles with dust and exhaust, and they park round the Forward Post. No explosion |
 
 ## Known weak points
 
 - At the game zoom the silo's sliding hatches and the swarm launcher's lifted covers are hard to see; the close-ups show
   them.
 - The projectiles are small at the game zoom (as they should be): the trails carry them, the models show in close-ups.
-- The battle group uses the Iraq tank, the zsky pickup and the jtoastie truck in place of Cavalry Tanks, Launcher Crews
-  and an Air Defence Truck. There is no veteran badge.
+- The battle group: the Iraq tank stands in for the Cavalry Tank; the Launcher Crews are `iraq-launcher-crew-codex` and the
+  truck is the Codex `iraq-air-defence-truck-codex` (`docs/art/codex-iraq-air-defence-truck/`). There is no veteran badge.
 - Lights are one point light for flashes and one for the missile exhaust.

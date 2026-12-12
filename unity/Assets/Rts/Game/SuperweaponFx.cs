@@ -16,7 +16,7 @@
 // - Siege Cannon: turret turns 0.3-2.3, barrel rises 1.3-2.8; shots at 3.8, 7.8 and 11.8 (4 s apart); marker 3-6;
 //   each shell flies 2.2 s and lands at 6, 10 and 14 at a seeded point within 3 tiles.
 // - Reserve Depot: marker on the own structure 0-3; nets roll up 0.4-2.2; engines smoke from 1.2; six vehicles drive
-//   out from 2.0, one every 1.1 s, and park around the structure by about 13.
+//   out from 2.0, one every 1.1 s, and park around the structure by about 13; the two Launcher Crews walk, by about 17.
 using System;
 using System.Collections.Generic;
 using Rts.Play;
@@ -30,7 +30,7 @@ namespace Rts.Game
     {
         public const float WARNING_SECONDS = 3f;
         /// Seconds from the order to the end of each animation (the smoke is still drifting then).
-        public static readonly float[] DURATIONS = { 15f, 19.5f, 18f, 15f };
+        public static readonly float[] DURATIONS = { 15f, 19.5f, 18f, 19f };
         /// The radius of the warning marker of each kind, tiles.
         public static readonly float[] MARKER_RADII = { 2.5f, 8f, 3f, 2f };
         /// When the marker shows, seconds after the order.
@@ -84,9 +84,11 @@ namespace Rts.Game
         private Material projectileMaterial;
         private readonly float[] carry = new float[64];
         private readonly Func<GameObject> projectileModel;
+        /// Ground speed of each convoy member, tiles a second (vehicles by default; walking crews are slower).
+        private readonly float[] convoySpeeds;
 
         public SuperweaponFx(SuperweaponKind kind, Transform building, Vector3 target, Heightfield ground, FxView fx, int seed, Transform[] convoy,
-            Func<GameObject> projectileModel)
+            Func<GameObject> projectileModel, float[] convoySpeeds = null)
         {
             if (building == null) throw new ArgumentNullException("building");
             if (ground == null) throw new ArgumentNullException("ground");
@@ -98,6 +100,7 @@ namespace Rts.Game
             this.fx = fx;
             this.convoy = convoy ?? new Transform[0];
             this.projectileModel = projectileModel;
+            this.convoySpeeds = convoySpeeds;
             seeded = new System.Random(seed);
 
             GameObject light = Make("SuperweaponFlash");
@@ -644,7 +647,8 @@ namespace Rts.Game
             for (int i = 0; i < convoy.Length; i++)
             {
                 float start = RD_FIRST_OUT + RD_OUT_GAP * i;
-                float drive = routeLengths[i] / RD_SPEED + 1f;   // the extra second covers the slow start and stop
+                float speed = convoySpeeds != null && i < convoySpeeds.Length ? convoySpeeds[i] : RD_SPEED;
+                float drive = routeLengths[i] / speed + 1f;   // the extra second covers the slow start and stop
                 float u = Smooth((t1 - start) / drive);
                 if (t1 < start) continue;
                 Transform vehicle = convoy[i];
@@ -654,7 +658,7 @@ namespace Rts.Game
                 Vector3 heading = Flat(u < 0.98f ? ahead - at : Bezier(routes[i], 1f) - Bezier(routes[i], 0.97f));
                 vehicle.position = at;
                 if (heading.sqrMagnitude > 1e-6f) vehicle.rotation = Quaternion.LookRotation(heading.normalized) * Quaternion.Euler(0f, -90f, 0f);
-                bool moving = u > 0.02f && u < 0.97f;
+                bool moving = u > 0.02f && u < 0.97f && speed > 3f;   // dust and exhaust: vehicles only
                 if (moving)
                 {
                     Vector3 back = vehicle.position - vehicle.right * 1f;

@@ -35,14 +35,14 @@ namespace Rts.Tests.Play
             new[] { 1.5f, 2.8f, 3.3f, 3.7f, 7.5f, 8.88f, 9.6f, 12f },
             new[] { 1.15f, 1.7f, 2.9f, 4.8f, 6.9f, 10.6f, 13f, 16.2f },
             new[] { 2.2f, 3.0f, 3.86f, 5f, 6.3f, 7.86f, 10.4f, 15f },
-            new[] { 1f, 2.3f, 2.6f, 3.9f, 4.2f, 6.5f, 9.5f, 14f },
+            new[] { 1f, 2.3f, 2.6f, 4.2f, 9f, 10.5f, 13.5f, 17.5f },
         };
         private static readonly int[][] CLOSE =
         {
             new[] { 1, 2 },
             new[] { 0, 1 },
             new[] { 1, 5 },
-            new[] { 1, 3 },
+            new[] { 1, 4 },
         };
 
         [UnityTest, Explicit("A visual preview, not a check of the round: run it by name."), Timeout(1800000)]
