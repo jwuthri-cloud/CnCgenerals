@@ -112,19 +112,6 @@ test('Jeep and pickup (converted from OBJ): triangle counts, one part, the paint
   }
 });
 
-test('the three buildings (converted from OBJ): triangle counts, one part each, no warnings', () => {
-  for (const [id, triangles] of [
-    ['radio-station-zsky', 832],
-    ['quarter-zsky', 784],
-    ['storage-zsky', 1028],
-  ] as const) {
-    const building = preparedById(id);
-    assert.equal(building.triangles, triangles, id);
-    assert.deepEqual(building.parts.map((part) => part.name), ['body'], id);
-    assert.deepEqual(building.warnings, [], id);
-  }
-});
-
 /** The two soldiers (section 12): the same body, with the rifle or the launcher; triangles of each. */
 const SOLDIERS = [
   ['soldier-rifle-jtoastie', 4829],
@@ -179,7 +166,6 @@ test('the Sketchfab models (copied with fewer textures, sections 14 and 15): tri
     'lazar3-polyte': { triangles: 8675, images: 0, maxPngSide: 0 },
     'soldier-rifle-oliveira': { triangles: 1432, images: 1, maxPngSide: 1024 },
     'soldier-rocket-oliveira': { triangles: 1420, images: 1, maxPngSide: 1024 },
-    'factory-kifir': { triangles: 6776, images: 8, maxPngSide: 1024, normals: true },
   };
   for (const [id, facts] of Object.entries(expected)) {
     const entry = entryById(id);
@@ -187,7 +173,7 @@ test('the Sketchfab models (copied with fewer textures, sections 14 and 15): tri
     assert.deepEqual(asset.warnings, [], `${id}: the copy says everything that it holds`);
     assert.equal(asset.images.length, facts.images, `${id}: images`);
     assert.ok(asset.materials.every((material) => material.emissiveImage === -1 && (facts.normals === true) === (material.normalImage >= 0)), `${id}: base colour textures${facts.normals === true ? ' and normal maps' : ' only'}`);
-    // The PNG header holds the width and the height at bytes 16 and 20. The factory's four JPEG files are copied as they are (1024 pixels).
+    // The PNG header holds the width and the height at bytes 16 and 20.
     const pngSides = asset.images.filter((image) => image.mimeType === 'image/png').map(({ bytes }) => {
       const view = new DataView(bytes.buffer, bytes.byteOffset);
       return Math.max(view.getUint32(16), view.getUint32(20));

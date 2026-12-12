@@ -203,19 +203,23 @@ test('check-assets: unknown keys, wrong types and bad values in the manifest', (
 
 test('check-assets: heightTiles only for infantry, exactly one of lengthTiles and heightTiles, in range', () => {
   const models = (JSON.parse(readFileSync(join(PROJECT_ASSETS, 'models.json'), 'utf8')) as ManifestJson).models;
-  // The first model of each kind that gives lengthTiles.
-  const [vehicle, infantry, building] = ['vehicle', 'infantry', 'building'].map((kind) =>
+  // The first model of each kind that gives lengthTiles. The manifest has no building since 2026-12-11, so the
+  // building is a copy of a vehicle without parts, pushed after the soldiers.
+  const [vehicle, infantry] = ['vehicle', 'infantry'].map((kind) =>
     models.findIndex((model) => model.kind === kind && Object.hasOwn(model, 'lengthTiles')),
   );
+  const plainVehicle = models.findIndex((model) => model.kind === 'vehicle' && !Object.hasOwn(model, 'parts'));
+  const building = PROJECT_MODELS + 3;
   const result = checkEditedCopy((dir) =>
     editManifest(dir, (manifest) => {
       // Valid: an infantry model that gives its height instead of its length.
       const tall: JsonRecord = { ...manifest.models[infantry], id: 'tall-soldier', heightTiles: 1 };
       delete tall.lengthTiles;
-      manifest.models.push(tall, { ...tall, id: 'giant-soldier', heightTiles: 65 }, { ...tall, id: 'flat-soldier', heightTiles: 0 });
+      const shed: JsonRecord = { ...manifest.models[plainVehicle], id: 'shed', kind: 'building' };
+      manifest.models.push(tall, { ...tall, id: 'giant-soldier', heightTiles: 65 }, { ...tall, id: 'flat-soldier', heightTiles: 0 }, shed);
       manifest.models[vehicle].heightTiles = 2;
       delete manifest.models[vehicle].lengthTiles;
-      delete manifest.models[building].lengthTiles;
+      delete shed.lengthTiles;
       manifest.models[infantry].heightTiles = 1;
     }),
   );

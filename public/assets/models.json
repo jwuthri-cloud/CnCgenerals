@@ -69,22 +69,6 @@
       "teamColor": { "mode": "materials", "materials": ["DarkGreen_ScoutCar"] }
     },
     {
-      "id": "radio-station-zsky",
-      "file": "models/radio-station-zsky/radio-station.glb",
-      "kind": "building",
-      "lengthTiles": 3.4,
-      "yawDegrees": -90,
-      "teamColor": { "mode": "materials", "materials": ["Green_RadioStation"] }
-    },
-    {
-      "id": "quarter-zsky",
-      "file": "models/quarter-zsky/quarter.glb",
-      "kind": "building",
-      "lengthTiles": 2.9,
-      "yawDegrees": -90,
-      "teamColor": { "mode": "materials", "materials": ["Orange_Quarter"] }
-    },
-    {
       "id": "m1-abrams-galuppo",
       "file": "models/m1-abrams-galuppo/m1-abrams.glb",
       "kind": "vehicle",
@@ -115,14 +99,6 @@
       "lengthTiles": 1.5,
       "yawDegrees": 90,
       "teamColor": { "mode": "tint", "strength": 0.55 }
-    },
-    {
-      "id": "storage-zsky",
-      "file": "models/storage-zsky/storage.glb",
-      "kind": "building",
-      "lengthTiles": 2.3,
-      "yawDegrees": -90,
-      "teamColor": { "mode": "materials", "materials": ["Color_Storage.001"] }
     },
     {
       "id": "soldier-rifle-jtoastie",
@@ -167,14 +143,6 @@
       "yawDegrees": 0,
       "teamColor": { "mode": "tint", "strength": 0.55 },
       "animations": { "idle": "rig|idle -loop", "walk": "rig|walk -loop", "fire": "rig|idle -loop" }
-    },
-    {
-      "id": "factory-kifir",
-      "file": "models/factory-kifir/factory.glb",
-      "kind": "building",
-      "lengthTiles": 3,
-      "yawDegrees": -90,
-      "teamColor": { "mode": "tint", "strength": 0.55 }
     }
   ]
 }
