@@ -249,6 +249,20 @@
       "file": "soviet-hq-codex/hq.glb",
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-harvester-codex",
+      "file": "iraq-harvester-codex/harvester.glb",
+      "lengthTiles": 2.1,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-hq-codex",
+      "file": "iraq-hq-codex/hq.glb",
+      "lengthTiles": 4.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
