@@ -1,6 +1,7 @@
 // Port of src/ai/brain.ts (docs/unity/port-conventions.md).
-// The scripted computer player (match contract, section 7). It reads the whole world and
-// acts only through the command sink it is given. All state is integers and arrays indexed
+// The scripted computer player (match contract, section 7). It reads its own entities and,
+// of the enemy, only what its vision shows (milestone-1 section 3.8, rules 1 and 2), and acts
+// only through the command sink it is given. All state is integers and arrays indexed
 // by entity or type, so two brains with the same seed and the same world history issue the
 // same commands.
 using System;
@@ -12,7 +13,7 @@ using static Rts.Ai.RandomModule;
 using static Rts.Ai.RolesModule;
 using static Rts.Ai.ScanModule;
 using Rts.Sim;
-using Rts.Matches; // AiOptions (conventions section 10.1)
+using Rts.Matches; // AiOptions, StartTile (conventions section 10.1)
 
 namespace Rts.Ai
 {
@@ -41,8 +42,8 @@ namespace Rts.Ai
         // Idle combat units farther than this from the staging point are sent back to it.
         private const int STAGING_RADIUS = 6 * FP_ONE; // 6144
 
-        // An army at least SUPERIORITY_FACTOR times the enemy's combat units, and at least
-        // SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+        // An army at least SUPERIORITY_FACTOR times the enemy combat units it knows of (seen in the
+        // last 120 s), and at least SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
         // beaten enemy time to rebuild.
         private const int SUPERIORITY_FACTOR = 3;
         private const int SUPERIORITY_MIN_ARMY = 4;
@@ -74,6 +75,7 @@ namespace Rts.Ai
         {
             int player = options.player;
             uint seed = options.seed;
+            StartTile[] starts = options.starts;
             // TS also refuses a player that is not an integer; an int always is.
             if (player < 0)
             {
@@ -108,14 +110,16 @@ namespace Rts.Ai
                 lastArmyCount = 0,
                 lastGrowthTick = 0,
                 pendingPick = NONE,
+                seenEnemyStructure = false,
+                scout = NONE,
             };
-            return new AiBrain(player, profile, (world, issue) => Think(state, world, issue));
+            return new AiBrain(player, profile, (world, issue) => Think(state, starts, world, issue));
         }
 
-        private static void Think(BrainState state, WorldState world, IssueCommand issue)
+        private static void Think(BrainState state, StartTile[] starts, WorldState world, IssueCommand issue)
         {
             // Binds before the tick filter, as the TS does: the first call binds (and may throw) on any tick.
-            BoundWorld bound = BindWorld(state, world);
+            BoundWorld bound = BindWorld(state, starts, world);
             int tick = world.tick;
             if (tick < state.player || (tick - state.player) % THINK_INTERVAL != 0) return;
             if (tick == state.lastThinkTick)
@@ -138,12 +142,13 @@ namespace Rts.Ai
             BuildStructures(state, turn);
             TrainHarvesters(state, turn);
             TrainArmy(state, turn);
+            ScoutEnemyStart(state, turn);
             CommandArmy(state, turn);
             FreeStuckHarvesters(state, turn);
         }
 
         /// The first think binds the brain to its world; a later think with another world is an error.
-        private static BoundWorld BindWorld(BrainState state, WorldState world)
+        private static BoundWorld BindWorld(BrainState state, StartTile[] starts, WorldState world)
         {
             if (state.bound != null)
             {
@@ -159,7 +164,21 @@ namespace Rts.Ai
                 throw new SimException(
                     "computer player: player " + state.player + " is not in a world of " + config.playerTeams.Length + " players");
             }
+            if (starts.Length != config.playerTeams.Length)
+            {
+                throw new SimException("computer player: " + starts.Length + " start tiles for a world of " + config.playerTeams.Length + " players");
+            }
             Roles roles = FindRoles(config.unitTypes);
+            // The start tile is the top-left tile of a headquarters footprint.
+            int half = (roles.footprint[roles.headquartersType] * FP_ONE) >> 1;
+            // TS: Int32Array.from(starts, ...). A map tile times 1024 plus a half footprint stays below 2^23: int.
+            int[] startX = new int[starts.Length];
+            int[] startY = new int[starts.Length];
+            for (int p = 0; p < starts.Length; p++)
+            {
+                startX[p] = starts[p].tileX * FP_ONE + half;
+                startY[p] = starts[p].tileY * FP_ONE + half;
+            }
             int width = config.map.width;
             int height = config.map.height;
             HomePoint home = HomeTile(world, state.player, roles);
@@ -176,6 +195,8 @@ namespace Rts.Ai
                 blocked = new byte[width * height],
                 stagingX = home.x + ((centreX - home.x) * STAGING_PERCENT) / 100,
                 stagingY = home.y + ((centreY - home.y) * STAGING_PERCENT) / 100,
+                startX = startX,
+                startY = startY,
             };
             return state.bound;
         }
@@ -453,8 +474,9 @@ namespace Rts.Ai
             state.defending = false;
             int army = scan.combatCount;
             bool stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
-            bool superior = army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatCount;
-            if (scan.enemyStructureCount > 0 && (army >= state.attackSize || stalled || superior)) LaunchAttack(state, turn);
+            // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's.
+            bool superior = state.seenEnemyStructure && army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
+            if (army >= state.attackSize || stalled || superior) LaunchAttack(state, turn);
             else SendIdleToStaging(state, turn);
         }
 
@@ -500,21 +522,38 @@ namespace Rts.Ai
             AttackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
         }
 
-        /// Attack-moves `units` to the enemy structure that is the (targetSkip mod n)-th nearest to
-        /// the mean position of the whole army (rounded toward the map centre), by centre distance;
-        /// ties go to the lower index.
+        /// Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
+        /// to the mean position of the whole army (rounded toward the map centre), by centre distance;
+        /// ties go to the lower index. With no known enemy structure, to the enemy start.
         private static void SendToTarget(BrainState state, Turn turn, int[] units, int count)
         {
             WorldState world = turn.world;
             WorldScan scan = turn.bound.scan;
-            if (count == 0 || scan.combatCount == 0 || scan.enemyStructureCount == 0) return;
+            if (count == 0 || scan.combatCount == 0) return;
+            List<StructureMemory> known = scan.enemyStructures;
+            if (known.Count == 0)
+            {
+                int enemy = EnemyStartPlayer(state, world);
+                if (enemy != NONE) AttackMove(state, turn, units, count, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+                return;
+            }
             int width = world.config.map.width;
             int height = world.config.map.height;
             int meanX = SymmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
             int meanY = SymmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
-            int rank = state.targetSkip % scan.enemyStructureCount;
-            int target = RankedNearest(world, scan.enemyStructures, scan.enemyStructureCount, meanX, meanY, rank);
-            AttackMove(state, turn, units, count, world.x[target], world.y[target]);
+            StructureMemory target = RankedNearest(known, meanX, meanY, state.targetSkip % known.Count);
+            AttackMove(state, turn, units, count, target.x, target.y);
+        }
+
+        /// The first undefeated player of another team: whose start the player scouts and attacks. NONE if there is none.
+        private static int EnemyStartPlayer(BrainState state, WorldState world)
+        {
+            int[] teams = world.config.playerTeams;
+            for (int p = 0; p < teams.Length; p++)
+            {
+                if (teams[p] != teams[state.player] && world.defeated[p] == 0) return p;
+            }
+            return NONE;
         }
 
         /// The mean of `count` positions whose sum is `sum`, rounded toward the map centre `centre`, so
@@ -528,18 +567,96 @@ namespace Rts.Ai
             return centre + (int)(numerator / count);
         }
 
-        /// The entity of `list` at position `rank` when ordered by squared distance to (x, y), then index.
-        private static int RankedNearest(WorldState world, int[] list, int count, int x, int y, int rank)
+        /// The structure of `list` at position `rank` when ordered by squared distance to (x, y), then entity index.
+        private static StructureMemory RankedNearest(List<StructureMemory> list, int x, int y, int rank)
         {
-            int[] order = new int[count];
-            for (int k = 0; k < count; k++) order[k] = list[k];
-            // JS: distSq(a) - distSq(b) || a - b; Js.Compare keeps the sign of the long difference.
-            Js.StableSort(order, (a, b) =>
+            // JS: list.toSorted(...), a stable sorted copy. distSq(a) - distSq(b) || a.entity - b.entity;
+            // Js.Compare keeps the sign of the long difference.
+            List<StructureMemory> order = Js.Sorted(list, (a, b) =>
             {
-                int c = Js.Compare(DistSq(world, a, x, y), DistSq(world, b, x, y));
-                return c != 0 ? c : Js.Compare(a, b);
+                int c = Js.Compare(PointDistSq(a.x, a.y, x, y), PointDistSq(b.x, b.y, x, y));
+                return c != 0 ? c : Js.Compare(a.entity, b.entity);
             });
             return order[rank];
+        }
+
+        // long: positions are in [0, 2^22), so the sum of squares stays below 2^45 (as DistSq).
+        private static long PointDistSq(int ax, int ay, int bx, int by)
+        {
+            long dx = ax - bx;
+            long dy = ay - by;
+            return dx * dx + dy * dy;
+        }
+
+        // ---- Rule 2 of milestone-1 section 3.8: scouting ----
+
+        /// Until the player has seen an enemy structure, its fastest combat unit (ties to the lower
+        /// index) moves to the enemy start, and the army leaves it alone. A scout that stops before it
+        /// gets there is sent again.
+        private static void ScoutEnemyStart(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            if (scan.enemyStructures.Count > 0) state.seenEnemyStructure = true;
+            if (state.seenEnemyStructure)
+            {
+                state.scout = NONE;
+                return;
+            }
+            int enemy = EnemyStartPlayer(state, world);
+            if (enemy == NONE) return;
+            int scout = state.scout;
+            bool kept = scout != NONE && world.alive[scout] == 1 && world.owner[scout] == state.player && roles.isCombat[world.typeIndex[scout]] == 1;
+            if (!kept) state.scout = FastestCombatUnit(world, roles, scan);
+            if (state.scout == NONE) return;
+            if (!kept || world.state[state.scout] == STATE_IDLE)
+            {
+                int x = turn.bound.startX[enemy];
+                int y = turn.bound.startY[enemy];
+                Send(state, turn, new Command
+                {
+                    tick = world.tick,
+                    player = state.player,
+                    seq = state.seq,
+                    type = "move",
+                    units = new int[] { state.scout },
+                    x = x,
+                    y = y,
+                });
+            }
+            LeaveArmy(world, scan, state.scout);
+        }
+
+        private static int FastestCombatUnit(WorldState world, Roles roles, WorldScan scan)
+        {
+            int best = NONE;
+            for (int k = 0; k < scan.combatCount; k++)
+            {
+                int i = scan.combat[k];
+                if (best == NONE || roles.speed[world.typeIndex[i]] > roles.speed[world.typeIndex[best]]) best = i;
+            }
+            return best;
+        }
+
+        /// Takes unit `i` out of the army lists of this think.
+        private static void LeaveArmy(WorldState world, WorldScan scan, int i)
+        {
+            scan.combatCount = RemoveEntry(scan.combat, scan.combatCount, i);
+            scan.idleCount = RemoveEntry(scan.idle, scan.idleCount, i);
+            scan.armySumX -= world.x[i];
+            scan.armySumY -= world.y[i];
+        }
+
+        /// Removes `value` from the first `count` entries of `list`, keeping the order; returns the new count.
+        private static int RemoveEntry(int[] list, int count, int value)
+        {
+            int output = 0;
+            for (int k = 0; k < count; k++)
+            {
+                if (list[k] != value) list[output++] = list[k];
+            }
+            return output;
         }
 
         /// The enemy combat unit nearest to one of the player's structures, within DEFENCE_RADIUS of
@@ -683,6 +800,9 @@ namespace Rts.Ai
         public int lastArmyCount;
         public int lastGrowthTick;
         public int pendingPick;
+        /// Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2).
+        public bool seenEnemyStructure;
+        public int scout;
     }
 
     /// The world the brain plays in, with the buffers sized for it.
@@ -695,6 +815,9 @@ namespace Rts.Ai
         public byte[] blocked; // TS Uint8Array, width * height
         public int stagingX;
         public int stagingY;
+        /// Centre of each player's start structure, by player index.
+        public int[] startX;
+        public int[] startY;
     }
 
     /// Per-think working values.

@@ -35,9 +35,11 @@ namespace Rts.Port.Tests
         // A person's match: frames of 100 ms from 10 s on, with a clock that stays still between frames.
         private const double PERSON_START_MS = 10000;
         private const double PERSON_FRAME_MS = 100;
-        // The watched match of seed 4 (the play layer's match oracle): its end tick, winner and final hash.
-        private const int WATCH_END_TICK = 6314;
-        private const uint WATCH_FINAL_HASH = 2581276989u;
+        // The watched match of seed 4 (the play layer's match oracle): its end tick, winner and final hash;
+        // milestone-1 slice 1 changed it on purpose (the computer player obeys the fog; it was winner 1, 6314, 2581276989): docs/unity/round-log.md.
+        private const int WATCH_END_TICK = 7183;
+        private const int WATCH_WINNER = 0;
+        private const uint WATCH_FINAL_HASH = 1764136411u;
         // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
         // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
         private const double PLACE_X = 18.5;
@@ -94,9 +96,9 @@ namespace Rts.Port.Tests
                 state = match.app.State();
                 EndLines(end, state);
                 MatchResult result = output.result;
-                report.Check(result.ticks == WATCH_END_TICK && result.winner == 1 && result.reason == "elimination" && result.finalHash == WATCH_FINAL_HASH,
+                report.Check(result.ticks == WATCH_END_TICK && result.winner == WATCH_WINNER && result.reason == "elimination" && result.finalHash == WATCH_FINAL_HASH,
                     "app W result", Lines.Result(result));
-                report.Check(output.tick == WATCH_END_TICK && output.over && output.status == "DONE: elimination, winner 1" && state.status == output.status
+                report.Check(output.tick == WATCH_END_TICK && output.over && output.status == "DONE: elimination, winner " + WATCH_WINNER && state.status == output.status
                     && match.app.hud.endShown,
                     "app W end", "tick " + output.tick + ", over " + output.over + ", status " + output.status);
 
@@ -528,6 +530,8 @@ namespace Rts.Port.Tests
                 rejected = s.rejected,
                 defeated = s.defeated,
                 resourceAmount = s.resourceAmount,
+                vision = s.vision,
+                memory = s.memory,
             };
         }
 

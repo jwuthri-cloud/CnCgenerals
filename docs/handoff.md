@@ -117,14 +117,14 @@ Measured on 2026-12-07 on a copy of commit `d4686fb` that had none of the ignore
 | Tests | `node --test "test/**/*.test.ts"` | 859 tests: 857 pass, 0 fail, 2 skipped. The 2 skipped tests need the raw downloads (section 6) |
 | Type-check, simulation side | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.sim.json` | No output, exit code 0 |
 | Type-check, render side | `node node_modules/typescript/bin/tsc --noEmit -p tsconfig.render.json` | No output, exit code 0 |
-| Purity of the simulation | `node tools/check-sim-purity.mjs` | `OK, 24 files in src/sim, no violations` |
+| Purity of the simulation | `node tools/check-sim-purity.mjs` | `OK, 25 files in src/sim, no violations` |
 | Purity of the computer player | `node tools/check-sim-purity.mjs --allow-sim-index-import src/ai` | `OK, 6 files in src/ai, no violations` |
 | Licence ledger | `node tools/check-assets.mjs` | `OK, 12 models, 12 ledger entries, 12 files` |
 | Build | `node tools/build.mjs` | A line that ends in `source hash d3edc408c7b3`, exit code 0. Node also prints an `ExperimentalWarning` for `stripTypeScriptTypes`; that is expected |
-| One match in Node | `node bench/match.ts --seed 4` | `"ticks":6314,"winner":1,"reason":"elimination","finalHash":2581276989` |
+| One match in Node | `node bench/match.ts --seed 4` | `"ticks":7183,"winner":0,"reason":"elimination","finalHash":1764136411` (milestone-1 slice 1 changed it: the computer player obeys the fog; [unity/round-log.md](unity/round-log.md)) |
 | Match gate | `node bench/match-gate.ts` | `20 of 20 seeds ended by elimination` |
-| Engine hashes | The two commands below the table (they need the build) | The two SHA-256 values start with `6c4ba2a8afb6` and `19f51f1a9224` |
-| Watch match in the browser | Open `/play.html?watch=1&seed=4&speed=max` | Status `DONE: elimination, winner 1`; `window.__play.state()` gives `tick` 6314 and `result.finalHash` 2581276989; no error in the console. Then `node bench/play-report.ts` gives the verdict `equal (and equals runMatch)` for the new report |
+| Engine hashes | The two commands below the table (they need the build) | The two SHA-256 values start with `6c4ba2a8afb6` and `ec54a2639667` (was `19f51f1a9224` before slice 1) |
+| Watch match in the browser | Open `/play.html?watch=1&seed=4&speed=max` | Status `DONE: elimination, winner 0`; `window.__play.state()` gives `tick` 7183 and `result.finalHash` 1764136411; no error in the console. Then `node bench/play-report.ts` gives the verdict `equal (and equals runMatch)` for the new report |
 | Model conversion | `node tools/convert-models.mjs --check` | Fails with `source file ... not found`, because the raw downloads are not in a clone (section 6). This failure is the expected result and counts as pass. Do not get the downloads for this check |
 
 ```bash

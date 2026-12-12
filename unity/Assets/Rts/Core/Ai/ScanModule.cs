@@ -1,11 +1,14 @@
 // Port of src/ai/scan.ts (docs/unity/port-conventions.md).
 // One pass over the entity arrays per think. The result is reused by every rule of that think.
+// Enemies are read only through the player's own vision (milestone-1 section 3.8, rule 1):
+// units seen now, structures seen now or remembered.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.ProductionModule;
+using static Rts.Sim.VisionModule;
 
 namespace Rts.Ai
 {
@@ -17,6 +20,8 @@ namespace Rts.Ai
         // a row is stuck: two harvesters that meet exactly head-on push each other back for good.
         private const int STUCK_DISTANCE = FP_ONE >> 2;
         private const int STUCK_THINKS = 20;
+        // Enemy combat units seen within this many ticks count as known for the superiority rule.
+        private const int SIGHTING_TICKS = 120 * TICKS_PER_SECOND;
 
         public static WorldScan CreateScan(int capacity, int typeCount)
         {
@@ -39,11 +44,12 @@ namespace Rts.Ai
                 liveOfType = new int[typeCount],
                 completeOfType = new int[typeCount],
                 anchor = NONE,
-                enemyStructures = new int[capacity],
-                enemyStructureCount = 0,
+                enemyStructures = new List<StructureMemory>(),
                 enemyStructureHp = 0,
                 enemyCombat = new int[capacity],
                 enemyCombatCount = 0,
+                enemyCombatKnown = 0,
+                sightedTick = Filled(capacity, NONE),
                 resourcesLeft = 0,
                 stuck = new int[capacity],
                 stuckCount = 0,
@@ -68,8 +74,12 @@ namespace Rts.Ai
                 if (alive[i] != 1) continue;
                 int type = typeIndex[i];
                 if (owner[i] == player) AddOwn(world, roles, scan, i, type);
-                else if (teams[owner[i]] != myTeam) AddEnemy(world, roles, scan, i, type);
+                else if (teams[owner[i]] != myTeam) AddEnemyUnit(world, player, roles, scan, i, type);
+                else scan.sightedTick[i] = NONE;
             }
+            scan.enemyStructures = RememberedStructures(world, player);
+            foreach (StructureMemory memory in scan.enemyStructures) scan.enemyStructureHp += memory.hp; // long: hp up to INT32_MAX each
+            CountKnownEnemyCombat(world, scan);
             // Up to MAX_RESOURCE_NODES * MAX_RESOURCE_AMOUNT (~4.1e12): long.
             long resourcesLeft = 0;
             for (int n = 0; n < world.resourceCount; n++) resourcesLeft += world.resourceAmount[n];
@@ -92,14 +102,15 @@ namespace Rts.Ai
             Array.Clear(scan.liveOfType, 0, scan.liveOfType.Length);
             Array.Clear(scan.completeOfType, 0, scan.completeOfType.Length);
             scan.anchor = NONE;
-            scan.enemyStructureCount = 0;
             scan.enemyStructureHp = 0;
             scan.enemyCombatCount = 0;
+            scan.enemyCombatKnown = 0;
             scan.stuckCount = 0;
         }
 
         private static void AddOwn(WorldState world, Roles roles, WorldScan scan, int i, int type)
         {
+            scan.sightedTick[i] = NONE;
             if (roles.isStructure[type] == 1)
             {
                 AddOwnStructure(world, roles, scan, i, type);
@@ -138,16 +149,27 @@ namespace Rts.Ai
             }
         }
 
-        private static void AddEnemy(WorldState world, Roles roles, WorldScan scan, int i, int type)
+        /// An enemy unit seen now; structures come from the player's memory instead.
+        private static void AddEnemyUnit(WorldState world, int player, Roles roles, WorldScan scan, int i, int type)
         {
-            if (roles.isStructure[type] == 1)
+            if (roles.isStructure[type] == 1 || !SeesEntity(world, player, i)) return;
+            if (roles.isCombat[type] != 1)
             {
-                scan.enemyStructures[scan.enemyStructureCount++] = i;
-                scan.enemyStructureHp += world.hp[i]; // long: hp up to INT32_MAX each
+                scan.sightedTick[i] = NONE;
+                return;
             }
-            else if (roles.isCombat[type] == 1)
+            scan.enemyCombat[scan.enemyCombatCount++] = i;
+            scan.sightedTick[i] = world.tick;
+        }
+
+        /// Enemy combat units seen within SIGHTING_TICKS. A unit that died unseen still counts until
+        /// its sighting is that old: the player cannot know it died.
+        private static void CountKnownEnemyCombat(WorldState world, WorldScan scan)
+        {
+            for (int i = 0; i < world.highWater; i++)
             {
-                scan.enemyCombat[scan.enemyCombatCount++] = i;
+                int tick = scan.sightedTick[i];
+                if (tick != NONE && world.tick - tick <= SIGHTING_TICKS) scan.enemyCombatKnown += 1;
             }
         }
 
@@ -206,11 +228,17 @@ namespace Rts.Ai
         public int[] completeOfType; // per type
         /// The first complete own headquarters, else the first complete own structure, else NONE.
         public int anchor;
-        public int[] enemyStructures;
-        public int enemyStructureCount;
+        /// The enemy structures the player knows of (seen now or remembered), and their last known hit points.
+        /// The list of VisionModule.RememberedStructures: read only.
+        public List<StructureMemory> enemyStructures;
         public long enemyStructureHp; // sum of hp (each up to INT32_MAX): can pass 2^31
+        /// Enemy combat units seen now, by ascending index.
         public int[] enemyCombat;
         public int enemyCombatCount;
+        /// Enemy combat units seen within SIGHTING_TICKS, as far as the player knows them alive.
+        public int enemyCombatKnown;
+        /// Per entity, kept across thinks: the tick an enemy combat unit was last seen there, or NONE.
+        public int[] sightedTick;
         /// Credits left in all resource nodes of the map.
         public long resourcesLeft; // up to 4096 nodes * 1e9
         /// Own harvesters found stuck by this think.

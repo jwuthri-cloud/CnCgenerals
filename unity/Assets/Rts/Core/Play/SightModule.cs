@@ -1,6 +1,8 @@
 // Port of src/play/sight.ts (docs/unity/port-conventions.md).
 // What one player sees: the fog of war, the entities that are drawn and the structures it
-// knows of (play-spec section 8). With viewer null everything is in view.
+// knows of (play-spec section 8). The fog and the remembered structures are the simulation's
+// vision (src/sim/vision.ts), carried by the snapshot: one computation for the picture and the
+// rules. With viewer null everything is in view.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -8,6 +10,7 @@ using static Rts.Play.JsNumber;
 using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Play.TypesModule;
+using static Rts.Play.ProtocolModule;
 
 namespace Rts.Play
 {
@@ -79,11 +82,6 @@ namespace Rts.Play
         private readonly int width;  // tiles
         private readonly int height; // tiles
         private readonly UnitTypeDef[] unitTypes;
-        /// Other players' structures as they were when last drawn, by entity key.
-        /// TS: Map<number, SeenStructure>. Lookups only: never iterated (conventions section 5).
-        private readonly Dictionary<long, SeenStructure> remembered;
-        /// The insertion order of the TS Map: a new key is appended; a set on a present key keeps its place; delete removes it.
-        private readonly List<long> rememberedKeys;
         /// TS: Set<number> drawnNow. Lookups only (Clear, Add, Contains).
         private readonly HashSet<long> drawnNow;
 
@@ -93,12 +91,10 @@ namespace Rts.Play
             this.height = height;
             this.unitTypes = unitTypes;
             this.viewer = viewer;
-            tiles = FilledBytes(width * height, (byte)(viewer == null ? VISION_VISIBLE : VISION_UNSEEN));
+            tiles = FilledBytes(width * height, (byte)(viewer == null ? TypesModule.VISION_VISIBLE : TypesModule.VISION_UNSEEN));
             // TS: a subarray of length 0 of a buffer of 256 entries. C# has no views: see ResizeDrawn.
             drawn = new byte[0];
             structures = new List<SeenStructure>();
-            remembered = new Dictionary<long, SeenStructure>();
-            rememberedKeys = new List<long>();
             drawnNow = new HashSet<long>();
         }
 
@@ -129,52 +125,30 @@ namespace Rts.Play
             return tile;
         }
 
-        /// Marks every tile whose centre is within `reach` (fixed point) of the point (x, y).
-        /// C#: long arithmetic; a squared reach passes 2^31.
-        private void Reveal(int x, int y, long reach)
-        {
-            long reachSquared = reach * reach;
-            // JS: Math.floor of a value that may be negative: FloorDiv. The results lie near the map: they fit an int.
-            int firstX = (int)Max(0L, FloorDiv((long)x - reach, FP_ONE));
-            int lastX = (int)Min(width - 1L, FloorDiv((long)x + reach, FP_ONE));
-            int firstY = (int)Max(0L, FloorDiv((long)y - reach, FP_ONE));
-            int lastY = (int)Min(height - 1L, FloorDiv((long)y + reach, FP_ONE));
-            for (int tileY = firstY; tileY <= lastY; tileY++)
-            {
-                long dy = (long)tileY * FP_ONE + SightModule.HALF_TILE - y;
-                for (int tileX = firstX; tileX <= lastX; tileX++)
-                {
-                    long dx = (long)tileX * FP_ONE + SightModule.HALF_TILE - x;
-                    if (dx * dx + dy * dy <= reachSquared) tiles[tileY * width + tileX] = (byte)VISION_VISIBLE;
-                }
-            }
-        }
-
+        /// Copies the viewer's tiles from the simulation's vision.
         private void UpdateTiles(Snapshot snapshot, int player)
         {
-            for (int tile = 0; tile < tiles.Length; tile++)
+            int area = width * height;
+            int players = snapshot.credits.Length;
+            // long: players * area may pass 2^31 only for a wrong snapshot; the check must not throw an overflow first.
+            if (snapshot.vision.Length != (long)players * area)
             {
-                if (tiles[tile] == VISION_VISIBLE) tiles[tile] = (byte)VISION_EXPLORED;
+                throw new SimException("sight: the snapshot has " + snapshot.vision.Length + " vision entries, a " + width + " x " + height
+                    + " map of " + players + " players needs " + ((long)players * area));
             }
-            for (int row = 0; row < snapshot.count; row++)
-            {
-                if (snapshot.owner[row] != player) continue;
-                UnitTypeDef unitType = TypeOf(snapshot, row);
-                long reach = unitType.structure == null ? unitType.sight : (long)unitType.sight + unitType.radius;
-                Reveal(snapshot.x[row], snapshot.y[row], reach);
-            }
+            Array.Copy(snapshot.vision, player * area, tiles, 0, area);
         }
 
         /// TS returns { tileX, tileY }: out parameters in C#.
-        private void FootprintCorner(Snapshot snapshot, int row, int footprint, out int tileX, out int tileY)
+        private static void FootprintCorner(int x, int y, int footprint, string what, out int tileX, out int tileY)
         {
             // JS: a real division by FP_ONE, then Number.isInteger. C#: the remainder test on the exact long
             // numerator, then an exact division (truncation is right for negatives too, as nothing is cut).
-            long nx = (long)snapshot.x[row] - (long)footprint * SightModule.HALF_TILE;
-            long ny = (long)snapshot.y[row] - (long)footprint * SightModule.HALF_TILE;
+            long nx = (long)x - (long)footprint * SightModule.HALF_TILE;
+            long ny = (long)y - (long)footprint * SightModule.HALF_TILE;
             if (nx % FP_ONE != 0 || ny % FP_ONE != 0)
             {
-                throw new SimException("sight: structure at row " + row + " is not centred on its footprint");
+                throw new SimException("sight: " + what + " is not centred on its footprint");
             }
             tileX = (int)(nx / FP_ONE);
             tileY = (int)(ny / FP_ONE);
@@ -220,12 +194,12 @@ namespace Rts.Play
             int footprint = structure.footprint;
             int tileX;
             int tileY;
-            FootprintCorner(snapshot, row, footprint, out tileX, out tileY);
+            FootprintCorner(snapshot.x[row], snapshot.y[row], footprint, "structure at row " + row, out tileX, out tileY);
             return AnyTileInView(tileX, tileY, footprint);
         }
 
         /// TS: seenStructure; the name clashes with the type SeenStructure. A new object on every call.
-        private SeenStructure SeenStructure_(Snapshot snapshot, int row, int footprint, bool current)
+        private SeenStructure SeenStructure_(Snapshot snapshot, int row, int footprint)
         {
             // Same order as the TS literal: ref, typeIndex, owner, then the footprint corner (may throw).
             EntityRef ref_ = new EntityRef { id = snapshot.id[row], serial = snapshot.serial[row] };
@@ -233,7 +207,7 @@ namespace Rts.Play
             int owner = snapshot.owner[row];
             int tileX;
             int tileY;
-            FootprintCorner(snapshot, row, footprint, out tileX, out tileY);
+            FootprintCorner(snapshot.x[row], snapshot.y[row], footprint, "structure at row " + row, out tileX, out tileY);
             return new SeenStructure
             {
                 ref_ = ref_,
@@ -243,8 +217,34 @@ namespace Rts.Play
                 tileY = tileY,
                 hp = snapshot.hp[row],
                 constructionLeft = snapshot.constructionLeft[row],
-                current = current,
-                row = current ? row : -1,
+                current = true,
+                row = row,
+            };
+        }
+
+        /// Entry `k` of snapshot.memory as a structure that is not drawn now.
+        private SeenStructure RememberedStructure(int[] memory, int k)
+        {
+            int at = k * MEMORY_FIELDS;
+            int typeIndex = memory[at + 3];
+            // Same order as the TS literal: ref, typeIndex, owner, then the footprint corner (may throw).
+            // The serial is a non-negative Int32 of the snapshot: the cast to uint is exact.
+            EntityRef ref_ = new EntityRef { id = memory[at + 1], serial = (uint)memory[at + 2] };
+            int owner = memory[at + 4];
+            int tileX;
+            int tileY;
+            FootprintCorner(memory[at + 5], memory[at + 6], FootprintOf(typeIndex), "remembered structure " + k, out tileX, out tileY);
+            return new SeenStructure
+            {
+                ref_ = ref_,
+                typeIndex = typeIndex,
+                owner = owner,
+                tileX = tileX,
+                tileY = tileY,
+                hp = memory[at + 7],
+                constructionLeft = memory[at + 8],
+                current = false,
+                row = -1,
             };
         }
 
@@ -253,27 +253,6 @@ namespace Rts.Play
         private void ResizeDrawn(int count)
         {
             if (drawn.Length != count) drawn = new byte[count];
-        }
-
-        /// A remembered structure is forgotten once one of its tiles is in view and it is not drawn there now.
-        /// TS: for..of over the Map with delete of the current entry; C#: an index loop over the keys in
-        /// insertion order that does not advance on a delete.
-        private void ForgetDisproved()
-        {
-            for (int i = 0; i < rememberedKeys.Count;)
-            {
-                long key = rememberedKeys[i];
-                SeenStructure memory = remembered[key];
-                if (!drawnNow.Contains(key) && AnyTileInView(memory.tileX, memory.tileY, FootprintOf(memory.typeIndex)))
-                {
-                    remembered.Remove(key);
-                    rememberedKeys.RemoveAt(i);
-                }
-                else
-                {
-                    i += 1;
-                }
-            }
         }
 
         private void UpdateAsPlayer(Snapshot snapshot, int player)
@@ -287,24 +266,20 @@ namespace Rts.Play
                 drawn[row] = (byte)(visible ? 1 : 0);
                 StructureDef structure = TypeOf(snapshot, row).structure;
                 if (!visible || structure == null) continue;
-                int footprint = structure.footprint;
-                list.Add(SeenStructure_(snapshot, row, footprint, true));
-                if (snapshot.owner[row] != player)
-                {
-                    // TS: Object.freeze(seenStructure(...)): a second object, never the current one.
-                    SeenStructure memory = SeenStructure_(snapshot, row, footprint, false);
-                    long key = SightModule.EntityKey(memory.ref_);
-                    // TS Map.set: a new key goes to the end; a present key keeps its place.
-                    if (!remembered.ContainsKey(key)) rememberedKeys.Add(key);
-                    remembered[key] = memory;
-                    drawnNow.Add(key);
-                }
+                SeenStructure seen = SeenStructure_(snapshot, row, structure.footprint);
+                list.Add(seen);
+                drawnNow.Add(SightModule.EntityKey(seen.ref_));
             }
-            ForgetDisproved();
-            for (int i = 0; i < rememberedKeys.Count; i++)
+            int[] memory = snapshot.memory;
+            if (memory.Length % MEMORY_FIELDS != 0)
             {
-                long key = rememberedKeys[i];
-                if (!drawnNow.Contains(key)) list.Add(remembered[key]);
+                throw new SimException("sight: snapshot.memory has " + memory.Length + " numbers, not a multiple of " + MEMORY_FIELDS);
+            }
+            for (int k = 0; k < memory.Length / MEMORY_FIELDS; k++)
+            {
+                if (memory[k * MEMORY_FIELDS] != player) continue;
+                SeenStructure remembered = RememberedStructure(memory, k);
+                if (!drawnNow.Contains(SightModule.EntityKey(remembered.ref_))) list.Add(remembered);
             }
             // JS: list.sort((a, b) => entityKey(a.ref) - entityKey(b.ref)), a stable sort.
             StableSort(list, (a, b) => Compare(SightModule.EntityKey(a.ref_), SightModule.EntityKey(b.ref_)));
@@ -319,7 +294,7 @@ namespace Rts.Play
             for (int row = 0; row < snapshot.count; row++)
             {
                 StructureDef structure = TypeOf(snapshot, row).structure;
-                if (structure != null) list.Add(SeenStructure_(snapshot, row, structure.footprint, true));
+                if (structure != null) list.Add(SeenStructure_(snapshot, row, structure.footprint));
             }
             structures = list;
         }

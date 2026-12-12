@@ -229,3 +229,19 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
   - The scripted test writes one more picture at 2560 x 1440 (`scripted-end-1440.png`, not listed, so the round's 1920 x 1080 check is untouched) and the mean wall time of its frames without picture frames (`frameMs` in `scripted.json`).
 - Cost: interleaved runs of the playtests, old HUD 10.4, 14.2, 7.0 ms a frame; new HUD 9.6, 12.6, 9.6 ms. No change within the noise of this machine.
 - Not checked: play by hand; a discrete GPU; the Game view of the editor on a Retina screen; the CI compile stubs.
+
+### Slice 1 round, 2026-12-12 UTC (vision in the simulation, in the worktree of the slice 1 session)
+
+- Branch `claude/slice1-vision-0875a1`, from `unity` at 5996e18. The round ran on commit 426af96 plus the C# port and the regenerated oracles, which were committed after it. Command: `node tools/unity/run.mjs`. Result: pass, every step; tests 21 of 23 (2 skipped), playtests 3 of 4 (1 skipped).
+- **The oracle row changed on purpose.** Milestone 1, slice 1 (`docs/design/milestone-1.md`, section 3.8): the computer player reads enemies only through its own vision, scouts the enemy start with its fastest unit until it has seen an enemy structure, then attacks the nearest known enemy structure, else the enemy start. Its commands change, so the match of seed 4 changes. Before: `1 | elimination | 6314 | 2581276989`. Now, both rows equal:
+
+| | Winner | Reason | Ticks | Final hash |
+|---|---|---|---|---|
+| Unity | 0 | elimination | 7183 | 1764136411 |
+| Oracle | 0 | elimination | 7183 | 1764136411 |
+
+- Oracle files: `node tools/port/write-oracles.mjs`, `write-play-oracles.mjs`, `write-run-oracles.mjs`. `engine-match-hashes.jsonl` SHA-256 now starts with `ec54a2639667` (was `19f51f1a9224`); `engine-hashes.jsonl` is unchanged (`6c4ba2a8afb6`): vision changes no rule and is not hashed, so the scenario hashes stay. Pins updated with a comment: `tools/port/write-oracles.mjs`, `tools/unity/test/e2e.mjs`, `RunRunnerTest.cs`, `RunAppTest.cs`.
+- Port tests (dotnet/Rts.Port.Tests, built with the editor's own compiler and runtime on this machine): scenario, match, play, unit and json pass. The run and purity groups fail 245 checks, the same checks that fail on 5996e18 without this change (stale HUD, overlay and HUD-text tests; "Math." in `Run/Hud.cs`; the fake HUD of `RunInputTest.cs` lacks `RecallArmy`, so CI does not build the tests at all).
+- AI against AI, `node bench/match-gate.ts`: spike-crossing, seeds 1 to 50, all by elimination; ticks median 6487 before, 9641 now (mean 7227, 9974; max 13532, 23514). Paris, seeds 1 to 20, all by elimination; median 12639 before, 8122 now (mean 13889, 8542). Player 0 wins 28 of 50 (spike-crossing) and 13 of 20 (Paris).
+- Cost of vision (Node 26): `bench/sim-tick-bench.ts` (500 units, 3000 ticks) mean 0.196 ms a tick before, 0.445 ms now (p99 0.33, 0.70), same final hash. In full matches `updateVision` costs 22 us a tick on spike-crossing, 17 us on Paris (tick budget 33 ms).
+- Pictures: `play/scripted-tick-000000.png` (fog at the start: only the headquarters' circle is seen) and `play/scripted-tick-000900.png` (later: the base's circles; the minimap shows the fog).

@@ -1189,7 +1189,7 @@ namespace Rts.Port.Tests
                 MapSize size = new MapSize { width = MAP_SIDE, height = MAP_SIDE };
                 view = ViewModule.CreateMatchView(1);
                 sight = SightModule.CreateSight(size, types, 0);
-                Snapshot snapshot = World(wide);
+                Snapshot snapshot = Lines.SeeNow(World(wide), types, MAP_SIDE, MAP_SIDE);
                 view.Push(snapshot, 0);
                 sight.Update(snapshot);
                 if (person)
@@ -1291,6 +1291,8 @@ namespace Rts.Port.Tests
                     rejected = new int[] { 0, 0 },
                     defeated = new byte[] { 0, 0 },
                     resourceAmount = new int[0],
+                    vision = new byte[0], // no sight of a viewer reads it here
+                    memory = new int[0],
                 };
             }
 
