@@ -92,6 +92,9 @@ namespace Rts.Run
         private const string KEY_PLAY_AGAIN = "play-again";
         private const string ACTION_SPEED = "speed";
         private const string ACTION_PAUSE = "pause";
+        private const string ACTION_RECALL_GROUP = "recall-group";
+        private static readonly string[] ASSIGN_HINTS = { "Ctrl 1 to assign", "Ctrl 2 to assign", "Ctrl 3 to assign", "Ctrl 4 to assign", "Ctrl 5 to assign", "Ctrl 6 to assign", "Ctrl 7 to assign", "Ctrl 8 to assign", "Ctrl 9 to assign" };
+        private static readonly string[] KEY_ARMIES = { "army:1", "army:2", "army:3", "army:4", "army:5", "army:6", "army:7", "army:8", "army:9" };
         private const string ACTION_MINIMAP = "minimap";
         private const string ACTION_NEW_MATCH = "new-match";
         private const string ACTION_ATTACK_MOVE = "attack-move";
@@ -150,6 +153,11 @@ namespace Rts.Run
         private Dictionary<long, int> nextHp = new Dictionary<long, int>();
         // The selected units of the last refresh, for the grid of the selection panel: type index and health share.
         private readonly List<int> selectedTypes = new List<int>();
+        private const int ARMY_COUNT = 9;
+        private readonly Dictionary<int, int> armyTypeCounts = new Dictionary<int, int>();
+        private readonly long[] armyKeys = new long[ARMY_COUNT];
+        private readonly string[] armyCountText = new string[ARMY_COUNT];
+        private readonly string[] armyText = new string[ARMY_COUNT];
         private readonly List<double> selectedHealth = new List<double>();
 
         // Motion: the time of the first and of the last Build, the step of this one, the offset and opacity that new
@@ -336,7 +344,6 @@ namespace Rts.Run
             LayOutTopBar(clientWidth);
             LayOutMinimap(side);
             if (deps.controller != null) LayOutCommandBar(clientWidth);
-            else LayOutObserver(clientWidth);
             LayOutMessages(clientWidth);
             if (endResult != null) LayOutEnd(clientWidth);
             if (dragShown) DragBox(dragLeft, dragTop, dragRight, dragBottom);
@@ -459,7 +466,11 @@ namespace Rts.Run
             int index = HitIndex(clientX, clientY);
             if (index < 0) return;
             HudRegion region = regions[index];
-            if (region.key == key && region.enabled) Run(region.action, region.speed, region.typeId);
+            if (region.key == key && region.enabled)
+            {
+                if (region.action == ACTION_RECALL_GROUP) RequireController().RecallGroup(region.group);
+                else Run(region.action, region.speed, region.typeId);
+            }
         }
 
         /// The gesture ends with no action: the press, the minimap drag and the grid wait are forgotten.
@@ -578,6 +589,7 @@ namespace Rts.Run
         private void RefreshCommands(Snapshot snapshot)
         {
             Controller controller = deps.controller;
+            RefreshArmies(snapshot, controller);
             int revision = controller.revision;
             if (revision == shownRevision && snapshot.tick == shownTick && !gridBehind) return;
             shownRevision = revision;
@@ -602,6 +614,36 @@ namespace Rts.Run
             queue = structureRow >= 0 && Produces(snapshot, structureRow) ? HudModelModule.QueueOf(snapshot, structureRow, deps.unitTypes) : null;
             hint = ModeHint(controller.mode);
             ShowGrid(GridEntries(snapshot, controller, structureRow));
+        }
+
+        /// The armies 1 to 9 (the control groups): how many units, and the type most of them are. The text is made
+        /// again only when one of them changes.
+        private void RefreshArmies(Snapshot snapshot, Controller controller)
+        {
+            for (int g = 0; g < ARMY_COUNT; g++)
+            {
+                EntityRef[] refs = controller.GroupOf(g + 1);
+                armyTypeCounts.Clear();
+                int count = 0, mainType = -1, mainCount = 0;
+                for (int i = 0; i < refs.Length; i++)
+                {
+                    int row = deps.view.RowOf(refs[i]);
+                    if (row < 0) continue;
+                    count++;
+                    int type = snapshot.typeIndex[row];
+                    int seen;
+                    armyTypeCounts.TryGetValue(type, out seen);
+                    armyTypeCounts[type] = ++seen;
+                    if (seen > mainCount) { mainCount = seen; mainType = type; }
+                }
+                long key = count == 0 ? 0 : ((long)count << 40) | ((long)armyTypeCounts.Count << 20) | (uint)mainType;
+                if (key == armyKeys[g] && armyCountText[g] != null) continue;
+                armyKeys[g] = key;
+                armyCountText[g] = count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " unit" : " units");
+                armyText[g] = count == 0 ? "Empty"
+                    : armyTypeCounts.Count == 1 ? TypeLabel(mainType)
+                    : TypeLabel(mainType) + " +" + (armyTypeCounts.Count - 1).ToString(CultureInfo.InvariantCulture);
+            }
         }
 
         /// command-bar.ts:92-99: the rows of the selected entities that are in the latest snapshot.
@@ -1153,19 +1195,19 @@ namespace Rts.Run
             double px = x + 14, py = y + 14;
             int typeIndex = panel.typeIndex >= 0 && panel.typeIndex < deps.unitTypes.Length ? panel.typeIndex : -1;
             double change = Ease(selectionChangeMs, SELECTION_MS);
-            Feed(px, py, side, typeIndex, change);
             double baseX = motionX, baseY = motionY, baseAlpha = motionAlpha;
+            if (typeIndex < 0)
+            {
+                Motion(baseX + 16 * (1 - change), baseY, baseAlpha * change);
+                Armies(px, py, x + width - 14 - px, side);
+                Motion(baseX, baseY, baseAlpha);
+                return;
+            }
+            Feed(px, py, side, typeIndex, change);
             Motion(baseX + 16 * (1 - change), baseY, baseAlpha * change);
             double ix = px + side + 18;
             double right = x + width - 16;
             double iw = Max(0, right - ix);
-            if (typeIndex < 0)
-            {
-                AddText(ix, py, iw, 32, INK_FAINT, TrackedUpper("No selection"), FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
-                AddText(ix, py + 42, iw, 60, INK_FAINT, "Left click a unit or a structure, or drag a box around units.", FONT_VALUE, false, HudAlign.UpperLeft, true);
-                Motion(baseX, baseY, baseAlpha);
-                return;
-            }
             UnitTypeDef type = deps.unitTypes[typeIndex];
             AddText(ix, py - 4, Max(0, iw - 64), 36, INK, panel.title.ToUpperInvariant(), FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
             if (selectedTypes.Count > 1)
@@ -1321,31 +1363,32 @@ namespace Rts.Run
         }
 
         /// Watch mode: the selection panel shows one column per player (name, credits, units, structures).
-        private void LayOutObserver(double clientWidth)
+        /// Nothing selected: the armies 1 to 9 (the control groups), three by three. A click selects that army, like
+        /// its digit key; Ctrl and a digit stores the selection as that army.
+        private void Armies(double x, double y, double width, double height)
         {
-            double top = DockTop();
-            double sx = SelectionLeft();
-            // Compact, like the player's selection panel: one 220-wide column per player, never a full-width bar.
-            double sw = Max(0, Min(clientWidth - EDGE - sx, 48 + 220 * Max(1, playerCount)));
-            double intro = Ease(startMs + 160, INTRO_MS);
-            Motion(0, 26 * (1 - intro), intro);
-            GlassPanel(sx, top, sw, DOCK_HEIGHT, KEY_PANEL_SELECTION, true);
-            Label(sx + 24, top + 26, 300, "Observer", HudAlign.MiddleLeft);
-            double column = (sw - 48) / Max(1, playerCount);
-            for (int p = 0; p < playerCount; p++)
+            Label(x + 2, y + 6, 200, "Armies", HudAlign.MiddleLeft);
+            const double gap = 6, head = 20;
+            double cw = (width - 2 * gap) / 3, ch = (height - head - 2 * gap) / 3;
+            for (int g = 0; g < ARMY_COUNT; g++)
             {
-                double cx = sx + 24 + p * column;
-                double cy = top + 52;
-                AddRect(cx, cy, 2, 132, playerColors[p]);
-                AddText(cx + 16, cy - 2, column - 30, 32, playerColors[p], TrackedUpper(playerNames[p]), FONT_PANEL_TITLE, true, HudAlign.MiddleLeft, false);
-                AddSkin(cx + 16, cy + 44, 18, 18, ACCENT, HudSkin.Credits);
-                Digits(cx + 42, cy + 40, 26, 10, ACCENT_TEXT, creditsText[p], FONT_STAT, false, HudAlign.MiddleLeft);
-                AddSkin(cx + 16, cy + 76, 18, 18, INK_FAINT, HudSkin.Units);
-                Digits(cx + 42, cy + 72, 26, 10, INK, unitsText[p], FONT_STAT, false, HudAlign.MiddleLeft);
-                Label(cx + 16, cy + 113, 40, "Base", HudAlign.MiddleLeft);
-                Digits(cx + 58, cy + 100, 26, 10, INK, structuresText[p], FONT_STAT, false, HudAlign.MiddleLeft);
+                double cx = x + (g % 3) * (cw + gap), cy = y + head + (g / 3) * (ch + gap);
+                bool filled = armyKeys[g] != 0;
+                bool hover = filled && Hovered(cx, cy, cw, ch);
+                double light = HoverOf(KEY_ARMIES[g], hover);
+                AddSkin(cx, cy, cw, ch, filled ? Mix(FACE, FACE_HOVER, light) : FACE_OFF, HudSkin.Chip);
+                if (filled) AddRect(cx + 8, cy + ch - 2, cw - 16, 1.5, Fade(ACCENT, (int)(45 + 55 * light)));
+                AddText(cx + 8, cy, 24, ch, filled ? ACCENT_TEXT : INK_FAINT, CHARACTERS['1' + g], FONT_STAT, true, HudAlign.MiddleCenter, false);
+                if (armyText[g] == null) continue;
+                if (!filled)
+                {
+                    AddText(cx + 40, cy, cw - 48, ch, INK_FAINT, ASSIGN_HINTS[g], FONT_LABEL, false, HudAlign.MiddleLeft, false);
+                    continue;
+                }
+                AddText(cx + 40, cy + ch / 2 - 18, cw - 48, 18, INK, armyText[g], FONT_HUD, true, HudAlign.MiddleLeft, false);
+                AddText(cx + 40, cy + ch / 2, cw - 48, 16, INK_DIM, armyCountText[g], FONT_LABEL, false, HudAlign.MiddleLeft, false);
+                AddRegion(KEY_ARMIES[g], ACTION_RECALL_GROUP, cx, cy, cw, ch).group = g + 1;
             }
-            Still();
         }
 
         /// Several units selected: one chip per type (the group lines, "3 x Rifleman"), then one small picture per unit
@@ -1847,6 +1890,7 @@ namespace Rts.Run
             region.enabled = true;
             region.speed = 0;
             region.typeId = null;
+            region.group = 0;
             return region;
         }
 

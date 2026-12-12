@@ -311,6 +311,23 @@ namespace Rts.Tests.Play
             }
             Picture(run, "scripted-end.png");
             if (boot.app != null) yield return LargePicture("scripted-end-1440.png");
+            if (boot.app != null && run.fault == null)
+            {
+                // The army list: the HQ as army 1, the viewer's units as army 2, then nothing selected.
+                Controller controller = boot.app.controller;
+                Snapshot snapshot = boot.app.view.latest;
+                List<int> units = new List<int>();
+                for (int row = 0; row < snapshot.count; row++)
+                {
+                    if (snapshot.owner[row] == boot.app.viewer && boot.app.unitTypes[snapshot.typeIndex[row]].structure == null) units.Add(row);
+                }
+                controller.AssignGroup(1);
+                controller.BoxSelect(units.ToArray(), false);
+                controller.AssignGroup(2);
+                controller.Cancel();
+                for (int i = 0; i < 40 && boot.app != null; i++) yield return null;
+                Picture(run, "scripted-armies.png");
+            }
 
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
