@@ -595,8 +595,9 @@ function stepSetup(project, log, details) {
   };
   const pipelinePath = inSettings('PipelineAssetPath');
   const rendererPath = inSettings('RendererAssetPath');
-  writeAsset(project, pipelinePath, 'UniversalRenderPipelineAsset');
-  writeAsset(project, rendererPath, 'UniversalRendererData');
+  // ProjectSetup makes the pipeline and renderer assets only when they are missing: they are committed.
+  if (!fs.existsSync(path.join(project, pipelinePath))) writeAsset(project, pipelinePath, 'UniversalRenderPipelineAsset');
+  if (!fs.existsSync(path.join(project, rendererPath))) writeAsset(project, rendererPath, 'UniversalRendererData');
   // URP makes its global settings and its default volume profile at the root of Assets/ when they are missing.
   writeIfMissing(path.join(project, 'Assets', 'UniversalRenderPipelineGlobalSettings.asset'), settingsAsset(114, 'UniversalRenderPipelineGlobalSettings', ['m_Name: UniversalRenderPipelineGlobalSettings']));
   writeIfMissing(path.join(project, 'Assets', 'DefaultVolumeProfile.asset'), settingsAsset(114, 'VolumeProfile', ['m_Name: DefaultVolumeProfile', 'components: []']));
