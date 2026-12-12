@@ -83,6 +83,8 @@ namespace Rts.Run
 
         // Region keys and actions (HudRegion).
         private const string KEY_PANEL_TOP = "panel:top";
+        // True while laying out the panels that sit in the film bars (flat, no glass).
+        private bool docked;
         private const string KEY_PANEL_MINIMAP = "panel:minimap";
         private const string KEY_PANEL_COMMAND = "panel:command";
         private const string KEY_PANEL_SELECTION = "panel:selection";
@@ -333,10 +335,13 @@ namespace Rts.Run
             regionCount = 0;
             commandRegionStart = 0;
             commandRegionEnd = 0;
+            Letterbox(clientWidth);
+            docked = true;
             LayOutTopBar(clientWidth);
             LayOutMinimap(side);
             if (deps.controller != null) LayOutCommandBar(clientWidth);
             else LayOutObserver(clientWidth);
+            docked = false;
             LayOutMessages(clientWidth);
             if (endResult != null) LayOutEnd(clientWidth);
             if (dragShown) DragBox(dragLeft, dragTop, dragRight, dragBottom);
@@ -837,7 +842,24 @@ namespace Rts.Run
         /// The top edge of the bottom dock of floating panels.
         private static double DockTop()
         {
-            return InputFrame.CLIENT_HEIGHT - EDGE - DOCK_HEIGHT;
+            return InputFrame.CLIENT_HEIGHT - DOCK_INSET - DOCK_HEIGHT;
+        }
+
+        /// The two black film bars, which slide in from the screen edges at the start. They take the pointer: the
+        /// world shows only between them.
+        private void Letterbox(double clientWidth)
+        {
+            double intro = Ease(startMs, INTRO_MS);
+            double bottom = InputFrame.CLIENT_HEIGHT - BAR_BOTTOM;
+            Motion(0, -BAR_TOP * (1 - intro), 1);
+            AddRect(0, 0, clientWidth, BAR_TOP, LETTERBOX);
+            AddRect(0, BAR_TOP - 1, clientWidth, 1, LETTERBOX_LINE);
+            Motion(0, BAR_BOTTOM * (1 - intro), 1);
+            AddRect(0, bottom, clientWidth, BAR_BOTTOM, LETTERBOX);
+            AddRect(0, bottom, clientWidth, 1, LETTERBOX_LINE);
+            Still();
+            AddRegion(KEY_PANEL_TOP, null, 0, 0, clientWidth, BAR_TOP);
+            AddRegion(KEY_PANEL_SELECTION, null, 0, bottom, clientWidth, BAR_BOTTOM);
         }
 
         /// The left edge of the selection panel, right of the minimap panel.
@@ -850,9 +872,13 @@ namespace Rts.Run
         /// brackets at the two square corners. With a key, it takes the pointer.
         private void GlassPanel(double x, double y, double width, double height, string key, bool brackets)
         {
-            AddSkin(x - 12, y - 6, width + 24, height + 26, DROP, HudSkin.Glow);
-            AddSkin(x, y, width, height, GLASS, HudSkin.Glass);
-            AddSkin(x, y, width, height, HAIR, HudSkin.Edge);
+            // Inside a film bar the panel is no box: its content sits on the black, only the brackets mark it.
+            if (!docked)
+            {
+                AddSkin(x - 12, y - 6, width + 24, height + 26, DROP, HudSkin.Glow);
+                AddSkin(x, y, width, height, GLASS, HudSkin.Glass);
+                AddSkin(x, y, width, height, HAIR, HudSkin.Edge);
+            }
             if (brackets)
             {
                 const double arm = 16, thick = 1.5;
@@ -875,8 +901,6 @@ namespace Rts.Run
         private void LayOutTopBar(double clientWidth)
         {
             Still();
-            // A soft shade from the top edge, so the strips read over bright ground.
-            AddSkin(0, 0, clientWidth, 110, 0x00000040, HudSkin.ShadeUp);
             double intro = Ease(startMs, INTRO_MS);
             Motion(0, -14 * (1 - intro), intro);
             double y = TOP_Y, height = TOP_HEIGHT, mid = TOP_Y + TOP_HEIGHT / 2;
@@ -1130,6 +1154,7 @@ namespace Rts.Run
             }
             commandRegionEnd = regionCount;
             Still();
+            docked = false; // the hint and the tooltip float over the world
 
             if (hint.Length > 0)
             {
@@ -1325,12 +1350,13 @@ namespace Rts.Run
         {
             double top = DockTop();
             double sx = SelectionLeft();
-            double sw = Max(0, clientWidth - EDGE - sx);
+            // Compact, like the player's selection panel: one 220-wide column per player, never a full-width bar.
+            double sw = Max(0, Min(clientWidth - EDGE - sx, 48 + 220 * Max(1, playerCount)));
             double intro = Ease(startMs + 160, INTRO_MS);
             Motion(0, 26 * (1 - intro), intro);
             GlassPanel(sx, top, sw, DOCK_HEIGHT, KEY_PANEL_SELECTION, true);
             Label(sx + 24, top + 26, 300, "Observer", HudAlign.MiddleLeft);
-            double column = Min(360, (sw - 48) / Max(1, playerCount));
+            double column = (sw - 48) / Max(1, playerCount);
             for (int p = 0; p < playerCount; p++)
             {
                 double cx = sx + 24 + p * column;
