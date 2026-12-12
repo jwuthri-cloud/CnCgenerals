@@ -16,6 +16,8 @@ from mathutils import Vector, Matrix
 
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)
+IDLE_HEIGHT = 1.30
+MAX_WIDTH = .50
 B = bpy
 V = Vector
 pi = math.pi
@@ -275,7 +277,7 @@ def gunpos(length,width,height): return weapon_butt+G@v(length,width,height)
 grips={'R':v(.325,-.031,-.109),'L':v(.513,.060,-.082)}
 def arm_pole(side): return v(1 if side=='L' else -1,.50,-1.27)
 for side,s in [('R',-1),('L',1)]:
-    shoulders[side]=v(s*.241,-.004,1.446)
+    shoulders[side]=v(s*.216,-.004,1.446)
     hips[side]=v(s*.106,.014,.921)
     ankles[side]=v(s*.174,.081 if s<0 else -.071,.141)
     knees[side]=solve_joint(hips[side],ankles[side],.410,.402,v(s*.19,-1,0))
@@ -342,28 +344,28 @@ def build_legs():
                 rod('cross laces',bootpt(sign*.034,yy,zz-.002),bootpt(-sign*.034,yy+.002,zz+.016),.0037,'lace',foot,4)
 
 def build_torso():
-    horiz('tunic',[(.91,.171,.128,0,.012),(1.40,.232,.141,0,-.002),(1.464,.220,.116,0,-.005),(1.51,.087,.077,0,-.022)],'fatigues','chest',14)
-    horiz('load belt',[(.930,.188,.143,0,.012),(.941,.194,.150,0,.01),(1.001,.192,.15,0,.009),(1.01,.182,.14,0,.007)],'web','hips',14)
+    horiz('tunic',[(.91,.171,.128,0,.012),(1.40,.206,.132,0,-.002),(1.464,.196,.110,0,-.005),(1.51,.087,.077,0,-.022)],'fatigues','chest',14)
+    horiz('load belt',[(.930,.184,.140,0,.012),(.941,.190,.147,0,.01),(1.001,.187,.145,0,.009),(1.01,.177,.135,0,.007)],'web','hips',14)
     # Ballistic carrier is tapered into the armholes and thick at the front plate.
-    horiz('ballistic carrier',[(1.004,.181,.149,0,-.001),(1.030,.209,.161,0,-.004),(1.173,.218,.169,0,-.006),(1.341,.239,.176,0,-.01),(1.431,.235,.152,0,-.009),(1.474,.181,.124,0,-.012),(1.493,.117,.089,0,-.019)],'vest','chest',14)
+    horiz('ballistic carrier',[(1.004,.178,.144,0,-.001),(1.030,.194,.154,0,-.004),(1.173,.200,.160,0,-.006),(1.341,.214,.165,0,-.01),(1.431,.208,.144,0,-.009),(1.474,.164,.118,0,-.012),(1.493,.117,.089,0,-.019)],'vest','chest',14)
     # Contoured ceramic insert inside a textile sleeve. The plate follows the
     # ribcage and slopes back into the shoulder straps at the collarbones.
     prs=[]
-    for z,w,yf in [(1.219,.135,-.172),(1.248,.166,-.186),(1.348,.173,-.190),(1.391,.150,-.181),(1.437,.105,-.152)]:
-        prs.append([v(u*w,yf+.038*(u*w/.167)**2,z-.006*u*u) for u in (-1,-.54,0,.54,1)])
+    for z,w,yf in [(1.219,.123,-.165),(1.248,.150,-.176),(1.348,.156,-.180),(1.391,.138,-.171),(1.437,.100,-.148)]:
+        prs.append([v(u*w,yf+.036*(u*w/.151)**2,z-.006*u*u) for u in (-1,-.54,0,.54,1)])
     sheet('chest plate cover',prs,'vest','chest',v(0,.007,0),1)
     for row in range(2):
-        z=1.309+row*.044; yf=-.194+row*.002
+        z=1.309+row*.044; yf=-.184+row*.002
         # Short bartacks divide the horizontal load-bearing webbing into cells.
         for j in range(3):
-            mid=(j-1)*.089
-            path=[v(x,yf+.038*(x/.167)**2-.002*cos((x-mid)*34),z) for x in (mid-.043,mid,mid+.043)]
+            mid=(j-1)*.081
+            path=[v(x,yf+.036*(x/.151)**2-.002*cos((x-mid)*34),z) for x in (mid-.039,mid,mid+.039)]
             stripe('chest webbing',path,(0,0,.018),(0,-.003,0),'web','chest')
     for s in (-1,1):
-        box('shoulder slider',v(s*.141,-.159,1.416),.057,.018,.031,'hardware','chest',.003,Matrix.Rotation(rad(-32),3,'X'))
-        box('slider web',v(s*.141,-.169,1.416),.038,.009,.032,'web','chest',.002,Matrix.Rotation(rad(-32),3,'X'))
+        box('shoulder slider',v(s*.128,-.151,1.416),.053,.018,.031,'hardware','chest',.003,Matrix.Rotation(rad(-32),3,'X'))
+        box('slider web',v(s*.128,-.161,1.416),.036,.009,.032,'web','chest',.002,Matrix.Rotation(rad(-32),3,'X'))
     for s in (-1,1):
-        stripe('carrier shoulder yoke',[(s*.161,.145,1.36),(s*.163,.089,1.461),(s*.157,.004,1.493),(s*.145,-.083,1.478),(s*.123,-.152,1.423),(s*.136,-.175,1.371)],(.054,0,0),(0,0,.006),'web','chest')
+        stripe('carrier shoulder yoke',[(s*.143,.123,1.36),(s*.148,.085,1.461),(s*.142,.004,1.493),(s*.132,-.079,1.478),(s*.113,-.144,1.423),(s*.124,-.165,1.371)],(.050,0,0),(0,0,.006),'web','chest')
     # Overlapping segments of the standing ballistic collar surround the jaw.
     for s in (-1,1):
         angles=[rad(s*a) for a in (14,45,83,121,158,185)]
@@ -373,37 +375,38 @@ def build_torso():
     # The suspension apron hangs below the belt; its bottom edge is rounded off.
     outline=[(-.109,1.030),(.109,1.030),(.099,.925),(.057,.820),(.03,.790),(-.036,.790),(-.074,.829),(-.105,.942)]
     poly('groin guard',[v(x,-.150-(1.025-z)*.159,z) for x,z in outline],(0,-.019,0),'vest','hips')
-    for j,x in enumerate((-.123,0,.123)):
+    for j,x in enumerate((-.112,0,.112)):
         z=1.145+(j==1)*.009
-        c=v(x,-.171,z)
-        c.y += .036*(abs(x)/.123)
-        rot=Matrix.Rotation(rad(21*x/.123),3,'Z')
-        box('front magazine pouch',c,.111,.082,.177,'pocket','chest',.012,rot)
-        box('pouch lid',c+rot@v(0,-.008,.061),.117,.088,.061,'flap','chest',.008,rot)
+        c=v(x,-.162,z)
+        c.y += .034*(abs(x)/.112)
+        rot=Matrix.Rotation(rad(21*x/.112),3,'Z')
+        box('front magazine pouch',c,.102,.082,.177,'pocket','chest',.012,rot)
+        box('pouch lid',c+rot@v(0,-.008,.061),.107,.088,.061,'flap','chest',.008,rot)
         stripe('pouch keeper',[c+rot@v(0,-.055,.064),c+rot@v(0,-.057,.030),c+rot@v(0,-.049,.012)],rot@v(.025,0,0),rot@v(0,-.003,0),'web','chest')
     for s in (-1,1):
-        c=v(.195*s,.003,.976)
-        box('belt kit',c,.087,.128,.115,'bag','hips',.012)
-        box('belt kit flap',c+v(s*.005,0,.037),.093,.139,.044,'pocket','hips',.008)
+        c=v(.188*s,.003,.976)
+        box('belt kit',c,.079,.124,.115,'bag','hips',.012)
+        box('belt kit flap',c+v(s*.005,0,.037),.085,.135,.044,'pocket','hips',.008)
 
 def build_pack():
     rows=[]
-    for z,w,d,y in [(1.006,.319,.158,.194),(1.034,.379,.196,.204),(1.103,.403,.201,.205),(1.303,.400,.205,.199),(1.408,.388,.193,.193),(1.438,.346,.167,.190)]:
+    for z,w,d,y in [(1.020,.260,.122,.164),(1.044,.312,.151,.172),(1.102,.332,.155,.173),(1.268,.330,.158,.168),(1.353,.318,.149,.164),(1.383,.285,.129,.161)]:
         rows.append([v(x,y+dy,z+.004*sin(x*16)) for x,dy in chamfer(w,d,.19)])
     loft('square field pack',rows,'bag','chest',False)
-    box('pack top flap',(0,.239,1.392),.398,.151,.103,'pocket','chest',.019)
-    box('pack outside pocket',(0,.304,1.176),.289,.060,.184,'pocket','chest',.018)
-    box('pack pocket flap',(0,.313,1.235),.299,.058,.074,'flap','chest',.009)
+    box('pack top flap',(0,.199,1.343),.328,.117,.086,'pocket','chest',.015)
+    box('pack outside pocket',(0,.250,1.163),.238,.047,.154,'pocket','chest',.014)
+    box('pack pocket flap',(0,.257,1.212),.246,.046,.062,'flap','chest',.008)
     for s in (-1,1):
-        x=s*.119
-        stripe('pack webbing',[(x,.287,1.423),(x,.318,1.401),(x,.320,1.296),(x,.346,1.267),(x,.344,1.226),(x,.339,1.088),(x,.301,1.055)],(.030,0,0),(0,.005,0),'web','chest')
-        box('pack ladder lock',(x,.348,1.188),.041,.011,.027,'hardware','chest',.004)
-    l=v(-.256,.210,1.494); r=v(.256,.210,1.494)
-    tube('rolled sleeping mat',l,r,[(0,.065,.065),(.035,.075,.075),(.48,.072,.072),(.968,.074,.074),(1,.066,.066)],'roll','chest',12)
+        x=s*.098
+        stripe('pack webbing',[(x,.236,1.370),(x,.260,1.352),(x,.261,1.263),(x,.283,1.239),(x,.282,1.205),(x,.277,1.090),(x,.248,1.061)],(.025,0,0),(0,.004,0),'web','chest')
+        box('pack ladder lock',(x,.284,1.173),.034,.011,.023,'hardware','chest',.004)
+    # Nest the roll below the shoulder line and inside the shoulder span.
+    l=v(-.188,.177,1.428); r=v(.188,.177,1.428)
+    tube('rolled sleeping mat',l,r,[(0,.050,.050),(.035,.059,.059),(.48,.057,.057),(.968,.058,.058),(1,.052,.052)],'roll','chest',12)
     for t in (.22,.78):
         center=l.lerp(r,t)
-        tube('bedroll cinch',center-v(.014,0,0),center+v(.014,0,0),[(0,.076,.076),(1,.076,.076)],'web','chest',12)
-    stripe('blanket selvedge',[(-.238,.268,1.542),(0,.269,1.538),(.242,.268,1.542)],(0,.011,-.014),(0,.002,.002),'roll','chest')
+        tube('bedroll cinch',center-v(.011,0,0),center+v(.011,0,0),[(0,.060,.060),(1,.060,.060)],'web','chest',12)
+    stripe('blanket selvedge',[(-.175,.222,1.466),(0,.223,1.463),(.178,.222,1.466)],(0,.009,-.011),(0,.002,.002),'roll','chest')
 
 def build_head():
     horiz('neck',[(1.466,.068,.071,0,-.026),(1.583,.072,.068,0,-.042)],'face','neck',10)
@@ -438,7 +441,6 @@ def build_head():
     specs=[(1.642,.137,.155,.022),(1.650,.151,.164,.022),(1.723,.153,.163,.006),(1.772,.143,.151,.001),(1.813,.121,.129,0),(1.839,.089,.095,0),(1.855,.049,.055,0),(1.860,.013,.015,0)]
     loft('pressed helmet shell',[helmet_ring(*r) for r in specs],'armor','head')
     loft('helmet rim',[helmet_ring(1.642,.138,.157,.022),helmet_ring(1.646,.151,.165,.022),helmet_ring(1.655,.153,.166,.021)],'visorlip','head',True,False)
-    loft('helmet recognition band',[helmet_ring(1.707,.156,.167,.009),helmet_ring(1.725,.157,.167,.006),helmet_ring(1.772,.147,.156,.001)],'band','head',True,False)
     # A raised, dished face shield overlaps the helmet brow. Its hinge tabs pivot at the temples.
     angles=[rad(t) for t in (-80,-67,-53,-48,-32,-16,0,16,32,48,53,67,80)]
     levels=[(.169,.216,1.682,.027),(.173,.219,1.692,.028),(.170,.207,1.723,.031),(.158,.176,1.767,.042),(.144,.139,1.810,.039)]
@@ -459,6 +461,21 @@ def build_head():
         sheet(name,rr,style,'head',v(0,.002,-.002),1)
     viewport('viewport socket',-53,53,.02,1.01,.004,'visorlip')
     viewport('armored sight glass',-48,48,.17,.84,.007,'glass')
+    # Wrap the same recognition band over the raised brow, just above the
+    # dark viewport. Match the visor facets so the strip stays clear of it.
+    band=[]
+    for z,rx,ry,sweep,f in [(1.681,.156,.168,-.041,.060),
+                            (1.730,.157,.167,.005,.480),
+                            (1.780,.144,.152,.001,.960)]:
+        rear=helmet_ring(z,rx,ry,sweep)
+        brow=[]
+        for t in angles:
+            temple=clamp((abs(t)-rad(53))/rad(27),0,1)
+            pt=visorpt(t,levels[3]).lerp(visorpt(t,levels[4]),f)
+            pt+=v(.004*sin(t),-.004*cos(t),.003-(1-f)*.027*temple)
+            brow.append(pt)
+        band.append(rear[:5]+brow+rear[12:])
+    loft('helmet recognition band',band,'band','head',True,False)
     for s in (-1,1):
         for xangle in (60,):
             t=rad(s*xangle); pp=visorpt(t,levels[2])+v(0,-.001,.001)
@@ -475,25 +492,31 @@ def build_arms():
         tube('upper tunic sleeve',sh,el,[(-.08,.068,.081),(.12,.083,.084),(.31,.090,.089),(.58,.085,.088),(.83,.085,.083),(1.06,.069,.066)],'sleeve',arm,9)
         tube('creased forearm',el,wr,[(-.10,.062,.064),(.11,.077,.077),(.24,.071,.074),(.33,.078,.071),(.57,.068,.063),(.76,.058,.053),(.97,.048,.050)],'fatigues',fore,9)
         tube('wrist closure',el,wr,[(.86,.060,.053),(.99,.055,.050)],'web',fore,9)
-        # A continuous closed crown stands just above the deltoid. The outside hem
-        # drops lower than the armhole, with a dark padded welt beneath the plate.
+        # The shell follows the sleeve forward, with a short, steep outer lip
+        # over a dark padded welt. Keep the broad, upward-facing crown exposed.
         def caprow(rx,ry,z,slope):
             row=[]
             for i in range(12):
                 t=2*pi*i/12;xx=cos(t);yy=sin(t)
-                xx=math.copysign(abs(xx)**.84,xx); yy=math.copysign(abs(yy)**.78,yy)
-                row.append(sh+v(s*(.029+rx*xx),-.018+ry*yy,z+.009+(.012 if s>0 else 0)-slope*xx-.007*abs(yy)))
+                xx=math.copysign(abs(xx)**.67,xx); yy=math.copysign(abs(yy)**.62,yy)
+                # Extend the lower rim down the sleeve. The left arm reaches
+                # forward, so its shell curls inward and forward at the hem.
+                hem=clamp((.03-z)/.072,0,1)*(.035*max(0,xx)+.026*max(0,-yy))
+                dz=z+.009+(.012 if s>0 else 0)-slope*xx-.007*abs(yy)-hem
+                reach=clamp((.030-dz)/.155,0,1) if side=='L' else 0
+                row.append(sh+v(s*(.012+rx*xx)-.041*reach*max(0,xx),-.034+ry*yy-.052*reach,dz))
             return row
-        br=[caprow(.128,.143,-.055,.077),caprow(.135,.149,-.045,.077)]
+        br=[caprow(.103,.120,-.054,.067),caprow(.108,.126,-.043,.067)]
         loft('pauldron padded edge',br,'edging',arm,True)
-        plate=[caprow(.135,.150,-.043,.077),caprow(.138,.151,-.024,.068),caprow(.119,.134,.031,.047),caprow(.081,.091,.065,.024),caprow(.035,.043,.075,.009)]
+        plate=[caprow(.108,.127,-.042,.067),caprow(.110,.128,-.027,.062),caprow(.101,.117,.020,.043),caprow(.077,.088,.052,.022),caprow(.038,.046,.063,.008)]
         loft('shoulder armor',plate,'pad',arm,True)
         for sign in (-1,1):
-            pos=caprow(.138,.152,-.023,.068)[sign]
+            pos=caprow(.110,.129,-.026,.062)[sign]
             disc('pauldron fastener',pos,unit(v(s*.72,sign*.54,.2)),.007,.003,'hardware',arm,7)
         # A short suspension tab links the inboard crown of each pad to its carrier.
-        inn=caprow(.078,.091,.069,.024)[6]
-        stripe('pauldron suspension tab',[inn+v(-s*.042,0,-.002),inn+v(-s*.017,0,.004),inn+v(s*.018,0,.005)],(0,.036,0),(0,0,.003),'web',arm)
+        inn=plate[3][6]
+        stripe('pauldron suspension tab',[v(s*.117,inn.y,1.478),inn+v(-s*.025,0,-.006),
+                inn+v(-s*.002,0,.002),inn+v(s*.021,0,.001)],(0,.036,0),(-s*.001,0,.003),'web',arm)
         # Faded reinforced elbow overlays wrap the outer rear sleeve.
         d=unit(wr-el); e=unit(v(s,.36,0)-d*v(s,.36,0).dot(d)); tangent=d.cross(e)
         panel=[]
@@ -811,7 +834,7 @@ def build_mesh(rig,scale,mats):
         # A collapse at the domed crown can shift the extremum by a fraction
         # of a millimetre. Keep the specified helmet and sole datum planes.
         for vertex in obj.data.vertices:
-            vertex.co.z=clamp(vertex.co.z,0.0,1.36)
+            vertex.co.z=clamp(vertex.co.z,0.0,IDLE_HEIGHT)
         obj.data.update()
     mod=obj.modifiers.new('Skeletal deformation','ARMATURE');mod.object=rig
     return obj
@@ -1052,6 +1075,7 @@ def fresh_scene():
     return sc
 
 def projected_team_coverage(obj,az=37,el=50,sc=380):
+    label=f'{el}° down, {az}° azimuth'
     az,el=rad(az),rad(el)
     view=v(-sin(az)*cos(el),-cos(az)*cos(el),sin(el))
     q=(-view).to_track_quat('-Z','Y')
@@ -1077,7 +1101,7 @@ def projected_team_coverage(obj,az=37,el=50,sc=380):
                 depth=a*az+b*bz+(1-a-b)*cz;k=iy*nx+ix
                 if depth>zb[k]:
                     buf[k]=2 if m.materials[tri.material_index].name=='TeamColor' else 1;zb[k]=depth
-    coverage=100*buf.count(2)/(nx*ny-buf.count(0));print(f'Visible TeamColor at 50 degrees: {coverage:.2f}%')
+    coverage=100*buf.count(2)/(nx*ny-buf.count(0));print(f'Visible TeamColor ({label}): {coverage:.2f}%')
     ev.to_mesh_clear()
     return coverage
 
@@ -1091,29 +1115,45 @@ def import_report():
     for tr in rig.animation_data.nla_tracks:tr.mute=True
     actions={ac.name:ac for ac in B.data.actions}
     print('Imported actions:',[(n,list(a.frame_range)) for n,a in actions.items()])
-    assert set(actions)=={'idle','walk','fire'},list(actions)
-    rig.animation_data.action=actions['idle'];scene.frame_set(int(actions['idle'].frame_range.x))
+    framecounts={'idle':48,'walk':24,'fire':12}
+    assert set(actions)==set(framecounts) and len(doc['animations'])==3
+    assert {a['name'] for a in doc['animations']}==set(framecounts)
+    for name,action in actions.items():
+        start,end=action.frame_range
+        assert abs(start)<.0001 and abs(end-framecounts[name])<.0001,(name,start,end)
+    rig.animation_data.action=actions['idle'];scene.frame_set(0)
     B.context.view_layer.update()
-    dg=B.context.evaluated_depsgraph_get();points=[];tri=0
-    for o in scene.objects:
-        print('Object:',o.name,'parent:',o.parent.name if o.parent else None)
-        if o.type=='MESH':
-            ev=o.evaluated_get(dg);me=ev.to_mesh();me.calc_loop_triangles();tri+=len(me.loop_triangles)
-            points.extend(ev.matrix_world@vt.co for vt in me.vertices);ev.to_mesh_clear()
+    assert sorted(o.name for o in scene.objects)==['Motor Rifleman','Rig','Soldier']
+    obj=B.data.objects['Motor Rifleman']
+    assert obj.parent==rig and rig.parent==B.data.objects['Soldier']
+    print('Hierarchy:',rig.parent.name,'>',rig.name,'>',obj.name)
+    dg=B.context.evaluated_depsgraph_get()
+    ev=obj.evaluated_get(dg);me=ev.data;me.calc_loop_triangles()
+    tri=len(me.loop_triangles)
+    points=[ev.matrix_world@vt.co for vt in me.vertices]
     low=tuple(min(p[i] for p in points) for i in range(3));high=tuple(max(p[i] for p in points) for i in range(3))
+    # The two arm surfaces must span the full width. This proves that removing
+    # the hand-held prop cannot change either X extreme of the imported mesh.
+    arm_groups={g.index for g in obj.vertex_groups if g.name.startswith(('upper_arm.','forearm.'))}
+    arm_x=[p.x for p,vt in zip(points,me.vertices) if any(g.group in arm_groups and g.weight>.99 for g in vt.groups)]
+    body_width=max(arm_x)-min(arm_x)
+    assert abs(body_width-(high[0]-low[0]))<1e-5 and high[0]-low[0]<=MAX_WIDTH
+    print(f'Idle body width: {body_width:.5f} tiles')
     mats=[m['name'] for m in doc['materials']]
     print('Triangles:',tri,'\nIdle rest bounds (Blender XYZ):',low,high,'\nMaterials:',mats)
     print('Bones:',list(rig.data.bones.keys()))
-    assert 3000<=tri<=6000 and abs(low[2])<.0001 and abs(high[2]-1.36)<.0001
-    assert set(mats)==set(MATS) and len(doc['images'])==1 and doc['images'][0]['mimeType']=='image/jpeg'
+    assert 3000<=tri<=6000 and abs(low[2])<.0001 and abs(high[2]-low[2]-IDLE_HEIGHT)<.0001
+    assert sorted(mats)==sorted(MATS)==sorted(m.name for m in me.materials)
+    assert len(me.uv_layers)==1 and len(doc['images'])==1 and doc['images'][0]['mimeType']=='image/jpeg'
     imported_images=[im for im in B.data.images if im.packed_file]
     assert len(imported_images)==1 and tuple(imported_images[0].size)==(1024,1024)
-    assert len(raw)<2_000_000 and len(rig.data.bones)==17
+    expected={'hips','spine','chest','neck','head'}
+    expected.update(f'{part}.{side}' for side in ('L','R') for part in ('upper_arm','forearm','hand','thigh','shin','foot'))
+    assert len(raw)<2_000_000 and set(rig.data.bones.keys())==expected
     assert all(not o.constraints for o in scene.objects)
     assert all(not pb.constraints for pb in rig.pose.bones)
-    assert B.data.objects['Motor Rifleman'].data.shape_keys is None
-    assert not doc.get('cameras') and len(doc['skins'])==1
-    assert sorted(o.name for o in scene.objects)==['Motor Rifleman','Rig','Soldier']
+    assert obj.data.shape_keys is None
+    assert not doc.get('cameras') and len(doc['meshes'])==len(doc['skins'])==1
     # Inspect raw channels as well as Blender's reconstructed actions.
     blob=raw[20+doclen+8:]
     def values(idx):
@@ -1122,7 +1162,6 @@ def import_report():
         width={'SCALAR':1,'VEC3':3,'VEC4':4}[a['type']]
         stride=bv.get('byteStride',width*4)
         return [struct.unpack_from('<'+'f'*width,blob,start+j*stride) for j in range(a['count'])]
-    framecounts={'idle':48,'walk':24,'fire':12}
     for anim in doc['animations']:
         durations=[]
         for ch in anim['channels']:
@@ -1134,14 +1173,29 @@ def import_report():
         assert abs(24*max(durations)-framecounts[anim['name']])<.0001
     team=next(m for m in doc['materials'] if m['name']=='TeamColor')['pbrMetallicRoughness']
     assert 'baseColorTexture' in team and abs(team['baseColorFactor'][0]-linear(154))<1e-4,team
-    coverage=projected_team_coverage(B.data.objects['Motor Rifleman'])
-    assert 12<=coverage<=18
-    rig.animation_data.action=actions['walk']
-    for frame in range(25):
-        scene.frame_set(frame)
-        soldier=B.data.objects['Motor Rifleman'].evaluated_get(dg)
-        sole=min((soldier.matrix_world@vert.co).z for vert in soldier.data.vertices)
-        assert abs(sole)<.0002,(frame,sole)
+    coverage=projected_team_coverage(obj)
+    front_coverage=projected_team_coverage(obj,az=0)
+    assert 12<=coverage<=18 and 12<=front_coverage<=18
+    # Also check the evaluated skin at each exported sample, including both
+    # endpoints. Full-mesh width is an upper bound on the body alone.
+    peak_width=0
+    for name,frames in framecounts.items():
+        rig.animation_data.action=actions[name]
+        for frame in range(frames+1):
+            scene.frame_set(frame)
+            soldier=obj.evaluated_get(dg)
+            pose=[soldier.matrix_world@vt.co for vt in soldier.data.vertices]
+            width=max(p.x for p in pose)-min(p.x for p in pose)
+            assert width<=MAX_WIDTH,(name,frame,width)
+            peak_width=max(peak_width,width)
+            if name=='walk':
+                sole=min(p.z for p in pose)
+                assert abs(sole)<.0002,(frame,sole)
+            if frame==0:
+                first=pose
+        gap=max((a-b).length for a,b in zip(first,pose))
+        assert gap<.0001,(name,gap)
+    print(f'Maximum width across all three clips: {peak_width:.5f} tiles')
     rig.animation_data.action=actions['idle'];scene.frame_set(0)
     print('All round-trip checks passed.')
     vec=lambda p:'('+', '.join(f'{val if abs(val)>0.000005 else 0:.5f}' for val in p)+')'
@@ -1149,18 +1203,30 @@ def import_report():
 
 An original olive-drab infantry unit with a raised armored visor, a three-pouch carrier, a rolled sleeping mat and a full-stock rifle. The preview shows frame 0 of idle from 50° above. The inset shows the same pose at 60 pixels tall.
 
+## Revision 2
+
+At frame 0 of `idle`, the soldier stands {high[2]-low[2]:.2f} tiles tall, down from 1.36. The smaller shoulder plates follow the sleeves and the vest tapers into narrower armholes. The pack sits lower, with both ends of the shortened bedroll inside the shoulders. The helmet band wraps over the raised brow so the team color stays visible above the dark visor.
+
+The fresh Blender import measures {body_width:.5f} tiles across the arms, below the {MAX_WIDTH:.2f} tile limit. Both lateral extremes lie on the arms, so removing the rifle leaves the idle width unchanged. The complete mesh reaches a maximum width of {peak_width:.5f} tiles across all sampled frames of the three clips.
+
+The bounds below include the complete mesh at frame 0 of `idle`. The team color percentages measure visible plate and band pixels as a share of the full silhouette, including the rifle.
+
 ## Export
 
 | Measurement | Re-imported asset |
 |---|---|
 | Triangles | {tri:,} |
 | Idle height | {high[2]-low[2]:.5f} tiles |
+| Idle body width | {body_width:.5f} tiles |
 | Ground contact | {abs(low[2]):.5f} tiles |
 | Minimum, Blender XYZ | {vec(low)} |
 | Maximum, Blender XYZ | {vec(high)} |
+| Minimum, glTF XYZ | {vec((low[0],low[2],-high[1]))} |
+| Maximum, glTF XYZ | {vec((high[0],high[2],-low[1]))} |
 | GLB size | {len(raw):,} bytes |
 | Meshes / skins / bones | 1 / 1 / 17 |
-| Visible TeamColor in the preview view | {coverage:.1f}% of the silhouette |
+| TeamColor from the front, 50° down | {front_coverage:.1f}% |
+| TeamColor in the preview, 37° off front and 50° down | {coverage:.1f}% |
 
 The chest faces Blender −Y and glTF +Z. The origin is on the ground between the boots. The shoulder shells and helmet band share the neutral grey team material. It multiplies the baked surface wear by a linearized #9A9A9A base-color factor.
 
@@ -1193,7 +1259,7 @@ The requested base-color bake is included. Roughness uses per-material constants
 def main():
     scene=fresh_scene()
     build_legs();build_torso();build_pack();build_head();build_arms();build_rifle()
-    scale=1.36/max(p.z for p in verts)
+    scale=IDLE_HEIGHT/max(p.z for p in verts)
     with tempfile.TemporaryDirectory(prefix='.rifleman-',dir=HERE) as scratch:
         temp=Path(scratch);atlas=temp/'Field atlas.png'
         bake_atlas(atlas);im=B.data.images.load(str(atlas));im.name='Field atlas';im.pack()

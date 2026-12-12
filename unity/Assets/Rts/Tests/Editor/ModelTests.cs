@@ -25,7 +25,7 @@ namespace Rts.Tests
     {
         // The models of a match since the Look A swap (docs/spike/asset-spec.md, section 15).
         private const string TANK_FILE = "tank-codex/tank.glb";
-        private const string ROCKET_SOLDIER_FILE = "soldier-rocket-oliveira/soldier-rocket.glb";
+        private const string ROCKET_SOLDIER_FILE = "usa-missile-team-codex/soldier.glb";
 
         // Appendix A.6: the pivot of the turret node (Turret) in the fitted tank, in tiles, from the middle
         // of the tank on the ground, with the front along +x. Measured in the Unity build (yaw 0); the pivot
@@ -33,8 +33,8 @@ namespace Rts.Tests
         private static readonly Vector3 TURRET_PIVOT = new Vector3(-0.348f, 0.336f, 0.000f);
         private const float TURRET_TOLERANCE = 0.02f;
 
-        private const string RIGHT_HAND = "hand_R_022";
-        private const string LEFT_HAND = "hand_L_010";
+        private const string RIGHT_HAND = "hand.R";
+        private const string LEFT_HAND = "hand.L";
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
         // read at run time with this list, so that a change of the data order shows.
@@ -108,7 +108,7 @@ namespace Rts.Tests
         [TestCase("hauler-codex/hauler.glb", 15805, 2.200, 0.899, 0.955, 0.01)]
         [TestCase("hq-codex/hq.glb", 19678, 4.000, 2.922, 4.000, 0.01)]
         [TestCase("usa-infantry-codex/soldier.glb", 5904, 0.620, 1.300, 0.454, 0.05)]
-        [TestCase(ROCKET_SOLDIER_FILE, 1420, 0.868, 1.300, 0.555, 0.05)]
+        [TestCase(ROCKET_SOLDIER_FILE, 5978, 1.024, 1.300, 0.454, 0.05)]
         public void ModelBuildsWithTheTableValues(string file, int triangles, double length, double height, double width, double tolerance)
         {
             List<BuiltModel> results = ResultsOf(file);
@@ -187,9 +187,11 @@ namespace Rts.Tests
                 }
                 double rightZ = hands.rightSum / hands.rightCount;
                 double leftZ = hands.leftSum / hands.leftCount;
-                if (!(rightZ < 0 && leftZ > 0))
+                // The launcher rests on the right shoulder, so the left hand on its front grip may also be right of
+                // the middle; mirrored hands would put the right hand left of the left one.
+                if (!(rightZ < 0 && rightZ < leftZ))
                 {
-                    Assert.Fail("rocket soldier, front along +x: expected the right hand at z < 0 and the left hand at z > 0; found right "
+                    Assert.Fail("rocket soldier, front along +x: expected the right hand at z < 0 and right of the left hand (smaller z); found right "
                         + N(rightZ) + " (" + hands.rightCount + " vertices), left " + N(leftZ) + " (" + hands.leftCount + " vertices)");
                 }
             }
