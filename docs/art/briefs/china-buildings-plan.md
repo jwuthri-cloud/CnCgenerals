@@ -1,0 +1,29 @@
+From the CTO. The developer approved the four Headquarters styles and asked for ALL the remaining buildings of your faction. Your list is below the shared rules.
+
+SHARED RULES
+1. Start: fast-forward your branch to local `unity` (`cfd2642`; it has every Codex model, the infantry and the final design). `git merge --ff-only unity`.
+2. Codex model: `gpt-6.3-astra` (ChatGPT-bundled CLI), Blender headless, as before. Parallel Codex runs are fine (2 to 4 at once). Read every Blender script Codex writes before you run it.
+3. One brief per building in `docs/art/briefs/<faction>-<building-id>.md`, written from YOUR HQ brief: same architecture paragraph, palette, wear, "Look" section and hard rules (original design, no text/numbers/insignia/flags/emblems, 1 unit = 1 tile, glTF front = +Z, pivot at ground centre, flat base, at most 6 materials, one named `TeamColor` at 8 to 12 % of the top area, baked textures with JPEG colour, GLB under 5 MB, `Scaffold` and `Rubble` exported as children of the root, re-import self-check, preview.png + preview-states.png + NOTES.md). Change only what the building needs: the root name, the size, the parts, the moving parts.
+4. Footprint is EXACT (from design 4.2). Triangle budget: 2x2 = 6,000 to 12,000; 3x3 = 8,000 to 16,000; 4x4 = 12,000 to 20,000 (Scaffold and Rubble included).
+5. Moving parts are separate objects with origins on their axes; names as listed per building. Turrets: `Turret` yaws, `Gun` pitches and is a child of `Turret`. Jet pads: empties `Pad1`..`PadN` at each pad centre, at ground height, facing front. Where units leave a building, the exit is at the FRONT.
+6. The set must read as ONE faction next to your HQ, and the faction tell must be on every building. Production buildings are lower and smaller than the HQ; the superweapon is the most striking silhouette of the set.
+7. Files: `public/assets/models/<faction>-<building-id>-codex/<file>.glb` and the Unity copy under `unity/Assets/Rts/Models/`, the same way as your HQ. Ledger licence `own`. A `models.json` entry with `"teamMaterials": ["TeamColor"]` and `lengthTiles` = footprint. Do NOT change `units.json`: I do the game hookup.
+8. Order: wave 2 first (infantry building, vehicle building, power and defence), then wave 3 (air, tech, income, superweapon). Do not wait for me between the waves.
+9. Review each building yourself: views with `tools/art/render_views.py` (it now hides Scaffold and Rubble by default), a side-by-side with your HQ at game size. Redo any building that reads as a toy, as sci-fi, or as another faction.
+10. Commit each building separately on your branch with `git -c user.name=jwuthri-cloud -c user.email=jwuthri-cloud@users.noreply.github.com`. Every message ends with "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>". Run `node tools/check-assets.mjs` and the full round (`node tools/unity/run.mjs` on Node 26, no `--push`) once after each wave. The Unity and Oracle rows must stay `1 | elimination | 6314 | 2581276989`. No push, no `npm install` or `npx`, no change to `src/`, `unity/Assets/Rts/Core/` or `package-lock.json`.
+11. Report to me twice: after wave 2 and after wave 3. Each report gives the commits, triangle counts, file sizes, and the path of a line-up picture (the HQ plus the new buildings, front three-quarter, at game size). Say what is not done.
+
+THE NAMES ARE FIXED (they passed the design's name check). Your buildings:
+CHINA, architecture "Scale": industrial corrugated sheds and gantry cranes, built big and in numbers. Use the palette and tell of your HQ brief, with a crane or gantry on every building.
+
+WAVE 2
+- infantry-hall, "Infantry Hall", 3x3, infantry. A long corrugated barracks shed with a sawtooth roof, a drill yard with lane lines (no text), an outside stair to a covered walkway, and a small gantry over a supply stack. A personnel gate at the front. Heights 1.0 to 1.8. Moving: `Door`.
+- vehicle-works, "Vehicle Works", 3x3, vehicles. A tall corrugated assembly hall with a big sliding door at the front, an outdoor gantry crane spanning the apron on ground rails, a conveyor carrying hull parts into the side, and one chimney stack. Heights 1.5 to 2.1. Moving: `Door`, `Crane`, `Conveyor`.
+- grid-station, "Grid Station", 3x3, power +100: big and grid-like. Two large transformers, a lattice of insulators and busbars, a row of radiator fans, and short high-voltage pylons at two corners with cables between them. Up to 2.2 high (pylons). Moving: `Fans`.
+- cannon-tower, "Cannon Tower", 2x2, defence (cannon, ground). A squat concrete-and-steel tower with a corrugated-clad base, topped by an enclosed turret with one long cannon. Heights 1.2 to 1.8. Moving: `Turret`, `Gun`.
+
+WAVE 3
+- drone-hangar, "Drone Hangar", 3x3, aircraft, 5 jet pads (drones). A long, low corrugated hangar with an arched roof, with five drone launch cradles (short inclined rails) in a row on its front apron or roof, and a small gantry crane that loads them. Empties `Pad1` to `Pad5`, one on each cradle. Up to 1.8 high. Moving: `Crane`.
+- planning-bureau, "Planning Bureau", 3x3, tech. A multi-storey concrete-and-glass office block with a corrugated annex, a rooftop antenna farm and a large dish, and a covered conveyor to a data-centre shed with cooling fans. Heights 1.5 to 2.3. Moving: `Dish`, `Fans`.
+- coal-mine, "Coal Mine", 3x3, income (+20 power). A steel lattice headframe with two large sheave wheels over a shaft, a corrugated winding house, a conveyor belt up to a hopper, and a black coal heap. Headframe up to 2.4. Moving: `Wheels` (turn), `Conveyor`.
+- swarm-launcher, "Swarm Launcher", 4x4, superweapon (a swarm of loitering munitions). A concrete launch deck carrying a large block of many small square launch hatches (about 6 x 6), a reload gantry crane over it, a corrugated control shed and a radar. It must read as "hundreds of small munitions". Heights 1.0 to 2.4. Moving: `Hatches` (one object), `Crane`.
