@@ -295,6 +295,13 @@
       "yawDegrees": 0,
       "teamMaterials": ["TeamColor"],
       "clips": { "idle": "idle", "walk": "walk", "fire": "fire" }
+    },
+    {
+      "id": "iraq-forward-post-codex",
+      "file": "iraq-forward-post-codex/forward-post.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
     }
   ]
 }
