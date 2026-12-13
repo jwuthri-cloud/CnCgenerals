@@ -361,6 +361,7 @@ const FACTION_KEYS: readonly (keyof FactionDef)[] = [
   'refundPercent',
   'sharedXpPercent',
   'sharedXpRadius',
+  'hardeningPercent',
   'powerGraceTicks',
   'powerSurplusPercent',
   'powerSurplusSpeed',

@@ -241,6 +241,9 @@ export type SelectionSummary = {
   single: null | {
     hp: number;
     maxHp: number;
+    /** Veterancy level 0 to 3, and its name ('' at level 0). */
+    level: number;
+    levelName: string;
     /** Harvester: credits carried and capacity. */
     cargo: { carried: number; capacity: number } | null;
     /** Structure under construction: 0 to 1; null when complete or not a structure. */

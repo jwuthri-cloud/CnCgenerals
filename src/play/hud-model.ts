@@ -248,6 +248,9 @@ export function queueOf(snapshot: Snapshot, structureRow: number, unitTypes: rea
   };
 }
 
+/** Names of the veterancy levels 0 to 3 (section 3.4); level 0 has none. */
+export const LEVEL_NAMES: readonly string[] = ['', 'Seasoned', 'Proven', 'Ace'];
+
 /** Max hit points of a row: the snapshot's (with upgrades), else the type's. */
 function maxHpOf(snapshot: Snapshot, row: number, unitType: UnitTypeDef): number {
   return snapshot.maxHp?.[row] ?? unitType.maxHp;
@@ -266,6 +269,8 @@ function singleDetails(snapshot: Snapshot, row: number, unitTypes: readonly Unit
   return {
     hp: snapshot.hp[row],
     maxHp: maxHpOf(snapshot, row, unitType),
+    level: snapshot.level?.[row] ?? 0,
+    levelName: LEVEL_NAMES[snapshot.level?.[row] ?? 0],
     cargo: unitType.harvester === undefined ? null : { carried: snapshot.cargo[row], capacity: unitType.harvester.capacity },
     construction: constructionLeft > 0 ? 1 - constructionLeft / buildOf(unitTypes, snapshot.typeIndex[row]).ticks : null,
   };

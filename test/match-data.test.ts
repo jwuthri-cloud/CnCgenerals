@@ -171,6 +171,7 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
     refundPercent: 0,
     sharedXpPercent: 0,
     sharedXpRadius: 0,
+    hardeningPercent: 0,
     powerGraceTicks: 0,
     powerSurplusPercent: 0,
     powerSurplusSpeed: 0,
@@ -182,7 +183,7 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
     [
       { ...off, powerGraceTicks: 600, contractsPercent: 50 },
       { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
-      { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2 },
+      { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2, hardeningPercent: 50 },
       { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
     ],
   );

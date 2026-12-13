@@ -56,7 +56,7 @@ const INCOME_KEYS = ['structure', 'credits', 'perMinute', 'cap', 'bountyPercent'
 const AIR_CLASS = 'air';
 const MAX_UPGRADE_AMOUNT = 1000;
 const MAX_INCOME = 10_000;
-const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'power'] as const;
+const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'hardeningPercent', 'power'] as const;
 // The power model of a faction (section 2.1) and the keys of each.
 const POWER_MODELS = ['grace', 'surplus', 'none', 'mobile'] as const;
 const POWER_MODEL_KEYS: Record<(typeof POWER_MODELS)[number], readonly string[]> = {
@@ -200,6 +200,7 @@ function validateMechanisms(value: unknown, path: string): { def: FactionDef; an
     refundPercent: expectInteger(raw.recoveryRefundPercent, `${path}.recoveryRefundPercent`, 0, 100),
     sharedXpPercent: lessons === null ? 0 : expectInteger(lessons.percent, `${path}.sharedLessons.percent`, 1, 100),
     sharedXpRadius: lessons === null ? 0 : expectInteger(lessons.radius, `${path}.sharedLessons.radius`, 1, MAX_DISTANCE),
+    hardeningPercent: expectInteger(raw.hardeningPercent, `${path}.hardeningPercent`, 0, 100),
     ...power.fields,
     contractsPercent: expectInteger(raw.contractsPercent, `${path}.contractsPercent`, 0, 100),
   };

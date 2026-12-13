@@ -57,6 +57,7 @@ const NO_MECHANISMS: FactionDef = Object.freeze({
   refundPercent: 0,
   sharedXpPercent: 0,
   sharedXpRadius: 0,
+  hardeningPercent: 0,
   powerGraceTicks: 0,
   powerSurplusPercent: 0,
   powerSurplusSpeed: 0,

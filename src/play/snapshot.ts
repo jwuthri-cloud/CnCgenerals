@@ -3,6 +3,7 @@
 
 import {
   QUEUE_LIMIT,
+  entityLevel,
   entityMaxHp,
   entityTarget,
   productionQueueEntry,
@@ -53,6 +54,7 @@ export function takeSnapshot(session: Session): Snapshot {
     unitCosts: unitCostsOf(session),
     upgrades: upgradesOf(session),
     maxHp: new Int32Array(count),
+    level: new Int32Array(count),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
     power: powerOf(session),
@@ -137,6 +139,7 @@ function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, 
   snapshot.facing[row] = world.facing[i];
   snapshot.hp[row] = world.hp[i];
   snapshot.maxHp![row] = entityMaxHp(world, i);
+  snapshot.level![row] = entityLevel(world, i);
   snapshot.targetRow[row] = targetRowOf(world.tick, i, entityTarget(world, i), rowOf);
   snapshot.constructionLeft[row] = world.constructionLeft[i];
   snapshot.cargo[row] = world.cargo[i];
@@ -181,6 +184,7 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
     ...(snapshot.upgrades === undefined ? [] : [snapshot.upgrades]),
     ...(snapshot.maxHp === undefined ? [] : [snapshot.maxHp]),
+    ...(snapshot.level === undefined ? [] : [snapshot.level]),
     snapshot.vision,
     snapshot.memory,
     snapshot.power,

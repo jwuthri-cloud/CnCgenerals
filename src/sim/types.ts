@@ -76,6 +76,7 @@ export type FactionDef = {
   refundPercent: number; // a destroyed vehicle returns this percent of its cost
   sharedXpPercent: number; // kill XP: other own armed units near the victim gain this percent of it ...
   sharedXpRadius: number; // ... within this distance (fixed point) of the victim
+  hardeningPercent: number; // a unit gains damage taken * cost * this / (100 * max HP) XP (Soviet hardening, section 3.4)
   powerGraceTicks: number; // power (section 3.1): a deficit has no effect for this many ticks
   powerSurplusPercent: number; // supply at this percent of demand or more (supply > 0) ...
   powerSurplusSpeed: number; // ... gives this production speed percent instead of 100; 0 = no surplus rule

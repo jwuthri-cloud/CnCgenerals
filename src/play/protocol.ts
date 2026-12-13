@@ -85,6 +85,8 @@ export type Snapshot = {
   upgrades?: Uint8Array;
   /** Max hit points of each row with its owner's upgrades. Left out of hand-made snapshots; then the type's. */
   maxHp?: Int32Array;
+  /** Veterancy level of each row: 0, or 1 to 3 (Seasoned, Proven, Ace). Left out of hand-made snapshots; then 0. */
+  level?: Int32Array;
   /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.

@@ -212,6 +212,7 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} unitCosts ${s.unitCosts === undefined ? '-' : list(s.unitCosts)}`);
   t.line(`${prefix} upgrades ${s.upgrades === undefined ? '-' : list(s.upgrades)}`);
   t.line(`${prefix} maxHp ${s.maxHp === undefined ? '-' : list(s.maxHp)}`);
+  t.line(`${prefix} level ${s.level === undefined ? '-' : list(s.level)}`);
   t.line(`${prefix} points ${list(s.points)}`);
 }
 
@@ -288,7 +289,7 @@ function summaryText(summary) {
   if (summary.single !== null) {
     const s = summary.single;
     const cargo = s.cargo === null ? 'null' : `${s.cargo.carried}:${s.cargo.capacity}`;
-    single = `${s.hp}:${s.maxHp}:${cargo}:${s.construction === null ? 'null' : R(s.construction)}`;
+    single = `${s.hp}:${s.maxHp}:${s.level}:${s.levelName}:${cargo}:${s.construction === null ? 'null' : R(s.construction)}`;
   }
   return `title="${summary.title}" groups=${groups} single=${single}`;
 }
