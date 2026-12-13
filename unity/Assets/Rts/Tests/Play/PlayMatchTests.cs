@@ -154,6 +154,7 @@ namespace Rts.Tests.Play
             Begin(config, null, EmptyInput());
             for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
             Picture(run, "watch-start.png");
+            BasePicture(run);
 
             bool endPicture = false;
             // The close-up: in the first frame with a tank within CLOSEUP_REACH of a structure (or, when the match is over,
@@ -760,6 +761,40 @@ namespace Rts.Tests.Play
             camera.WritePose(pose);
             boot.ApplyPose(pose);
             Picture(run, name);
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+        }
+
+        /// A start base and its nearest capture point, at a middle zoom (the barrier ring opens at the point), into
+        /// base.png. View only: the camera is put back.
+        private void BasePicture(PlayRun run)
+        {
+            Snapshot start = boot.app.view.latest;
+            FrameOutput output = boot.lastOutput;
+            if (start == null || output.points == null) return;
+            double best = double.MaxValue, bx = 0, bz = 0, px = 0, pz = 0;
+            for (int row = 0; row < start.count; row++)
+            {
+                int type = start.typeIndex[row];
+                if (type < 0 || type >= boot.app.unitTypes.Length || boot.app.unitTypes[type].structure == null) continue;
+                double sx = start.x[row] / (double)ConstantsModule.FP_ONE, sz = start.y[row] / (double)ConstantsModule.FP_ONE;
+                for (int k = 0; k < output.points.count; k++)
+                {
+                    double dx = output.points.x[k] - sx, dz = output.points.z[k] - sz, d = dx * dx + dz * dz;
+                    if (d < best) { best = d; bx = sx; bz = sz; px = output.points.x[k]; pz = output.points.z[k]; }
+                }
+            }
+            if (best == double.MaxValue) return;
+            MatchCamera camera = boot.app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt((bx + px) / 2, (bz + pz) / 2);
+            camera.SetRadius(34);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            Picture(run, "base.png");
             camera.LookAt(watchX, watchZ);
             camera.SetRadius(watchRadius);
             camera.WritePose(pose);

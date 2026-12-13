@@ -1,7 +1,7 @@
 // The dressing of the map, made in code (no model files) and placed by rule from MapShape, never by hand:
 // woods and crags on the ridges (the land units cannot enter), a forest band at the map edge, deep woods on the land
 // past the edge, lone bushes and stones on open ground, ruined walls near the roads, burnt wrecks by the roadside and
-// in craters, fences along the main road, and around each start base a ring of concrete barriers, two helipads and a
+// in craters, fences along the main road, and around each start base a ring of concrete barriers, two helipads (off until slice 8) and a
 // smokestack (FxView draws its smoke). Everything keeps clear of the roads, the start bases and the crystal
 // fields. The same map gives the same dressing (a hash, no random source).
 //
@@ -26,25 +26,28 @@ namespace Rts.Game
     {
         // The materials.
         private const int TRUNK = 0, LEAF_DARK = 1, LEAF_LIGHT = 2, LEAF_AUTUMN = 3, LEAF_OLIVE = 4, ROCK = 5, ROCK_DARK = 6,
-                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, GRASS = 12, NEEDLE = 13, PAINT = 14, MATERIALS = 15;
+                          STONE = 7, BURNT = 8, RUST = 9, WOOD = 10, DEADWOOD = 11, GRASS = 12, NEEDLE = 13, PAINT = 14, GREY_CONCRETE = 15, MATERIALS = 16;
         private static readonly Color[] COLOURS =
         {
             new Color(0.3f, 0.21f, 0.14f), new Color(0.13f, 0.27f, 0.12f), new Color(0.27f, 0.42f, 0.16f),
             new Color(0.58f, 0.42f, 0.15f), new Color(0.3f, 0.34f, 0.15f), new Color(0.5f, 0.48f, 0.44f), new Color(0.33f, 0.31f, 0.29f),
             new Color(0.62f, 0.58f, 0.5f), new Color(0.11f, 0.1f, 0.09f), new Color(0.27f, 0.17f, 0.11f), new Color(0.42f, 0.32f, 0.2f),
             new Color(0.4f, 0.37f, 0.33f), new Color(0.3f, 0.36f, 0.18f), new Color(0.12f, 0.22f, 0.14f), new Color(0.86f, 0.82f, 0.68f),
+            new Color(0.55f, 0.56f, 0.57f),
         };
         /// Per material: the look material it uses (-1: flat colour on Lit) and the tint of the photo.
         private static readonly int[] LOOK_KIND =
         {
             -1, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.CANOPY, LookMaterials.ROCK, LookMaterials.ROCK,
             LookMaterials.CONCRETE, LookMaterials.ROCK, LookMaterials.ROCK, -1, -1, LookMaterials.GRASS, LookMaterials.CANOPY, -1,
+            LookMaterials.CONCRETE,
         };
         private static readonly Color[] LOOK_TINT =
         {
             Color.white, new Color(0.5f, 0.58f, 0.46f), new Color(0.74f, 0.78f, 0.58f), new Color(0.92f, 0.74f, 0.46f), new Color(0.72f, 0.72f, 0.5f),
             new Color(0.92f, 0.9f, 0.86f), new Color(0.62f, 0.6f, 0.57f), new Color(0.95f, 0.92f, 0.86f), new Color(0.2f, 0.19f, 0.18f),
             new Color(0.5f, 0.32f, 0.2f), Color.white, Color.white, new Color(0.95f, 0.95f, 0.85f), new Color(0.5f, 0.6f, 0.5f), Color.white,
+            new Color(1.2f, 1.3f, 1.58f),
         };
         /// Grass tufts are drawn only this close to the camera (world units): past it they are a few pixels.
         private const float GRASS_DISTANCE = 110f;
@@ -140,6 +143,8 @@ namespace Rts.Game
                         made.SetColor("_TintA", new Color(0.84f, 0.9f, 0.84f));
                         made.SetColor("_TintB", new Color(1.1f, 1.04f, 0.92f));
                     }
+                    // The barriers: the warm photo turned neutral grey (the tint above), shaded at the foot, few streaks.
+                    if (m == GREY_CONCRETE) { made.SetFloat("_VertexAO", 1f); made.SetFloat("_Tiling", 6f); }
                     made.enableInstancing = true;
                     return made;
                 }
@@ -532,8 +537,11 @@ namespace Rts.Game
         }
 
         /// The dressing of each start base, just outside the ground kept clear for its buildings: a ring of low concrete
-        /// barriers with gaps (roads, crystal fields, water, a few at random), two helipads and a smokestack.
+        /// barriers with gaps (roads, capture points, crystal fields, water, a few at random), two helipads (hidden until
+        /// slice 8) and a smokestack.
         private const float BARRIER_RING = 18.5f;
+        /// Off until aircraft arrive in slice 8: a helipad with nothing to land on it reads as decoration.
+        private static readonly bool SHOW_HELIPADS = false;
         private void PlaceBases()
         {
             for (int bi = 0; bi < shape.bases.Count; bi++)
@@ -564,7 +572,8 @@ namespace Rts.Game
                         Vector2 at = c + dir * 23.5f;
                         if (Fits(at, 3.2f) && Flat(at, 2.4f) && shape.roadDistance[(int)at.y * shape.width + (int)at.x] > 4f)
                         {
-                            Add(HELIPAD, at.x, at.y, -deg, Vector3.one, 0.06f);
+                            // Hidden until aircraft arrive (slice 8): the site is still kept, so the stack does not move.
+                            if (SHOW_HELIPADS) Add(HELIPAD, at.x, at.y, -deg, Vector3.one, 0.06f);
                             pads++;
                             lastPad = deg;
                             continue;
@@ -752,9 +761,13 @@ namespace Rts.Game
             Box(b[FENCE], DEADWOOD, new Vector3(0, 0.32f, 0), new Vector3(1.5f, 0.07f, 0.04f));
             // A fallen log.
             Box(b[LOG], TRUNK, new Vector3(0, 0.12f, 0), new Vector3(1.6f, 0.22f, 0.22f));
-            // A low concrete barrier 1.9 long (x): a wide foot and a narrow top.
-            Box(b[BARRIER], STONE, new Vector3(0, 0.18f, 0), new Vector3(1.9f, 0.36f, 0.62f));
-            Box(b[BARRIER], STONE, new Vector3(0, 0.52f, 0), new Vector3(1.9f, 0.32f, 0.3f));
+            // A grey concrete road barrier 2 long (x), 0.8 tall: a short upright foot, a shallow slope, then a steep one
+            // to a narrow top. The ring spaces them about 2.2 apart, so a dark joint shows between blocks.
+            Extrude(b[BARRIER], GREY_CONCRETE, 2f, new[]
+            {
+                new Vector2(-0.31f, 0f), new Vector2(0.31f, 0f), new Vector2(0.31f, 0.08f), new Vector2(0.17f, 0.26f),
+                new Vector2(0.1f, 0.8f), new Vector2(-0.1f, 0.8f), new Vector2(-0.17f, 0.26f), new Vector2(-0.31f, 0.08f),
+            });
             // A helipad: a concrete slab 4.4 wide with a painted border and an H.
             Box(b[HELIPAD], STONE, new Vector3(0, 0.08f, 0), new Vector3(4.4f, 0.16f, 4.4f));
             for (int e = 0; e < 4; e++)
@@ -895,6 +908,35 @@ namespace Rts.Game
                 b.Triangle(part, from + p, to + p, to + q);
                 b.Triangle(part, from + p, to + q, from + q);
             }
+        }
+
+        /// A convex profile (z, y), run `length` along x and centred, with flat ends; the bottom face is left out.
+        private static void Extrude(Builder b, int part, float length, Vector2[] profile)
+        {
+            float h = length * 0.5f;
+            Vector3 centre = Vector3.zero;
+            foreach (Vector2 p in profile) centre += new Vector3(0, p.y, p.x) / profile.Length;
+            for (int i = 0; i < profile.Length; i++)
+            {
+                Vector2 p = profile[i], q = profile[(i + 1) % profile.Length];
+                if (p.y == 0f && q.y == 0f) continue;
+                Vector3 a = new Vector3(-h, p.y, p.x), c = new Vector3(h, q.y, q.x);
+                Outward(b, part, centre, a, new Vector3(h, p.y, p.x), c);
+                Outward(b, part, centre, a, c, new Vector3(-h, q.y, q.x));
+            }
+            for (int i = 1; i + 1 < profile.Length; i++)
+            {
+                foreach (float x in new[] { -h, h })
+                    Outward(b, part, new Vector3(0, centre.y, centre.z), new Vector3(x, profile[0].y, profile[0].x),
+                            new Vector3(x, profile[i].y, profile[i].x), new Vector3(x, profile[i + 1].y, profile[i + 1].x));
+            }
+        }
+
+        /// A triangle turned to face away from `centre` (the builder's normal is cross(b - a, c - a)).
+        private static void Outward(Builder b, int part, Vector3 centre, Vector3 p, Vector3 q, Vector3 r)
+        {
+            if (Vector3.Dot(Vector3.Cross(q - p, r - p), (p + q + r) / 3f - centre) < 0f) b.Triangle(part, p, r, q);
+            else b.Triangle(part, p, q, r);
         }
 
         private static void Box(Builder b, int part, Vector3 centre, Vector3 size)

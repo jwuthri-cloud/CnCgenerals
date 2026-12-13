@@ -68,6 +68,12 @@ namespace Rts.Game
                     keepClear.Add(new Vector3(at.x, at.y, 14f));
                 }
             }
+            // The capture points (Pump Station, Radar Mast): no dressing on them, so the base barrier ring opens there.
+            if (start != null && start.points != null)
+            {
+                for (int at = 0; at + 2 < start.points.Length; at += Rts.Play.ProtocolModule.POINT_FIELDS)
+                    keepClear.Add(new Vector3(start.points[at + 1] + 0.5f, start.points[at + 2] + 0.5f, 3.5f));
+            }
             List<Vector2> crystals = new List<Vector2>();
             if (resources != null)
             {
