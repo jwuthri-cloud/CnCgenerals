@@ -11,6 +11,7 @@ using static Rts.Sim.StructuresModule;
 using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
+using static Rts.Sim.AirModule;
 
 namespace Rts.Sim
 {
@@ -92,6 +93,8 @@ namespace Rts.Sim
             if (typeIndex >= typeCount) return ResearchCheck(state, player, structure, typeIndex - typeCount);
             if (!Includes(types.produces[state.typeIndex[structure]], typeIndex) || types.buildable[typeIndex] != 1) return "not-produced";
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
+            // A jet owns a pad of the building that trains it (milestone-1 section 3.5).
+            if (types.isJet[typeIndex] == 1 && FreePadCount(state, structure) <= 0) return "pads-full";
             if (state.credits[player] < TrainCost(state, player, typeIndex)) return "credits";
             if (state.queueLength[structure] >= QUEUE_LIMIT) return "queue-full";
             int? cap = state.config.maxUnitsPerPlayer;
@@ -264,6 +267,14 @@ namespace Rts.Sim
                 // A research entry: the upgrade takes effect, no unit appears.
                 CompleteResearch(state, owner, queueType[first] - typeCount);
             }
+            else if (state.types.isJet[queueType[first]] == 1)
+            {
+                // A jet appears docked on the lowest free pad of its building (its train check kept one free).
+                if (!HasFreeIndex(state)) return;
+                int jet = AddEntity(state, queueType[first], owner, state.x[s], state.y[s]);
+                if (!DockNewJet(state, jet, s)) throw new SimException("advanceQueue: no free pad for a jet of structure " + s);
+                state.trained[owner * typeCount + queueType[first]] += 1;
+            }
             else
             {
                 if (!HasFreeIndex(state)) return;
@@ -294,6 +305,13 @@ namespace Rts.Sim
         {
             int x = state.rallyX[s];
             int y = state.rallyY[s];
+            int radius = state.types.radius[state.typeIndex[unit]];
+            // A helicopter flies straight to the point, without a flow field (section 3.5).
+            if (state.types.isAir[state.typeIndex[unit]] == 1)
+            {
+                SetOrder(state, unit, ORDER_MOVE, NO_FIELD, x, y, Js.Max(FP_ONE, Isqrt(2L * radius * radius)));
+                return;
+            }
             int width = state.map.width;
             int requestedTile = TileOf(state, x, y);
             int goalTile = ResolveGoalTile(state.ground, requestedTile);
@@ -301,7 +319,6 @@ namespace Rts.Sim
             // goalTile >= 0: plain % and / (JS: Math.floor of a division of non-negative values).
             int goalX = goalTile == requestedTile ? x : ((goalTile % width) << FP_SHIFT) + half;
             int goalY = goalTile == requestedTile ? y : ((goalTile / width) << FP_SHIFT) + half;
-            int radius = state.types.radius[state.typeIndex[unit]];
             SetOrder(state, unit, ORDER_MOVE, AcquireField(state.flow, goalTile), goalX, goalY, Js.Max(FP_ONE, Isqrt(2L * radius * radius)));
         }
 

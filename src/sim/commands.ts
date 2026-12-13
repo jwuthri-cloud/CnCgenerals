@@ -4,6 +4,7 @@ import {
   FP_SHIFT,
   INT32_MAX,
   NO_ENTITY,
+  NO_FIELD,
   NO_POINT,
   ORDER_ATTACK_MOVE,
   ORDER_MOVE,
@@ -14,7 +15,7 @@ import {
 } from './constants.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { takeHarvesterCommand } from './harvesters.ts';
-import { arrivalRadius, executeAttack, executeHold, executePointOrder, executeWaypoint, isCommandable } from './orders.ts';
+import { airOrder, arrivalRadius, executeAttack, executeHold, executePointOrder, executeWaypoint, isCommandable } from './orders.ts';
 import { executeBuild, executeCancel, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
 import { executeFire } from './superweapons.ts';
@@ -267,27 +268,41 @@ function executeUnitCommand(state: WorldState, command: Command): void {
       clearOrder(state, i);
       state.capturePoint[i] = NO_POINT;
       state.wpCount[i] = 0;
+      state.running[i] = 0;
       setTarget(state, i, NO_ENTITY);
       state.ignoredTarget[i] = NO_ENTITY;
     }
     return;
   }
   let groupSize = 0;
+  let groundUnits = 0;
   for (let k = 0; k < units.length; k++) {
-    if (isCommandable(state, units[k], command.player)) groupSize += 1;
+    if (!isCommandable(state, units[k], command.player)) continue;
+    groupSize += 1;
+    if (state.types.isAir[state.typeIndex[units[k]]] !== 1) groundUnits += 1;
   }
   if (groupSize === 0) return;
   const width = state.map.width;
-  const requestedTile = tileOf(state, command.x, command.y);
-  const goalTile = resolveGoalTile(state.ground, requestedTile);
-  const slot = acquireField(state.flow, goalTile);
-  // An impassable goal tile is replaced by the nearest passable one; aim at that tile's center.
-  const goalX = goalTile === requestedTile ? command.x : tileCenter(goalTile % width);
-  const goalY = goalTile === requestedTile ? command.y : tileCenter(Math.floor(goalTile / width));
+  let slot = NO_FIELD;
+  let goalX = command.x;
+  let goalY = command.y;
+  // Ground units follow a flow field; aircraft fly straight to the point itself (section 3.5).
+  if (groundUnits > 0) {
+    const requestedTile = tileOf(state, command.x, command.y);
+    const goalTile = resolveGoalTile(state.ground, requestedTile);
+    slot = acquireField(state.flow, goalTile);
+    // An impassable goal tile is replaced by the nearest passable one; aim at that tile's center.
+    goalX = goalTile === requestedTile ? command.x : tileCenter(goalTile % width);
+    goalY = goalTile === requestedTile ? command.y : tileCenter(Math.floor(goalTile / width));
+  }
   const order = command.type === 'move' ? ORDER_MOVE : ORDER_ATTACK_MOVE;
   for (let k = 0; k < units.length; k++) {
     const i = units[k];
     if (!isCommandable(state, i, command.player)) continue;
+    if (state.types.isAir[state.typeIndex[i]] === 1) {
+      airOrder(state, i, order, command.x, command.y, arrivalRadius(state, i, groupSize));
+      continue;
+    }
     takeCommandIfHarvester(state, i);
     setOrder(state, i, order, slot, goalX, goalY, arrivalRadius(state, i, groupSize));
     state.capturePoint[i] = NO_POINT;

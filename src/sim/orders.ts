@@ -4,6 +4,7 @@ import {
   FP_ONE,
   FP_SHIFT,
   NO_ENTITY,
+  NO_FIELD,
   NO_POINT,
   ORDER_ATTACK,
   ORDER_ATTACK_MOVE,
@@ -18,6 +19,7 @@ import {
   WAYPOINT_LIMIT,
   WAYPOINT_MOVE,
 } from './constants.ts';
+import { launchJet, startRun } from './air.ts';
 import { pointCentre, isInfantry } from './capture.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { takeHarvesterCommand } from './harvesters.ts';
@@ -30,6 +32,33 @@ import type { WorldState } from './world.ts';
 /** A live unit of the player; structures never move, so unit commands ignore them. */
 export function isCommandable(state: WorldState, i: number, player: number): boolean {
   return state.alive[i] === 1 && state.owner[i] === player && state.types.isStructure[state.typeIndex[i]] !== 1;
+}
+
+/**
+ * A live ground unit of the player: the orders of this file are for ground units; aircraft keep
+ * move, attack-move and stop (section 3.5), and an attack sends them as an attack-move.
+ */
+function isGroundUnit(state: WorldState, i: number, player: number): boolean {
+  return isCommandable(state, i, player) && state.types.isAir[state.typeIndex[i]] !== 1;
+}
+
+/**
+ * A move or attack-move for aircraft `i` (section 3.5): straight to (x, y), without a flow field.
+ * A docked jet takes off; a returning jet with an empty clip ignores it. A bomber's attack-move is a
+ * bomb run from (x, y) (air.ts startRun); its move ends any run.
+ */
+export function airOrder(state: WorldState, i: number, order: number, x: number, y: number, radius: number): void {
+  if (!launchJet(state, i)) return;
+  state.running[i] = 0;
+  state.ignoredTarget[i] = NO_ENTITY;
+  if (state.types.runSpacing[state.typeIndex[i]] > 0 && order === ORDER_ATTACK_MOVE) {
+    setOrder(state, i, ORDER_MOVE, NO_FIELD, x, y, 0);
+    startRun(state, i, x, y);
+    setTarget(state, i, NO_ENTITY);
+    return;
+  }
+  setOrder(state, i, order, NO_FIELD, x, y, radius);
+  if (order === ORDER_MOVE) setTarget(state, i, NO_ENTITY);
 }
 
 /** Unit i's weapon can hit live entity j: i is armed, j is not i, and j's armour class is in its target mask. */
@@ -81,10 +110,18 @@ function startAttack(state: WorldState, i: number, j: number): void {
   setTarget(state, i, j);
 }
 
+/** Ground units that can hit the target attack it; aircraft attack-move to where it stands (the order of a right click before). */
 export function executeAttack(state: WorldState, command: AttackCommand): void {
   const j = command.target;
+  let groupSize = 0;
+  for (const i of command.units) if (isCommandable(state, i, command.player)) groupSize += 1;
   for (const i of command.units) {
-    if (!isCommandable(state, i, command.player) || !canAttack(state, i, j)) continue;
+    if (!isCommandable(state, i, command.player)) continue;
+    if (state.types.isAir[state.typeIndex[i]] === 1) {
+      if (state.alive[j] === 1) airOrder(state, i, ORDER_ATTACK_MOVE, state.x[j], state.y[j], arrivalRadius(state, i, groupSize));
+      continue;
+    }
+    if (!canAttack(state, i, j)) continue;
     resetForOrder(state, i);
     startAttack(state, i, j);
   }
@@ -111,7 +148,7 @@ export function updateAttack(state: WorldState, i: number): void {
 
 export function executeHold(state: WorldState, command: HoldCommand): void {
   for (const i of command.units) {
-    if (!isCommandable(state, i, command.player)) continue;
+    if (!isGroundUnit(state, i, command.player)) continue;
     if (state.types.isHarvester[state.typeIndex[i]] === 1) takeHarvesterCommand(state, i);
     clearOrder(state, i);
     state.order[i] = ORDER_HOLD;
@@ -124,7 +161,7 @@ export function executeHold(state: WorldState, command: HoldCommand): void {
 export function executePointOrder(state: WorldState, command: PointOrderCommand): void {
   const ground = command.type === 'attackGround';
   const eligible = (i: number): boolean =>
-    isCommandable(state, i, command.player) && (!ground || state.types.hasWeapon[state.typeIndex[i]] === 1);
+    isGroundUnit(state, i, command.player) && (!ground || state.types.hasWeapon[state.typeIndex[i]] === 1);
   let groupSize = 0;
   for (const i of command.units) if (eligible(i)) groupSize += 1;
   if (groupSize === 0) return;
@@ -169,7 +206,7 @@ function isBusy(state: WorldState, i: number): boolean {
 }
 
 function canTake(state: WorldState, i: number, command: WaypointCommand): boolean {
-  if (!isCommandable(state, i, command.player)) return false;
+  if (!isGroundUnit(state, i, command.player)) return false;
   if (command.order === WAYPOINT_ATTACK) return canAttack(state, i, command.target);
   if (command.order === WAYPOINT_CAPTURE) return isInfantry(state, i);
   return true;

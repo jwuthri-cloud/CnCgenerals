@@ -165,6 +165,18 @@ namespace Rts.Sim
         // Upgrades (milestone-1 section 3.3).
         public const int MAX_UPGRADES = 64;
         public const int MAX_UPGRADE_AMOUNT = 1000;
+        // Aircraft (milestone-1 section 3.5). Jet states; a ground unit, a helicopter and a structure keep AIR_NONE.
+        public const int AIR_NONE = 0;
+        public const int AIR_FLYING = 1; // in the field: fights like any unit while its clip lasts
+        public const int AIR_RETURNING = 2; // flies home to its pad (with no pad: hovers over its nearest own drop-off)
+        public const int AIR_DOCKED = 3; // on its pad, inside its building: cannot be hit, rearms, dies with the building
+        public const int NO_PAD = -1;
+        public const int MAX_PADS = 16;
+        public const int MAX_CLIP = 100;
+        // A returning jet docks, and a bomber drops a bomb, within this distance of its point.
+        public const int AIR_REACH = FP_ONE >> 2;
+        // A jet with no pad looks for a free one on ticks where (index + tick) % HOME_RETRY_INTERVAL == 0.
+        public const int HOME_RETRY_INTERVAL = 30;
         // Superweapons (milestone-1 section 3.6): how a shot picks what it hits.
         public const int SW_AIM_POINT = 0;
         public const int SW_AIM_UNIT = 1;

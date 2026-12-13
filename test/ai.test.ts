@@ -132,16 +132,16 @@ function advance(run: Run, untilTick: number): void {
   }
 }
 
-test('roles come from the definitions: headquarters, harvester, build order barracks, factory, then the tech building', () => {
+test('roles come from the definitions: headquarters, harvester, build order barracks, factory, tech building, then the air building', () => {
   const roles = findRoles(MATCH_UNIT_TYPES, USA);
   assert.equal(roles.headquartersType, HEADQUARTERS);
   assert.equal(roles.harvesterType, HARVESTER);
-  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY, matchTypeIndex('usa_research_lab')]);
+  const airBuilding = matchTypeIndex('usa_flight_line');
+  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY, matchTypeIndex('usa_research_lab'), airBuilding]);
+  const producer = (t: number) => [BARRACKS, FACTORY, airBuilding].find((s) => MATCH_UNIT_TYPES[s].structure?.produces.includes(t) === true)!;
   assert.deepEqual(
     [...roles.category],
-    MATCH_UNIT_TYPES.map((_, t) =>
-      USA.armyWeight[t] === 0 ? -1 : MATCH_UNIT_TYPES[BARRACKS].structure?.produces.includes(t) === true ? 0 : 1,
-    ),
+    MATCH_UNIT_TYPES.map((_, t) => (USA.armyWeight[t] === 0 ? -1 : roles.buildOrder.indexOf(producer(t)))),
   );
 });
 
@@ -216,12 +216,14 @@ function runToFirstAttack(run: Run, limit: number): Progress {
 // harvesters and 10 rifles that never move). Measured for seeds 1, 2, 3: barracks complete
 // at ticks 450, 450, 450; factory at 1200, 1350, 1350; harvester target reached at 600, 1200,
 // 1200; first attack (at the attack size) at 2595, 2775, 2250 (2445, 2700, 2235 before the
-// computer player obeyed the fog: it no longer sees the guards, so it scouts first). The limits
-// leave a margin of about a third.
+// computer player obeyed the fog: it no longer sees the guards, so it scouts first). With the air
+// building in the build order (slice 8) and the superweapons (slice 10): factory at 1200, 1440,
+// 1440; harvester target at 720, 1440, 1440; first attack at 3600, 3195, 2685. The limits leave a
+// margin of about a third.
 const BARRACKS_LIMIT = 600;
 const FACTORY_LIMIT = 1800;
 const HARVESTER_LIMIT = 1800;
-const ATTACK_LIMIT = 3600;
+const ATTACK_LIMIT = 4800;
 
 for (const seed of [1, 2, 3]) {
   test(`seed ${seed}: builds a barracks and a factory, keeps its harvesters, trains units and attacks by tick ${ATTACK_LIMIT}`, () => {

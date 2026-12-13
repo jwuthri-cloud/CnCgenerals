@@ -2,7 +2,7 @@
 // pause menu stops the ticks and the match still ends as the oracle says; the end screen shows when a side is
 // eliminated, with its stats, and Play again starts the next seed. The scene loads of GameFlow are replaced by the
 // objects of each scene (GameFlow.MakeMenu, MakeMatch), so the tests need no build list.
-// Writes main-menu.png, settings.png, controls.png, pause-menu.png and end-screen.png to unity/Report/play/ (not
+// Writes main-menu.png, settings.png, sound.png, controls.png, pause-menu.png and end-screen.png to unity/Report/play/ (not
 // listed in a states file, so the round does not check them): the pictures of the shell for a person.
 using System;
 using System.Collections;
@@ -26,10 +26,11 @@ namespace Rts.Tests.Play
         private const string MAP = "spike-crossing";
         /// The line of seed 1 in dotnet/oracle/engine-match-hashes.jsonl: a watched match of seed 1 ends so.
         private const long ORACLE_SEED = 1;
-        // Milestone-1 slice 10 changed it on purpose (superweapons and the Iraq Forward Post; it was 8004, 409514139;
-        // slice 7, 8143, 4169932486; slice 6, 8110, 2551064392; slice 5, 7313, 4203687550; before slice 4, 6910, 1950229328).
-        private const int ORACLE_TICKS = 10394;
-        private const uint ORACLE_HASH = 4246523106;
+        // Milestone-1 slice 8 changed it on purpose (aircraft and anti-air; it was 10394, 4246523106; slice 10,
+        // superweapons and the Iraq Forward Post, 8004, 409514139; slice 7, 8143, 4169932486; slice 6, 8110, 2551064392;
+        // slice 5, 7313, 4203687550; before slice 4, 6910, 1950229328).
+        private const int ORACLE_TICKS = 9274;
+        private const uint ORACLE_HASH = 4112498973;
         private const int MAX_FRAMES = 100000;
 
         private RenderTexture target;
@@ -84,6 +85,12 @@ namespace Rts.Tests.Play
             Assert.IsTrue(menu.shell.Press("settings"), "no Settings button");
             yield return null;
             Picture(menu.menuCamera, "settings.png");
+            Assert.IsTrue(menu.shell.Press("sound"), "no Sound button");
+            yield return null;
+            Assert.IsTrue(menu.shell.Has("sound-effects-more"), "the sound page has no Effects volume");
+            Picture(menu.menuCamera, "sound.png");
+            Assert.IsTrue(menu.shell.Press("back"), "no Back button on the sound page");
+            yield return null;
             Assert.IsTrue(menu.shell.Press("controls"), "no Controls button");
             yield return null;
             Picture(menu.menuCamera, "controls.png");

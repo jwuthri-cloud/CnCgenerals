@@ -6,7 +6,7 @@
 //   CommandType  = "move" | "attackMove" | "stop"
 //   BuildRefusal = "defeated" | "not-buildable" | "limit" | "requires" | "credits" | "placement"
 //     (why a build command would fail now: the first failed check of match-spec section 4.4, in that order)
-//   TrainRefusal = "defeated" | "structure" | "not-produced" | "researched" | "requires" | "credits" | "queue-full" | "unit-cap"
+//   TrainRefusal = "defeated" | "structure" | "not-produced" | "researched" | "researching" | "requires" | "pads-full" | "credits" | "queue-full" | "unit-cap"
 //     (why a train command would fail now: the first failed check of match-spec section 4.5, in that order)
 //   FireRefusal  = "defeated" | "structure" | "charging" | "target"
 //     (why a fire command would fail now (section 3.6), in the order of the checks)
@@ -45,7 +45,22 @@ namespace Rts.Sim
         public bool? powered; // its weapon fires only while its owner's power is on (section 3.1); default false
         public IncomeDef income; // an income building (section 3.10); TS optional: null = undefined
         public int[] researches; // a tech building: indices into config.upgrades it researches (section 3.3); TS optional: null = undefined
+        public int? pads; // an air building: jet pads (section 3.5); each jet it trains owns one; TS optional, default 0
         public SuperweaponDef superweapon; // a superweapon (section 3.6); at most one per player; TS optional: null = undefined
+    }
+
+    /// Present on an aircraft (milestone-1 section 3.5): it flies in a straight line on the air layer,
+    /// ignores blocked tiles and ground units, and is pushed apart only by other aircraft. A helicopter
+    /// hovers and has unlimited ammunition. A jet has a clip of `clip` shots; when it is empty, or its
+    /// target is gone after a shot, the jet flies home to its pad and rearms there: rearmTicks for a full
+    /// clip. A jet with `runSpacing` drops its clip as bombs along a line (a bomb run): an attack-move
+    /// starts the run at the order's point, heading away from the jet, one bomb every runSpacing.
+    public sealed class AirDef
+    {
+        public bool jet;
+        public int clip; // a jet: shots or bombs per sortie (at least 1); a helicopter: 0
+        public int rearmTicks; // a jet: ticks on the pad to refill an empty clip (at least 1); a helicopter: 0
+        public int runSpacing; // fixed point; > 0 only for a jet whose clip is a bomb run
     }
 
     /// A superweapon (milestone-1 section 3.6). It charges for firstTicks after it is placed (counting
@@ -174,6 +189,7 @@ namespace Rts.Sim
         public int? power;
         public bool? vehicle; // a vehicle: repaired by repair units, refunded by recovery
         public RepairDef repair; // TS optional: null = undefined
+        public AirDef air; // an aircraft (section 3.5); TS optional: null = undefined
         public StructureDef structure; // TS optional: null = undefined
         public HarvesterDef harvester; // TS optional: null = undefined
         public BuildDef build; // TS optional: null = undefined

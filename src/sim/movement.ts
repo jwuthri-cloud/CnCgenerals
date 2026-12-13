@@ -1,7 +1,11 @@
 // Movement (tick step 8): plan each unit's move, add separation pushes computed from the
 // positions at the start of the step, then apply all moves without entering blocked tiles.
-// Structures never move and take no part in separation.
+// Structures never move and take no part in separation. Aircraft (milestone-1 section 3.5) fly
+// straight on the air layer: no flow field, no blocked tiles, and only other aircraft push them;
+// a docked jet stands still on its pad and takes no part in separation.
 import {
+  AIR_DOCKED,
+  AIR_RETURNING,
   CHASE_PATIENCE_TICKS,
   ENGAGE_CHASE,
   ENGAGE_HOLD,
@@ -28,6 +32,7 @@ import { startNextWaypoint, turnPatrol } from './orders.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
 import { axisTile, isFarPoint } from './symmetry.ts';
 import type { MapData } from './types.ts';
+import { returnPoint } from './air.ts';
 import { speedOf } from './upgrades.ts';
 import { clearOrder, setTarget, tileOf } from './world.ts';
 import type { WorldState } from './world.ts';
@@ -37,6 +42,8 @@ const SLIDE_NONE = 0;
 const SLIDE_BOTH = 1;
 const SLIDE_X = 2;
 const SLIDE_Y = 3;
+// Scratch for the point a returning jet flies to.
+const returnTo = new Int32Array(2);
 
 export function moveUnits(state: WorldState): void {
   planMoves(state);
@@ -59,6 +66,10 @@ function planMoves(state: WorldState): void {
     if (alive[i] !== 1) continue;
     if (types.isStructure[typeIndex[i]] === 1) {
       planStructure(state, i);
+      continue;
+    }
+    if (state.airState[i] === AIR_DOCKED || state.airState[i] === AIR_RETURNING) {
+      planJetHome(state, i);
       continue;
     }
     const kind = order[i];
@@ -96,6 +107,20 @@ function planMoves(state: WorldState): void {
   }
 }
 
+/** A docked jet stands still; a returning one flies straight to its pad (air.ts), and docks there. */
+function planJetHome(state: WorldState, i: number): void {
+  state.chaseBest[i] = NO_CHASE;
+  state.chaseStall[i] = 0;
+  if (state.airState[i] === AIR_DOCKED || !returnPoint(state, i, returnTo)) {
+    state.state[i] = STATE_IDLE;
+    return;
+  }
+  const dx = returnTo[0] - state.x[i];
+  const dy = returnTo[1] - state.y[i];
+  if (dx !== 0 || dy !== 0) steerAlong(state, i, dx, dy, isqrt(dx * dx + dy * dy));
+  state.state[i] = STATE_MOVING;
+}
+
 /**
  * Plans a straight move toward the target in sight. Returns false when the unit follows its
  * order instead: when it has an order and terrain blocks any part of the straight move (the
@@ -112,7 +137,7 @@ function planChase(state: WorldState, i: number): boolean {
   // An attack order never gives its target up: when blocked it follows its flow field to it.
   if (state.order[i] !== ORDER_ATTACK && !keepChasing(state, i, distance)) return false;
   steerAlong(state, i, dx, dy, distance);
-  if (state.order[i] === ORDER_NONE || isClear(state, i)) return true;
+  if (state.order[i] === ORDER_NONE || state.types.isAir[state.typeIndex[i]] === 1 || isClear(state, i)) return true;
   state.deltaX[i] = 0;
   state.deltaY[i] = 0;
   return false;
@@ -157,7 +182,8 @@ function planFlowMove(state: WorldState, i: number): void {
   const { flow, fieldSlot, x, y } = state;
   const slot = fieldSlot[i];
   const tile = tileOf(state, x[i], y[i]);
-  if (tile === flow.goalTiles[slot]) {
+  // An aircraft's order has no flow field: it heads straight for the goal point.
+  if (state.types.isAir[state.typeIndex[i]] === 1 || tile === flow.goalTiles[slot]) {
     const dx = state.goalX[i] - x[i];
     const dy = state.goalY[i] - y[i];
     if (dx !== 0 || dy !== 0) steerAlong(state, i, dx, dy, isqrt(dx * dx + dy * dy));
@@ -201,9 +227,11 @@ function addSeparation(state: WorldState): void {
   const highWater = state.highWater;
   pushX.fill(0, 0, highWater);
   pushY.fill(0, 0, highWater);
+  const { airState } = state;
   for (let i = 0; i < highWater; i++) {
-    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1) continue;
+    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1 || airState[i] === AIR_DOCKED) continue;
     const radius = types.radius[typeIndex[i]];
+    const air = types.isAir[typeIndex[i]];
     const reach = radius + types.maxRadius;
     const px = x[i];
     const py = y[i];
@@ -215,7 +243,7 @@ function addSeparation(state: WorldState): void {
         const cell = row * columns + col;
         for (let k = bucketStart[cell]; k < bucketStart[cell + 1]; k++) {
           const j = entities[k];
-          if (j <= i) continue;
+          if (j <= i || types.isAir[typeIndex[j]] !== air || airState[j] === AIR_DOCKED) continue;
           const minDistance = radius + types.radius[typeIndex[j]];
           const dx = px - x[j];
           const dy = py - y[j];
@@ -246,7 +274,7 @@ function addSeparation(state: WorldState): void {
   }
   for (let i = 0; i < highWater; i++) {
     // A unit holding position is not pushed; its neighbours still move away from it.
-    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1 || state.order[i] === ORDER_HOLD) continue;
+    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1 || airState[i] === AIR_DOCKED || state.order[i] === ORDER_HOLD) continue;
     deltaX[i] += clampPush(pushX[i]);
     deltaY[i] += clampPush(pushY[i]);
   }
@@ -265,12 +293,20 @@ function clampPush(push: number): number {
 }
 
 function applyMoves(state: WorldState): void {
-  const { alive, x, y, deltaX, deltaY, ground } = state;
+  const { alive, x, y, deltaX, deltaY, ground, types, typeIndex } = state;
+  const lengthX = state.map.width << FP_SHIFT;
+  const lengthY = state.map.height << FP_SHIFT;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1) continue;
     const dx = deltaX[i];
     const dy = deltaY[i];
     if (dx === 0 && dy === 0) continue;
+    if (types.isAir[typeIndex[i]] === 1) {
+      // The air layer: any point strictly inside the map, each axis on its own.
+      if (x[i] + dx > 0 && x[i] + dx < lengthX) x[i] += dx;
+      if (y[i] + dy > 0 && y[i] + dy < lengthY) y[i] += dy;
+      continue;
+    }
     const kind = slideKind(ground, x[i], y[i], dx, dy);
     if (kind === SLIDE_BOTH || kind === SLIDE_X) x[i] += dx;
     if (kind === SLIDE_BOTH || kind === SLIDE_Y) y[i] += dy;

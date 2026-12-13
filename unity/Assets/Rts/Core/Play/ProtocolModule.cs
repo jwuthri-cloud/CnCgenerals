@@ -114,6 +114,11 @@ namespace Rts.Play
         public byte[] upgrades;
         /// Int32Array, optional: max hit points of each row with its owner's upgrades. Null in hand-made snapshots; then the type's.
         public int[] maxHp;
+        /// Uint8Array, optional: aircraft (milestone-1 section 3.5), per row: the jet state (AIR_NONE 0,
+        /// AIR_FLYING 1, AIR_RETURNING 2, AIR_DOCKED 3 of ConstantsModule). Null in hand-made snapshots; then every row is 0.
+        public byte[] air;
+        /// Uint8Array, optional: per row, an air building's free pads (0 for other rows). Null in hand-made snapshots.
+        public byte[] freePads;
         /// Int32Array, optional: veterancy level of each row, 0 or 1 to 3. Null in hand-made snapshots; then 0.
         public int[] level;
         /// Int32Array, optional: the rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1)

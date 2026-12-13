@@ -547,16 +547,35 @@ namespace Rts.Editor
         /// are state nodes, hidden in the prefab; "Radar" and "Dish" turn slowly about the up axis; each fan or wheel
         /// ("Fan", "Fan1", "Fan_1", "Wheel_1", or any piece under a node "Fans" or "Wheels") turns about its thinnest side.
         /// ponytail: Crane stays still; the Gun under a defence's Turret does not elevate.
+        /// The aircraft parts (the NOTES of docs/art/codex-aircraft): "Rotor" and each "Prop1".."Prop4" turn fast about
+        /// the up axis, "TailRotor" about the side axis; "Gear" shows only on the ground. An air building's "Pad1".."PadN"
+        /// are the slots its jets park on.
         private static void FindParts(GameObject model, UnitVisual visual)
         {
             List<Transform> spinners = new List<Transform>();
             List<Vector3> axes = new List<Vector3>();
             List<float> speeds = new List<float>();
+            SortedDictionary<int, Transform> pads = new SortedDictionary<int, Transform>();
             foreach (Transform node in model.GetComponentsInChildren<Transform>(true))
             {
                 string n = node.name;
                 string parent = node.parent == null ? "" : node.parent.name;
-                if (n == "Scaffold") { visual.scaffold = node.gameObject; node.gameObject.SetActive(false); }
+                if (n == "Rotor" || IsPiece(n, "Prop") && n != "Props")
+                {
+                    spinners.Add(node);
+                    axes.Add(node.InverseTransformDirection(Vector3.up).normalized);
+                    speeds.Add(n == "Rotor" ? 1080f : 1440f);
+                }
+                else if (n == "TailRotor")
+                {
+                    // The fit turns the model's front to +x, so the side axis is z.
+                    spinners.Add(node);
+                    axes.Add(node.InverseTransformDirection(Vector3.forward).normalized);
+                    speeds.Add(1620f);
+                }
+                else if (n == "Gear") visual.gear = node.gameObject;
+                else if (n.StartsWith("Pad", StringComparison.Ordinal) && int.TryParse(n.Substring(3), out int padNumber)) pads[padNumber] = node;
+                else if (n == "Scaffold") { visual.scaffold = node.gameObject; node.gameObject.SetActive(false); }
                 else if (n == "Rubble") { visual.rubble = node.gameObject; node.gameObject.SetActive(false); }
                 else if (n == "Radar" || n == "Dish")
                 {
@@ -574,6 +593,8 @@ namespace Rts.Editor
             visual.spinners = spinners.ToArray();
             visual.spinAxes = axes.ToArray();
             visual.spinDegrees = speeds.ToArray();
+            visual.pads = new Transform[pads.Count];
+            pads.Values.CopyTo(visual.pads, 0);
         }
 
         /// "Fan", "Fan1", "Fan_1", but not the group "Fans".

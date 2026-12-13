@@ -229,7 +229,7 @@ export type Controller = {
   capturePointAt(hit: Hit): number;
 };
 
-export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap' | 'researched' | 'researching' | 'limit';
+export type ButtonReason = 'credits' | 'requires' | 'pads-full' | 'queue-full' | 'unit-cap' | 'researched' | 'researching' | 'limit';
 
 /** One superweapon in the top bar (milestone-1 section 3.6): every player sees every countdown. */
 export type SuperweaponCountdown = {

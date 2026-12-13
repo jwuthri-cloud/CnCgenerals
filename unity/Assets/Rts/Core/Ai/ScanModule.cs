@@ -131,13 +131,20 @@ namespace Rts.Ai
                 scan.cargo += world.cargo[i]; // long: a sum of up to 1e9 per harvester
                 WatchHarvester(world, scan, i);
             }
-            else if (roles.isCombat[type] == 1)
+            else if (roles.isCombat[type] == 1 && !IsRearming(world, roles, i, type))
             {
                 scan.combat[scan.combatCount++] = i;
                 scan.armySumX += world.x[i]; // long: up to 65535 positions below 2^22
                 scan.armySumY += world.y[i];
                 if (world.state[i] == STATE_IDLE) scan.idle[scan.idleCount++] = i;
             }
+        }
+
+        /// A jet on its way home, or on its pad with a clip that is not full: not in the army until it is ready (section 3.5).
+        private static bool IsRearming(WorldState world, Roles roles, int i, int type)
+        {
+            if (roles.clip[type] == 0) return false;
+            return world.airState[i] == AIR_RETURNING || (world.airState[i] == AIR_DOCKED && world.ammo[i] < roles.clip[type]);
         }
 
         private static void AddOwnStructure(WorldState world, Roles roles, WorldScan scan, int i, int type)

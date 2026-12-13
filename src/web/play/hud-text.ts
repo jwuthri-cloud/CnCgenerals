@@ -137,6 +137,7 @@ export function reasonText(button: ButtonState): string | null {
     case 'requires':
       if (button.missing.length === 0) throw new Error(`button ${button.id}: reason "requires" with no missing structure`);
       return `Needs ${button.missing.join(', ')}`;
+    case 'pads-full': return 'No free pad';
     case 'queue-full': return 'Queue is full';
     case 'unit-cap': return 'Unit limit reached';
     case 'researched': return 'Researched';

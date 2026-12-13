@@ -1,6 +1,7 @@
 // Port of src/sim/orders.ts (docs/unity/port-conventions.md).
 // Unit orders beyond move and attack-move (CommandsModule): attack one entity, hold position, guard,
 // patrol, attack the ground, and the queue of shift-orders (waypoints).
+using static Rts.Sim.AirModule;
 using static Rts.Sim.CaptureModule;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.FlowfieldModule;
@@ -17,6 +18,32 @@ namespace Rts.Sim
         public static bool IsCommandable(WorldState state, int i, int player)
         {
             return state.alive[i] == 1 && state.owner[i] == player && state.types.isStructure[state.typeIndex[i]] != 1;
+        }
+
+        /// A live ground unit of the player: the orders of this file are for ground units; aircraft keep
+        /// move, attack-move and stop (section 3.5), and an attack sends them as an attack-move.
+        private static bool IsGroundUnit(WorldState state, int i, int player)
+        {
+            return IsCommandable(state, i, player) && state.types.isAir[state.typeIndex[i]] != 1;
+        }
+
+        /// A move or attack-move for aircraft `i` (section 3.5): straight to (x, y), without a flow field.
+        /// A docked jet takes off; a returning jet with an empty clip ignores it. A bomber's attack-move is a
+        /// bomb run from (x, y) (AirModule.StartRun); its move ends any run.
+        public static void AirOrder(WorldState state, int i, int order, int x, int y, int radius)
+        {
+            if (!LaunchJet(state, i)) return;
+            state.running[i] = 0;
+            state.ignoredTarget[i] = NO_ENTITY;
+            if (state.types.runSpacing[state.typeIndex[i]] > 0 && order == ORDER_ATTACK_MOVE)
+            {
+                SetOrder(state, i, ORDER_MOVE, NO_FIELD, x, y, 0);
+                StartRun(state, i, x, y);
+                SetTarget(state, i, NO_ENTITY);
+                return;
+            }
+            SetOrder(state, i, order, NO_FIELD, x, y, radius);
+            if (order == ORDER_MOVE) SetTarget(state, i, NO_ENTITY);
         }
 
         /// Unit i's weapon can hit live entity j: i is armed, j is not i, and j's armour class is in its target mask.
@@ -80,12 +107,24 @@ namespace Rts.Sim
             SetTarget(state, i, j);
         }
 
+        /// Ground units that can hit the target attack it; aircraft attack-move to where it stands (the order of a right click before).
         public static void ExecuteAttack(WorldState state, Command command)
         {
             int j = command.target;
+            int groupSize = 0;
             foreach (int i in command.units)
             {
-                if (!IsCommandable(state, i, command.player) || !CanAttack(state, i, j)) continue;
+                if (IsCommandable(state, i, command.player)) groupSize += 1;
+            }
+            foreach (int i in command.units)
+            {
+                if (!IsCommandable(state, i, command.player)) continue;
+                if (state.types.isAir[state.typeIndex[i]] == 1)
+                {
+                    if (state.alive[j] == 1) AirOrder(state, i, ORDER_ATTACK_MOVE, state.x[j], state.y[j], ArrivalRadius(state, i, groupSize));
+                    continue;
+                }
+                if (!CanAttack(state, i, j)) continue;
                 ResetForOrder(state, i);
                 StartAttack(state, i, j);
             }
@@ -114,7 +153,7 @@ namespace Rts.Sim
         {
             foreach (int i in command.units)
             {
-                if (!IsCommandable(state, i, command.player)) continue;
+                if (!IsGroundUnit(state, i, command.player)) continue;
                 TakeCommandIfHarvester(state, i);
                 ClearOrder(state, i);
                 state.order[i] = (byte)ORDER_HOLD;
@@ -125,7 +164,7 @@ namespace Rts.Sim
 
         private static bool IsPointOrderUnit(WorldState state, int i, Command command, bool ground)
         {
-            return IsCommandable(state, i, command.player) && (!ground || state.types.hasWeapon[state.typeIndex[i]] == 1);
+            return IsGroundUnit(state, i, command.player) && (!ground || state.types.hasWeapon[state.typeIndex[i]] == 1);
         }
 
         /// Guard, patrol and attack-ground: one flow field for the group, as for a move. Attack-ground takes armed units only.
@@ -181,7 +220,7 @@ namespace Rts.Sim
 
         private static bool CanTake(WorldState state, int i, Command command)
         {
-            if (!IsCommandable(state, i, command.player)) return false;
+            if (!IsGroundUnit(state, i, command.player)) return false;
             if (command.order == WAYPOINT_ATTACK) return CanAttack(state, i, command.target);
             if (command.order == WAYPOINT_CAPTURE) return IsInfantry(state, i);
             return true;

@@ -105,6 +105,7 @@ namespace Rts.Run
         private readonly TerrainData terrain;   // null when the terrain failed at start
         private readonly FogTexture fog;        // null without a sight viewer, or when the fog failed at start
         private readonly Overlay overlay;       // null when the overlay failed at start
+        private readonly SoundCues sounds;
         private readonly HitTester hitTester;
         /// What a click, the cursor and the hover ring pick (the forgiving picker of the Unity build).
         public Picker picker { get; }
@@ -143,6 +144,7 @@ namespace Rts.Run
             this.clientWidth = clientWidth;
             viewer = config.viewer;
             unitTypes = MatchDataModule.MATCH_UNIT_TYPES;
+            sounds = new SoundCues(unitTypes, viewer);
             RefreshStatus();
 
             double nowMs = ReadClock();
@@ -249,6 +251,7 @@ namespace Rts.Run
                 paused = RunnerPaused,
                 frameRate = FrameRate,
                 newMatch = NewMatch,
+                press = enabled => Cue(() => sounds.OnHudPress(enabled)),
             });
             matchInput = new MatchInput(new MatchInputDeps
             {
@@ -295,6 +298,7 @@ namespace Rts.Run
             // 0. Begin.
             frameIndex++;
             output.newErrors.Clear();
+            sounds.BeginFrame();
             if (frameIndex == 0) output.newErrors.AddRange(startErrors);
             double cpuStartMs = ReadClock();
             frameNowMs = nowMs;
@@ -374,6 +378,7 @@ namespace Rts.Run
                     Fail(PartKeys.INPUT, error);
                     StopInput();
                 }
+                if (controller != null) Cue(() => sounds.OnSelection(controller.selection));
             }
 
             // 4. Camera.
@@ -463,6 +468,7 @@ namespace Rts.Run
             output.overlay = IsOn(PartKeys.OVERLAY) ? overlay.batch : null;
             output.deaths = IsOn(PartKeys.OVERLAY) ? overlay.deaths : null;
             output.hud = IsOn(PartKeys.HUD) ? hudFrame : null;
+            output.sounds = IsOn(PartKeys.SOUND) ? sounds.cues : null;
             output.nextMatch = pendingNext;
             pendingNext = null;
             return output;
@@ -636,6 +642,7 @@ namespace Rts.Run
                             Fail(PartKeys.INPUT, error);
                         }
                     }
+                    Cue(() => sounds.OnSnapshot(view));
                     if (IsOn(PartKeys.OVERLAY))
                     {
                         try
@@ -671,6 +678,7 @@ namespace Rts.Run
                     // The end screen shows also after an error; the status keeps the first error.
                     result = runnerEvent.result;
                     RefreshStatus();
+                    Cue(() => sounds.OnEnd(result));
                     if (IsOn(PartKeys.HUD))
                     {
                         try
@@ -704,6 +712,7 @@ namespace Rts.Run
             {
                 runner.Submit(intent);
                 intentsSent++;
+                Cue(() => sounds.OnIntent(intent));
             }
             catch (Exception error)
             {
@@ -743,6 +752,7 @@ namespace Rts.Run
             try
             {
                 hud.Notify(notice, frameNowMs);
+                Cue(() => sounds.OnNotice(notice));
             }
             catch (Exception error)
             {
@@ -828,6 +838,20 @@ namespace Rts.Run
         }
 
         // ---- errors and status
+
+        /// A call into the sound cues, in the guard of the sound part.
+        private void Cue(Action call)
+        {
+            if (!IsOn(PartKeys.SOUND)) return;
+            try
+            {
+                call();
+            }
+            catch (Exception error)
+            {
+                Fail(PartKeys.SOUND, error);
+            }
+        }
 
         private bool IsOn(string part)
         {

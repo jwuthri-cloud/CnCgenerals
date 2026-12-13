@@ -33,6 +33,8 @@ namespace Rts.Sim
         /// construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
         /// as its range, at what its owner sees now; it drops a target its owner no longer sees, and
         /// a target inside its minimum range. A powered structure without power (section 3.1) drops its target.
+        /// Aircraft (section 3.5): a docked or returning jet, and a bomber (it bombs only on a run), hold no
+        /// target; a docked jet is inside its building and cannot be a target.
         /// Orders: an attack order keeps its own target (OrdersModule.UpdateAttack); an attack-ground order has
         /// none; hold position reaches only as far as its weapon range; a guard takes and keeps only enemies
         /// within GUARD_RADIUS of its point.
@@ -58,7 +60,7 @@ namespace Rts.Sim
                 }
                 int type = typeIndex[i];
                 if (types.hasWeapon[type] != 1) continue;
-                if (IsPoweredDown(state, i))
+                if (IsPoweredDown(state, i) || !MayAcquire(state, i, type))
                 {
                     SetTarget(state, i, NO_ENTITY);
                     continue;
@@ -80,6 +82,13 @@ namespace Rts.Sim
             }
         }
 
+        /// A jet holds a target only while flying, and a bomber never: its bombs fall on a run.
+        private static bool MayAcquire(WorldState state, int i, int type)
+        {
+            int air = state.airState[i];
+            return air != AIR_DOCKED && air != AIR_RETURNING && state.types.runSpacing[type] == 0;
+        }
+
         /// How far entity i looks for targets: its weapon range when indirect or holding position, else its sight (both with upgrades).
         private static int AcquireReach(WorldState state, int i)
         {
@@ -95,6 +104,7 @@ namespace Rts.Sim
         /// A target stays while within reach, outside the minimum range, within a guard's radius and, for an indirect weapon, seen by the owner now.
         private static bool CanKeep(WorldState state, int i, int type, int j, int reach)
         {
+            if (state.airState[j] == AIR_DOCKED) return false;
             long d = DistSq(state.x[i], state.y[i], state.x[j], state.y[j]);
             if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d) || OutsideGuard(state, i, j)) return false;
             return state.types.indirect[type] != 1 || SeesUnitNow(state, state.owner[i], j);
@@ -151,7 +161,7 @@ namespace Rts.Sim
                             long d = DistSq(px, py, x[j], y[j]);
                             if (best != NO_ENTITY && (d > bestDistSq || (d == bestDistSq && j > best))) continue;
                             if (d > ReachSq(state, sight, j)) continue;
-                            if (((targets >> types.armorClass[typeIndex[j]]) & 1) == 0) continue;
+                            if (((targets >> types.armorClass[typeIndex[j]]) & 1) == 0 || state.airState[j] == AIR_DOCKED) continue;
                             if (j == ignored && d > ReachSq(state, range, j)) continue;
                             if (TooClose(state, type, j, d)) continue;
                             if (indirect && !SeesUnitNow(state, owner[i], j)) continue;

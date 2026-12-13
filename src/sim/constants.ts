@@ -156,6 +156,18 @@ export const MAX_OIL_SEEPS = 64;
 // Upgrades (milestone-1 section 3.3).
 export const MAX_UPGRADES = 64;
 export const MAX_UPGRADE_AMOUNT = 1000;
+// Aircraft (milestone-1 section 3.5). Jet states; a ground unit, a helicopter and a structure keep AIR_NONE.
+export const AIR_NONE = 0;
+export const AIR_FLYING = 1; // in the field: fights like any unit while its clip lasts
+export const AIR_RETURNING = 2; // flies home to its pad (with no pad: hovers over its nearest own drop-off)
+export const AIR_DOCKED = 3; // on its pad, inside its building: cannot be hit, rearms, dies with the building
+export const NO_PAD = -1;
+export const MAX_PADS = 16;
+export const MAX_CLIP = 100;
+// A returning jet docks, and a bomber drops a bomb, within this distance of its point.
+export const AIR_REACH = FP_ONE >> 2;
+// A jet with no pad looks for a free one on ticks where (index + tick) % HOME_RETRY_INTERVAL == 0.
+export const HOME_RETRY_INTERVAL = 30;
 // Superweapons (milestone-1 section 3.6): how a shot picks what it hits.
 export const SW_AIM_POINT = 0;
 export const SW_AIM_UNIT = 1;

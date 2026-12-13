@@ -1,6 +1,8 @@
 // World state: public structure-of-arrays fields plus the private fields of the simulation.
 import {
   ACQUISITION_CELL_TILES_SHIFT,
+  AIR_FLYING,
+  AIR_NONE,
   DEFAULT_MAX_ENTITIES,
   FP_SHIFT,
   HARVEST_NONE,
@@ -10,6 +12,7 @@ import {
   NEVER_SEEN,
   NO_FIELD,
   NO_NODE,
+  NO_PAD,
   NO_POINT,
   NO_RALLY,
   NEUTRAL,
@@ -27,6 +30,7 @@ import { createGrid } from './spatial.ts';
 import { axisTile } from './symmetry.ts';
 import type { SpatialGrid } from './spatial.ts';
 import type {
+  AirDef,
   AnyCommand,
   BuildDef,
   CapturePoint,
@@ -121,6 +125,14 @@ type UnitTypeTable = {
   readonly anyIncome: boolean;
   /** Per structure type: the upgrades it researches. */
   readonly researches: readonly (readonly number[])[];
+  // Aircraft (section 3.5); 0 for other types.
+  readonly isAir: Uint8Array;
+  readonly isJet: Uint8Array;
+  readonly clip: Int32Array;
+  readonly rearmTicks: Int32Array;
+  readonly runSpacing: Int32Array;
+  readonly pads: Int32Array; // per structure type: jet pads
+  readonly anyAir: boolean;
   /** Per type: its superweapon (section 3.6), or null. */
   readonly superweapon: readonly (SuperweaponDef | null)[];
   readonly anySuperweapon: boolean;
@@ -195,6 +207,11 @@ export type WorldState = World & {
   readonly lastCombatTick: Int32Array;
   /** Per-tick scratch: the entity whose hit brought this one to 0 hit points this tick, or NO_ENTITY. */
   readonly killer: Int32Array;
+  // Jets (air.ts): ticks on the pad toward the next round, 1 while on a bomb run, and the run's step per bomb.
+  readonly rearmTimer: Int32Array;
+  readonly running: Uint8Array;
+  readonly runStepX: Int32Array;
+  readonly runStepY: Int32Array;
   // Private per-player fields.
   /** Faction mechanisms of each player (all 0 without factions). */
   readonly playerFaction: readonly FactionDef[];
@@ -317,6 +334,10 @@ export function createWorld(config: SimConfig): World {
     pointProgress: new Int32Array(points.length),
     pointCaptor: new Int32Array(points.length).fill(NO_ENTITY),
     capturePoint: new Int32Array(capacity).fill(NO_POINT),
+    airState: new Uint8Array(capacity),
+    ammo: new Int32Array(capacity),
+    home: new Int32Array(capacity).fill(NO_ENTITY),
+    pad: new Int32Array(capacity).fill(NO_PAD),
     rallyX: new Int32Array(capacity).fill(NO_RALLY),
     rallyY: new Int32Array(capacity),
     attackTarget: new Int32Array(capacity).fill(NO_ENTITY),
@@ -338,6 +359,7 @@ export function createWorld(config: SimConfig): World {
       types.anyStructure ||
       types.anyHarvester ||
       types.anyPower ||
+      types.anyAir ||
       resources.length > 0 ||
       points.length > 0 ||
       startCredits > 0 ||
@@ -365,6 +387,10 @@ export function createWorld(config: SimConfig): World {
     stillSince: new Int32Array(capacity),
     lastCombatTick: new Int32Array(capacity),
     killer: new Int32Array(capacity).fill(NO_ENTITY),
+    rearmTimer: new Int32Array(capacity),
+    running: new Uint8Array(capacity),
+    runStepX: new Int32Array(capacity),
+    runStepY: new Int32Array(capacity),
     playerFaction: Array.from(playerFactionIndex, (f) => (f === NO_FACTION ? NO_MECHANISMS : factions[f])),
     playerFactionIndex,
     trained: new Int32Array(players * own.unitTypes.length),
@@ -453,6 +479,7 @@ function copyUnitType(def: UnitTypeDef): UnitTypeDef {
   if (def.vehicle !== undefined) copy.vehicle = def.vehicle;
   if (def.power !== undefined) copy.power = def.power;
   if (def.repair !== undefined) copy.repair = copyRepair(def.repair);
+  if (def.air !== undefined) copy.air = copyAir(def.air);
   if (def.structure !== undefined) copy.structure = copyStructure(def.structure);
   if (def.harvester !== undefined) copy.harvester = copyHarvester(def.harvester);
   if (def.build !== undefined) copy.build = copyBuild(def.build);
@@ -475,6 +502,7 @@ function copyStructure(def: StructureDef): StructureDef {
   if (def.powered !== undefined) copy.powered = def.powered;
   if (def.income !== undefined) copy.income = Object.freeze({ ...def.income });
   if (def.researches !== undefined) copy.researches = Object.freeze(def.researches.slice());
+  if (def.pads !== undefined) copy.pads = def.pads;
   if (def.superweapon !== undefined) {
     const sw = def.superweapon;
     copy.superweapon = Object.freeze({ ...sw, units: Object.freeze(sw.units.slice()), anchors: Object.freeze(sw.anchors.slice()) });
@@ -489,6 +517,10 @@ function copyUpgrade(def: UpgradeDef): UpgradeDef {
 
 function copyRepair(def: RepairDef): RepairDef {
   return Object.freeze({ range: def.range, hpPerSecond: def.hpPerSecond, single: def.single });
+}
+
+function copyAir(def: AirDef): AirDef {
+  return Object.freeze({ jet: def.jet, clip: def.clip, rearmTicks: def.rearmTicks, runSpacing: def.runSpacing });
 }
 
 function copyHarvester(def: HarvesterDef): HarvesterDef {
@@ -567,6 +599,12 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     incomeCap: new Int32Array(count),
     incomeBounty: new Int32Array(count),
     onSeep: new Uint8Array(count),
+    isAir: new Uint8Array(count),
+    isJet: new Uint8Array(count),
+    clip: new Int32Array(count),
+    rearmTicks: new Int32Array(count),
+    runSpacing: new Int32Array(count),
+    pads: new Int32Array(count),
   };
   let maxRadius = 0;
   let maxEdgeRadius = 0;
@@ -600,6 +638,7 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
       table.isStructure[t] = 1;
       table.footprint[t] = def.structure.footprint;
       table.isDropOff[t] = def.structure.dropOff ? 1 : 0;
+      table.pads[t] = def.structure.pads ?? 0;
       table.survival[t] = def.structure.survival === false ? 0 : 1;
       table.powered[t] = def.structure.powered === true ? 1 : 0;
       table.edgeRadius[t] = def.radius;
@@ -614,6 +653,13 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
       }
     } else {
       maxRadius = Math.max(maxRadius, def.radius);
+    }
+    if (def.air !== undefined) {
+      table.isAir[t] = 1;
+      table.isJet[t] = def.air.jet ? 1 : 0;
+      table.clip[t] = def.air.clip;
+      table.rearmTicks[t] = def.air.rearmTicks;
+      table.runSpacing[t] = def.air.runSpacing;
     }
     if (def.harvester !== undefined) {
       table.isHarvester[t] = 1;
@@ -637,6 +683,7 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     anyPower: table.power.some((p) => p !== 0),
     anyIncome: types.some((def) => def.structure?.income !== undefined),
     researches: types.map((def) => def.structure?.researches ?? NO_TYPES),
+    anyAir: table.isAir.includes(1),
     superweapon: types.map((def) => def.structure?.superweapon ?? null),
     anySuperweapon: types.some((def) => def.structure?.superweapon !== undefined),
   };
@@ -715,6 +762,15 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.lastCombatTick[index] = state.tick;
   state.killer[index] = NO_ENTITY;
   state.capturePoint[index] = NO_POINT;
+  const jet = state.types.isJet[typeIndex] === 1;
+  state.airState[index] = jet ? AIR_FLYING : AIR_NONE;
+  state.ammo[index] = state.types.clip[typeIndex];
+  state.home[index] = NO_ENTITY;
+  state.pad[index] = NO_PAD;
+  state.rearmTimer[index] = 0;
+  state.running[index] = 0;
+  state.runStepX[index] = 0;
+  state.runStepY[index] = 0;
   state.swCharge[index] = 0;
   state.rallyX[index] = NO_RALLY;
   state.rallyY[index] = 0;
@@ -766,7 +822,8 @@ export function setOrder(
   arriveRadius: number,
 ): void {
   clearOrder(state, i);
-  addFieldRef(state.flow, slot);
+  // An aircraft's order has no flow field (it flies straight, section 3.5).
+  if (slot !== NO_FIELD) addFieldRef(state.flow, slot);
   state.order[i] = order;
   state.fieldSlot[i] = slot;
   state.goalX[i] = goalX;

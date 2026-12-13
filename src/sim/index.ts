@@ -1,5 +1,9 @@
 // Public API of the simulation core (sim-spec section 4, match-spec section 3).
 export {
+  AIR_DOCKED,
+  AIR_FLYING,
+  AIR_NONE,
+  AIR_RETURNING,
   FP_ONE,
   FP_SHIFT,
   GUARD_RADIUS,
@@ -38,6 +42,7 @@ export {
   WAYPOINT_MOVE,
 } from './constants.ts';
 export type {
+  AirDef,
   AnyCommand,
   AttackCommand,
   BuildCommand,
@@ -89,3 +94,4 @@ export { pointStatus } from './capture.ts';
 export { RESEARCH_DONE, RESEARCH_NONE, RESEARCH_QUEUED, entityLevel, entityMaxHp, researchState } from './upgrades.ts';
 export type { PointStatus } from './capture.ts';
 export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';
+export { freePads } from './air.ts';

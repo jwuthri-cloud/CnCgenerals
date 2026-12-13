@@ -26,7 +26,23 @@ export type StructureDef = {
   powered?: boolean; // its weapon fires only while its owner's power is on (section 3.1); default false
   income?: IncomeDef; // an income building (section 3.10)
   researches?: readonly number[]; // a tech building: indices into config.upgrades it researches (section 3.3)
+  pads?: number; // an air building: jet pads (section 3.5); each jet it trains owns one; default 0
   superweapon?: SuperweaponDef; // a superweapon (section 3.6); at most one per player
+};
+
+/**
+ * Present on an aircraft (milestone-1 section 3.5): it flies in a straight line on the air layer,
+ * ignores blocked tiles and ground units, and is pushed apart only by other aircraft. A helicopter
+ * hovers and has unlimited ammunition. A jet has a clip of `clip` shots; when it is empty, or its
+ * target is gone after a shot, the jet flies home to its pad and rearms there: rearmTicks for a full
+ * clip. A jet with `runSpacing` drops its clip as bombs along a line (a bomb run): an attack-move
+ * starts the run at the order's point, heading away from the jet, one bomb every runSpacing.
+ */
+export type AirDef = {
+  jet: boolean;
+  clip: number; // a jet: shots or bombs per sortie (at least 1); a helicopter: 0
+  rearmTicks: number; // a jet: ticks on the pad to refill an empty clip (at least 1); a helicopter: 0
+  runSpacing: number; // fixed point; > 0 only for a jet whose clip is a bomb run
 };
 
 /**
@@ -139,6 +155,7 @@ export type UnitTypeDef = {
   power?: number;
   vehicle?: boolean; // a vehicle: repaired by repair units, refunded by recovery
   repair?: RepairDef;
+  air?: AirDef; // an aircraft (section 3.5)
   structure?: StructureDef;
   harvester?: HarvesterDef;
   build?: BuildDef;
@@ -364,7 +381,17 @@ export type BuildRefusal = 'defeated' | 'not-buildable' | 'limit' | 'requires' |
 export type FireRefusal = 'defeated' | 'structure' | 'charging' | 'target';
 
 /** Why a train command would fail now: the first failed check of match-spec section 4.5, in that order. */
-export type TrainRefusal = 'defeated' | 'structure' | 'not-produced' | 'researched' | 'researching' | 'requires' | 'credits' | 'queue-full' | 'unit-cap';
+export type TrainRefusal =
+  | 'defeated'
+  | 'structure'
+  | 'not-produced'
+  | 'researched'
+  | 'researching'
+  | 'requires'
+  | 'pads-full'
+  | 'credits'
+  | 'queue-full'
+  | 'unit-cap';
 
 export type World = {
   readonly config: SimConfig;
@@ -401,6 +428,11 @@ export type World = {
   readonly pointProgress: Int32Array; // capture ticks so far of the current captor
   readonly pointCaptor: Int32Array; // entity index of the unit capturing it now, or NO_ENTITY
   readonly capturePoint: Int32Array; // per entity: the point it is ordered to capture, or NO_POINT (-1)
+  // Jets (milestone-1 section 3.5, air.ts), per entity; AIR_NONE (0), NO_ENTITY and NO_PAD for other entities.
+  readonly airState: Uint8Array; // AIR_FLYING, AIR_RETURNING or AIR_DOCKED
+  readonly ammo: Int32Array; // shots (or bombs) left in the clip
+  readonly home: Int32Array; // the air building whose pad the jet owns, or NO_ENTITY
+  readonly pad: Int32Array; // the pad of `home` it owns, or NO_PAD (-1)
   // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
   readonly rallyX: Int32Array;
   readonly rallyY: Int32Array;

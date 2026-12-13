@@ -124,7 +124,7 @@ function buildDefence(footprint: number): StructureModel {
  * Model builder per structure type id, by role: every faction's headquarters, infantry building
  * (first of its build order) and vehicle building (second) share one built-in shape, and so do its
  * power structure and its defence; the tech building looks like the vehicle building, the income
- * building like the power structure.
+ * building like the power structure, the air building like the headquarters or the vehicle building.
  */
 export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = Object.fromEntries(
   MATCH_FACTIONS.flatMap((faction) => {
@@ -141,6 +141,9 @@ export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = 
     entries.push([MATCH_UNIT_TYPES[faction.tech].id, buildFactory]);
     const income = MATCH_UNIT_TYPES[faction.income];
     entries.push([income.id, () => buildPower(income.structure?.footprint ?? 3)]);
+    // The air building (slice 8) ends the build order: the 4 x 4 ones look like the headquarters, the 3 x 3 like the factory.
+    const air = MATCH_UNIT_TYPES[faction.buildOrder[faction.buildOrder.length - 1]];
+    entries.push([air.id, air.structure?.footprint === 4 ? buildHeadquarters : buildFactory]);
     // Slice 10: the superweapon borrows the 4 x 4 command centre, the Iraq Forward Post the 2 x 2 power shape.
     entries.push([MATCH_UNIT_TYPES[faction.superweapon].id, buildHeadquarters]);
     for (const t of faction.buildOrder) {

@@ -33,6 +33,7 @@ namespace Rts.Run
         public Func<bool> paused;        // the pause state, which the P key also changes
         public Func<double> frameRate;   // frames per second over the last frames
         public Action newMatch;          // "Play again"
+        public Action<bool> press;       // a left release over the pressed button: true when enabled; may be null
     }
 
     /// The HUD of one match. Build lays out a frame; the pointer and hotkey calls use the regions of the last Build,
@@ -509,6 +510,7 @@ namespace Rts.Run
             int index = HitIndex(clientX, clientY);
             if (index < 0) return;
             HudRegion region = regions[index];
+            if (region.key == key && deps.press != null) deps.press(region.enabled);
             if (region.key == key && region.enabled)
             {
                 if (region.action == ACTION_RECALL_GROUP) RecallArmy(region.group);

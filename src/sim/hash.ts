@@ -32,8 +32,9 @@ function mixWord(hash: number, value: number): number {
  * and type (production learning). A world with capture points adds per point the owner, progress,
  * captor, captor hit points and first-capture flag, and per live entity the point it is ordered to
  * capture. A world with upgrades adds per player and upgrade the researched flag (the bonus
- * channel follows from it). A world with superweapon types adds per live entity its charge and the
- * uses under way (superweapons.ts). A world without match features hashes as before.
+ * channel follows from it). A world with aircraft adds per live entity the jet state, clip, home,
+ * pad, rearm timer and bomb run (flag and step). A world with superweapon types adds per live entity
+ * its charge and the uses under way (superweapons.ts). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -108,6 +109,16 @@ function mixEntityMatchState(hash: number, state: WorldState, i: number): number
   h = mixWord(h, state.buildProgress[i]);
   h = mixWord(h, state.stillSince[i]);
   if (state.pointCount > 0) h = mixWord(h, state.capturePoint[i]);
+  if (state.types.anyAir) {
+    h = mixWord(h, state.airState[i]);
+    h = mixWord(h, state.ammo[i]);
+    h = mixWord(h, state.home[i]);
+    h = mixWord(h, state.pad[i]);
+    h = mixWord(h, state.rearmTimer[i]);
+    h = mixWord(h, state.running[i]);
+    h = mixWord(h, state.runStepX[i]);
+    h = mixWord(h, state.runStepY[i]);
+  }
   // Only a set rally point is hashed, so a match without rally commands keeps its hashes.
   if (state.rallyX[i] !== NO_RALLY) {
     h = mixWord(h, state.rallyX[i]);

@@ -880,7 +880,7 @@ namespace Rts.Port.Tests
         {
             Heightfield ground = FlatGround(16, 16, 20);
             OrderMarkers markers = new OrderMarkers();
-            if (!Throws(() => markers.Add(1, 2, "patrol"))) return "the kind \"patrol\" did not throw";
+            if (!Throws(() => markers.Add(1, 2, "teleport"))) return "the kind \"teleport\" did not throw";
             if (!Throws(() => markers.Add(double.NaN, 2, "move"))) return "a NaN x did not throw";
             markers.Add(3, 4, "move");
             MarkList marks = new MarkList(1);

@@ -6,6 +6,7 @@ import {
   FP_ONE,
   NO_POINT,
   ORDER_ATTACK,
+  ORDER_ATTACK_MOVE,
   ORDER_GUARD,
   ORDER_HOLD,
   ORDER_MOVE,
@@ -32,8 +33,11 @@ const MORTAR: UnitTypeDef = {
   weapon: { damage: 50, damageType: 0, targets: 15, range: 6 * FP_ONE, cooldownTicks: 10, splash: FP_ONE },
 };
 
+const TYPE_HELICOPTER = TEST_UNIT_TYPES.length + 1;
+const HELICOPTER: UnitTypeDef = { ...TEST_UNIT_TYPES[TYPE_GUNNER], id: 'test_helicopter', air: { jet: false, clip: 0, rearmTicks: 0, runSpacing: 0 } };
+
 function world(width = 40, height = 16): World {
-  return createWorld({ ...testConfig(openMap(width, height)), unitTypes: [...TEST_UNIT_TYPES, MORTAR] });
+  return createWorld({ ...testConfig(openMap(width, height)), unitTypes: [...TEST_UNIT_TYPES, MORTAR, HELICOPTER] });
 }
 
 function at(w: World, type: number, owner: number, tileX: number, tileY: number): number {
@@ -262,6 +266,23 @@ test('a queued capture names a point; worlds without the new orders hash as befo
   run(b, 5);
   assert.equal(hashWorld(a), hashWorld(b));
   assert.equal(a.capturePoint[0], NO_POINT);
+});
+
+test('aircraft: an attack order is an attack-move to the target; hold, guard, patrol, attack ground and waypoints ignore them', () => {
+  const w = world();
+  const helicopter = at(w, TYPE_HELICOPTER, 0, 2, 8);
+  const enemy = at(w, TYPE_TARGET_INFANTRY, 1, 20, 8);
+  run(w, 2);
+  order(w, { type: 'attack', units: [helicopter], target: enemy });
+  step(w);
+  assert.equal(w.order[helicopter], ORDER_ATTACK_MOVE);
+  assert.deepEqual([w.goalX[helicopter], w.goalY[helicopter]], [w.x[enemy], w.y[enemy]]);
+  order(w, { type: 'hold', units: [helicopter] });
+  order(w, { type: 'patrol', units: [helicopter], x: tileCenter(5), y: tileCenter(5) });
+  order(w, { type: 'waypoint', units: [helicopter], order: WAYPOINT_MOVE, x: tileCenter(5), y: tileCenter(5), target: 0 });
+  step(w);
+  assert.equal(w.order[helicopter], ORDER_ATTACK_MOVE, 'still its attack-move');
+  assert.equal(w.wpCount[helicopter], 0);
 });
 
 function TYPE_FRAGILE_INDEX(): number {

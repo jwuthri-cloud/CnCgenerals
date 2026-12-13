@@ -66,6 +66,8 @@ export type Roles = {
   readonly incomeCount: number;
   /** 1 for a structure that stands on an oil seep. */
   readonly onSeep: Uint8Array;
+  /** Per type: a jet's clip (section 3.5); 0 for every other type. */
+  readonly clip: Int32Array;
   readonly superweapon: number;
 };
 
@@ -167,6 +169,7 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
     income: plan.income,
     incomeCount: plan.incomeCount,
     onSeep: Uint8Array.from(types, (def) => (def.structure?.income?.onSeep === true ? 1 : 0)),
+    clip: Int32Array.from(types, (def) => (def.air?.jet === true ? def.air.clip : 0)),
     superweapon: plan.superweapon,
   };
 }

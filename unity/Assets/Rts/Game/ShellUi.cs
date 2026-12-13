@@ -157,7 +157,11 @@ namespace Rts.Game
                 if (inside) hit = b;
             }
             // The action may clear the buttons, so it runs after the loop.
-            if (hit != null && mouse.leftButton.wasPressedThisFrame) hit.action();
+            if (hit != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                SoundPlayer.Shared.Play(Rts.Run.SoundCue.Click);
+                hit.action();
+            }
         }
 
         public void Dispose()
@@ -180,9 +184,24 @@ namespace Rts.Game
             Stepper("display", 30, "DISPLAY", GameSettings.fullScreen ? "FULL SCREEN" : "WINDOWED", by => { GameSettings.ToggleFullScreen(); again(); });
             Stepper("scroll", -35, "CAMERA SCROLL SPEED", GameSettings.scrollPercent + "%", by => { GameSettings.StepScroll(by); again(); });
             Stepper("volume", -100, "MASTER VOLUME", GameSettings.volumePercent + "%", by => { GameSettings.StepVolume(by); again(); });
-            Label(0, -145, 700, 26, "NO SOUND YET: THE VOLUME IS KEPT FOR LATER", 0, 18, HudStyle.INK_FAINT);
-            Button("controls", -130, -230, 240, 56, "CONTROLS", controls);
-            Button("back", 130, -230, 240, 56, "BACK", back, true, 28);
+            Button("sound", -260, -230, 240, 56, "SOUND", () => { Clear(); SoundPage(again); });
+            Button("controls", 0, -230, 240, 56, "CONTROLS", controls);
+            Button("back", 260, -230, 240, 56, "BACK", back, true, 28);
+        }
+
+        /// The sound page: a volume per bus of SoundPlayer.
+        public void SoundPage(Action back)
+        {
+            Action again = () => { Clear(); SoundPage(back); };
+            Panel(0, 0, 820, 620);
+            Label(0, 250, 700, 60, "SOUND", 2, 50, HudStyle.INK);
+            string[] names = { "MASTER", "MUSIC", "EFFECTS", "VOICES", "INTERFACE", "AMBIENCE" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                SoundBus bus = (SoundBus)i;
+                Stepper("sound-" + bus.ToString().ToLowerInvariant(), 160 - 65 * i, names[i], GameSettings.SoundPercent(bus) + "%", by => { GameSettings.StepSound(bus, by); again(); });
+            }
+            Button("back", 0, -230, 240, 56, "BACK", back, true, 28);
         }
 
         /// The controls page: the keys of the match input (Rts.Run.InputRulesModule and MatchInput) and the shell.

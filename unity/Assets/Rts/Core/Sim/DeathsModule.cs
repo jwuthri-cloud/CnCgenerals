@@ -7,6 +7,7 @@ using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.GroundModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.WorldModule;
+using static Rts.Sim.AirModule;
 
 namespace Rts.Sim
 {
@@ -16,11 +17,13 @@ namespace Rts.Sim
         /// the next one reused. Before it goes, each dead entity pays its killer's XP and its owner's
         /// recovery refund (AwardDeath). Then clears every reference to a freed index, so that a later spawn
         /// into that index is never mistaken for the old entity. When a structure died, its tiles are
-        /// free again and flow fields and orders follow at once (section 4.1).
+        /// free again and flow fields and orders follow at once (section 4.1). The jets docked on an air
+        /// building that dies die with it; a jet whose building died loses its pad (milestone-1 section 3.5).
         public static void RemoveDead(WorldState state)
         {
             byte[] alive = state.alive;
             int[] hp = state.hp;
+            KillDockedJets(state);
             bool anyDied = false;
             for (int i = 0; i < state.highWater; i++)
             {
@@ -31,6 +34,7 @@ namespace Rts.Sim
             }
             if (!anyDied) return;
             ClearDanglingReferences(state);
+            ClearLostHomes(state);
             ApplyGroundChange(state);
         }
 
@@ -93,6 +97,10 @@ namespace Rts.Sim
             state.harvestNode[i] = NO_NODE;
             state.harvestDock[i] = NO_ENTITY;
             state.killer[i] = NO_ENTITY;
+            state.airState[i] = (byte)AIR_NONE;
+            state.home[i] = NO_ENTITY;
+            state.pad[i] = NO_PAD;
+            state.running[i] = 0;
             state.freeStack[state.freeCount] = i;
             state.freeCount += 1;
         }
