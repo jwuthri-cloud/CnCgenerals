@@ -1287,14 +1287,28 @@ namespace Rts.Tests.Play
             app.controller.RightClick(new Hit { kind = "ground", x = ax, z = az });
             app.controller.RightClick(new Hit { kind = "ground", x = bx, z = bz }, true);
             app.controller.RightClick(new Hit { kind = "ground", x = cx, z = cz }, true);
-            // An enemy rifleman in sight of the units, beside the start of the path.
-            double ex = px + 4 * dz, ez = pz - 4 * dx;
+            // An enemy rifleman in sight of the units, in the open toward the map's centre: the first free tile 3 to 5
+            // units from the first unit, straight ahead first.
+            double ex = 0, ez = 0;
             int enemy = -1;
-            try
+            int riflemanType = Rts.Data.MatchDataModule.MatchTypeIndex("usa_rifleman");
+            for (int k = 0; k < 24 && enemy < 0; k++)
             {
-                enemy = WorldModule.SpawnUnit(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_rifleman"), 1, (int)(ex * ConstantsModule.FP_ONE), (int)(ez * ConstantsModule.FP_ONE));
+                double angle = Math.Atan2(dz, dx) + ((k % 8 + 1) / 2) * (k % 2 == 0 ? 1 : -1) * Math.PI / 4;
+                double reach = 3 + k / 8;
+                ex = px + reach * Math.Cos(angle);
+                ez = pz + reach * Math.Sin(angle);
+                if (ex <= 0 || ez <= 0 || ex >= map.width || ez >= map.height) continue;
+                try
+                {
+                    enemy = WorldModule.SpawnUnit(world, riflemanType, 1, (int)(ex * ConstantsModule.FP_ONE), (int)(ez * ConstantsModule.FP_ONE));
+                }
+                catch (SimException)
+                {
+                    enemy = -1;
+                }
             }
-            catch (SimException)
+            if (enemy < 0)
             {
                 run.Fail("no free tile for the enemy rifleman of the order pictures");
                 yield break;

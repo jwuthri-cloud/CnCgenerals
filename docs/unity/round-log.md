@@ -420,3 +420,15 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 - After the merge: all oracle files regenerated (`write-raw-data`, `write-oracles`, `write-play-oracles`, `write-run-oracles`; `--check` reports "same"). `engine-match-hashes.jsonl` SHA-256 now starts with `6587090e92ae` (was `c693e6d3c58c`); `engine-hashes.jsonl` unchanged (`cda4701011d1`). Seed 1: 9274 ticks, 4112498973. Node tests 1064: 1061 pass, 0 fail, 3 skipped; check-assets and check-sim-purity OK. Port tests: json, unit, scenario, match (23 of 23) and play (288 of 288) pass; run 752 passed, 238 failed (the same stale checks as on `unity`); purity fails only on the "Math." already on `unity` (`Run/Hud.cs`, `Run/Overlay.cs`, `Run/Picker.cs`).
 - AI against AI after the merge (16 pairings x 10 seeds, spike-crossing): all 160 by elimination; median 6.1 minutes (4.1 to 26.5). Wins outside the mirrors (60 per faction): USA 57, Soviet 27, Iraq 24, China 12: USA now dominates (it was 32 with slice 8 alone, 36 with slice 10 alone). Aircraft built / lost: USA 536 / 223, China 441 / 347, Soviet 325 / 197, Iraq 728 / 492.
 - Pictures after the merge: `play/air-flight.png` (a helicopter banked over a China defence, jets in flight), `play/air-pads.png` (China's Drone Hangar, drones docked on its pad slots, during a base fight), `play/air-antiair.png` (USA Missile Teams firing at a China Strike Drone).
+
+### Unit orders round, 2026-12-13 UTC (attack target, shift waypoints, hold, guard, patrol, force-fire, in the worktree of the order-set session)
+
+- Branch `claude/order-set-d8f674`, after merging `unity` at 8156df8 (slice 8 aircraft, sound pass). New sim commands 9 to 14: attack, hold, guard, patrol, attackGround, waypoint (`src/sim/orders.ts`, `Rts.Sim.OrdersModule`). Their state is hashed only when set, so the AI-only oracles do not move. Command: `node tools/unity/run.mjs`. Result: pass, every step; tests 30 of 32 (2 skipped), playtests 9 of 10 (1 skipped); models 79 of 79. **The oracle row is unchanged** (the AI gives none of the new orders):
+
+| | Winner | Reason | Ticks | Final hash |
+|---|---|---|---|---|
+| Unity | 0 | elimination | 29718 | 1625167083 |
+| Oracle | 0 | elimination | 29718 | 1625167083 |
+
+- Oracle files regenerated; `engine-*.jsonl`, `unit/cases.txt` and `trace/*` equal `unity`'s; the play files gain a "path" line per snapshot and the scripted person's new orders (tick 1800 on). `--check` reports "same". Node tests 1081: 1078 pass, 0 fail, 3 skipped; check-assets and check-sim-purity OK. Port tests: json, unit, scenario, match (23 of 23) and play (289 of 289) pass; run 752 passed, 238 failed and purity 3 "Math." failures: the same checks that fail on `unity`.
+- Pictures: `play/orders-path.png` (three selected units with a move, two shift-queued moves and a queued attack: dotted lines and rings per step), `play/orders-attack-cursor.png` (the attack cursor on an enemy rifleman put in by the test; a right click then orders the attack of that one).
