@@ -150,7 +150,8 @@ namespace Rts.Ai
             else if (power > 0) scan.readySupply += power;
             int length = ProductionQueueLength(world, i);
             scan.queueLength[i] = length;
-            scan.queued += length;
+            // The tech building queues research, which is not a unit.
+            if (type != roles.tech) scan.queued += length;
             if (roles.trainsHarvester[type] == 1) scan.queuedHarvesters += length;
             if (roles.trainsPower[type] == 1)
             {

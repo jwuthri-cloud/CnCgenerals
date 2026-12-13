@@ -265,3 +265,24 @@ test('the computer player researches its faction upgrades in data order, and USA
   });
   assert.ok(wellOnSeep, 'USA built an Oil Well over a seep');
 });
+
+test('a queued research does not count toward the unit cap', () => {
+  const w = createWorld({
+    seed: 3,
+    map: { width: SIDE, height: SIDE, passable: new Uint8Array(SIDE * SIDE).fill(1) },
+    unitTypes: MATCH_UNIT_TYPES,
+    armorTable: MATCH_ARMOR_TABLE,
+    playerTeams: [0, 1],
+    startCredits: 50_000,
+    maxUnitsPerPlayer: 1,
+    factions: MATCH_FACTIONS.map((faction) => faction.mechanisms),
+    playerFactions: [factionIndex('usa'), factionIndex('china')],
+    upgrades: MATCH_UPGRADES,
+  });
+  spawnStructure(w, T('usa_headquarters'), 0, 1, 1);
+  const lab = spawnStructure(w, T('usa_research_lab'), 0, 8, 1);
+  const barracks = spawnStructure(w, T('usa_training_ground'), 0, 14, 1);
+  issueCommand(w, { tick: 0, player: 0, seq: 0, type: 'train', structure: lab, typeIndex: TYPE_COUNT + upgradeIndex('usa_smart_grid') });
+  step(w);
+  assert.equal(trainRefusal(w, 0, barracks, T('usa_rifleman')), null);
+});

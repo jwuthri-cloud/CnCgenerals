@@ -111,7 +111,10 @@ namespace Rts.Play
             for (int row = 0; row < snapshot.count; row++)
             {
                 if (snapshot.owner[row] != player) continue;
-                total += IsStructureRow(snapshot, row, unitTypes) ? snapshot.queueLength[row] : 1;
+                // A tech building queues only research, which is not a unit (section 3.3).
+                StructureDef structure = TypeAt(unitTypes, snapshot.typeIndex[row]).structure;
+                if (structure == null) total += 1;
+                else if ((structure.researches?.Length ?? 0) == 0) total += snapshot.queueLength[row];
             }
             return total;
         }

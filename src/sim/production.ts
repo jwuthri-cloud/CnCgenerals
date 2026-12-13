@@ -139,13 +139,15 @@ function ownsCompleteStructureOfType(state: WorldState, player: number, typeInde
   return false;
 }
 
-/** Live entities of the player that are not structures, plus the entries in all its queues. */
+/** Live entities of the player that are not structures, plus the entries in all its queues but research ones. */
 function unitsAndQueuedEntries(state: WorldState, player: number): number {
   const { alive, owner, typeIndex, types, queueLength } = state;
   let count = 0;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1 || owner[i] !== player) continue;
-    count += types.isStructure[typeIndex[i]] === 1 ? queueLength[i] : 1;
+    // A structure that researches queues only research, which is not a unit (section 3.3).
+    if (types.isStructure[typeIndex[i]] !== 1) count += 1;
+    else if (types.researches[typeIndex[i]].length === 0) count += queueLength[i];
   }
   return count;
 }

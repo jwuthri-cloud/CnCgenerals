@@ -558,7 +558,8 @@ namespace Rts.Play
         public void Train(int typeIndex)
         {
             // JS: Number.isInteger is always true for an int; only the range check is left.
-            if (typeIndex < 0 || typeIndex >= unitTypes.Length)
+            // From unitTypes.length on: the research of an upgrade of the match data (section 3.3).
+            if (typeIndex < 0 || typeIndex >= unitTypes.Length + Rts.Data.MatchDataModule.MATCH_UPGRADES.Length)
             {
                 throw new SimException("controller: unknown type index " + typeIndex);
             }

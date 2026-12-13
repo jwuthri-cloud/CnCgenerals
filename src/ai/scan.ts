@@ -195,7 +195,8 @@ function addOwnStructure(world: World, roles: Roles, scan: WorldScan, i: number,
       if (roles.power[productionQueueEntry(world, i, k)] > 0) scan.pendingPower += 1;
     }
   }
-  scan.queued += length;
+  // The tech building queues research, which is not a unit.
+  if (type !== roles.tech) scan.queued += length;
   if (roles.trainsHarvester[type] === 1) scan.queuedHarvesters += length;
   if (world.constructionLeft[i] !== 0) return;
   scan.completeOfType[type] += 1;

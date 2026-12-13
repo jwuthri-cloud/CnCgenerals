@@ -1,6 +1,7 @@
 // Selection, modes and orders of the human player (play-spec section 9). It reads the latest
 // snapshot through the view and sends intents; it never reads the DOM.
 
+import { MATCH_UPGRADES } from '../data/match-data.ts';
 import type { BuildRefusal, UnitTypeDef } from '../sim/index.ts';
 import { POINT_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
@@ -373,7 +374,8 @@ export function createController(deps: ControllerDeps): Controller {
     },
 
     train(typeIndex) {
-      if (!Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= unitTypes.length) {
+      // From unitTypes.length on: the research of an upgrade of the match data (section 3.3).
+      if (!Number.isInteger(typeIndex) || typeIndex < 0 || typeIndex >= unitTypes.length + MATCH_UPGRADES.length) {
         throw new Error(`controller: unknown type index ${typeIndex}`);
       }
       const row = selectedStructureRow();

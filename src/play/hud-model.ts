@@ -75,12 +75,15 @@ function completeStructureTypes(snapshot: Snapshot, player: number, unitTypes: r
   return owned;
 }
 
-/** Live units that are not structures plus every queue entry of the player: what the unit cap counts. */
+/** Live units that are not structures plus every queue entry of the player but research: what the unit cap counts. */
 export function unitsTowardCap(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): number {
   let total = 0;
   for (let row = 0; row < snapshot.count; row++) {
     if (snapshot.owner[row] !== player) continue;
-    total += isStructureRow(snapshot, row, unitTypes) ? snapshot.queueLength[row] : 1;
+    // A tech building queues only research, which is not a unit (section 3.3).
+    const structure = typeAt(unitTypes, snapshot.typeIndex[row]).structure;
+    if (structure === undefined) total += 1;
+    else if ((structure.researches?.length ?? 0) === 0) total += snapshot.queueLength[row];
   }
   return total;
 }

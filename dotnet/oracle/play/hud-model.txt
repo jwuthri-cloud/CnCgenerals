@@ -288,7 +288,7 @@ h 2400 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 
 h 2400 p0 units title="7 units" groups=7:Cargo Hauler:4:1800:1800;8:Rifleman:3:300:300 single=null
 h 2400 p0 single 2 title="Cargo Hauler" groups=7:Cargo Hauler:1:450:450 single=450:450:0:300:null
 h 2400 p1 stats credits=700 units=13 unitCap=80 structures=7 defeated=false
-h 2400 p1 cap 17
+h 2400 p1 cap 16
 h 2400 p1 power shown=true 110/60 normal grace=0 speed=100 off=- minimap=true
 h 2400 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/true/null/-;4/usa_missile_battery/Missile Battery/900/20/B/false/credits/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 2400 p1 train 1 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
@@ -331,7 +331,7 @@ h 2700 p0 single 6 title="Training Ground" groups=1:Training Ground:1:1200:1200 
 h 2700 p0 units title="7 units" groups=7:Cargo Hauler:4:1800:1800;8:Rifleman:3:300:300 single=null
 h 2700 p0 single 2 title="Cargo Hauler" groups=7:Cargo Hauler:1:450:450 single=450:450:0:300:null
 h 2700 p1 stats credits=330 units=15 unitCap=80 structures=7 defeated=false
-h 2700 p1 cap 19
+h 2700 p1 cap 18
 h 2700 p1 power shown=true 110/60 normal grace=0 speed=100 off=- minimap=true
 h 2700 p1 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/credits/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/false/credits/-;4/usa_missile_battery/Missile Battery/900/20/B/false/credits/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 2700 p1 train 1 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
@@ -474,7 +474,7 @@ h 1200 rings 0.5 110000000:110000000:4000000:true;101440430:111755859:1137500:fa
 h 1200 rings 1 110000000:110000000:4000000:true;101403320:111827148:1137500:false;105873047:112541992:1137500:false;105500000:105500000:3000000:true;101396484:110991211:1137500:false;102014648:110193359:1137500:false;114500000:114500000:3000000:true;102124023:111687500:1137500:false;110500000:114500000:3000000:true;110545898:106034180:650000:false;111310547:112500000:650000:false
 h 2400 clock 1:20
 h 2400 p1 stats credits=820 units=16 unitCap=80 structures=6 defeated=false
-h 2400 p1 cap 20
+h 2400 p1 cap 19
 h 2400 p1 power shown=true 120/60 normal grace=0 speed=115 off=- minimap=true
 h 2400 p1 build 16/china_headquarters/Headquarters/3000/60/Z/false/credits/-;17/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;18/china_vehicle_works/Vehicle Works/1000/22/C/false/credits/-;19/china_grid_station/Grid Station/900/18/V/false/credits/-;20/china_cannon_tower/Cannon Tower/600/15/B/true/null/-;21/china_planning_bureau/Planning Bureau/1200/25/N/false/credits/-;22/china_coal_mine/Coal Mine/1600/25/M/false/credits/-
 h 2400 p1 train 1 23/china_ore_loader/Ore Loader/350/7/Z/true/null/-
@@ -498,7 +498,7 @@ h 2400 p1 single 29 title="Coal Mine" groups=22:Coal Mine:1:1200:1200 single=120
 h 2400 p1 units title="16 units" groups=23:Ore Loader:5:1300:1300;24:Rifle Trooper:6:540:540;25:Rocket Trooper:3:240:240;27:Line Tank:2:760:760 single=null
 h 2400 p1 single 4 title="Ore Loader" groups=23:Ore Loader:1:260:260 single=260:260:0:150:null
 h 2400 p0 stats credits=150 units=15 unitCap=80 structures=8 defeated=false
-h 2400 p0 cap 17
+h 2400 p0 cap 16
 h 2400 p0 power shown=true 110/60 normal grace=0 speed=100 off=- minimap=true
 h 2400 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/credits/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/false/credits/-;4/usa_missile_battery/Missile Battery/900/20/B/false/credits/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 2400 p0 train 0 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
@@ -532,7 +532,7 @@ h 2400 rings 0.5 110000000:110000000:4000000:true;103303711:111511230:1137500:fa
 h 2400 rings 1 110000000:110000000:4000000:true;102153320:111267578:1137500:false;106004883:111956055:1137500:false;105500000:105500000:3000000:true;101325195:111005859:1137500:false;102444336:110147461:1137500:false;114500000:114500000:3000000:true;101327148:112037109:1137500:false;110500000:114500000:3000000:true;86861328:71890625:650000:false;97987305:98355469:650000:false;96708008:96017578:650000:false;96361328:96371094:650000:false;106500000:114500000:3000000:true;97170898:96188477:650000:false;114500000:105500000:3000000:true;96116211:96904297:650000:false;96921875:96956055:1462500:false;96987305:99282227:1462500:false;105373047:109617188:650000:false;107583008:112124023:650000:false;112500000:112500000:650000:false
 h 3600 clock 2:00
 h 3600 p1 stats credits=432 units=23 unitCap=80 structures=9 defeated=false
-h 3600 p1 cap 26
+h 3600 p1 cap 25
 h 3600 p1 power shown=true 120/110 normal grace=0 speed=100 off=- minimap=true
 h 3600 p1 build 16/china_headquarters/Headquarters/3000/60/Z/false/credits/-;17/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;18/china_vehicle_works/Vehicle Works/1000/22/C/false/credits/-;19/china_grid_station/Grid Station/900/18/V/false/credits/-;20/china_cannon_tower/Cannon Tower/600/15/B/false/credits/-;21/china_planning_bureau/Planning Bureau/1200/25/N/false/credits/-;22/china_coal_mine/Coal Mine/1600/25/M/false/credits/-
 h 3600 p1 train 1 23/china_ore_loader/Ore Loader/350/7/Z/true/null/-
@@ -565,7 +565,7 @@ h 3600 p1 single 57 title="Grid Station" groups=19:Grid Station:1:998:1000 singl
 h 3600 p1 units title="23 units" groups=23:Ore Loader:5:1300:1300;24:Rifle Trooper:7:630:630;25:Rocket Trooper:5:400:400;27:Line Tank:5:1757:1900;29:Mortar Crew:1:80:80 single=null
 h 3600 p1 single 4 title="Ore Loader" groups=23:Ore Loader:1:260:260 single=260:260:0:150:null
 h 3600 p0 stats credits=280 units=16 unitCap=80 structures=10 defeated=false
-h 3600 p0 cap 20
+h 3600 p0 cap 19
 h 3600 p0 power shown=true 180/110 normal grace=0 speed=100 off=- minimap=true
 h 3600 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/false/credits/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/false/credits/-;4/usa_missile_battery/Missile Battery/900/20/B/false/credits/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 3600 p0 train 0 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
@@ -605,7 +605,7 @@ h 3600 rings 0.5 110000000:110000000:4000000:true;111174805:104264160:1137500:fa
 h 3600 rings 1 110000000:110000000:4000000:true;111141602:102843750:1137500:false;111981445:101356445:1137500:false;105500000:105500000:3000000:true;110668945:104813477:1137500:false;111991211:103031250:1137500:false;114500000:114500000:3000000:true;109839844:104036133:1137500:false;110500000:114500000:3000000:true;90761719:112500000:1462500:false;83114258:68121094:650000:false;77780273:62791016:650000:false;78226563:63234375:650000:false;106500000:114500000:3000000:true;77322266:62353516:650000:false;114500000:105500000:3000000:true;79238281:64253906:650000:false;73303711:96375000:1462500:false;60657227:77355469:1462500:false;112500000:111925781:650000:false;65594727:88067383:650000:false;62304688:85054688:650000:false;91703125:75547852:650000:false;114000000:109000000:2000000:true;60863281:79536133:1462500:false;103000000:117000000:2000000:true;102000000:79382813:650000:false;60950195:80683594:1462500:false;102000977:81180664:650000:false;101688477:81552734:650000:false;101993164:95102539:650000:false;101500000:105500000:3000000:true
 h 4800 clock 2:40
 h 4800 p1 stats credits=1820 units=22 unitCap=80 structures=9 defeated=false
-h 4800 p1 cap 27
+h 4800 p1 cap 26
 h 4800 p1 power shown=true 220/110 normal grace=0 speed=115 off=- minimap=true
 h 4800 p1 build 16/china_headquarters/Headquarters/3000/60/Z/false/credits/-;17/china_infantry_hall/Infantry Hall/400/12/X/true/null/-;18/china_vehicle_works/Vehicle Works/1000/22/C/true/null/-;19/china_grid_station/Grid Station/900/18/V/true/null/-;20/china_cannon_tower/Cannon Tower/600/15/B/true/null/-;21/china_planning_bureau/Planning Bureau/1200/25/N/true/null/-;22/china_coal_mine/Coal Mine/1600/25/M/true/null/-
 h 4800 p1 train 1 23/china_ore_loader/Ore Loader/350/7/Z/true/null/-
@@ -714,7 +714,7 @@ h 6000 p1 single 57 title="Grid Station" groups=19:Grid Station:1:244:1000 singl
 h 6000 p1 units title="30 units" groups=23:Ore Loader:5:1495:1495;24:Rifle Trooper:5:450:450;25:Rocket Trooper:11:824:880;27:Line Tank:6:2622:2622;29:Mortar Crew:3:240:240 single=null
 h 6000 p1 single 4 title="Ore Loader" groups=23:Ore Loader:1:299:299 single=299:299:0:150:null
 h 6000 p0 stats credits=980 units=18 unitCap=80 structures=11 defeated=false
-h 6000 p0 cap 21
+h 6000 p0 cap 20
 h 6000 p0 power shown=true 180/110 normal grace=0 speed=100 off=- minimap=true
 h 6000 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/true/null/-;4/usa_missile_battery/Missile Battery/900/20/B/true/null/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 6000 p0 train 0 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/true/null/-
@@ -790,7 +790,7 @@ h 7200 p1 single 58 title="Grid Station" groups=19:Grid Station:1:341:1000 singl
 h 7200 p1 units title="40 units" groups=23:Ore Loader:5:1200:1495;24:Rifle Trooper:10:870:900;25:Rocket Trooper:12:810:960;26:Drone Launcher:2:506:506;27:Line Tank:6:2622:2622;29:Mortar Crew:5:370:400 single=null
 h 7200 p1 single 4 title="Ore Loader" groups=23:Ore Loader:1:299:299 single=299:299:0:150:null
 h 7200 p0 stats credits=660 units=18 unitCap=80 structures=11 defeated=false
-h 7200 p0 cap 21
+h 7200 p0 cap 20
 h 7200 p0 power shown=true 180/110 normal grace=0 speed=100 off=- minimap=true
 h 7200 p0 build 0/usa_headquarters/Headquarters/3000/60/Z/false/credits/-;1/usa_training_ground/Training Ground/500/15/X/true/null/-;2/usa_vehicle_plant/Vehicle Plant/1200/25/C/false/credits/-;3/usa_fuel_cell_array/Fuel Cell Array/400/10/V/true/null/-;4/usa_missile_battery/Missile Battery/900/20/B/false/credits/-;5/usa_research_lab/Research Lab/1500/30/N/false/credits/-;6/usa_oil_well/Oil Well/2700/25/M/false/credits/-
 h 7200 p0 train 0 7/usa_cargo_hauler/Cargo Hauler/700/12/Z/false/credits/-
