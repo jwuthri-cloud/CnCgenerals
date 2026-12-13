@@ -34,7 +34,26 @@ export function updateVision(world: World): void {
     if (owner === NEUTRAL || state.pointKind[k] !== POINT_RADAR) continue;
     reveal(state, owner * area, pointCentre(state.pointTileX[k]), pointCentre(state.pointTileY[k]), RADAR_SIGHT);
   }
+  // Superweapons are public (section 3.6): every player sees each one's footprint from the moment it is placed.
+  if (state.types.anySuperweapon) {
+    for (let i = 0; i < state.highWater; i++) {
+      if (state.alive[i] === 1 && state.types.superweapon[state.typeIndex[i]] !== null) revealFootprint(state, area, i);
+    }
+  }
   for (let p = 0; p < state.playerCount; p++) refreshMemory(state, p);
+}
+
+/** Stamps the footprint tiles of structure i for every player. */
+function revealFootprint(state: WorldState, area: number, i: number): void {
+  const width = state.map.width;
+  const footprint = state.types.footprint[state.typeIndex[i]];
+  const left = (state.x[i] - footprint * HALF_TILE) >> FP_SHIFT;
+  const top = (state.y[i] - footprint * HALF_TILE) >> FP_SHIFT;
+  for (let p = 0; p < state.playerCount; p++) {
+    for (let tileY = top; tileY < top + footprint; tileY++) {
+      for (let tileX = left; tileX < left + footprint; tileX++) state.seenTick[p * area + tileY * width + tileX] = state.tick;
+    }
+  }
 }
 
 /** Stamps every tile whose centre is within `reach` (fixed point) of the point (x, y). */

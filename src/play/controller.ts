@@ -6,18 +6,19 @@ import type { BuildRefusal, UnitTypeDef } from '../sim/index.ts';
 import { POINT_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
 import { toFixedPoint, toWorld } from './convert.ts';
-import { buildButtons, trainButtons } from './hud-model.ts';
+import { buildButtons, fireButton, trainButtons } from './hud-model.ts';
 
 const GROUP_COUNT = 9;
 /** The placement probe is repeated after this many ticks, because credits and units change. */
 const PROBE_REFRESH_TICKS = 6;
-const BUILD_REFUSALS: readonly BuildRefusal[] = ['defeated', 'not-buildable', 'requires', 'credits', 'placement'];
+const BUILD_REFUSALS: readonly BuildRefusal[] = ['defeated', 'not-buildable', 'limit', 'requires', 'credits', 'placement'];
 const IDLE: Mode = Object.freeze({ kind: 'idle' });
 /** A right-click this close (world units, from the point's centre) to a capture point orders a capture. */
 const POINT_PICK_RADIUS = 1;
 
 type SelectionKind = Controller['selectionKind'];
 type PlaceMode = Extract<Mode, { kind: 'place' }>;
+type TargetMode = Extract<Mode, { kind: 'target' }>;
 
 function sameRefs(a: readonly EntityRef[], b: readonly EntityRef[]): boolean {
   return a.length === b.length && a.every((ref, i) => ref.id === b[i].id && ref.serial === b[i].serial);
@@ -104,6 +105,8 @@ export function createController(deps: ControllerDeps): Controller {
     revision++;
     // An attack-move needs units to give the order to.
     if (mode.kind === 'attackMove' && selectionKind !== 'units') setMode(IDLE);
+    // Targeting needs its superweapon to stay the selection.
+    if (mode.kind === 'target' && (selectionKind !== 'structure' || selection[0].id !== mode.structure.id || selection[0].serial !== mode.structure.serial)) setMode(IDLE);
   }
 
   function clearSelection(): void {
@@ -213,6 +216,35 @@ export function createController(deps: ControllerDeps): Controller {
     else toIdle();
   }
 
+  // --- Superweapon targeting (milestone-1 section 3.6) -----------------------------------------
+
+  /**
+   * Fires at the clicked point. A reinforce needs a hit on an own Headquarters or Forward Post (an
+   * anchor of the superweapon) and aims at its centre; a miss tells the player and keeps the mode.
+   */
+  function targetClick(target: TargetMode, hit: Hit): void {
+    const snapshot = requireLatest();
+    const row = view.rowOf(target.structure);
+    if (row < 0) {
+      toIdle();
+      return;
+    }
+    let point = pointOf(hit);
+    if (target.reinforce) {
+      const anchors = unitTypes[snapshot.typeIndex[row]].structure?.superweapon?.anchors ?? [];
+      const own = ownHitRow(hit);
+      if (own < 0 || !anchors.includes(snapshot.typeIndex[own]) || snapshot.constructionLeft[own] !== 0) {
+        deps.notify('cannot-target');
+        return;
+      }
+      point = { x: toWorld(snapshot.x[own]), z: toWorld(snapshot.y[own]) };
+    }
+    if (point === null) return;
+    deps.send({ type: 'fire', structure: target.structure, x: toFixedPoint(point.x, map.width), y: toFixedPoint(point.z, map.height) });
+    deps.marker(point.x, point.z, 'attack');
+    toIdle();
+  }
+
   // --- Selection rules -------------------------------------------------------------------------
 
   /** The row of an entity hit on one of the viewer's entities, else -1. */
@@ -303,6 +335,10 @@ export function createController(deps: ControllerDeps): Controller {
         placeClick(place, shift);
         return;
       }
+      if (mode.kind === 'target') {
+        targetClick(mode, hit);
+        return;
+      }
       if (mode.kind === 'attackMove') {
         const point = pointOf(hit);
         if (point === null) return;
@@ -371,6 +407,14 @@ export function createController(deps: ControllerDeps): Controller {
       const place: PlaceMode = { kind: 'place', typeIndex, footprint, tile: null, refusal: 'pending' };
       if (lastPointer === null) setMode(place);
       else placeAt(place, footprintTile(lastPointer, footprint));
+    },
+
+    startTargeting() {
+      const row = selectedStructureRow();
+      if (row < 0) return;
+      const button = fireButton(requireLatest(), viewer, row);
+      if (button === null || !button.enabled) return;
+      setMode({ kind: 'target', structure: { ...selection[0] }, reinforce: button.reinforce });
     },
 
     train(typeIndex) {

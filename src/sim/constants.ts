@@ -137,3 +137,8 @@ export const MAX_OIL_SEEPS = 64;
 // Upgrades (milestone-1 section 3.3).
 export const MAX_UPGRADES = 64;
 export const MAX_UPGRADE_AMOUNT = 1000;
+// Superweapons (milestone-1 section 3.6): how a shot picks what it hits.
+export const SW_AIM_POINT = 0;
+export const SW_AIM_UNIT = 1;
+export const SW_AIM_REINFORCE = 2;
+export const NO_ANCHOR = -1;

@@ -36,6 +36,7 @@ import type {
   SimConfig,
   StructureDef,
   StructureMemory,
+  SuperweaponDef,
   UnitTypeDef,
   UpgradeDef,
   WeaponDef,
@@ -117,6 +118,21 @@ type UnitTypeTable = {
   readonly anyIncome: boolean;
   /** Per structure type: the upgrades it researches. */
   readonly researches: readonly (readonly number[])[];
+  /** Per type: its superweapon (section 3.6), or null. */
+  readonly superweapon: readonly (SuperweaponDef | null)[];
+  readonly anySuperweapon: boolean;
+};
+
+/** A superweapon use under way (superweapons.ts); the public view is SuperweaponStrike. */
+export type Strike = {
+  readonly player: number;
+  readonly source: number;
+  readonly typeIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly anchor: number;
+  nextTick: number;
+  shotsLeft: number;
 };
 
 export type WorldState = World & {
@@ -208,6 +224,9 @@ export type WorldState = World & {
   readonly bonusRepairCap: Int32Array; // per player, percent points
   /** Per tile: 1 on an oil seep. */
   readonly seepAtTile: Uint8Array;
+  // Superweapons (superweapons.ts): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
+  readonly swCharge: Int32Array;
+  readonly strikes: Strike[];
   // Private per-point fields (capture.ts).
   readonly pointKind: Int32Array;
   readonly pointTileX: Int32Array;
@@ -352,6 +371,8 @@ export function createWorld(config: SimConfig): World {
     bonusHarvest: new Int32Array(players),
     bonusRepairCap: new Int32Array(players),
     seepAtTile: seepTileIndex(map, seeps),
+    swCharge: new Int32Array(capacity),
+    strikes: [],
     pointKind: Int32Array.from(points, (point) => point.kind),
     pointTileX: Int32Array.from(points, (point) => point.tileX),
     pointTileY: Int32Array.from(points, (point) => point.tileY),
@@ -402,6 +423,7 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.capturePoints !== undefined) copy.capturePoints = Object.freeze(config.capturePoints.map(copyCapturePoint));
   if (config.upgrades !== undefined) copy.upgrades = Object.freeze(config.upgrades.map(copyUpgrade));
   if (config.oilSeeps !== undefined) copy.oilSeeps = Object.freeze(config.oilSeeps.map((s) => Object.freeze({ tileX: s.tileX, tileY: s.tileY })));
+  if (config.superweapons !== undefined) copy.superweapons = config.superweapons;
   return Object.freeze(copy);
 }
 
@@ -440,6 +462,10 @@ function copyStructure(def: StructureDef): StructureDef {
   if (def.powered !== undefined) copy.powered = def.powered;
   if (def.income !== undefined) copy.income = Object.freeze({ ...def.income });
   if (def.researches !== undefined) copy.researches = Object.freeze(def.researches.slice());
+  if (def.superweapon !== undefined) {
+    const sw = def.superweapon;
+    copy.superweapon = Object.freeze({ ...sw, units: Object.freeze(sw.units.slice()), anchors: Object.freeze(sw.anchors.slice()) });
+  }
   return Object.freeze(copy);
 }
 
@@ -598,6 +624,8 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     anyPower: table.power.some((p) => p !== 0),
     anyIncome: types.some((def) => def.structure?.income !== undefined),
     researches: types.map((def) => def.structure?.researches ?? NO_TYPES),
+    superweapon: types.map((def) => def.structure?.superweapon ?? null),
+    anySuperweapon: types.some((def) => def.structure?.superweapon !== undefined),
   };
 }
 
@@ -674,6 +702,7 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.lastCombatTick[index] = state.tick;
   state.killer[index] = NO_ENTITY;
   state.capturePoint[index] = NO_POINT;
+  state.swCharge[index] = 0;
   return index;
 }
 

@@ -5,14 +5,15 @@ import { takeHarvesterCommand } from './harvesters.ts';
 import { isqrt } from './intmath.ts';
 import { executeBuild, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
-import type { AnyCommand, BuildCommand, CaptureCommand, Command, TrainCommand, World } from './types.ts';
+import { executeFire } from './superweapons.ts';
+import type { AnyCommand, BuildCommand, CaptureCommand, Command, FireCommand, TrainCommand, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { clearOrder, setOrder, setTarget, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
 const UINT32_MAX = 4294967295;
-// The order of the first three fixes their hash codes; build, train and capture came later.
-const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture'];
+// The order of the first three fixes their hash codes; build, train, capture and fire came later.
+const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture', 'fire'];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
   return COMMAND_TYPES.indexOf(type);
@@ -31,7 +32,7 @@ export function issueCommand(world: World, command: AnyCommand): void {
   }
   pending.splice(at, 0, scheduled);
   // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-  if (scheduled.type === 'build' || scheduled.type === 'train') state.matchRules = true;
+  if (scheduled.type === 'build' || scheduled.type === 'train' || scheduled.type === 'fire') state.matchRules = true;
 }
 
 function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
@@ -46,6 +47,7 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   if (command.type === 'build') return validateBuild(state, command, tick, player, seq);
   if (command.type === 'train') return validateTrain(state, command, tick, player, seq);
   if (command.type === 'capture') return validateCapture(state, command, tick, player, seq);
+  if (command.type === 'fire') return validateFire(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
 
@@ -78,6 +80,14 @@ function validateCapture(state: WorldState, command: CaptureCommand, tick: numbe
   if (state.pointCount === 0) throw new Error('command.point: the world has no capture points');
   const point = requireInt(command.point, 0, state.pointCount - 1, 'command.point');
   return { tick, player, seq, type: 'capture', units, point };
+}
+
+function validateFire(state: WorldState, command: FireCommand, tick: number, player: number, seq: number): FireCommand {
+  const { map } = state;
+  const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  return { tick, player, seq, type: 'fire', structure, x, y };
 }
 
 function validateUnitList(state: WorldState, units: readonly number[]): number[] {
@@ -133,6 +143,7 @@ export function runCommands(state: WorldState): void {
 function executeCommand(state: WorldState, command: AnyCommand): void {
   if (command.type === 'build') executeBuild(state, command);
   else if (command.type === 'train') executeTrain(state, command);
+  else if (command.type === 'fire') executeFire(state, command);
   // The units of a defeated player were removed; its unit commands are ignored.
   else if (state.defeated[command.player] === 1) return;
   else if (command.type === 'capture') executeCapture(state, command);

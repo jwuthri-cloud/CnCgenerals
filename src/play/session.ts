@@ -24,6 +24,8 @@ export type SessionOptions = {
    * The replay file does not carry it yet.
    */
   factions?: readonly string[];
+  /** The match option `superweapons` (milestone-1 section 3.6); absent = on. The replay file does not carry it yet. */
+  superweapons?: boolean;
 };
 
 export type Session = {
@@ -56,7 +58,7 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
   // The human player's slot gets a player that never acts, so that createMatch keeps its call
   // sequence: with humanPlayer null the session is exactly the match of createMatch.
   const playerFactory: AiFactory = (ai) => (ai.player === humanPlayer ? idlePlayer(ai.player) : createAi(ai));
-  const match = createMatch({ seed, map, maxTicks, resourcePercent, factions }, playerFactory);
+  const match = createMatch({ seed, map, maxTicks, resourcePercent, factions, superweapons: options.superweapons }, playerFactory);
   const { world } = match;
   if (world.capacity > MAX_CAPACITY) {
     throw new Error(`session: world capacity ${world.capacity} is above ${MAX_CAPACITY}; a snapshot holds 16-bit entity indices`);
@@ -105,6 +107,9 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
         const units = liveUnitsOf(intent.units, player);
         return units.length === 0 ? null : { ...head, type: 'capture', units, point: intent.point };
       }
+      case 'fire':
+        if (!isCurrent(intent.structure)) return null;
+        return { ...head, type: 'fire', structure: intent.structure.id, x: intent.x, y: intent.y };
     }
   }
 
@@ -181,7 +186,7 @@ function copySources(sources: Readonly<Record<string, string>>): Record<string, 
 }
 
 function copyCommand(command: AnyCommand): AnyCommand {
-  if (command.type === 'build' || command.type === 'train') return { ...command };
+  if (command.type === 'build' || command.type === 'train' || command.type === 'fire') return { ...command };
   return { ...command, units: command.units.slice() };
 }
 
@@ -215,8 +220,13 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       validateUnitRefs(world, intent.units);
       requireInteger(intent.point, 0, world.pointCount - 1, 'intent.point');
       return;
+    case 'fire':
+      validateRef(world, intent.structure, 'intent.structure');
+      requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
+      requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
+      return;
     default:
-      throw new Error(`intent.type must be move, attackMove, stop, build, train or capture, got ${String((intent as { type: unknown }).type)}`);
+      throw new Error(`intent.type must be move, attackMove, stop, build, train, capture or fire, got ${String((intent as { type: unknown }).type)}`);
   }
 }
 

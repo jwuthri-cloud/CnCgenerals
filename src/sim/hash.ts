@@ -31,7 +31,8 @@ function mixWord(hash: number, value: number): number {
  * and type (production learning). A world with capture points adds per point the owner, progress,
  * captor, captor hit points and first-capture flag, and per live entity the point it is ordered to
  * capture. A world with upgrades adds per player and upgrade the researched flag (the bonus
- * channel follows from it). A world without match features hashes as before.
+ * channel follows from it). A world with superweapon types adds per live entity its charge and the
+ * uses under way (superweapons.ts). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -71,6 +72,22 @@ function mixMatchState(hash: number, state: WorldState): number {
   for (let i = 0; i < state.highWater; i++) {
     if (state.alive[i] === 1) h = mixEntityMatchState(h, state, i);
   }
+  if (state.types.anySuperweapon) {
+    for (let i = 0; i < state.highWater; i++) {
+      if (state.alive[i] === 1) h = mixWord(h, state.swCharge[i]);
+    }
+    h = mixWord(h, state.strikes.length);
+    for (const s of state.strikes) {
+      h = mixWord(h, s.player);
+      h = mixWord(h, s.source);
+      h = mixWord(h, s.typeIndex);
+      h = mixWord(h, s.x);
+      h = mixWord(h, s.y);
+      h = mixWord(h, s.anchor);
+      h = mixWord(h, s.nextTick);
+      h = mixWord(h, s.shotsLeft);
+    }
+  }
   return h;
 }
 
@@ -107,6 +124,10 @@ function mixPending(hash: number, state: WorldState): number {
     } else if (command.type === 'train') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.typeIndex);
+    } else if (command.type === 'fire') {
+      h = mixWord(h, command.structure);
+      h = mixWord(h, command.x);
+      h = mixWord(h, command.y);
     } else if (command.type === 'capture') {
       h = mixWord(h, command.point);
       h = mixWord(h, command.units.length);

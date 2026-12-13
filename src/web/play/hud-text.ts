@@ -38,6 +38,7 @@ export function noticeText(notice: Notice): string {
   switch (notice) {
     case 'rejected': return 'Order rejected';
     case 'cannot-place': return 'Cannot build here';
+    case 'cannot-target': return 'Target an own Headquarters or Forward Post';
   }
 }
 
@@ -135,6 +136,7 @@ export function reasonText(button: ButtonState): string | null {
     case 'unit-cap': return 'Unit limit reached';
     case 'researched': return 'Researched';
     case 'researching': return 'Researching';
+    case 'limit': return 'One superweapon per player';
     case null: throw new Error(`button ${button.id} is disabled without a reason`);
   }
 }

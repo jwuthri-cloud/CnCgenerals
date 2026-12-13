@@ -98,6 +98,10 @@ function assertOwnCommand(world: World, player: number, command: AnyCommand): vo
     return;
   }
   if (command.type === 'build') return;
+  if (command.type === 'fire') {
+    assert.equal(world.owner[command.structure], player, `fire from foreign structure ${command.structure}`);
+    return;
+  }
   assert.ok(command.units.length > 0, 'unit command without units');
   for (const unit of command.units) {
     assert.equal(world.alive[unit], 1, `command for dead entity ${unit}`);

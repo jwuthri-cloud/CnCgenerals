@@ -141,6 +141,12 @@ export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = 
     entries.push([MATCH_UNIT_TYPES[faction.tech].id, buildFactory]);
     const income = MATCH_UNIT_TYPES[faction.income];
     entries.push([income.id, () => buildPower(income.structure?.footprint ?? 3)]);
+    // Slice 10: the superweapon borrows the 4 x 4 command centre, the Iraq Forward Post the 2 x 2 power shape.
+    entries.push([MATCH_UNIT_TYPES[faction.superweapon].id, buildHeadquarters]);
+    for (const t of faction.buildOrder) {
+      const def = MATCH_UNIT_TYPES[t];
+      if (def.structure?.footprint === 2 && def.structure.produces.length === 0) entries.push([def.id, () => buildPower(2)]);
+    }
     return entries;
   }),
 );

@@ -83,6 +83,9 @@ export function placeStructure(
     state.constructionLeft[index] = constructionTicks;
     state.hp[index] = constructionStartHp(state.types.maxHp[typeIndex]);
   }
+  // A superweapon starts its first charge when placed; it counts down once complete (superweapons.ts).
+  const superweapon = state.types.superweapon[typeIndex];
+  if (superweapon !== null) state.swCharge[index] = superweapon.firstTicks;
   if (state.types.survival[typeIndex] === 1) {
     state.ownedStructure[owner] = 1;
     state.liveStructures[owner] += 1;

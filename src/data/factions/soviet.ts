@@ -222,6 +222,20 @@ export const RAW_SOVIET = {
       repair: null,
       build: { cost: 750, ticks: 360, requires: [] },
     },
+    {
+      id: 'soviet_siege_cannon',
+      name: 'Siege Cannon',
+      armorClass: 'structure',
+      maxHp: 3000,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: false, survival: true, produces: [], power: 0, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 4500, ticks: 2700, requires: ['soviet_engineering_bureau'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'soviet_engineering_bureau',
@@ -231,6 +245,8 @@ export const RAW_SOVIET = {
     { id: 'soviet_field_kits', name: 'Field Kits', text: 'Field repair cap 50% to 75%', cost: 800, ticks: 30 * 30, stat: 'repair_cap', amount: 25, applies: 'player', to: [] },
   ],
   income: { structure: 'soviet_crypto_farm', credits: 10, perMinute: 2, cap: 30, bountyPercent: 0, onSeep: false },
+  // Superweapon (section 3.6): 3 shells, 4 s apart, each 500 Blast within 3 tiles of a seeded point within 3 tiles.
+  superweapon: { structure: 'soviet_siege_cannon', aim: 'point', shots: 3, intervalTicks: 4 * 30, damage: 500, damageType: 'blast', targets: 'ground', radius: 3 * T, spread: 3 * T, units: [], anchors: [] },
   ai: {
     buildOrder: ['soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.

@@ -26,6 +26,32 @@ export type StructureDef = {
   powered?: boolean; // its weapon fires only while its owner's power is on (section 3.1); default false
   income?: IncomeDef; // an income building (section 3.10)
   researches?: readonly number[]; // a tech building: indices into config.upgrades it researches (section 3.3)
+  superweapon?: SuperweaponDef; // a superweapon (section 3.6); at most one per player
+};
+
+/**
+ * A superweapon (milestone-1 section 3.6). It charges for firstTicks after it is placed (counting
+ * only while it is complete and its owner's power is on), then rechargeTicks after each use. A use
+ * targets a point; after warningTicks it fires `shots` shots, intervalTicks apart. Aim SW_AIM_POINT:
+ * each shot hits every enemy entity whose armour class `targets` allows within `radius` of its
+ * point (the target, or a seeded point within `spread` of it). SW_AIM_UNIT: each shot hits one
+ * seeded enemy unit (not a structure) within `spread` of the target. SW_AIM_REINFORCE: the target
+ * is an own complete structure of an `anchors` type, and `units` appear next to it.
+ */
+export type SuperweaponDef = {
+  firstTicks: number;
+  rechargeTicks: number;
+  warningTicks: number;
+  aim: number; // SW_AIM_POINT, SW_AIM_UNIT or SW_AIM_REINFORCE
+  shots: number;
+  intervalTicks: number;
+  damage: number;
+  damageType: number;
+  targets: number; // armour class bit mask
+  radius: number; // fixed point
+  spread: number; // fixed point
+  units: readonly number[]; // type indices (reinforce)
+  anchors: readonly number[]; // structure type indices (reinforce)
 };
 
 /** An income building (milestone-1 section 3.10): pays its owner every INCOME_TICKS while complete. */
@@ -146,6 +172,7 @@ export type SimConfig = {
   capturePoints?: readonly CapturePoint[]; // default: none
   upgrades?: readonly UpgradeDef[]; // default: none
   oilSeeps?: readonly { tileX: number; tileY: number }[]; // tiles where only an onSeep structure may stand; default: none
+  superweapons?: boolean; // match option (section 3.6): false = no superweapon can be built; default true
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -195,7 +222,33 @@ export type CaptureCommand = {
   point: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand;
+/**
+ * Fires superweapon `structure` (an entity index) at the fixed-point point (x, y) (section 3.6).
+ * A Reserve Depot's point must lie on an own complete Headquarters or Forward Post.
+ */
+export type FireCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'fire';
+  structure: number;
+  x: number;
+  y: number;
+};
+
+export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | FireCommand;
+
+/** A superweapon use under way (section 3.6): public, every player sees its marker. */
+export type SuperweaponStrike = {
+  readonly player: number;
+  readonly source: number; // entity index of the superweapon when it fired
+  readonly typeIndex: number; // its type
+  readonly x: number; // fixed-point target
+  readonly y: number;
+  readonly anchor: number; // reinforce: the entity index of the target structure, else -1
+  readonly nextTick: number; // tick of the next shot (the first one ends the warning)
+  readonly shotsLeft: number;
+};
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {
@@ -210,7 +263,10 @@ export type StructureMemory = {
 };
 
 /** Why a build command would fail now: the first failed check of match-spec section 4.4, in that order. */
-export type BuildRefusal = 'defeated' | 'not-buildable' | 'requires' | 'credits' | 'placement';
+export type BuildRefusal = 'defeated' | 'not-buildable' | 'limit' | 'requires' | 'credits' | 'placement';
+
+/** Why a fire command would fail now (section 3.6), in the order of the checks. */
+export type FireRefusal = 'defeated' | 'structure' | 'charging' | 'target';
 
 /** Why a train command would fail now: the first failed check of match-spec section 4.5, in that order. */
 export type TrainRefusal = 'defeated' | 'structure' | 'not-produced' | 'researched' | 'researching' | 'requires' | 'credits' | 'queue-full' | 'unit-cap';

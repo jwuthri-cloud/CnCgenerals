@@ -27,7 +27,8 @@ export type PlayerIntent =
   | { type: 'stop'; units: readonly EntityRef[] }
   | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
   | { type: 'train'; structure: EntityRef; typeIndex: number }
-  | { type: 'capture'; units: readonly EntityRef[]; point: number }; // point: index into Snapshot.points
+  | { type: 'capture'; units: readonly EntityRef[]; point: number } // point: index into Snapshot.points
+  | { type: 'fire'; structure: EntityRef; x: number; y: number }; // a superweapon at a fixed-point point
 
 /**
  * The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -107,6 +108,21 @@ export type Snapshot = {
    * ticks the capture needs (0 while nobody captures), captor player (-1 = none).
    */
   points: Int32Array;
+  /**
+   * Superweapons (src/sim/superweapons.ts), public to every player: SUPERWEAPON_FIELDS numbers per
+   * live superweapon structure, by entity index: entity id, owner, type index, charge ticks left
+   * (0 = ready), paused (1 while complete, charging and its owner's power is off), construction
+   * ticks left. Left out of hand-made snapshots; then there are none.
+   */
+  superweapons?: Int32Array;
+  /**
+   * The superweapon uses under way, in firing order, STRIKE_FIELDS numbers each: owner, type index
+   * of the superweapon, target x, y (fixed point), ticks to the next shot (the first ends the
+   * warning), shots left. Left out of hand-made snapshots; then there are none.
+   */
+  strikes?: Int32Array;
+  /** The match option `superweapons` is off: no superweapon can be built. Left out = on. */
+  superweaponsOff?: boolean;
 };
 
 /** Numbers per entry of Snapshot.memory. */
@@ -115,10 +131,14 @@ export const MEMORY_FIELDS = 9;
 export const POWER_FIELDS = 7;
 /** Numbers per point of Snapshot.points. */
 export const POINT_FIELDS = 7;
+/** Numbers per superweapon of Snapshot.superweapons. */
+export const SUPERWEAPON_FIELDS = 6;
+/** Numbers per use of Snapshot.strikes. */
+export const STRIKE_FIELDS = 6;
 
 /** Page to worker. */
 export type PlayRequest =
-  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed; resourcePercent?: number }
+  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed; resourcePercent?: number; superweapons?: boolean }
   | { kind: 'intent'; intent: PlayerIntent }
   | { kind: 'speed'; speed: Speed }
   | { kind: 'pause'; paused: boolean }

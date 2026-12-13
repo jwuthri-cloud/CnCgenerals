@@ -144,6 +144,7 @@ function modeHint(mode: Mode, unitTypes: readonly UnitTypeDef[]): string {
     case 'idle': return '';
     case 'attackMove': return 'Attack move: left click a target point. Right click or Esc cancels.';
     case 'place': return `Place the ${typeLabel(unitTypes, mode.typeIndex)}: left click to build, hold Shift to build more. Right click or Esc cancels.`;
+    case 'target': return mode.reinforce ? 'Call reserves: left click an own Headquarters or Forward Post.' : 'Fire: left click a target point. Right click or Esc cancels.';
   }
 }
 

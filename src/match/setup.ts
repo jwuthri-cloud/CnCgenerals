@@ -36,13 +36,14 @@ export function playerFactionIndices(factions: readonly string[], players: numbe
 /**
  * Creates the world of a match: player p plays on team p with faction factions[p], gets a
  * complete start structure of its faction at its start tile and MATCH_START.harvesterCount
- * harvesters of its faction next to it.
+ * harvesters of its faction next to it. `superweapons` is the match option of section 3.6.
  */
 export function setupMatchWorld(
   seed: number,
   matchMap: MatchMap,
   resourcePercent = RESOURCE_PERCENT_DEFAULT,
   factions: readonly string[] = defaultFactions(),
+  superweapons = true,
 ): World {
   if (matchMap.players.length !== MATCH_PLAYER_COUNT) {
     throw new Error(
@@ -64,6 +65,8 @@ export function setupMatchWorld(
     capturePoints: matchMap.points,
     upgrades: MATCH_UPGRADES,
     oilSeeps: matchMap.seeps,
+    // Match option `superweapons` (section 3.6): off = no superweapon can be built.
+    superweapons,
   });
   // Every start structure is placed before any harvester, so no harvester can stand on
   // the footprint of a structure that is placed later.

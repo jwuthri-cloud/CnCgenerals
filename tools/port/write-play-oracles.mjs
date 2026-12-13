@@ -213,6 +213,8 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} upgrades ${s.upgrades === undefined ? '-' : list(s.upgrades)}`);
   t.line(`${prefix} maxHp ${s.maxHp === undefined ? '-' : list(s.maxHp)}`);
   t.line(`${prefix} points ${list(s.points)}`);
+  t.line(`${prefix} superweapons ${s.superweapons === undefined ? '-' : list(s.superweapons)}`);
+  t.line(`${prefix} strikes ${s.strikes === undefined ? '-' : list(s.strikes)}`);
 }
 
 function resultText(result) {
@@ -226,6 +228,7 @@ function commandText(command) {
   if (command.type === 'build') return `${head} typeIndex=${command.typeIndex} tileX=${command.tileX} tileY=${command.tileY}`;
   if (command.type === 'train') return `${head} structure=${command.structure} typeIndex=${command.typeIndex}`;
   if (command.type === 'capture') return `${head} units=${list(command.units)} point=${command.point}`;
+  if (command.type === 'fire') return `${head} structure=${command.structure} x=${command.x} y=${command.y}`;
   return `${head} units=${list(command.units)} x=${command.x} y=${command.y}`;
 }
 

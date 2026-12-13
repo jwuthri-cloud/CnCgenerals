@@ -145,10 +145,15 @@ export type Mode =
    * pointer has met the ground). `refusal`: null = can be built there, 'pending' = the worker has
    * not answered yet for this tile.
    */
-  | { kind: 'place'; typeIndex: number; footprint: number; tile: { x: number; y: number } | null; refusal: BuildRefusal | 'pending' | null };
+  | { kind: 'place'; typeIndex: number; footprint: number; tile: { x: number; y: number } | null; refusal: BuildRefusal | 'pending' | null }
+  /**
+   * The next left click fires the selected superweapon (milestone-1 section 3.6) at the point; a
+   * reinforce (Reserve Depot) only on an own Headquarters or Forward Post.
+   */
+  | { kind: 'target'; structure: EntityRef; reinforce: boolean };
 
 /** Short messages for the player. */
-export type Notice = 'rejected' | 'cannot-place';
+export type Notice = 'rejected' | 'cannot-place' | 'cannot-target';
 
 export type ControllerDeps = {
   /** The human player. */
@@ -185,6 +190,8 @@ export type Controller = {
   startAttackMove(): void;
   stop(): void;
   startPlacing(typeIndex: number): void;
+  /** Starts the targeting mode when the selection is the viewer's charged superweapon. */
+  startTargeting(): void;
   /** Queues one unit at the selected structure. */
   train(typeIndex: number): void;
   /** Leaves the mode; in idle mode clears the selection. */
@@ -202,7 +209,45 @@ export type Controller = {
   capturePointAt(hit: Hit): number;
 };
 
-export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap' | 'researched' | 'researching';
+export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap' | 'researched' | 'researching' | 'limit';
+
+/** One superweapon in the top bar (milestone-1 section 3.6): every player sees every countdown. */
+export type SuperweaponCountdown = {
+  readonly owner: number;
+  readonly typeIndex: number;
+  readonly label: string;
+  /** Whole seconds of charge left, rounded up; 0 when ready. */
+  readonly seconds: number;
+  /** 'building' (under construction), 'charging', 'paused' (its owner's power is off) or 'ready'. */
+  readonly state: 'building' | 'charging' | 'paused' | 'ready';
+};
+
+/** The public 3 s marker of a superweapon use (section 3.6), in world units. */
+export type StrikeMarker = {
+  readonly owner: number;
+  readonly typeIndex: number;
+  readonly x: number;
+  readonly z: number;
+  /** World units: the circle the effect can reach (radius plus spread). */
+  readonly radius: number;
+  /** Seconds to the next shot, rounded up; the first shot ends the warning. */
+  readonly seconds: number;
+  readonly shotsLeft: number;
+  /** The effect has started (the warning is over). */
+  readonly started: boolean;
+};
+
+/** The fire button of a selected own superweapon. */
+export type FireButton = {
+  readonly label: string;
+  readonly enabled: boolean;
+  /** Seconds of charge left (0 when ready), rounded up. */
+  readonly seconds: number;
+  /** null when enabled; else 'building', 'charging' or 'paused'. */
+  readonly reason: 'building' | 'charging' | 'paused' | null;
+  /** A Reserve Depot: the target is an own Headquarters or Forward Post. */
+  readonly reinforce: boolean;
+};
 
 /** One build or train button of the command bar. */
 export type ButtonState = {

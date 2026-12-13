@@ -7,6 +7,7 @@ import { requireInt } from './validate.ts';
 import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 import { RESEARCH_NONE, RESEARCH_QUEUED, completeResearch, researchStateOf } from './upgrades.ts';
+import { ownsSuperweapon } from './superweapons.ts';
 
 export function productionQueueLength(world: World, structure: number): number {
   const state = toState(world);
@@ -33,6 +34,11 @@ export function buildCheck(state: WorldState, player: number, typeIndex: number,
   if (state.defeated[player] === 1) return 'defeated';
   if (types.isStructure[typeIndex] !== 1 || types.buildable[typeIndex] !== 1 || !isOwnFaction(state, player, typeIndex)) {
     return 'not-buildable';
+  }
+  // Superweapons (section 3.6): none with the match option off, and at most one per player.
+  if (types.superweapon[typeIndex] !== null) {
+    if (state.config.superweapons === false) return 'not-buildable';
+    if (ownsSuperweapon(state, player)) return 'limit';
   }
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
   if (state.credits[player] < types.buildCost[typeIndex]) return 'credits';
@@ -140,7 +146,7 @@ function ownsCompleteStructureOfType(state: WorldState, player: number, typeInde
 }
 
 /** Live entities of the player that are not structures, plus the entries in all its queues but research ones. */
-function unitsAndQueuedEntries(state: WorldState, player: number): number {
+export function unitsAndQueuedEntries(state: WorldState, player: number): number {
   const { alive, owner, typeIndex, types, queueLength } = state;
   let count = 0;
   for (let i = 0; i < state.highWater; i++) {

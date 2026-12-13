@@ -252,6 +252,20 @@ export const RAW_USA = {
       repair: null,
       build: { cost: 1200, ticks: 540, requires: ['usa_research_lab'] },
     },
+    {
+      id: 'usa_glide_strike_silo',
+      name: 'Glide Strike Silo',
+      armorClass: 'structure',
+      maxHp: 2500,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: false, survival: true, produces: [], power: -60, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 4500, ticks: 2700, requires: ['usa_research_lab'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'usa_research_lab',
@@ -262,6 +276,8 @@ export const RAW_USA = {
     { id: 'usa_precision_munitions', name: 'Precision Munitions', text: 'Rocket weapons +12% damage', cost: 1800, ticks: 50 * 30, stat: 'damage', amount: 12, applies: 'damage_types', to: ['rocket'] },
   ],
   income: { structure: 'usa_oil_well', credits: 20, perMinute: 0, cap: 20, bountyPercent: 0, onSeep: true },
+  // Superweapon (section 3.6): one hypersonic glide warhead, 1,400 Blast within 2.5 tiles.
+  superweapon: { structure: 'usa_glide_strike_silo', aim: 'point', shots: 1, intervalTicks: 0, damage: 1400, damageType: 'blast', targets: 'ground', radius: 2 * T + T / 2, spread: 0, units: [], anchors: [] },
   ai: {
     buildOrder: ['usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.

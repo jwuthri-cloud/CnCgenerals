@@ -215,6 +215,20 @@ export const RAW_CHINA = {
       repair: null,
       build: { cost: 300, ticks: 210, requires: ['china_planning_bureau'] },
     },
+    {
+      id: 'china_swarm_launcher',
+      name: 'Swarm Launcher',
+      armorClass: 'structure',
+      maxHp: 2500,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: false, survival: true, produces: [], power: -60, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 4500, ticks: 2700, requires: ['china_planning_bureau'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'china_planning_bureau',
@@ -224,6 +238,8 @@ export const RAW_CHINA = {
     { id: 'china_hardened_hulls', name: 'Hardened Hulls', text: 'Vehicles +15% max HP', cost: 1200, ticks: 40 * 30, stat: 'max_hp', amount: 15, applies: 'vehicles', to: [] },
   ],
   income: { structure: 'china_coal_mine', credits: 15, perMinute: 0, cap: 15, bountyPercent: 0, onSeep: false },
+  // Superweapon (section 3.6): 24 munitions over 12 s, each 120 Rocket on a seeded enemy unit within 8 tiles.
+  superweapon: { structure: 'china_swarm_launcher', aim: 'unit', shots: 24, intervalTicks: 15, damage: 120, damageType: 'rocket', targets: 'ground', radius: 0, spread: 8 * T, units: [], anchors: [] },
   ai: {
     buildOrder: ['china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
