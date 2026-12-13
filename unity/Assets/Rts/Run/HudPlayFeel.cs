@@ -274,7 +274,7 @@ namespace Rts.Run
             if (parkTicks < 0)
             {
                 parkTicks = 0;
-                foreach (FactionData f in Rts.Data.MatchDataModule.MATCH_FACTIONS) parkTicks = Js.Max(parkTicks, f.mechanisms.powerParkTicks);
+                foreach (Rts.Data.FactionData f in Rts.Data.MatchDataModule.MATCH_FACTIONS) parkTicks = Js.Max(parkTicks, f.mechanisms.powerParkTicks);
             }
             Snapshot snapshot = LatestSnapshot();
             for (int row = 0; row < snapshot.count; row++)
