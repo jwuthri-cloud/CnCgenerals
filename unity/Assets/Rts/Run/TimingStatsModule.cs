@@ -19,11 +19,11 @@ namespace Rts.Run
         }
 
         /// TS: Float64Array.prototype.sort() with no comparator: ascending, -0 before +0, NaN last.
-        /// C#: the comparator of Js.StableSort. A NaN is the one value that is not equal to itself.
+        /// C#: the comparator of Js.StableSort.
         private static int CompareSamples(double a, double b)
         {
-            bool aNaN = a != a;
-            bool bNaN = b != b;
+            bool aNaN = double.IsNaN(a);
+            bool bNaN = double.IsNaN(b);
             if (aNaN || bNaN)
             {
                 if (aNaN && bNaN) return 0;
