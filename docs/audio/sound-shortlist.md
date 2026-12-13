@@ -1,7 +1,7 @@
 # Sound pass 1: system, cues and shortlist
 
 The developer decided sound is in (docs/design/milestone-1.md, section 7). This page lists how the sound works, every
-cue and where it comes from, and the candidate files. **Nothing is downloaded without the developer's yes.**
+cue and where it comes from, and the candidate files. The developer approved all 16 downloads on 2026-12-13.
 
 ## How it works
 
@@ -23,7 +23,7 @@ cue and where it comes from, and the candidate files. **Nothing is downloaded wi
 
 ## Mixer layout
 
-`Resources/Rts/Audio/RtsMixer.mixer`:
+`unity/Assets/Rts/Audio/Resources/Rts/Audio/RtsMixer.mixer` (written as YAML: Unity has no public API to make a mixer; `SoundTests.TheMixerHasEveryGroup` loads it and checks every group):
 
 ```
 Master
@@ -68,6 +68,60 @@ they work with or without the mixer.
 | Victory / Defeat | the match ends | Music | no | 1 | 5000 |
 | Wind | loop for the whole match | Ambience | no | 1 | - |
 | Music | loop, only if a clip exists (no stand-in) | Music | no | 1 | - |
+
+## Shipped clips
+
+38 clips, 5.4 MB as committed (16-bit mono WAV, music as downloaded; Unity compresses them to Vorbis on import, set by
+`unity/Assets/Rts/Editor/SoundImport.cs`). Each is in `unity/Assets/Rts/Audio/Resources/Rts/Sounds/` with a
+byte-identical copy and a ledger entry under `public/assets/models/sounds/` (`node tools/check-assets.mjs`;
+`SoundTests.EveryShippedSoundHasALedgerEntry` checks the hashes). The clips were cut from the downloads with local
+ffmpeg and numpy; nothing from a download was run.
+
+**Licence note:** the Gunshot Sounds page says CC0, but the pack's own `creativecommons.txt` says CC-BY 3.0
+(Vincent Sevedge, 2009). The ledger follows CC-BY 3.0.
+
+CC-BY credits: Vincent Sevedge (Tabasco), KuraiWolf, dklon, Hansjörg Malthaner, needforbleed.
+
+| Cue | Clip | From | Licence (author) |
+|---|---|---|---|
+| FireBullet | `FireBullet/sks-1.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireBullet | `FireBullet/sks-2.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireBullet | `FireBullet/sks-3.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireBullet | `FireBullet/mosin-1.wav` | Gunshot Sounds: mosin.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireFlak | `FireFlak/lmg-1.wav` | Light Machine Gun: lmg_fire01.mp3 | CC-BY-4.0 (KuraiWolf) |
+| FireCannon | `FireCannon/cannon-1.wav` | Battle at Sea: cannon_fire_1.ogg | CC0-1.0 (Thimras) |
+| FireCannon | `FireCannon/cannon-2.wav` | 25 CC0 bang / firework SFX: cannon_02.ogg | CC0-1.0 (rubberduck) |
+| FireRocket | `FireRocket/missile-1.wav` | Missile Sound: missile.wav | CC0-1.0 (mikeask) |
+| FireBlast | `FireBlast/bang-1.wav` | 25 CC0 bang / firework SFX: bang_01.ogg | CC0-1.0 (rubberduck) |
+| FireBlast | `FireBlast/bang-6.wav` | 25 CC0 bang / firework SFX: bang_06.ogg | CC0-1.0 (rubberduck) |
+| ImpactBullet | `ImpactBullet/hit-1.wav` | Various sound effects: snd_bullethit.wav | CC0-1.0 (Spring Spring) |
+| ImpactBullet | `ImpactBullet/crackle-1.wav` | Various sound effects: snd_bulletcrackle.wav | CC0-1.0 (Spring Spring) |
+| ImpactShell | `ImpactShell/wall-1.wav` | Battle at Sea: cannon_hit_wall_no_splash.ogg | CC0-1.0 (Thimras) |
+| ImpactShell | `ImpactShell/boom-3.wav` | Boom Pack 1: boom3.wav | CC-BY-3.0 (dklon) |
+| ExplodeSmall | `ExplodeSmall/boom-1.wav` | Boom Pack 1: boom1.wav | CC-BY-3.0 (dklon) |
+| ExplodeSmall | `ExplodeSmall/boom-4.wav` | Boom Pack 1: boom4.wav | CC-BY-3.0 (dklon) |
+| ExplodeSmall | `ExplodeSmall/boom-6.wav` | Boom Pack 1: boom6.wav | CC-BY-3.0 (dklon) |
+| ExplodeLarge | `ExplodeLarge/big-1.wav` | Big low frequency explosion boom: hjm-big_explosion_3.wav | CC-BY-4.0 (Hansjörg Malthaner) |
+| ExplodeLarge | `ExplodeLarge/boom-7.wav` | Boom Pack 1: boom7.wav | CC-BY-3.0 (dklon) |
+| Click | `Click/click-1.wav` | Interface Sounds: click_001.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Click | `Click/tick-4.wav` | Interface Sounds: tick_004.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Denied | `Denied/error-4.wav` | Interface Sounds: error_004.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Denied | `Denied/error-8.wav` | Interface Sounds: error_008.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Select | `Select/key-1.wav` | Transmission: transmissionStart.wav | CC-BY-3.0 (needforbleed) |
+| AckMove | `AckMove/static-1.wav` | Misc/menu sci-fi sounds: walkie static.wav | CC0-1.0 (HaelDB) |
+| AckAttack | `AckAttack/squelch-1.wav` | Transmission: transmissionEnd.wav | CC-BY-3.0 (needforbleed) |
+| BuildStart | `BuildStart/slam-1.wav` | 100 CC0 metal and wood SFX: metal_slam_01.ogg | CC0-1.0 (rubberduck) |
+| BuildStart | `BuildStart/hammer-1.wav` | 100 CC0 metal and wood SFX: hammer_01.ogg | CC0-1.0 (rubberduck) |
+| BuildDone | `BuildDone/hit-11.wav` | Music Jingles: jingles_HIT11.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| UnitReady | `UnitReady/hit-1.wav` | Music Jingles: jingles_HIT01.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| ResearchDone | `ResearchDone/hit-3.wav` | Music Jingles: jingles_HIT03.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| PointTaken | `PointTaken/hit-9.wav` | Music Jingles: jingles_HIT09.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| PointLost | `PointLost/hit-10.wav` | Music Jingles: jingles_HIT10.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Victory | `Victory/hit-15.wav` | Music Jingles: jingles_HIT15.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| Defeat | `Defeat/hit-5.wav` | Music Jingles: jingles_HIT05.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| LowPower | `LowPower/alarm-1.wav` | Short alarm: alarm_0.ogg | CC0-1.0 (yd) |
+| Wind | `Wind/wind-1.wav` | Wind: Wind.ogg | CC0-1.0 (IgnasD) |
+| Music | `Music/emptycity.ogg` | EmptyCity background music: EmptyCity.ogg | CC0-1.0 (yd) |
 
 ## Shortlist
 

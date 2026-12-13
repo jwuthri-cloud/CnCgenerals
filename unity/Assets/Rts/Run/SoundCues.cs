@@ -110,16 +110,16 @@ namespace Rts.Run
             {
                 case "move":
                 case "capture":
+                case "rally":
+                case "stop":
                     Add(SoundCue.AckMove);
                     break;
                 case "attackMove":
+                case "fire":
                     Add(SoundCue.AckAttack);
                     break;
-                case "stop":
-                case "train":
-                    Add(SoundCue.Click);
-                    break;
-                // "build": the construction start comes with the snapshot that has the new structure.
+                // "build": the construction start comes with the snapshot that has the new structure. "train" and
+                // "cancel": the HUD press already clicked.
             }
         }
 
