@@ -397,6 +397,8 @@ namespace Rts.Tests.Play
                 }
             }
 
+            if (boot.app != null && run.fault == null) yield return CommandBarAndRally(run);
+
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
             run.details.AddNumber("tick", end.tick);
@@ -869,6 +871,73 @@ namespace Rts.Tests.Play
                 return true;
             }
             return false;
+        }
+
+        /// The command bar follows the selection: the person's Training Ground shows only what it trains, the
+        /// Headquarters the structures. A right-click on the ground with the Training Ground selected sets its rally
+        /// point (a flag and a dotted line); a rifleman trained there walks to it. Pictures commandbar-production.png,
+        /// rally.png and commandbar-hq.png.
+        private IEnumerator CommandBarAndRally(PlayRun run)
+        {
+            MatchApp app = boot.app;
+            Snapshot latest = app.view.latest;
+            int barracks = -1, headquarters = -1;
+            for (int row = 0; row < latest.count; row++)
+            {
+                if (latest.owner[row] != app.viewer) continue;
+                string id = app.unitTypes[latest.typeIndex[row]].id;
+                if (id == "usa_training_ground" && barracks < 0) barracks = latest.id[row];
+                if (id == "usa_headquarters" && headquarters < 0) headquarters = latest.id[row];
+            }
+            if (barracks < 0 || headquarters < 0)
+            {
+                run.Fail("the person has no Training Ground or no Headquarters for the command bar pictures");
+                yield break;
+            }
+            app.controller.LeftClick(new Hit { kind = "entity", row = RowOfEntity(latest, barracks) }, false);
+            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (app.hud.FindRegion("build:usa_training_ground") != null) run.Fail("the selected Training Ground shows structure buttons");
+            if (app.hud.FindRegion("train:usa_rifleman") == null) run.Fail("the selected Training Ground shows no rifleman button");
+            Picture(run, "commandbar-production.png");
+
+            // The rally point 8 units from the Training Ground, towards the map's centre; then a rifleman walks there.
+            latest = app.view.latest;
+            int barracksRow = RowOfEntity(latest, barracks);
+            if (barracksRow < 0) yield break;
+            double bx = latest.x[barracksRow] / (double)ConstantsModule.FP_ONE, bz = latest.y[barracksRow] / (double)ConstantsModule.FP_ONE;
+            MapData map = WorldOf(app).config.map;
+            double towardX = map.width / 2.0 - bx, towardZ = map.height / 2.0 - bz;
+            double length = Math.Max(1, Math.Sqrt(towardX * towardX + towardZ * towardZ));
+            double rx = bx + 8 * towardX / length, rz = bz + 8 * towardZ / length;
+            app.controller.RightClick(new Hit { kind = "ground", x = rx, z = rz });
+            app.controller.Train(Rts.Data.MatchDataModule.MatchTypeIndex("usa_rifleman"));
+            for (int i = 0; i < 120 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            latest = app.view.latest;
+            barracksRow = RowOfEntity(latest, barracks);
+            if (barracksRow < 0 || latest.rally == null || latest.rally[barracksRow * 2] == ConstantsModule.NO_RALLY)
+            {
+                run.Fail("the Training Ground has no rally point after the right-click");
+            }
+            MatchCamera camera = app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt((bx + rx) / 2, (bz + rz) / 2);
+            camera.SetRadius(22);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            Picture(run, "rally.png");
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+
+            app.controller.LeftClick(new Hit { kind = "entity", row = RowOfEntity(app.view.latest, headquarters) }, false);
+            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (app.hud.FindRegion("build:usa_training_ground") == null) run.Fail("the selected Headquarters shows no structure buttons");
+            Picture(run, "commandbar-hq.png");
         }
 
         /// The camera at its closest zoom over (x, z), one picture, and the camera back where it was. View only.

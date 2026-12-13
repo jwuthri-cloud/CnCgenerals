@@ -134,9 +134,14 @@ namespace Rts.Play
                     ValidateUnitRefs(world, intent.units);
                     RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
                     return;
+                case "rally":
+                    ValidateRef(world, intent.structure, "intent.structure");
+                    RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
+                    RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
+                    return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build, train or capture, got " + (intent.type ?? "undefined"));
+                    throw new SimException("intent.type must be move, attackMove, stop, build, train, capture or rally, got " + (intent.type ?? "undefined"));
             }
         }
 
