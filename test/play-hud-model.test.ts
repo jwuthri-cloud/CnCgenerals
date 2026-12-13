@@ -78,7 +78,7 @@ test("buildButtons: only the player's faction's structures", () => {
   const snapshot = makeSnapshot({ credits: [10_000, 0], entities: [{ id: 0, typeIndex: china, owner: 0, x: fixed(30), y: fixed(30) }] });
   assert.deepEqual(
     buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
-    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower', 'china_planning_bureau', 'china_coal_mine', 'china_swarm_launcher'],
+    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower', 'china_planning_bureau', 'china_coal_mine', 'china_drone_hangar', 'china_swarm_launcher'],
   );
 });
 
@@ -93,8 +93,8 @@ test('shownBuildButtons: with nothing or the headquarters selected; none for uni
     entities: [structure(0, 0, HQ, 2), structure(1, 0, BARRACKS, 10), unit(2, 0, RIFLE)],
   });
   const all = buildButtons(snapshot, 0, MATCH_UNIT_TYPES);
-  assert.equal(all.length, 8);
-  assert.equal(all[7].id, 'usa_glide_strike_silo', 'the superweapon is a headquarters button too (slice 10)');
+  assert.equal(all.length, 9);
+  assert.equal(all[8].id, 'usa_glide_strike_silo', 'the superweapon is a headquarters button too (slice 10)');
   assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'none', -1), all);
   assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 0), all);
   assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 1), []);
@@ -114,20 +114,21 @@ test('buildButtons: one per buildable structure type, ascending, with cost, seco
       [matchTypeIndex('usa_missile_battery'), 'usa_missile_battery', 'Missile Battery', 900, 20, 'B'],
       [matchTypeIndex('usa_research_lab'), 'usa_research_lab', 'Research Lab', 1500, 30, 'N'],
       [matchTypeIndex('usa_oil_well'), 'usa_oil_well', 'Oil Well', 2700, 25, 'M'],
-      [matchTypeIndex('usa_glide_strike_silo'), 'usa_glide_strike_silo', 'Glide Strike Silo', 4500, 90, 'Q'],
+      [matchTypeIndex('usa_flight_line'), 'usa_flight_line', 'Flight Line', 1400, 30, 'Q'],
+      [matchTypeIndex('usa_glide_strike_silo'), 'usa_glide_strike_silo', 'Glide Strike Silo', 4500, 90, 'W'],
     ],
   );
 });
 
 test('buildButtons: requires (with the missing labels) comes before credits', () => {
   const nothing = buildButtons(makeSnapshot({ credits: [100, 0], entities: PRESENT }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
+  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
   assert.deepEqual(nothing[1].missing, ['Headquarters']);
   assert.deepEqual(nothing[2].missing, ['Training Ground']);
   assert.equal(nothing[1].enabled, false);
 
   const withHq = buildButtons(makeSnapshot({ credits: [600, 0], entities: [structure(0, 0, HQ, 2)] }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(withHq), ['credits', null, 'requires', null, 'credits', 'requires', 'credits', 'requires']);
+  assert.deepEqual(reasons(withHq), ['credits', null, 'requires', null, 'credits', 'requires', 'credits', 'requires', 'requires']);
   assert.deepEqual(withHq[5].missing, ['Vehicle Plant']);
   assert.deepEqual(withHq[1].missing, []);
   assert.equal(withHq[1].enabled, true);
@@ -138,8 +139,8 @@ test('buildButtons: a structure under construction or of another player satisfie
     credits: [5000, 5000],
     entities: [structure(0, 0, HQ, 2, { constructionLeft: 10 }), structure(1, 1, HQ, 10), structure(2, 1, BARRACKS, 20)],
   });
-  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
-  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null, null, null, 'requires', null, 'requires']);
+  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
+  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null, null, null, 'requires', null, 'requires', 'requires']);
 });
 
 test('trainButtons: one per produced type with hotkeys by position; empty for anything but a complete own structure', () => {

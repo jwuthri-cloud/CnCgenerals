@@ -63,6 +63,21 @@
     "china_cannon_tower": "china-cannon-tower-codex",
     "soviet_gun_emplacement": "soviet-gun-emplacement-codex",
     "iraq_gun_post": "iraq-gun-post-codex",
-    "iraq_generator_truck": "iraq-generator-truck-codex"
+    "iraq_generator_truck": "iraq-generator-truck-codex",
+    "usa_flight_line": "usa-flight-line-codex",
+    "usa_attack_helicopter": "usa-attack-helicopter-codex",
+    "usa_strike_jet": "usa-strike-jet-codex",
+    "china_drone_hangar": "china-drone-hangar-codex",
+    "china_strike_drone": "china-strike-drone-codex",
+    "china_escort_drone": "china-escort-drone-codex",
+    "china_spotter_drone": "china-spotter-drone-codex",
+    "china_drone_bomber": "china-drone-bomber-codex",
+    "soviet_rotor_pad": "soviet-rotor-pad-codex",
+    "soviet_assault_helicopter": "soviet-assault-helicopter-codex",
+    "soviet_heavy_gunship": "soviet-heavy-gunship-codex",
+    "iraq_jet_apron": "iraq-jet-apron-codex",
+    "iraq_ground_attack_jet": "iraq-ground-attack-jet-codex",
+    "iraq_pursuit_jet": "iraq-pursuit-jet-codex",
+    "iraq_scout_helicopter": "iraq-scout-helicopter-codex"
   }
 }

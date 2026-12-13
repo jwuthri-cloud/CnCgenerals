@@ -1,6 +1,6 @@
 // The build and train commands (match contract, sections 4.4 and 4.5) and the per-tick
 // construction and production step.
-import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_RALLY, NO_TILE, ORDER_MOVE, QUEUE_LIMIT } from './constants.ts';
+import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_FIELD, NO_RALLY, NO_TILE, ORDER_MOVE, QUEUE_LIMIT } from './constants.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { isqrt } from './intmath.ts';
 import { advanceConstruction, isCompleteStructure, isPlaceable, nearestRingTile, placeStructure } from './structures.ts';
@@ -9,6 +9,7 @@ import { requireInt } from './validate.ts';
 import { NO_FACTION, addEntity, hasFreeIndex, setOrder, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 import { RESEARCH_NONE, RESEARCH_QUEUED, completeResearch, researchStateOf } from './upgrades.ts';
+import { dockNewJet, freePadCount } from './air.ts';
 import { ownsSuperweapon } from './superweapons.ts';
 
 export function productionQueueLength(world: World, structure: number): number {
@@ -79,6 +80,8 @@ export function trainCheck(state: WorldState, player: number, structure: number,
   if (typeIndex >= typeCount) return researchCheck(state, player, structure, typeIndex - typeCount);
   if (!types.produces[state.typeIndex[structure]].includes(typeIndex) || types.buildable[typeIndex] !== 1) return 'not-produced';
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
+  // A jet owns a pad of the building that trains it (milestone-1 section 3.5).
+  if (types.isJet[typeIndex] === 1 && freePadCount(state, structure) <= 0) return 'pads-full';
   if (state.credits[player] < trainCost(state, player, typeIndex)) return 'credits';
   if (state.queueLength[structure] >= QUEUE_LIMIT) return 'queue-full';
   const cap = state.config.maxUnitsPerPlayer;
@@ -220,6 +223,12 @@ function advanceQueue(state: WorldState, s: number): void {
   if (queueType[first] >= typeCount) {
     // A research entry: the upgrade takes effect, no unit appears.
     completeResearch(state, owner, queueType[first] - typeCount);
+  } else if (state.types.isJet[queueType[first]] === 1) {
+    // A jet appears docked on the lowest free pad of its building (its train check kept one free).
+    if (!hasFreeIndex(state)) return;
+    const jet = addEntity(state, queueType[first], owner, state.x[s], state.y[s]);
+    if (!dockNewJet(state, jet, s)) throw new Error(`advanceQueue: no free pad for a jet of structure ${s}`);
+    state.trained[owner * typeCount + queueType[first]] += 1;
   } else {
     if (!hasFreeIndex(state)) return;
     const tile = exitTile(state, s);
@@ -240,17 +249,22 @@ function advanceQueue(state: WorldState, s: number): void {
 /**
  * A move order of the new unit to the rally point of structure s, as a move command of a group of
  * one gives it (commands.ts): an impassable rally tile is replaced by the nearest passable one.
+ * A helicopter flies straight to the point, without a flow field (section 3.5).
  */
 function moveToRally(state: WorldState, unit: number, s: number): void {
   const x = state.rallyX[s];
   const y = state.rallyY[s];
+  const radius = state.types.radius[state.typeIndex[unit]];
+  if (state.types.isAir[state.typeIndex[unit]] === 1) {
+    setOrder(state, unit, ORDER_MOVE, NO_FIELD, x, y, Math.max(FP_ONE, isqrt(2 * radius * radius)));
+    return;
+  }
   const width = state.map.width;
   const requestedTile = tileOf(state, x, y);
   const goalTile = resolveGoalTile(state.ground, requestedTile);
   const half = FP_ONE >> 1;
   const goalX = goalTile === requestedTile ? x : ((goalTile % width) << FP_SHIFT) + half;
   const goalY = goalTile === requestedTile ? y : (Math.floor(goalTile / width) << FP_SHIFT) + half;
-  const radius = state.types.radius[state.typeIndex[unit]];
   setOrder(state, unit, ORDER_MOVE, acquireField(state.flow, goalTile), goalX, goalY, Math.max(FP_ONE, isqrt(2 * radius * radius)));
 }
 

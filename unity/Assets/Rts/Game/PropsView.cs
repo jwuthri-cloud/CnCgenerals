@@ -1,7 +1,7 @@
 // The dressing of the map, made in code (no model files) and placed by rule from MapShape, never by hand:
 // woods and crags on the ridges (the land units cannot enter), a forest band at the map edge, deep woods on the land
 // past the edge, lone bushes and stones on open ground, ruined walls near the roads, burnt wrecks by the roadside and
-// in craters, fences along the main road, and around each start base a ring of concrete barriers, two helipads (off until slice 8) and a
+// in craters, fences along the main road, and around each start base a ring of concrete barriers, two helipads (off: nothing lands on them, see SHOW_HELIPADS) and a
 // smokestack (FxView draws its smoke). Everything keeps clear of the roads, the start bases and the crystal
 // fields. The same map gives the same dressing (a hash, no random source).
 //
@@ -549,12 +549,14 @@ namespace Rts.Game
         }
 
         /// The dressing of each start base, just outside the ground kept clear for its buildings: a ring of low concrete
-        /// barriers with gaps (roads, capture points, crystal fields, water, a few at random), two helipads (hidden until
-        /// slice 8) and a smokestack.
+        /// barriers with gaps (roads, capture points, crystal fields, water, a few at random), two helipads (hidden: nothing
+        /// lands on them) and a smokestack.
         private const float BARRIER_RING = 18.5f;
         /// No tree within this of a base centre: the ring and a tree crown past it.
         private const float TREE_CLEAR_OF_BASE = BARRIER_RING + 4f;
-        /// Off until aircraft arrive in slice 8: a helipad with nothing to land on it reads as decoration.
+        /// Off, also after slice 8: helicopters hover in the field and need no pad, and jets park only on the pads of their
+        /// own air building (milestone-1 section 3.5), so nothing would ever land on a base-ring helipad; an empty one
+        /// reads as a landing spot the game does not have. The sites stay reserved, so the smokestack keeps its place.
         private static readonly bool SHOW_HELIPADS = false;
         private void PlaceBases()
         {

@@ -3,7 +3,9 @@ import {
   FP_ONE,
   MAX_BUILD_COST,
   MAX_BUILD_TICKS,
+  MAX_CLIP,
   MAX_ENTITIES_LIMIT,
+  MAX_PADS,
   MAX_FOOTPRINT,
   MAX_GATHER_TICKS,
   MAX_CAPTURE_POINTS,
@@ -23,6 +25,7 @@ import {
   SW_AIM_REINFORCE,
 } from './constants.ts';
 import type {
+  AirDef,
   BuildDef,
   CapturePoint,
   FactionDef,
@@ -141,6 +144,7 @@ function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, a
     // A unit only supplies power (a parked generator); a structure supplies or demands it.
     if (type.power !== undefined) requireInt(type.power, type.structure === undefined ? 0 : -MAX_POWER, MAX_POWER, `${label}.power`);
     if (type.repair !== undefined) validateRepair(type, type.repair, label);
+    if (type.air !== undefined) validateAir(type, type.air, label);
     if (type.structure !== undefined) {
       validateStructure(type, type.structure, label);
     } else {
@@ -216,9 +220,27 @@ function validateStructure(type: UnitTypeDef, structure: StructureDef, label: st
   }
   if (structure.powered === true && type.weapon === null) throw new Error(`${label}.structure.powered needs a weapon`);
   if (structure.income !== undefined) validateIncome(structure.income, `${label}.structure.income`);
+  if (structure.pads !== undefined) requireInt(structure.pads, 0, MAX_PADS, `${label}.structure.pads`);
   requireInt(type.speed, 0, 0, `${label}.speed (a structure does not move)`);
   const radius = (footprint * FP_ONE) >> 1;
   requireInt(type.radius, radius, radius, `${label}.radius (footprint * 512 for a structure)`);
+}
+
+/**
+ * An aircraft (section 3.5) is a unit. A helicopter has no clip, rearm time or run; a jet has a clip
+ * of 1 to MAX_CLIP and a rearm time; a run needs a jet with a splash weapon.
+ */
+function validateAir(type: UnitTypeDef, air: AirDef, label: string): void {
+  requireObject(air, `${label}.air`);
+  if (type.structure !== undefined || type.harvester !== undefined) throw new Error(`${label}.air: an aircraft is a unit, not a structure or a harvester`);
+  if (typeof air.jet !== 'boolean') throw new Error(`${label}.air.jet must be a boolean`);
+  const jet = air.jet ? 1 : 0;
+  requireInt(air.clip, jet, jet * MAX_CLIP, `${label}.air.clip`);
+  requireInt(air.rearmTicks, jet, jet * MAX_BUILD_TICKS, `${label}.air.rearmTicks`);
+  requireInt(air.runSpacing, 0, jet * MAX_RADIUS, `${label}.air.runSpacing`);
+  if (air.runSpacing > 0 && (type.weapon === null || (type.weapon.splash ?? 0) === 0)) {
+    throw new Error(`${label}.air.runSpacing: a bomb run needs a splash weapon`);
+  }
 }
 
 function validateIncome(income: IncomeDef, label: string): void {

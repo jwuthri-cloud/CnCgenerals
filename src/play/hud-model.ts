@@ -229,6 +229,8 @@ export function trainButtons(
     const cost = costOf(snapshot, player, unitTypes, typeIndex);
     let reason: ButtonReason | null = null;
     if (missing.length > 0) reason = 'requires';
+    // A jet needs a free pad of this building (section 3.5); a hand-made snapshot without pads has none to check.
+    else if (typeAt(unitTypes, typeIndex).air?.jet === true && snapshot.freePads !== undefined && snapshot.freePads[structureRow] === 0) reason = 'pads-full';
     else if (credits < cost) reason = 'credits';
     else if (queueFull) reason = 'queue-full';
     else if (atCap) reason = 'unit-cap';

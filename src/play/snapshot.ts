@@ -6,6 +6,7 @@ import {
   entityLevel,
   entityMaxHp,
   entityTarget,
+  freePads,
   productionQueueEntry,
   productionQueueLength,
   pointStatus,
@@ -56,6 +57,8 @@ export function takeSnapshot(session: Session): Snapshot {
     unitCosts: unitCostsOf(session),
     upgrades: upgradesOf(session),
     maxHp: new Int32Array(count),
+    air: new Uint8Array(count),
+    freePads: new Uint8Array(count),
     level: new Int32Array(count),
     rally: new Int32Array(count * 2),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
@@ -168,6 +171,8 @@ function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, 
   snapshot.facing[row] = world.facing[i];
   snapshot.hp[row] = world.hp[i];
   snapshot.maxHp![row] = entityMaxHp(world, i);
+  snapshot.air![row] = world.airState[i];
+  snapshot.freePads![row] = freePads(world, i);
   snapshot.level![row] = entityLevel(world, i);
   snapshot.rally![row * 2] = world.rallyX[i];
   snapshot.rally![row * 2 + 1] = world.rallyY[i];
@@ -215,6 +220,8 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
     ...(snapshot.upgrades === undefined ? [] : [snapshot.upgrades]),
     ...(snapshot.maxHp === undefined ? [] : [snapshot.maxHp]),
+    ...(snapshot.air === undefined ? [] : [snapshot.air]),
+    ...(snapshot.freePads === undefined ? [] : [snapshot.freePads]),
     ...(snapshot.level === undefined ? [] : [snapshot.level]),
     snapshot.vision,
     snapshot.memory,

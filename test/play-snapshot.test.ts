@@ -167,7 +167,7 @@ test('each call makes new arrays, and snapshotBuffers lists each buffer once', (
   const first = takeSnapshot(session);
   const second = takeSnapshot(session);
   const buffers = snapshotBuffers(first);
-  assert.equal(buffers.length, 29, 'the arrays, unitCosts, upgrades, maxHp, level, power, points, superweapons and strikes');
+  assert.equal(buffers.length, 31, 'the arrays, unitCosts, upgrades, maxHp, air, freePads, level, power, points, superweapons and strikes');
   const types = session.world.config.unitTypes.length;
   assert.deepEqual(Array.from(first.unitCosts!), Array.from({ length: 2 * types }, (_, k) => unitCost(session.world, Math.trunc(k / types), k % types)));
   assert.equal(new Set(buffers).size, buffers.length, 'no buffer twice');

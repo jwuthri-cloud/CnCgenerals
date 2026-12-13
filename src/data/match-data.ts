@@ -5,7 +5,7 @@
 // simulation (all factions, faction by faction, in file order), and per faction its mechanisms
 // (as the simulation's FactionDef), its start types and the computer player's plan.
 
-import type { BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, SuperweaponDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
+import type { AirDef, BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, SuperweaponDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
 import { RAW_CHINA } from './factions/china.ts';
 import { RAW_IRAQ } from './factions/iraq.ts';
 import { RAW_SOVIET } from './factions/soviet.ts';
@@ -75,10 +75,15 @@ const LEARNING_KEYS = ['everyUnits', 'percent', 'maxPercent'] as const;
 const FIELD_REPAIR_KEYS = ['capPercent', 'delayTicks', 'percentPerSecond'] as const;
 const SHARED_LESSONS_KEYS = ['percent', 'radius'] as const;
 const FACTION_START_KEYS = ['structure', 'harvester'] as const;
-const TYPE_KEYS = ['id', 'name', 'armorClass', 'maxHp', 'radius', 'speed', 'sight', 'weapon', 'structure', 'harvester', 'repair', 'build'] as const;
+const TYPE_KEYS = ['id', 'name', 'armorClass', 'maxHp', 'radius', 'speed', 'sight', 'weapon', 'structure', 'harvester', 'repair', 'air', 'build'] as const;
 const WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks', 'minRange', 'splash', 'indirect'] as const;
 const BASE_WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks'] as const;
-const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces', 'power', 'powered'] as const;
+const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces', 'power', 'powered', 'pads'] as const;
+// An aircraft (section 3.5): a helicopter, or a jet with a clip, a rearm time and, for a bomb run, the bomb spacing.
+const AIR_KEYS = ['kind', 'clip', 'rearmTicks', 'runSpacing'] as const;
+const AIR_KINDS = ['helicopter', 'jet'] as const;
+const MAX_PADS = 16;
+const MAX_CLIP = 100;
 const HARVESTER_KEYS = ['capacity', 'gatherTicks'] as const;
 const REPAIR_KEYS = ['range', 'hpPerSecond', 'targets'] as const;
 const BUILD_KEYS = ['cost', 'ticks', 'requires'] as const;
@@ -250,12 +255,29 @@ function validateStructure(value: unknown, path: string, typeIds: readonly strin
   const raw = expectRecord(value, path, STRUCTURE_KEYS);
   // With the faction's 'any_structure' rule every structure is a drop-off, so the structure leaves it to the faction.
   if (anyStructureDropOff && raw.dropOff !== null) fail(`${path}.dropOff`, 'the faction makes every structure a drop-off; expected null');
-  return {
+  const structure: StructureDef = {
     footprint: expectInteger(raw.footprint, `${path}.footprint`, 1, MAX_FOOTPRINT),
     dropOff: anyStructureDropOff ? true : expectBoolean(raw.dropOff, `${path}.dropOff`),
     produces: expectIdList(raw.produces, `${path}.produces`, typeIds),
     survival: expectBoolean(raw.survival, `${path}.survival`),
     powered: expectBoolean(raw.powered, `${path}.powered`),
+  };
+  const pads = expectInteger(raw.pads, `${path}.pads`, 0, MAX_PADS);
+  if (pads > 0) structure.pads = pads;
+  return structure;
+}
+
+/** A helicopter has no clip, rearm time or bomb run; a jet has a clip and a rearm time. */
+function validateAir(value: unknown, path: string): AirDef | null {
+  if (value === null) return null;
+  const raw = expectRecord(value, path, AIR_KEYS);
+  const jet = AIR_KINDS[expectNameIndex(raw.kind, `${path}.kind`, AIR_KINDS)] === 'jet';
+  const j = jet ? 1 : 0;
+  return {
+    jet,
+    clip: expectInteger(raw.clip, `${path}.clip`, j, j * MAX_CLIP),
+    rearmTicks: expectInteger(raw.rearmTicks, `${path}.rearmTicks`, j, j * MAX_TICKS),
+    runSpacing: expectInteger(raw.runSpacing, `${path}.runSpacing`, 0, j * MAX_RADIUS),
   };
 }
 
@@ -291,10 +313,14 @@ function validateType(value: unknown, path: string, context: FactionContext): { 
   const structure = validateStructure(raw.structure, `${path}.structure`, typeIds, context.anyStructureDropOff);
   const harvester = validateHarvester(raw.harvester, `${path}.harvester`);
   const repair = validateRepair(raw.repair, `${path}.repair`);
+  const air = validateAir(raw.air, `${path}.air`);
   const weapon = validateFactionWeapon(raw.weapon, `${path}.weapon`, names);
   const armorClass = expectNameIndex(raw.armorClass, `${path}.armorClass`, names.armorClasses);
   const isStructureClass = names.armorClasses[armorClass] === STRUCTURE_CLASS;
   if ((structure !== null) !== isStructureClass) fail(`${path}.armorClass`, 'a structure, and only a structure, has the armour class "structure"');
+  const isAirClass = names.armorClasses[armorClass] === AIR_CLASS;
+  if ((air !== null) !== isAirClass) fail(`${path}.armorClass`, 'an aircraft, and only an aircraft, has the armour class "air"');
+  if (air !== null && air.runSpacing > 0 && (weapon === null || weapon.splash === 0)) fail(`${path}.air.runSpacing`, 'a bomb run needs a splash weapon');
   const def: UnitTypeDef = {
     id: expectName(raw.id, `${path}.id`),
     armorClass,
@@ -321,8 +347,10 @@ function validateType(value: unknown, path: string, context: FactionContext): { 
     if (weapon !== null && weapon.range !== def.sight) fail(`${path}.sight`, `a structure with a weapon sees exactly its range ${weapon.range}`);
     if (structure.powered !== true) delete structure.powered;
   }
-  if (structure === null && names.armorClasses[armorClass] !== INFANTRY_CLASS) def.vehicle = true;
+  // Aircraft are not vehicles: no repair unit, recovery or vehicle upgrade reaches them (section 3.3 names aircraft apart).
+  if (structure === null && names.armorClasses[armorClass] !== INFANTRY_CLASS && air === null) def.vehicle = true;
   if (repair !== null) def.repair = repair;
+  if (air !== null) def.air = air;
   if (structure !== null) def.structure = structure;
   if (harvester !== null) def.harvester = harvester;
   def.build = validateBuild(raw.build, `${path}.build`, typeIds);
@@ -348,6 +376,8 @@ function checkFactionReferences(types: readonly UnitTypeDef[], path: string): vo
   types.forEach((type, i) => {
     type.structure?.produces.forEach((t, j) => {
       if (types[t].structure !== undefined) fail(`${path}.types[${i}].structure.produces[${j}]`, `${types[t].id} is a structure`);
+      // A jet owns a pad of the building that trains it (section 3.5).
+      if (types[t].air?.jet === true && (type.structure!.pads ?? 0) === 0) fail(`${path}.types[${i}].structure.produces[${j}]`, `${types[t].id} is a jet; a structure with no pads cannot train it`);
       produced[t] = 1;
     });
     type.build?.requires.forEach((t, j) => {
