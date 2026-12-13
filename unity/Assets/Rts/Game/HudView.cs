@@ -1,6 +1,9 @@
 // Copies the HudFrame of Rts.Run into UI objects on one canvas (docs/unity/unity-layer.md, section 7.4).
 // It decides nothing: every position, size, colour and text comes from the frame, the fonts are Barlow Condensed, and the
 // canvas distance comes from Rts.Run.HudStyle. Rts.Run does the hit test, so the canvas has no raycaster.
+// Cost: the items are split, in draw order, into nested canvases of CHUNK items each, so a moving item (the scan line,
+// an ease, a ping) rebuilds only its own chunk and the still parts of the HUD stay batched. An item whose kind changes
+// takes a pooled object of its kind from its chunk; nothing is destroyed until Dispose.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,6 +40,9 @@ namespace Rts.Game
         private const string FONT_PATH = "Rts/Fonts/BarlowCondensed-";
         private const int LARGE_FONT = 18;
         private readonly List<Slot> slots = new List<Slot>();
+        /// Items per nested canvas. Draw order across chunks is the hierarchy order of the chunk canvases.
+        private const int CHUNK = 32;
+        private readonly List<Chunk> chunks = new List<Chunk>();
         private readonly HudSkins skins = new HudSkins();
         private readonly UnitIcons icons;
         /// The materials of the glass HUD: frosted glass (Rts/HudGlass), added light (Rts/HudLight) and the camera feed
@@ -48,7 +54,6 @@ namespace Rts.Game
         private int minimapSize;
         private bool minimapUploaded;
         private int minimapVersion;
-        private bool orderDirty;
         private bool disposed;
 
         /// Makes the canvas under `parent`, drawn by `camera` in the mode "screen space, camera".
@@ -117,11 +122,18 @@ namespace Rts.Game
             }
             for (int i = frame.count; i < slots.Count; i++) Hide(slots[i]);
 
-            if (orderDirty)
+            for (int c = 0; c < chunks.Count; c++)
             {
-                // Ascending indices put slot i at sibling i, ahead of any replaced object that waits for its destruction.
-                for (int i = 0; i < slots.Count; i++) slots[i].rect.SetSiblingIndex(i);
-                orderDirty = false;
+                Chunk chunk = chunks[c];
+                if (!chunk.orderDirty) continue;
+                chunk.orderDirty = false;
+                // Ascending: slot i goes to sibling i - first, ahead of the pooled objects; a slot in place is not moved.
+                int first = c * CHUNK;
+                int end = System.Math.Min(slots.Count, first + CHUNK);
+                for (int i = first; i < end; i++)
+                {
+                    if (slots[i].rect.GetSiblingIndex() != i - first) slots[i].rect.SetSiblingIndex(i - first);
+                }
             }
         }
 
@@ -131,6 +143,7 @@ namespace Rts.Game
             if (disposed) return;
             disposed = true;
             slots.Clear();
+            chunks.Clear();
             Object.Destroy(root);
             if (minimapTexture != null) Object.Destroy(minimapTexture);
             minimapTexture = null;
@@ -141,30 +154,63 @@ namespace Rts.Game
             Object.Destroy(feed);
         }
 
-        /// The slot of item `index`, made on first use. A slot whose kind differs is replaced by a new object.
+        /// The slot of item `index`, made on first use. A slot whose kind differs goes back to its chunk's pool, and
+        /// a pooled object of the new kind (or a new one) takes its place.
         private Slot SlotFor(int index, HudItemKind kind)
         {
+            Chunk chunk = ChunkOf(index);
             if (index < slots.Count)
             {
                 Slot slot = slots[index];
                 if (slot.kind == kind) return slot;
-                slot.obj.SetActive(false);
-                Object.Destroy(slot.obj);
-                Slot replacement = MakeSlot(index, kind);
+                Hide(slot);
+                chunk.pool[(int)slot.kind].Push(slot);
+                Slot replacement = TakeSlot(chunk, index, kind);
                 slots[index] = replacement;
                 return replacement;
             }
-            Slot added = MakeSlot(index, kind);
+            Slot added = TakeSlot(chunk, index, kind);
             slots.Add(added);
             return added;
         }
 
+        /// The nested canvas of item `index`, made on first use: a full-size child of the root canvas.
+        private Chunk ChunkOf(int index)
+        {
+            int c = index / CHUNK;
+            while (chunks.Count <= c)
+            {
+                GameObject obj = new GameObject("hud-chunk-" + chunks.Count, typeof(RectTransform), typeof(Canvas));
+                RectTransform rect = obj.GetComponent<RectTransform>();
+                rect.SetParent(canvasTransform, false);
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = Vector2.zero;
+                rect.offsetMax = Vector2.zero;
+                obj.GetComponent<Canvas>().vertexColorAlwaysGammaSpace = true;
+                chunks.Add(new Chunk { transform = rect });
+            }
+            return chunks[c];
+        }
+
+        private Slot TakeSlot(Chunk chunk, int index, HudItemKind kind)
+        {
+            chunk.orderDirty = true;
+            Stack<Slot> pool = chunk.pool[(int)kind];
+            if (pool.Count == 0) return MakeSlot(chunk, index, kind);
+            Slot slot = pool.Pop();
+            slot.fresh = true;
+            slot.texture = null;
+            slot.obj.name = SLOT_PREFIX + index;
+            return slot;
+        }
+
         /// GraphicTypeOf throws for an unknown kind, so the switch below covers every kind that reaches it.
-        private Slot MakeSlot(int index, HudItemKind kind)
+        private Slot MakeSlot(Chunk chunk, int index, HudItemKind kind)
         {
             GameObject obj = new GameObject(SLOT_PREFIX + index, typeof(RectTransform), GraphicTypeOf(kind));
             RectTransform rect = obj.GetComponent<RectTransform>();
-            rect.SetParent(canvasTransform, false);
+            rect.SetParent(chunk.transform, false);
             rect.anchorMin = TOP_LEFT;
             rect.anchorMax = TOP_LEFT;
             rect.pivot = TOP_LEFT;
@@ -183,10 +229,12 @@ namespace Rts.Game
                     text.fontStyle = FontStyle.Normal; // the weight is the font file, never a made-up bold
                     text.supportRichText = false;
                     text.verticalOverflow = VerticalWrapMode.Overflow;
-                    // A soft shadow one unit down keeps the text readable where the glass is light.
+                    // A soft shadow one unit down keeps the bold values and titles readable where the glass is light.
+                    // Plain labels are dim ink on dark glass and need none: the shadow doubles a text's vertices.
                     Shadow shadow = obj.AddComponent<Shadow>();
                     shadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
                     shadow.effectDistance = new Vector2(0f, -1f);
+                    slot.shadow = shadow;
                     slot.text = text;
                     slot.graphic = text;
                     break;
@@ -198,7 +246,6 @@ namespace Rts.Game
                     break;
             }
             slot.graphic.raycastTarget = false;
-            orderDirty = true;
             return slot;
         }
 
@@ -262,6 +309,7 @@ namespace Rts.Game
                 {
                     slot.text.fontSize = item.fontSize;
                     slot.text.font = !item.bold ? font : item.fontSize >= LARGE_FONT ? fontBold : fontSemiBold;
+                    slot.shadow.enabled = item.bold;
                     slot.fontSize = item.fontSize;
                     slot.bold = item.bold;
                 }
@@ -397,6 +445,14 @@ namespace Rts.Game
             slot.active = false;
         }
 
+        /// A nested canvas of CHUNK items, with the hidden objects of each kind that its items gave back.
+        private sealed class Chunk
+        {
+            public RectTransform transform;
+            public bool orderDirty;
+            public readonly Stack<Slot>[] pool = { new Stack<Slot>(), new Stack<Slot>(), new Stack<Slot>() };
+        }
+
         /// One UI object of the canvas and the values it last showed.
         private sealed class Slot
         {
@@ -405,6 +461,7 @@ namespace Rts.Game
             public HudItemKind kind;
             public Graphic graphic;
             public Text text;
+            public Shadow shadow;
             public RawImage raw;
             public Image image;
             public HudSkin skin;

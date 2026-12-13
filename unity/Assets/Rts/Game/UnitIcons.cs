@@ -24,7 +24,7 @@ namespace Rts.Game
         /// drawn every LIVE_EVERY frames.
         private const float TURN = -25f;
         private const float LIVE_DEGREES_PER_SECOND = 22f;
-        private const int LIVE_EVERY = 2;
+        private const int LIVE_EVERY = 4; // a full 512 px, MSAA 8 draw of the stage: 15 updates a second at 60 FPS is smooth for a slow turn
 
         private readonly Dictionary<string, RenderTexture> icons = new Dictionary<string, RenderTexture>();
         private string liveType;

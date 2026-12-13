@@ -1,9 +1,11 @@
 // The match loop of the Unity build: src/web/play-worker.ts without messages, thread or timer, and the worker link
-// of src/web/play-page.ts (the start hold). Hand-written (docs/unity/unity-layer.md, section 7). MatchApp calls
-// Pump once per frame; one Pump is one wake of the pacer. The events leave the runner as the list that Pump
-// returns, in the order in which the worker posts them.
-// Left out of the worker: the timer and Pacer.NextDelayMs (one wake per frame), snapshotBuffers (no transfer),
-// the "start" message (the constructor) and the integer check of a probe's request number (an int in C#).
+// of src/web/play-page.ts (the start hold). Hand-written (docs/unity/unity-layer.md, section 7). One Pump is one wake
+// of the pacer: MatchApp calls it once per frame (CI, tests with their own clock), or Rts.Game.SimThread calls it on
+// its worker thread at the worker's timer (NextDelayMs), as the browser runs play-worker.ts in a Web Worker. The
+// events leave the runner as the list that Pump returns, in the order in which the worker posts them.
+// Left out of the worker: the timer (SimThread has it), snapshotBuffers (no transfer; SimThread hands old snapshots
+// back through `spare` instead), the "start" message (the constructor) and the integer check of a probe's request
+// number (an int in C#).
 using System;
 using System.Collections.Generic;
 using Rts.Sim;
@@ -29,7 +31,23 @@ namespace Rts.Run
         public string message;
     }
 
-    public sealed class MatchRunner
+    /// What MatchApp calls on its runner: the runner itself in the same thread (MatchRunner: CI, tests with their own
+    /// clock), or the runner on a worker thread (Rts.Game.SimThread, the twin of the browser's Web Worker).
+    public interface IRunnerLink
+    {
+        bool paused { get; }
+        void ReleaseHold(double nowMs);
+        List<RunnerEvent> Pump(double nowMs);
+        void Submit(PlayerIntent intent);
+        void Probe(int request, int typeIndex, int tileX, int tileY);
+        void SetSpeed(int speed);
+        void SetPaused(bool paused, double nowMs);
+        ReplayFile Replay();
+        /// MatchApp no longer reads this snapshot (it left the view two frames ago): its arrays may be written again.
+        void Recycle(Snapshot snapshot);
+    }
+
+    public sealed class MatchRunner : IRunnerLink
     {
         private const string SNAPSHOT = "snapshot";
         private const string PROBE = "probe";
@@ -64,6 +82,9 @@ namespace Rts.Run
         public string error { get; private set; }
         /// True once an error stopped the runner: every later call does nothing, and Replay throws.
         public bool stopped { get { return error != null; } }
+        /// C# only: gives an old snapshot whose arrays the next snapshot may take (SnapshotModule.TakeSnapshot with a
+        /// spare), or null. Null: every snapshot has new arrays, as in the worker.
+        public Func<Snapshot> spare;
 
         /// The worker's start (play-worker.ts:56-71) and the page's "pause true" right after it (play-page.ts:310-311).
         /// Throws SimException on a null argument, a time that is not finite, a bad map file or a session that cannot
@@ -229,6 +250,18 @@ namespace Rts.Run
             }
         }
 
+        /// The delay of the worker's timer before the next wake (play-worker.ts: Pacer.NextDelayMs): 0 at speed max, else
+        /// PacerModule.WAKE_INTERVAL_MS.
+        public int NextDelayMs()
+        {
+            return pacer.NextDelayMs();
+        }
+
+        /// The runner in the same thread keeps no snapshot: they all get new arrays.
+        public void Recycle(Snapshot snapshot)
+        {
+        }
+
         /// The worker's wake (play-worker.ts:93-107): runs the ticks that are due, queues one snapshot after the last
         /// of them, answers the probes that the gate lets out, and finishes when the match is over.
         private void Wake(double nowMs)
@@ -273,7 +306,7 @@ namespace Rts.Run
 
         private void QueueSnapshot()
         {
-            outbox.Add(new RunnerEvent { kind = SNAPSHOT, snapshot = SnapshotModule.TakeSnapshot(session) });
+            outbox.Add(new RunnerEvent { kind = SNAPSHOT, snapshot = SnapshotModule.TakeSnapshot(session, spare == null ? null : spare()) });
         }
 
         /// The worker's guard (play-worker.ts:126-135): the first fault stops the runner and queues one "error" event.

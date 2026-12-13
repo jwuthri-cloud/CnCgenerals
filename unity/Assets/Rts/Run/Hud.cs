@@ -619,7 +619,10 @@ namespace Rts.Run
             }
             clockText = HudModelModule.FormatClock(snapshot.tick);
             timecodeText = clockText + ":" + (snapshot.tick % ConstantsModule.TICKS_PER_SECOND).ToString("00", CultureInfo.InvariantCulture);
-            fpsText = IntegerText(Round(deps.frameRate()));
+            // 0 means no frame time yet, the frame times are off, or no time passed between the frames (a picture
+            // tool that draws at one time): no rate to show, so the readout shows a dash rather than a false 0.
+            double rate = deps.frameRate();
+            fpsText = rate > 0 ? IntegerText(Round(rate)) : "-";
             // The middle of the camera's view on the ground, in tiles: a grid reference over the minimap.
             GroundPoint[] corners = deps.camera.ViewCorners();
             double cx = 0, cz = 0;
