@@ -14,6 +14,8 @@
 // 3. The projection of Rts.Run.MatchCamera against Unity's camera: for a grid of client points, the ground
 //    point under it, and points 1 and 3 units above it, must land within half a pixel. The test also checks
 //    the ray of each point, the axes of the camera and its aspect.
+// 4. A watched match on Paris (seed 4, highest speed) for PARIS_TICKS: the map loads and plays without an error, and a
+//    computer player takes a capture point (a picture of it from the game camera).
 //
 // A logged error fails a test. The test counts the logged errors itself and fails at its end, so that a part
 // error does not stop the match: the states file then shows every part that is off. MatchBoot logs every error
@@ -48,6 +50,9 @@ namespace Rts.Tests.Play
         public const int WATCH_TIMEOUT_MS = 900000;      // 15 minutes
         public const int SCRIPTED_TIMEOUT_MS = 1800000;  // 30 minutes
         public const int PROJECTION_TIMEOUT_MS = 300000; // 5 minutes
+        public const string PARIS_MAP = "paris";
+        public const int PARIS_TICKS = 3 * 60 * 30;       // 3 minutes of match: both base pumps are taken by about 1 minute 20
+        public const int PARIS_TIMEOUT_MS = 600000;       // 10 minutes
         public const int WATCH_MAX_FRAMES = 100000;      // a guard; the match needs far fewer frames
         public const int START_MAX_FRAMES = 600;         // frames to wait for the first FrameOutput
         public const double PROJECTION_TOLERANCE_PX = 0.5;
@@ -144,6 +149,12 @@ namespace Rts.Tests.Play
         public IEnumerator ProjectionMatchesUnity()
         {
             return Drive(new PlayRun("projection"), ProjectionSteps);
+        }
+
+        [UnityTest, Timeout(PARIS_TIMEOUT_MS)]
+        public IEnumerator ParisMatchPlays()
+        {
+            return Drive(new PlayRun("paris"), ParisSteps);
         }
 
         // ---- test 1
@@ -263,6 +274,51 @@ namespace Rts.Tests.Play
                 if (!end.over) run.Fail("the runner reported the end, but the last snapshot is not over (tick " + end.tick + ")");
             }
             run.details.AddObject("expected", expected.Json());
+        }
+
+        // ---- test 4
+
+        private IEnumerator ParisSteps(PlayRun run)
+        {
+            MatchConfig config = MatchConfig.Create(WATCH_SEED, PARIS_MAP, true, ProtocolModule.SPEED_MAX, null);
+            Begin(config, null, EmptyInput());
+            for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
+            Picture(run, "paris-start.png");
+            bool ownedDone = false;
+            int points = 0;
+            while (true)
+            {
+                FrameOutput output = boot.lastOutput;
+                if (output.points != null) points = output.points.count;
+                if (!ownedDone && boot.app != null && output.points != null)
+                {
+                    for (int k = 0; k < output.points.count && !ownedDone; k++)
+                    {
+                        if (output.points.owner[k] < 0 || output.points.ringShown[k]) continue;
+                        CloseupPicture(run, "paris-point.png", output.points.x[k], output.points.z[k]);
+                        ownedDone = true;
+                    }
+                }
+                if (output.tick >= PARIS_TICKS || output.over) break;
+                if (boot.frames >= WATCH_MAX_FRAMES)
+                {
+                    run.Fail("Paris did not reach tick " + PARIS_TICKS + " within " + WATCH_MAX_FRAMES + " frames; last tick " + output.tick);
+                    break;
+                }
+                yield return null;
+                if (boot.app == null)
+                {
+                    run.Fail("MatchApp.Frame threw after frame " + output.frame + "; see the log");
+                    break;
+                }
+            }
+            FrameOutput end = boot.lastOutput;
+            run.details.AddNumber("frames", boot.frames);
+            run.details.AddNumber("tick", end.tick);
+            run.details.AddNumber("points", points);
+            run.details.AddBool("pointOwned", ownedDone);
+            if (points != 6) run.Fail("Paris has " + points + " capture points, expected 6");
+            if (!ownedDone) run.Fail("no computer player took a capture point on Paris by tick " + end.tick);
         }
 
         // ---- test 2
