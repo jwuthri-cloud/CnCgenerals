@@ -457,13 +457,19 @@ namespace Rts.Game
             layers[ALPHA].Step(dt);
         }
 
+        /// True: no particle and no decal is added (SuperweaponViews winds an animation on to the game time without
+        /// flooding the pools with the smoke of the part it skips).
+        public bool muted;
+
         private void Emit(int layer, Vector3 at, Vector3 velocity, float life, float size0, float size1, Color colour0, Color colour1, float gravity, float drag, int frame = CLOUD)
         {
+            if (muted) return;
             layers[layer].Add(at, velocity, life, size0, size1, colour0, colour1, gravity, drag, Next() * 6.283f, (Next() - 0.5f) * 3f, frame);
         }
 
         private void AddDecal(Vector3 at, float size0, float size1, float life, Color colour, int layer)
         {
+            if (muted) return;
             if (layer == ADD)
             {
                 // A ring of light: a flat quad in the additive mesh, drawn as a particle that lies on the ground.

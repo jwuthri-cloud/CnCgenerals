@@ -401,12 +401,12 @@ namespace Rts.Tests.Play
             {
                 // Milestone-1 slice 10: a Glide Strike Silo for each side (put in by the test). The enemy's is about to
                 // pass 60 s left: the top bar shows both countdowns and the warning. Then the person's, charged by the
-                // test, fires at the enemy Headquarters through the controller: the public 3 s marker, then the impact.
+                // test, fires through the controller at an enemy tank in the person's view: the public 3 s marker, then
+                // the impact.
                 WorldState world = WorldOf(boot.app);
                 int silo = PlaceStructureNear(boot.app, 0, "usa_glide_strike_silo", 5);
                 int enemySilo = PlaceStructureNear(boot.app, 1, "usa_glide_strike_silo", 5);
-                int enemyHq = FirstStructureOf(world, 1);
-                if (silo < 0 || enemySilo < 0 || enemyHq < 0) run.Fail("no free site for the two superweapons, or no enemy structure");
+                if (silo < 0 || enemySilo < 0) run.Fail("no free site for the two superweapons");
                 else
                 {
                     world.swCharge[enemySilo] = 60 * ConstantsModule.TICKS_PER_SECOND + 5;
@@ -423,15 +423,31 @@ namespace Rts.Tests.Play
                         if (controller.mode.kind != "target") run.Fail("the charged Glide Strike Silo does not start the targeting mode: mode " + controller.mode.kind);
                         else
                         {
-                            double tx = world.x[enemyHq] / (double)ConstantsModule.FP_ONE, tz = world.y[enemyHq] / (double)ConstantsModule.FP_ONE;
-                            int hpBefore = world.hp[enemyHq];
+                            // The aim: 7 tiles from the person's first structure toward the map centre, in its own view (effects
+                            // in the fog are hidden), and an enemy tank put there by the test as the victim.
+                            int home = FirstStructureOf(world, 0);
+                            double hx = world.x[home] / (double)ConstantsModule.FP_ONE, hz = world.y[home] / (double)ConstantsModule.FP_ONE;
+                            double cx = world.map.width / 2.0 - hx, cz = world.map.height / 2.0 - hz, length = Math.Max(1, Math.Sqrt(cx * cx + cz * cz));
+                            double tx = Math.Round(hx + 7 * cx / length) + 0.5, tz = Math.Round(hz + 7 * cz / length) + 0.5;
+                            int victim = WorldModule.SpawnUnit(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_strike_tank"), 1, (int)(tx * ConstantsModule.FP_ONE), (int)(tz * ConstantsModule.FP_ONE));
+                            int hpBefore = world.hp[victim];
+                            // The game camera itself looks at the target for the whole strike: the effects are drawn for it.
+                            MatchCamera camera = boot.app.camera;
+                            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+                            camera.LookAt(tx, tz);
+                            camera.SetRadius(30);
                             controller.LeftClick(new Hit { kind = "ground", x = tx, z = tz }, false);
                             int fired = boot.app.view.latest.tick;
                             for (int i = 0; i < 400 && boot.app != null && boot.app.view.latest.tick < fired + 30; i++) yield return null;
-                            CloseupPicture(run, "superweapon-marker.png", tx, tz, 30);
-                            for (int i = 0; i < 600 && boot.app != null && boot.app.view.latest.tick < fired + 93; i++) yield return null;
-                            CloseupPicture(run, "superweapon-impact.png", tx, tz, 30);
-                            if (world.hp[enemyHq] >= hpBefore) run.Fail("the Glide Strike did not hit the enemy Headquarters: hit points " + hpBefore + " -> " + world.hp[enemyHq]);
+                            if (boot.app != null) Picture(run, "superweapon-marker.png");
+                            for (int i = 0; i < 600 && boot.app != null && boot.app.view.latest.tick < fired + 130; i++) yield return null;
+                            if (boot.app != null) Picture(run, "superweapon-impact.png");
+                            if (boot.app != null)
+                            {
+                                camera.LookAt(watchX, watchZ);
+                                camera.SetRadius(watchRadius);
+                            }
+                            if (world.alive[victim] == 1 && world.hp[victim] >= hpBefore) run.Fail("the Glide Strike did not hit the enemy tank: hit points " + hpBefore + " -> " + world.hp[victim]);
                         }
                     }
                 }
