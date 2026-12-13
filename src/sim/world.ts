@@ -163,6 +163,8 @@ export type WorldState = World & {
   /** Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..]. */
   readonly queueType: Uint16Array;
   readonly queueLength: Uint8Array;
+  /** Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are). */
+  readonly queuePaid: Int32Array;
   /** Ticks left for the first queue entry; 0 while it waits for a free exit tile. */
   readonly queueTimer: Int32Array;
   readonly harvestState: Uint8Array; // HARVEST_*
@@ -324,6 +326,7 @@ export function createWorld(config: SimConfig): World {
     ignoredTarget: new Int32Array(capacity).fill(NO_ENTITY),
     queueType: new Uint16Array(capacity * QUEUE_LIMIT),
     queueLength: new Uint8Array(capacity),
+    queuePaid: new Int32Array(capacity * QUEUE_LIMIT),
     queueTimer: new Int32Array(capacity),
     harvestState: new Uint8Array(capacity),
     harvestTimer: new Int32Array(capacity),

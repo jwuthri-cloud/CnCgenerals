@@ -137,6 +137,7 @@ namespace Rts.Sim
                 // capacity <= 65535, so capacity * QUEUE_LIMIT <= 327,675: int.
                 queueType = new ushort[capacity * QUEUE_LIMIT],
                 queueLength = new byte[capacity],
+                queuePaid = new int[capacity * QUEUE_LIMIT],
                 queueTimer = new int[capacity],
                 harvestState = new byte[capacity],
                 harvestTimer = new int[capacity],
@@ -831,6 +832,8 @@ namespace Rts.Sim
         /// Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..].
         public ushort[] queueType;
         public byte[] queueLength;
+        /// Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are).
+        public int[] queuePaid;
         /// Ticks left for the first queue entry; 0 while it waits for a free exit tile.
         public int[] queueTimer;
         public byte[] harvestState; // HARVEST_*

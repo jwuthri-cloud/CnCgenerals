@@ -387,6 +387,15 @@ export function createController(deps: ControllerDeps): Controller {
       if (enabled) deps.send({ type: 'train', structure: refAt(snapshot, row), typeIndex });
     },
 
+    cancelEntry(slot) {
+      const row = selectedStructureRow();
+      if (row < 0) return;
+      const snapshot = requireLatest();
+      if (Number.isInteger(slot) && slot >= 0 && slot < snapshot.queueLength[row]) {
+        deps.send({ type: 'cancel', structure: refAt(snapshot, row), slot });
+      }
+    },
+
     cancel() {
       if (mode.kind !== 'idle') toIdle();
       else clearSelection();

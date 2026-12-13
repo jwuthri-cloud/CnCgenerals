@@ -4,7 +4,7 @@
 
 import type { MatchMap } from '../match/map-file.ts';
 import type { AiFactory, MatchResult } from '../match/match.ts';
-import { FP_SHIFT, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import { FP_SHIFT, QUEUE_LIMIT, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, PLAY_MAX_TICKS, REPLAY_FORMAT, type ReplayFile } from './protocol.ts';
 import { createSession } from './session.ts';
 
@@ -30,6 +30,7 @@ const COMMAND_KEYS: Readonly<Record<AnyCommand['type'], readonly string[]>> = {
   build: [...COMMAND_HEAD_KEYS, 'typeIndex', 'tileX', 'tileY'],
   train: [...COMMAND_HEAD_KEYS, 'structure', 'typeIndex'],
   capture: [...COMMAND_HEAD_KEYS, 'units', 'point'],
+  cancel: [...COMMAND_HEAD_KEYS, 'structure', 'slot'],
 };
 
 export function runReplay(
@@ -156,7 +157,7 @@ function readCommands(values: readonly unknown[], humanPlayer: number | null, en
     const path = `replay.commands[${k}]`;
     const type = expectRecord(value, path, null).type;
     if (typeof type !== 'string' || !Object.hasOwn(COMMAND_KEYS, type)) {
-      fail(`${path}.type`, `expected move, attackMove, stop, build, train or capture, got ${describe(type)}`);
+      fail(`${path}.type`, `expected move, attackMove, stop, build, train, cancel or capture, got ${describe(type)}`);
     }
     const command = expectRecord(value, path, COMMAND_KEYS[type as AnyCommand['type']]);
     const tick = expectInteger(command.tick, `${path}.tick`, lastTick, endTick - 1);
@@ -189,6 +190,13 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
         type: 'train',
         structure: expectInteger(command.structure, `${path}.structure`, 0, world.capacity - 1),
         typeIndex: expectInteger(command.typeIndex, `${path}.typeIndex`, 0, lastType + (world.config.upgrades?.length ?? 0)),
+      };
+    case 'cancel':
+      return {
+        ...head,
+        type: 'cancel',
+        structure: expectInteger(command.structure, `${path}.structure`, 0, world.capacity - 1),
+        slot: expectInteger(command.slot, `${path}.slot`, 0, QUEUE_LIMIT - 1),
       };
     case 'capture':
       return {
