@@ -21,7 +21,9 @@ namespace Rts.Game
         public MatchConfig config;
         /// null: the camera draws to the screen. The caller owns the target and releases it.
         public RenderTexture target;
-        /// null: Time.realtimeSinceStartupAsDouble in milliseconds. The same clock goes to MatchApp.
+        /// null: the real time in milliseconds (ClockMs), and the simulation runs on its own thread (SimThread), as in
+        /// live play. A test clock keeps the simulation in the frame, one wake per frame, so that the test sees every
+        /// tick in step with its frames and may touch the world between frames. The same clock goes to MatchApp.
         public Func<double> clockMs;
         /// null: the mouse and the keyboard through InputReader.
         public MatchInputSource input;
@@ -117,6 +119,8 @@ namespace Rts.Game
 
         private readonly HashSet<string> viewsOff = new HashSet<string>();
         private Func<double> clock;
+        /// True: the simulation runs on a SimThread (a real clock); false: in the frame (a test clock).
+        private bool threaded;
         private MatchInputSource inputSource;
         private InputReader reader;
         private InputFrame inputFrame;
@@ -142,6 +146,7 @@ namespace Rts.Game
         /// world fades out instead of ending in a black void.
         private static readonly Color HAZE = new Color(0.74f, 0.76f, 0.76f);
         private FxView fxView;
+        private PlacementView placementView;
         private MatchAudio matchAudio;
         private SuperweaponViews superweaponViews;
         private GameObject lookVolume;
@@ -155,7 +160,8 @@ namespace Rts.Game
                 MatchConfig config = options != null && options.config != null
                     ? options.config
                     : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent, InspectorFactions(), superweapons);
-                clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
+                threaded = options == null || options.clockMs == null;
+                clock = threaded ? new Func<double>(ClockMs) : options.clockMs;
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;
 
@@ -326,12 +332,23 @@ namespace Rts.Game
             sunObject = null;
             cameraObject = null;
             matchCamera = null;
-            app = null;
+            DropApp();
         }
 
-        private static double RealClockMs()
+        /// The real time in ms since the first read: Stopwatch, which the sim thread may also read (no Unity API).
+        private static double ClockMs()
         {
-            return Time.realtimeSinceStartupAsDouble * MILLISECONDS_PER_SECOND;
+            return (System.Diagnostics.Stopwatch.GetTimestamp() - CLOCK_START) * MILLISECONDS_PER_SECOND / System.Diagnostics.Stopwatch.Frequency;
+        }
+
+        private static readonly long CLOCK_START = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        /// Ends the match: its sim thread stops and is joined.
+        private void DropApp()
+        {
+            MatchApp old = app;
+            app = null;
+            if (old != null) old.Dispose();
         }
 
         private GameObject MakeChild(string name)
@@ -356,7 +373,9 @@ namespace Rts.Game
         private void NewApp(MatchConfig config)
         {
             double clientWidth = InputFrame.ClientWidthOf(PixelWidth(), PixelHeight());
-            app = new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
+            app = threaded
+                ? new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock, runner => new SimThread(runner, clock))
+                : new MatchApp(config, MatchResources.ReadMapFiles(config.mapName), clientWidth, clock);
             try
             {
                 cityLayout = CityLayout.Load(config.mapName);
@@ -389,7 +408,7 @@ namespace Rts.Game
             viewsOff.Clear();
             // The last output belongs to the old app; the input source of the new app must not see it.
             lastOutput = null;
-            app = null;
+            DropApp();
             try
             {
                 root = MakeChild(ROOT_NAME);
@@ -403,7 +422,7 @@ namespace Rts.Game
 
         private void FailStart(Exception error)
         {
-            app = null;
+            DropApp();
             startError = error.ToString();
             LogError("MatchBoot: the match could not start. " + startError);
         }
@@ -412,7 +431,7 @@ namespace Rts.Game
         private void StopMatch(string what, Exception error)
         {
             LogError("MatchBoot: " + what + ", so the match stops. " + error);
-            app = null;
+            DropApp();
             if (inputSource == null) MatchCursors.Hide();
         }
 
@@ -522,6 +541,9 @@ namespace Rts.Game
         {
             if (overlayView == null && output.overlay != null) overlayView = new OverlayView(root.transform, output.overlay);
             if (overlayView != null) overlayView.Apply(output.overlay);
+            // The see-through building while placing (the overlay draws its footprint and the build range).
+            if (placementView == null && app.controller != null && app.feed != null) placementView = new PlacementView(root.transform, app.feed.typeIds);
+            if (placementView != null) placementView.Apply(app.controller.mode, app.ground);
         }
 
         /// The props stand on the map of this match; they are made once, in the first frame.
@@ -639,6 +661,8 @@ namespace Rts.Game
                 case VIEW_OVERLAY:
                     if (overlayView != null) DisposeView(view, overlayView.Dispose);
                     overlayView = null;
+                    if (placementView != null) DisposeView(view, placementView.Dispose);
+                    placementView = null;
                     break;
                 case VIEW_PROPS:
                     if (propsView != null) DisposeView(view, propsView.Dispose);

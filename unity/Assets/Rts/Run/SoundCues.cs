@@ -112,10 +112,18 @@ namespace Rts.Run
                 case "capture":
                 case "rally":
                 case "stop":
+                case "hold":
+                case "guard":
+                case "patrol":
                     Add(SoundCue.AckMove);
+                    break;
+                case "waypoint":
+                    Add(intent.order == ConstantsModule.WAYPOINT_ATTACK || intent.order == ConstantsModule.WAYPOINT_ATTACK_MOVE ? SoundCue.AckAttack : SoundCue.AckMove);
                     break;
                 case "attackMove":
                 case "fire":
+                case "attack":
+                case "attackGround":
                     Add(SoundCue.AckAttack);
                     break;
                 // "build": the construction start comes with the snapshot that has the new structure. "train" and

@@ -113,7 +113,8 @@ namespace Rts.Run
             Controller controller = input.controller;
             if (controller != null)
             {
-                SelectionMarks.Ghost(SelectionMarks.GhostOf(controller.mode), ground, marks);
+                SelectionMarks.GhostFrame(SelectionMarks.GhostOf(controller.mode), ground, marks);
+                SelectionMarks.BuildRange(controller.mode, input.view.latest, MatchConfig.HUMAN_PLAYER, unitTypes, ground, marks);
                 List<RingItem> rings = HudModelModule.SelectionRings(input.view, controller.selection, unitTypes, input.alpha);
                 SelectionMarks.Rings(rings, ground, marks);
                 SelectionMarks.Rally(controller, input.view, ground, marks);

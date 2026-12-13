@@ -263,6 +263,7 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     ...(snapshot.air === undefined ? [] : [snapshot.air]),
     ...(snapshot.freePads === undefined ? [] : [snapshot.freePads]),
     ...(snapshot.level === undefined ? [] : [snapshot.level]),
+    ...(snapshot.path === undefined ? [] : [snapshot.path]),
     snapshot.vision,
     snapshot.memory,
     snapshot.power,

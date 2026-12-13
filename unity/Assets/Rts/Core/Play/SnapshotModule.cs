@@ -1,7 +1,7 @@
 // Port of src/play/snapshot.ts (docs/unity/port-conventions.md).
 // The world after a tick, as the page sees it (play-spec section 7): one row per live entity,
 // in ascending entity index, in new typed arrays that can be transferred to the page.
-// C#: the typed arrays are plain arrays (conventions 12.4), new ones for every snapshot.
+// C#: the typed arrays are plain arrays (conventions 12.4), new ones for every snapshot, or those of a spare snapshot.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -22,6 +22,15 @@ namespace Rts.Play
 
         public static Snapshot TakeSnapshot(Session session)
         {
+            return TakeSnapshot(session, null);
+        }
+
+        /// C# only: TakeSnapshot that writes into the arrays of `spare`, an older snapshot that nobody reads any more,
+        /// where their length fits (the Unity build's sim thread hands them back; play-worker.ts transfers its buffers
+        /// instead). The result is a new Snapshot object with the same values as TakeSnapshot(session). memory,
+        /// superweapons and strikes are always new: the HUD keeps an old snapshot's superweapons for its warnings.
+        public static Snapshot TakeSnapshot(Session session, Snapshot spare)
+        {
             WorldState world = session.world;
             int[] rowOf = Js.Filled(world.highWater, NO_ROW);
             int count = 0;
@@ -34,37 +43,39 @@ namespace Rts.Play
                 tick = world.tick,
                 over = session.over,
                 count = count,
-                id = new ushort[count],
-                serial = new uint[count],
-                typeIndex = new byte[count],
-                owner = new byte[count],
-                state = new byte[count],
-                x = new int[count],
-                y = new int[count],
-                facing = new ushort[count],
-                hp = new int[count],
-                targetRow = new int[count],
-                constructionLeft = new int[count],
-                cargo = new int[count],
-                queueLength = new byte[count],
-                queueTypes = new byte[count * QUEUE_LIMIT], // count <= 65535 (the session checks the capacity): int
-                queueTicksLeft = new int[count],
-                credits = Js.Copy(world.credits),
-                rejected = Js.Copy(world.rejected),
-                defeated = Js.Copy(world.defeated),
-                resourceAmount = Js.Copy(world.resourceAmount),
-                unitCosts = UnitCostsOf(session),
-                upgrades = UpgradesOf(session),
-                maxHp = new int[count],
-                air = new byte[count],
-                freePads = new byte[count],
-                level = new int[count],
-                rally = new int[count * 2],
-                path = new int[count * PATH_FIELDS],
-                vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
+                id = Reuse(spare?.id, count),
+                serial = Reuse(spare?.serial, count),
+                typeIndex = Reuse(spare?.typeIndex, count),
+                owner = Reuse(spare?.owner, count),
+                state = Reuse(spare?.state, count),
+                x = Reuse(spare?.x, count),
+                y = Reuse(spare?.y, count),
+                facing = Reuse(spare?.facing, count),
+                hp = Reuse(spare?.hp, count),
+                targetRow = Reuse(spare?.targetRow, count),
+                constructionLeft = Reuse(spare?.constructionLeft, count),
+                cargo = Reuse(spare?.cargo, count),
+                queueLength = Reuse(spare?.queueLength, count),
+                // WriteRow writes only the used entries of a row: a reused array is cleared first.
+                queueTypes = Cleared(Reuse(spare?.queueTypes, count * QUEUE_LIMIT)), // count <= 65535 (the session checks the capacity): int
+                queueTicksLeft = Reuse(spare?.queueTicksLeft, count),
+                credits = CopyInto(spare?.credits, world.credits),
+                rejected = CopyInto(spare?.rejected, world.rejected),
+                defeated = CopyInto(spare?.defeated, world.defeated),
+                resourceAmount = CopyInto(spare?.resourceAmount, world.resourceAmount),
+                unitCosts = UnitCostsOf(session, spare?.unitCosts),
+                upgrades = UpgradesOf(session, spare?.upgrades),
+                maxHp = Reuse(spare?.maxHp, count),
+                air = Reuse(spare?.air, count),
+                freePads = Reuse(spare?.freePads, count),
+                level = Reuse(spare?.level, count),
+                rally = Reuse(spare?.rally, count * 2),
+                // WritePath writes only the used steps of a row: a reused array is cleared first.
+                path = Cleared(Reuse(spare?.path, count * PATH_FIELDS)),
+                vision = Reuse(spare?.vision, world.credits.Length * world.config.map.width * world.config.map.height),
                 memory = MemoryOf(session),
-                power = PowerOf(session),
-                points = PointsOf(session),
+                power = PowerOf(session, spare?.power),
+                points = PointsOf(session, spare?.points),
                 superweapons = SuperweaponsOf(session),
                 strikes = StrikesOf(session),
             };
@@ -76,6 +87,39 @@ namespace Rts.Play
             }
             WriteVision(world, snapshot.vision);
             return snapshot;
+        }
+
+        /// `old` when it has `length` entries (every entry is written again), else a new array.
+        private static T[] Reuse<T>(T[] old, int length)
+        {
+            return old != null && old.Length == length ? old : new T[length];
+        }
+
+        private static byte[] Cleared(byte[] array)
+        {
+            Array.Clear(array, 0, array.Length);
+            return array;
+        }
+
+        private static int[] Cleared(int[] array)
+        {
+            Array.Clear(array, 0, array.Length);
+            return array;
+        }
+
+        /// Js.Copy(source), into `old` when its length fits.
+        private static int[] CopyInto(int[] old, int[] source)
+        {
+            int[] copy = Reuse(old, source.Length);
+            Array.Copy(source, copy, source.Length);
+            return copy;
+        }
+
+        private static byte[] CopyInto(byte[] old, byte[] source)
+        {
+            byte[] copy = Reuse(old, source.Length);
+            Array.Copy(source, copy, source.Length);
+            return copy;
         }
 
         /// Every live superweapon structure, SUPERWEAPON_FIELDS numbers each (section 3.6: public).
@@ -120,11 +164,11 @@ namespace Rts.Play
         }
 
         /// The power of every player, POWER_FIELDS numbers each.
-        private static int[] PowerOf(Session session)
+        private static int[] PowerOf(Session session, int[] spare)
         {
             WorldState world = session.world;
             int players = world.credits.Length;
-            int[] power = new int[players * POWER_FIELDS];
+            int[] power = Reuse(spare, players * POWER_FIELDS);
             for (int player = 0; player < players; player++)
             {
                 PowerStatus s = GetPowerStatus(world, player);
@@ -141,10 +185,10 @@ namespace Rts.Play
         }
 
         /// Every capture point, POINT_FIELDS numbers each.
-        private static int[] PointsOf(Session session)
+        private static int[] PointsOf(Session session, int[] spare)
         {
             WorldState world = session.world;
-            int[] points = new int[world.pointCount * POINT_FIELDS];
+            int[] points = Reuse(spare, world.pointCount * POINT_FIELDS);
             for (int k = 0; k < world.pointCount; k++)
             {
                 PointStatus s = GetPointStatus(world, k);
@@ -161,12 +205,12 @@ namespace Rts.Play
         }
 
         /// The research state of every upgrade for every player, upgrades numbers per player.
-        private static byte[] UpgradesOf(Session session)
+        private static byte[] UpgradesOf(Session session, byte[] spare)
         {
             WorldState world = session.world;
             int players = world.credits.Length;
             int count = world.config.upgrades?.Length ?? 0;
-            byte[] states = new byte[players * count];
+            byte[] states = Reuse(spare, players * count);
             for (int p = 0; p < players; p++)
             {
                 for (int u = 0; u < count; u++) states[p * count + u] = (byte)UpgradesModule.ResearchState(world, p, u);
@@ -175,15 +219,17 @@ namespace Rts.Play
         }
 
         /// What each type costs each player now, types numbers per player.
-        private static int[] UnitCostsOf(Session session)
+        private static int[] UnitCostsOf(Session session, int[] spare)
         {
             WorldState world = session.world;
             int players = world.credits.Length;
             int types = world.config.unitTypes.Length;
-            int[] costs = new int[players * types];
+            int[] costs = Reuse(spare, players * types);
             for (int p = 0; p < players; p++)
             {
-                for (int t = 0; t < types; t++) costs[p * types + t] = UnitCost(world, p, t);
+                // C#: TrainCost, the body of InspectModule.UnitCost without its checks (p and t are in range here), whose
+                // labels would make two strings per call: players * types of them for every snapshot.
+                for (int t = 0; t < types; t++) costs[p * types + t] = ProductionModule.TrainCost(world, p, t);
             }
             return costs;
         }

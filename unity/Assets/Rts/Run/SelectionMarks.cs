@@ -198,6 +198,7 @@ namespace Rts.Run
         /// z = tileY + footprint / 2, y = FootprintGround_(HeightAt, tileX, tileY, footprint).max + SLAB_RISE
         /// + GHOST_LIFT; size = footprint; colour by state; alpha GHOST_ALPHA. The browser's box is 0.05 thick
         /// (ghost.ts:17); the plate is flat at the box's centre height.
+        /// The Unity match draws GhostFrame instead; this port stays for the parity tests.
         /// Throws for a footprint below 1 (ghost.ts:46) and for a state other than "ok", "blocked" and "pending";
         /// out_ is then unchanged.
         public static void Ghost(GhostState ghost, Heightfield ground, MarkList out_)
@@ -216,6 +217,64 @@ namespace Rts.Run
             mark.g = color[1];
             mark.b = color[2];
             mark.a = OverlayStyle.GHOST_ALPHA;
+        }
+
+        /// new: the Unity match's ghost mark. Ghost's place and colour, but the outline of the footprint (a Frame,
+        /// line SQUARE_LINE x footprint, alpha 1) instead of the filled plate: the display driver draws a see-through
+        /// copy of the building (Rts.Game.PlacementView), and the frame shows the tiles it takes.
+        public static void GhostFrame(GhostState ghost, Heightfield ground, MarkList out_)
+        {
+            int first = out_.count;
+            Ghost(ghost, ground, out_);
+            if (out_.count == first) return;
+            Mark mark = out_.items[first];
+            mark.shape = MarkShape.Frame;
+            mark.line = OverlayStyle.SQUARE_LINE * mark.size;
+            mark.a = 1;
+        }
+
+        // The build range (new): a dotted line on the ground around the own complete structures while placing.
+        private const double RANGE_DOT = 0.3;
+        private const double RANGE_DOT_STEP = 0.9;
+        private const double RANGE_LIFT = 0.12;
+        private static readonly double[] RANGE_COLOR = { 0.85, 0.95, 0.9 };
+        private static readonly List<double> rangeX = new List<double>(), rangeZ = new List<double>();
+
+        /// In place mode, the edge of the area where the new building's centre may go: dots on the circles of
+        /// radius BUILD_RANGE around the centres of `player`'s complete structures, but not inside another circle,
+        /// so the line is the outline of their union.
+        public static void BuildRange(Mode mode, Snapshot snapshot, int player, UnitTypeDef[] types, Heightfield ground, MarkList out_)
+        {
+            if (mode.kind != "place" || snapshot == null) return;
+            double radius = (double)ConstantsModule.BUILD_RANGE / ConstantsModule.FP_ONE;
+            rangeX.Clear();
+            rangeZ.Clear();
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (!PlayFeel.IsRangeSource(snapshot, row, player, types)) continue;
+                rangeX.Add(ConvertModule.ToWorld(snapshot.x[row]));
+                rangeZ.Add(ConvertModule.ToWorld(snapshot.y[row]));
+            }
+            int dots = (int)Ceil(2 * PI * radius / RANGE_DOT_STEP);
+            double inside = (radius - 0.05) * (radius - 0.05);
+            for (int c = 0; c < rangeX.Count; c++)
+            {
+                for (int k = 0; k < dots; k++)
+                {
+                    double angle = 2 * PI * k / dots;
+                    double x = rangeX[c] + radius * Cos(angle), z = rangeZ[c] + radius * Sin(angle);
+                    if (x < 0 || z < 0 || x > ground.width || z > ground.height) continue;
+                    bool covered = false;
+                    for (int o = 0; o < rangeX.Count && !covered; o++)
+                    {
+                        double dx = x - rangeX[o], dz = z - rangeZ[o];
+                        covered = o != c && dx * dx + dz * dz < inside;
+                    }
+                    if (covered) continue;
+                    Mark dot = out_.Add(MarkShape.Plate);
+                    SetMark(dot, x, ground.HeightAt(x, z) + RANGE_LIFT, z, RANGE_DOT, RANGE_COLOR, 0.55);
+                }
+            }
         }
 
         /// ghost.ts STATE_COLORS (ghost.ts:11-15).

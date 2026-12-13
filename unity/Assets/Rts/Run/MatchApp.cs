@@ -17,7 +17,7 @@ namespace Rts.Run
     /// One MatchApp is one match; a new match is a new MatchApp. The work of each part in a frame runs in its own
     /// guard (PartKeys). A part that throws is switched off for the rest of the match: its error goes into
     /// FrameOutput.newErrors once and into the status line, and the other parts go on.
-    public sealed class MatchApp
+    public sealed class MatchApp : IDisposable
     {
         public const double MAX_STEP_MS = 100;   // play-page.ts:62: upper bound of the step of animation and camera
         public const int FRAME_SAMPLES = 600;    // play-page.ts:54: capacity of the frame-time ring
@@ -102,6 +102,15 @@ namespace Rts.Run
         private readonly Func<double> clock;
         private readonly FrameTimes frames;
         private readonly MatchRunner runner;
+        /// The runner itself, or the worker thread around it (the host of the constructor). Every call after the start
+        /// goes through it.
+        private readonly IRunnerLink link;
+        /// The snapshots that left the view, and the frame in which they left: two frames later nothing reads them,
+        /// and they go back to the link (IRunnerLink.Recycle).
+        private readonly List<Snapshot> retired = new List<Snapshot>();
+        private readonly List<int> retiredFrame = new List<int>();
+        /// A snapshot is handed back this many frames after it left the view.
+        private const int RECYCLE_AFTER_FRAMES = 2;
         private readonly TerrainData terrain;   // null when the terrain failed at start
         private readonly FogTexture fog;        // null without a sight viewer, or when the fog failed at start
         private readonly Overlay overlay;       // null when the overlay failed at start
@@ -131,6 +140,14 @@ namespace Rts.Run
         /// overlay and fog are guarded: a failure switches the part off and its error goes into frame 0. Every other
         /// failure throws out of the constructor. The match is held until the second Frame call.
         public MatchApp(MatchConfig config, MapFileBytes files, double clientWidth, Func<double> clock)
+            : this(config, files, clientWidth, clock, null)
+        {
+        }
+
+        /// host: null runs the runner in this thread, one wake per Frame. Else it gets the runner after its tick-0
+        /// snapshot and gives the link that MatchApp uses from then on (Rts.Game.SimThread: the runner on a worker
+        /// thread; the clock must then be safe to read from that thread). Dispose ends the link.
+        public MatchApp(MatchConfig config, MapFileBytes files, double clientWidth, Func<double> clock, Func<MatchRunner, IRunnerLink> host)
         {
             if (config == null) throw new SimException("match app: the config is null");
             if (files == null) throw new SimException("match app: the map files are null");
@@ -172,6 +189,8 @@ namespace Rts.Run
             // (the controller is made after it, play-page.ts:269-273 and :347).
             runner = new MatchRunner(config, loaded.mapJson, clock, nowMs);
             TakeFirstSnapshot(runner.Pump(nowMs), nowMs);
+            link = host == null ? runner : host(runner);
+            if (link == null) throw new SimException("match app: the host gave no runner link");
 
             try
             {
@@ -324,7 +343,7 @@ namespace Rts.Run
             {
                 try
                 {
-                    runner.ReleaseHold(nowMs);
+                    link.ReleaseHold(nowMs);
                 }
                 catch (Exception error)
                 {
@@ -338,7 +357,8 @@ namespace Rts.Run
                 List<RunnerEvent> events = null;
                 try
                 {
-                    events = runner.Pump(nowMs);
+                    RecycleOld();
+                    events = link.Pump(nowMs);
                 }
                 catch (Exception error)
                 {
@@ -544,7 +564,7 @@ namespace Rts.Run
                 viewer = viewer,
                 sightViewer = sight.viewer,
                 speed = view.speed,
-                paused = runner.paused,
+                paused = link.paused,
                 players = players,
                 selection = selection,
                 selectionKind = controller == null ? null : controller.selectionKind,
@@ -561,7 +581,14 @@ namespace Rts.Run
         public ReplayFile Replay()
         {
             if (!IsOn(PartKeys.RUNNER)) throw new SimException("match app: the runner part is off");
-            return runner.Replay();
+            return link.Replay();
+        }
+
+        /// Ends the link: the worker thread stops and is joined. MatchBoot calls it when the match goes (Play again, a
+        /// stop, the end of the component). A second call does nothing.
+        public void Dispose()
+        {
+            if (!ReferenceEquals(link, runner) && link is IDisposable disposable) disposable.Dispose();
         }
 
         /// "<reason>, winner <winner or none>" (play-page.ts:282, without "DONE: ").
@@ -623,8 +650,14 @@ namespace Rts.Run
                     // The view and the sight change together, or the runner part is switched off.
                     try
                     {
+                        Snapshot leaving = view.previous;
                         view.Push(runnerEvent.snapshot, nowMs);
                         sight.Update(runnerEvent.snapshot);
+                        if (leaving != null)
+                        {
+                            retired.Add(leaving);
+                            retiredFrame.Add(frameIndex);
+                        }
                     }
                     catch (Exception error)
                     {
@@ -710,7 +743,7 @@ namespace Rts.Run
             if (!IsOn(PartKeys.RUNNER)) return;
             try
             {
-                runner.Submit(intent);
+                link.Submit(intent);
                 intentsSent++;
                 Cue(() => sounds.OnIntent(intent));
             }
@@ -725,7 +758,7 @@ namespace Rts.Run
             if (!IsOn(PartKeys.RUNNER)) return;
             try
             {
-                runner.Probe(request, typeIndex, tileX, tileY);
+                link.Probe(request, typeIndex, tileX, tileY);
             }
             catch (Exception error)
             {
@@ -767,7 +800,7 @@ namespace Rts.Run
             try
             {
                 view.speed = speed;
-                runner.SetSpeed(speed);
+                link.SetSpeed(speed);
             }
             catch (Exception error)
             {
@@ -782,7 +815,7 @@ namespace Rts.Run
             if (!IsOn(PartKeys.RUNNER)) return;
             try
             {
-                runner.SetPaused(paused, frameNowMs);
+                link.SetPaused(paused, frameNowMs);
             }
             catch (Exception error)
             {
@@ -796,7 +829,7 @@ namespace Rts.Run
             if (!IsOn(PartKeys.RUNNER)) return;
             try
             {
-                runner.SetPaused(!runner.paused, frameNowMs);
+                link.SetPaused(!link.paused, frameNowMs);
             }
             catch (Exception error)
             {
@@ -806,11 +839,26 @@ namespace Rts.Run
 
         private bool RunnerPaused()
         {
-            return runner.paused;
+            return link.paused;
         }
 
-        /// The top bar's frames per second (play-page.ts:379). When the frame times are off, the HUD shows 0, the
-        /// value of FrameTimes before the first sample; the status line shows their error.
+        /// Hands back the snapshots that left the view RECYCLE_AFTER_FRAMES frames ago or more (the HUD and the views
+        /// read the last frame's snapshots in this frame).
+        private void RecycleOld()
+        {
+            int done = 0;
+            while (done < retired.Count && retiredFrame[done] <= frameIndex - RECYCLE_AFTER_FRAMES)
+            {
+                link.Recycle(retired[done]);
+                done++;
+            }
+            if (done == 0) return;
+            retired.RemoveRange(0, done);
+            retiredFrame.RemoveRange(0, done);
+        }
+
+        /// The top bar's frames per second (play-page.ts:379). When the frame times are off this is 0 (the HUD then shows
+        /// "-", as before the first sample); the status line shows their error.
         private double FrameRate()
         {
             if (!IsOn(PartKeys.FRAMES)) return 0;

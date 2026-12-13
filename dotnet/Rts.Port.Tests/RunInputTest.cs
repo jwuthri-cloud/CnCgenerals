@@ -749,7 +749,7 @@ namespace Rts.Port.Tests
             rig.PressKey("Digit3");
             Expect(report, "Digit3 recalls group 3", rig.Selection(), "2");
 
-            // Alt+2 and Cmd+A give no command.
+            // Alt+2 gives no command; Cmd+A selects the army (the Unity build's key, through the HUD).
             rig.At(500, 500);
             rig.frame.alt = true;
             rig.frame.AddKeyPressed("Digit2");
@@ -758,7 +758,7 @@ namespace Rts.Port.Tests
             rig.frame.meta = true;
             rig.frame.AddKeyPressed("KeyA");
             rig.Step(3016);
-            Expect(report, "Alt+2 and Cmd+A do nothing", rig.Selection() + " " + rig.hud.Calls(), "2 hotkey A");
+            Expect(report, "Alt+2 does nothing, Cmd+A selects the army", rig.Selection() + " " + rig.hud.Calls(), "2 hotkey A|army");
 
             // P and F in one frame.
             rig.At(500, 500);
@@ -854,28 +854,32 @@ namespace Rts.Port.Tests
             quick.Step(1000);
             Expect(report, "arrow pressed and released in one frame", quick.camera.Pans(), "0 0");
 
-            // Edge pan: only in full screen and with the pointer inside. (5, 540): x < 12 pans left.
-            // (1915, 1075): x >= 1908 pans right, y >= 1068 pans back. ArrowRight with the left edge cancels out.
+            // Edge pan (Unity build): with the setting on (edgeScroll, in a window too), the pointer inside and no HUD
+            // panel under it. (5, 540): x < 12 pans left. (5, 1075): y >= 1068 pans back too. (1915, 540) is over the
+            // test HUD (x >= 1800): no pan. ArrowRight with the left edge cancels out.
             Rig edge = new Rig(true);
             edge.At(5, 540);
-            edge.frame.fullScreen = true;
+            edge.frame.edgeScroll = true;
             edge.Step(1000);
             edge.At(5, 540);
             edge.Step(1016);
-            edge.At(1915, 1075);
-            edge.frame.fullScreen = true;
+            edge.At(5, 1075);
+            edge.frame.edgeScroll = true;
             edge.Step(1032);
+            edge.At(1915, 540);
+            edge.frame.edgeScroll = true;
+            edge.Step(1040);
             edge.At(5, 540);
-            edge.frame.fullScreen = true;
+            edge.frame.edgeScroll = true;
             edge.frame.AddKeyPressed("ArrowRight");
             edge.frame.AddKeyHeld("ArrowRight");
             edge.Step(1048);
             edge.At(5, 540);
-            edge.frame.fullScreen = true;
+            edge.frame.edgeScroll = true;
             edge.frame.pointerInside = false;
             edge.frame.AddKeyHeld("ArrowRight");
             edge.Step(1064);
-            Expect(report, "edge pan", edge.camera.Pans(), "-1 0|0 0|1 -1|0 0|1 0");
+            Expect(report, "edge pan", edge.camera.Pans(), "-1 0|0 0|-1 -1|0 0|0 0|1 0");
         }
 
         private static void WheelChecks(Report report)
@@ -1082,6 +1086,11 @@ namespace Rts.Port.Tests
             {
                 recallArmy(group);
             }
+
+            public void SetModifiers(bool shift) { }
+            public void SelectArmy() { calls.Add("army"); }
+            public void CentreOnSelection() { calls.Add("centre"); }
+            public bool JumpToLastAlert() { calls.Add("alert"); return true; }
 
             public void ShowDragBox(bool shown, double left, double top, double right, double bottom)
             {

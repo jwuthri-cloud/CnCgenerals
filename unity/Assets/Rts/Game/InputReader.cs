@@ -62,6 +62,7 @@ namespace Rts.Game
             frame.Clear();
             frame.focused = Application.isFocused;
             frame.fullScreen = Screen.fullScreen;
+            frame.edgeScroll = GameSettings.edgeScroll;
             frame.SetScreen(camera.pixelWidth, camera.pixelHeight);
 
             Mouse mouse = Mouse.current;
