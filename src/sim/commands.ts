@@ -1,20 +1,36 @@
 // Command validation, scheduling and execution (tick step 1).
-import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, NO_POINT, ORDER_ATTACK_MOVE, ORDER_MOVE, QUEUE_LIMIT } from './constants.ts';
+import {
+  FP_ONE,
+  FP_SHIFT,
+  INT32_MAX,
+  NO_ENTITY,
+  NO_POINT,
+  ORDER_ATTACK_MOVE,
+  ORDER_MOVE,
+  QUEUE_LIMIT,
+  WAYPOINT_ATTACK,
+  WAYPOINT_CAPTURE,
+  WAYPOINT_MOVE,
+} from './constants.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { takeHarvesterCommand } from './harvesters.ts';
-import { isqrt } from './intmath.ts';
+import { arrivalRadius, executeAttack, executeHold, executePointOrder, executeWaypoint, isCommandable } from './orders.ts';
 import { executeBuild, executeCancel, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
 import { executeFire } from './superweapons.ts';
 import type {
   AnyCommand,
+  AttackCommand,
   BuildCommand,
   CancelCommand,
   CaptureCommand,
   Command,
   FireCommand,
+  HoldCommand,
+  PointOrderCommand,
   RallyCommand,
   TrainCommand,
+  WaypointCommand,
   World,
 } from './types.ts';
 import { requireInt } from './validate.ts';
@@ -23,7 +39,23 @@ import type { WorldState } from './world.ts';
 
 const UINT32_MAX = 4294967295;
 // The order fixes the hash codes: new types go at the end.
-const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture', 'cancel', 'rally', 'fire'];
+const COMMAND_TYPES: readonly AnyCommand['type'][] = [
+  'move',
+  'attackMove',
+  'stop',
+  'build',
+  'train',
+  'capture',
+  'cancel',
+  'rally',
+  'fire',
+  'attack',
+  'hold',
+  'guard',
+  'patrol',
+  'attackGround',
+  'waypoint',
+];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
   return COMMAND_TYPES.indexOf(type);
@@ -62,6 +94,10 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   if (command.type === 'cancel') return validateCancel(state, command, tick, player, seq);
   if (command.type === 'rally') return validateRally(state, command, tick, player, seq);
   if (command.type === 'fire') return validateFire(state, command, tick, player, seq);
+  if (command.type === 'attack') return validateAttack(state, command, tick, player, seq);
+  if (command.type === 'hold') return { tick, player, seq, type: 'hold', units: validateUnitList(state, command.units) };
+  if (isPointOrder(command)) return validatePointOrder(state, command, tick, player, seq);
+  if (command.type === 'waypoint') return validateWaypoint(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
 
@@ -116,6 +152,43 @@ function validateFire(state: WorldState, command: FireCommand, tick: number, pla
   const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
   const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
   return { tick, player, seq, type: 'fire', structure, x, y };
+}
+
+function isPointOrder(command: AnyCommand): command is PointOrderCommand {
+  return command.type === 'guard' || command.type === 'patrol' || command.type === 'attackGround';
+}
+
+function validateAttack(state: WorldState, command: AttackCommand, tick: number, player: number, seq: number): AttackCommand {
+  const units = validateUnitList(state, command.units);
+  const target = requireInt(command.target, 0, state.capacity - 1, 'command.target');
+  return { tick, player, seq, type: 'attack', units, target };
+}
+
+function validatePointOrder(state: WorldState, command: PointOrderCommand, tick: number, player: number, seq: number): PointOrderCommand {
+  const { map } = state;
+  const units = validateUnitList(state, command.units);
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  return { tick, player, seq, type: command.type, units, x, y };
+}
+
+/** A move or attack-move waypoint names a point (target 0); an attack names an entity, a capture a point index (x = y = 0). */
+function validateWaypoint(state: WorldState, command: WaypointCommand, tick: number, player: number, seq: number): WaypointCommand {
+  const { map } = state;
+  const units = validateUnitList(state, command.units);
+  const order = requireInt(command.order, WAYPOINT_MOVE, WAYPOINT_CAPTURE, 'command.order');
+  if (order === WAYPOINT_ATTACK || order === WAYPOINT_CAPTURE) {
+    requireInt(command.x, 0, 0, 'command.x');
+    requireInt(command.y, 0, 0, 'command.y');
+    const last = order === WAYPOINT_ATTACK ? state.capacity - 1 : state.pointCount - 1;
+    if (last < 0) throw new Error('command.target: the world has no capture points');
+    const target = requireInt(command.target, 0, last, 'command.target');
+    return { tick, player, seq, type: 'waypoint', units, order, x: 0, y: 0, target };
+  }
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  requireInt(command.target, 0, 0, 'command.target');
+  return { tick, player, seq, type: 'waypoint', units, order, x, y, target: 0 };
 }
 
 function validateUnitList(state: WorldState, units: readonly number[]): number[] {
@@ -177,6 +250,10 @@ function executeCommand(state: WorldState, command: AnyCommand): void {
   // The units of a defeated player were removed; its unit commands are ignored.
   else if (state.defeated[command.player] === 1) return;
   else if (command.type === 'capture') executeCapture(state, command);
+  else if (command.type === 'attack') executeAttack(state, command);
+  else if (command.type === 'hold') executeHold(state, command);
+  else if (isPointOrder(command)) executePointOrder(state, command);
+  else if (command.type === 'waypoint') executeWaypoint(state, command);
   else executeUnitCommand(state, command);
 }
 
@@ -189,6 +266,7 @@ function executeUnitCommand(state: WorldState, command: Command): void {
       takeCommandIfHarvester(state, i);
       clearOrder(state, i);
       state.capturePoint[i] = NO_POINT;
+      state.wpCount[i] = 0;
       setTarget(state, i, NO_ENTITY);
       state.ignoredTarget[i] = NO_ENTITY;
     }
@@ -213,6 +291,7 @@ function executeUnitCommand(state: WorldState, command: Command): void {
     takeCommandIfHarvester(state, i);
     setOrder(state, i, order, slot, goalX, goalY, arrivalRadius(state, i, groupSize));
     state.capturePoint[i] = NO_POINT;
+    state.wpCount[i] = 0;
     // A new command may lead the unit to where a target it gave up on can be reached.
     state.ignoredTarget[i] = NO_ENTITY;
     if (order === ORDER_MOVE) setTarget(state, i, NO_ENTITY);
@@ -259,6 +338,7 @@ function executeCapture(state: WorldState, command: CaptureCommand): void {
     if (!isCapturer(state, i, command.player)) continue;
     setOrder(state, i, ORDER_MOVE, slot, x, y, arrivalRadius(state, i, groupSize));
     state.capturePoint[i] = command.point;
+    state.wpCount[i] = 0;
     state.ignoredTarget[i] = NO_ENTITY;
     setTarget(state, i, NO_ENTITY);
   }
@@ -268,24 +348,10 @@ function isCapturer(state: WorldState, i: number, player: number): boolean {
   return isCommandable(state, i, player) && isInfantry(state, i);
 }
 
-/** A live unit of the player; structures never move, so unit commands ignore them. */
-function isCommandable(state: WorldState, i: number, player: number): boolean {
-  return state.alive[i] === 1 && state.owner[i] === player && state.types.isStructure[state.typeIndex[i]] !== 1;
-}
-
 function takeCommandIfHarvester(state: WorldState, i: number): void {
   if (state.types.isHarvester[state.typeIndex[i]] === 1) takeHarvesterCommand(state, i);
 }
 
 function tileCenter(tileCoordinate: number): number {
   return (tileCoordinate << FP_SHIFT) + (FP_ONE >> 1);
-}
-
-/**
- * A group of n bodies of radius r packs into a disc whose radius is a little more than r
- * times the root of n; the root of 2 n r^2 leaves slack for the gaps. Never less than one tile.
- */
-function arrivalRadius(state: WorldState, i: number, groupSize: number): number {
-  const radius = state.types.radius[state.typeIndex[i]];
-  return Math.max(FP_ONE, isqrt(2 * groupSize * radius * radius));
 }

@@ -264,6 +264,62 @@ export type FireCommand = {
   y: number;
 };
 
+/**
+ * Each unit of the list attacks entity `target` (any live entity but itself: an own one is a
+ * force-fire): it chases it while it lives and, for a unit target, while the owner sees it, and
+ * never switches to another. Units that cannot hit it ignore the command.
+ */
+export type AttackCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'attack';
+  units: readonly number[];
+  target: number;
+};
+
+/** Hold position: the units stop, fire at what comes in weapon range and never move. */
+export type HoldCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'hold';
+  units: readonly number[];
+};
+
+/**
+ * guard: stay near (x, y), fight enemies that come within GUARD_RADIUS of it, then come back.
+ * patrol: attack-move to (x, y), then back to where each unit stood, and again.
+ * attackGround: move into weapon range of (x, y) and fire at it (force-fire); splash hits every entity there.
+ */
+export type PointOrderCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'guard' | 'patrol' | 'attackGround';
+  units: readonly number[];
+  x: number; // fixed point
+  y: number;
+};
+
+/**
+ * A queued order (shift): appended to each unit's waypoint queue (at most WAYPOINT_LIMIT), or run
+ * now by a unit without an order. order: WAYPOINT_MOVE or WAYPOINT_ATTACK_MOVE to (x, y);
+ * WAYPOINT_ATTACK of entity `target`; WAYPOINT_CAPTURE of point `target` (infantry only). Fields the
+ * order does not use are 0.
+ */
+export type WaypointCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'waypoint';
+  units: readonly number[];
+  order: number;
+  x: number;
+  y: number;
+  target: number;
+};
+
 export type AnyCommand =
   | Command
   | BuildCommand
@@ -271,7 +327,11 @@ export type AnyCommand =
   | CaptureCommand
   | CancelCommand
   | RallyCommand
-  | FireCommand;
+  | FireCommand
+  | AttackCommand
+  | HoldCommand
+  | PointOrderCommand
+  | WaypointCommand;
 
 /** A superweapon use under way (section 3.6): public, every player sees its marker. */
 export type SuperweaponStrike = {
@@ -344,5 +404,25 @@ export type World = {
   // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
   readonly rallyX: Int32Array;
   readonly rallyY: Int32Array;
+  // Unit orders (read by the play layer to draw them): the order kind (ORDER_*: 0 none, 1 move,
+  // 2 attack-move, 3 attack, 4 hold, 5 guard, 6 patrol, 7 attack ground) and its goal, fixed point.
+  readonly order: Uint8Array;
+  readonly goalX: Int32Array;
+  readonly goalY: Int32Array;
+  /** The entity an attack order chases, or NO_ENTITY (-1). */
+  readonly attackTarget: Int32Array;
+  /** A patrol's other end, fixed point. */
+  readonly patrolX: Int32Array;
+  readonly patrolY: Int32Array;
+  /**
+   * Queued orders after the current one: wpCount per entity; entry k of entity i at i * WAYPOINT_LIMIT + k:
+   * wpOrder (WAYPOINT_*), wpX, wpY (the point; for an attack wpX is the target's serial), wpRef (move:
+   * arrival radius; attack: target entity; capture: point).
+   */
+  readonly wpCount: Uint8Array;
+  readonly wpOrder: Uint8Array;
+  readonly wpX: Int32Array;
+  readonly wpY: Int32Array;
+  readonly wpRef: Int32Array;
   // further fields are private to the simulation
 };

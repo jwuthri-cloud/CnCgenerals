@@ -64,7 +64,7 @@ import { minimapBase, minimapToWorld, worldToMinimap } from '../../src/play/mini
 import { createPacer } from '../../src/play/pacer.ts';
 import { pickGround } from '../../src/play/picking.ts';
 import { createProbeGate } from '../../src/play/probe-gate.ts';
-import { PLAY_MAX_TICKS } from '../../src/play/protocol.ts';
+import { PATH_FIELDS, PLAY_MAX_TICKS } from '../../src/play/protocol.ts';
 import { runReplay } from '../../src/play/replay.ts';
 import { createSession } from '../../src/play/session.ts';
 import { createSight } from '../../src/play/sight.ts';
@@ -216,9 +216,23 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} maxHp ${s.maxHp === undefined ? '-' : list(s.maxHp)}`);
   t.line(`${prefix} level ${s.level === undefined ? '-' : list(s.level)}`);
   t.line(`${prefix} rally ${s.rally === undefined ? '-' : list(s.rally)}`);
+  t.line(`${prefix} path ${pathText(s)}`);
   t.line(`${prefix} points ${list(s.points)}`);
   t.line(`${prefix} superweapons ${s.superweapons === undefined ? '-' : list(s.superweapons)}`);
   t.line(`${prefix} strikes ${s.strikes === undefined ? '-' : list(s.strikes)}`);
+}
+
+/** The rows of Snapshot.path with orders: row=kind/x/y,... joined by ";"; "-" when none or left out. */
+function pathText(s) {
+  if (s.path === undefined) return '-';
+  const rows = [];
+  for (let row = 0; row < s.count; row++) {
+    const at = row * PATH_FIELDS;
+    const steps = [];
+    for (let k = 0; k < s.path[at]; k++) steps.push(`${s.path[at + 1 + 3 * k]}/${s.path[at + 2 + 3 * k]}/${s.path[at + 3 + 3 * k]}`);
+    if (steps.length > 0) rows.push(`${row}=${steps.join(',')}`);
+  }
+  return rows.length === 0 ? '-' : rows.join(';');
 }
 
 function resultText(result) {
@@ -234,6 +248,9 @@ function commandText(command) {
   if (command.type === 'capture') return `${head} units=${list(command.units)} point=${command.point}`;
   if (command.type === 'rally') return `${head} structure=${command.structure} x=${command.x} y=${command.y}`;
   if (command.type === 'fire') return `${head} structure=${command.structure} x=${command.x} y=${command.y}`;
+  if (command.type === 'attack') return `${head} units=${list(command.units)} target=${command.target}`;
+  if (command.type === 'hold') return `${head} units=${list(command.units)}`;
+  if (command.type === 'waypoint') return `${head} units=${list(command.units)} order=${command.order} x=${command.x} y=${command.y} target=${command.target}`;
   return `${head} units=${list(command.units)} x=${command.x} y=${command.y}`;
 }
 
@@ -262,6 +279,16 @@ function intentText(intent) {
       return `capture units=${refsText(intent.units)} point=${intent.point}`;
     case 'rally':
       return `rally structure=${refText(intent.structure)} x=${intent.x} y=${intent.y}`;
+    case 'attack':
+      return `attack units=${refsText(intent.units)} target=${refText(intent.target)}`;
+    case 'hold':
+      return `hold units=${refsText(intent.units)}`;
+    case 'guard':
+    case 'patrol':
+    case 'attackGround':
+      return `${intent.type} units=${refsText(intent.units)} x=${intent.x} y=${intent.y}`;
+    case 'waypoint':
+      return `waypoint units=${refsText(intent.units)} order=${intent.order} x=${intent.x} y=${intent.y} target=${refText(intent.target)} point=${intent.point}`;
   }
   throw new Error(`unknown intent ${intent.type}`);
 }
@@ -422,6 +449,29 @@ function scriptedHuman(session) {
       // The base pump of player 0 (point 0): the rifleman captures it, the harvester ignores the order.
       intents.push({ type: 'capture', units: refsOf(session, [...riflemen.slice(2), harvesters[0]]), point: 0 });
       ordersGiven = 4;
+    } else if (ordersGiven === 4 && world.tick === firstOrderTick + 900) {
+      // The unit orders: an attack with four queued orders behind it, and a hold.
+      const enemy = refsOf(session, [enemyHeadquarters])[0];
+      const [first, second] = refsOf(session, riflemen);
+      intents.push({ type: 'attack', units: [first], target: enemy });
+      intents.push({ type: 'waypoint', units: [first], order: 1, x: 30 * FP_ONE + 11, y: 40 * FP_ONE + 22, target: null, point: -1 });
+      intents.push({ type: 'waypoint', units: [first], order: 2, x: 36 * FP_ONE, y: 40 * FP_ONE, target: null, point: -1 });
+      intents.push({ type: 'waypoint', units: [first], order: 3, x: 0, y: 0, target: enemy, point: -1 });
+      intents.push({ type: 'waypoint', units: [first], order: 4, x: 0, y: 0, target: null, point: 1 });
+      intents.push({ type: 'hold', units: [second] });
+      // Dropped: a stale target. Refused: an unknown waypoint order, a target on a move waypoint.
+      intents.push({ type: 'attack', units: [first], target: { id: enemy.id, serial: enemy.serial + 1 } });
+      intents.push({ type: 'waypoint', units: [first], order: 9, x: 0, y: 0, target: null, point: -1 });
+      intents.push({ type: 'waypoint', units: [first], order: 1, x: 5, y: 5, target: enemy, point: -1 });
+      ordersGiven = 5;
+    } else if (ordersGiven === 5 && world.tick === firstOrderTick + 1200) {
+      const [, second, third] = refsOf(session, riflemen);
+      intents.push({ type: 'patrol', units: [second], x: 34 * FP_ONE + 512, y: 30 * FP_ONE });
+      if (third !== undefined) intents.push({ type: 'guard', units: [third], x: 28 * FP_ONE, y: 31 * FP_ONE });
+      ordersGiven = 6;
+    } else if (ordersGiven === 6 && world.tick === firstOrderTick + 1500) {
+      intents.push({ type: 'attackGround', units: refsOf(session, riflemen.slice(1, 2)), x: 33 * FP_ONE, y: 29 * FP_ONE });
+      ordersGiven = 7;
     }
     return intents;
   };
@@ -1153,6 +1203,16 @@ function controllerCases(t) {
         return `send capture ${refsText(intent.units)} ${intent.point}`;
       case 'rally':
         return `send rally ${refText(intent.structure)} ${intent.x} ${intent.y}`;
+      case 'attack':
+        return `send attack ${refsText(intent.units)} ${refText(intent.target)}`;
+      case 'hold':
+        return `send hold ${refsText(intent.units)}`;
+      case 'guard':
+      case 'patrol':
+      case 'attackGround':
+        return `send ${intent.type} ${refsText(intent.units)} ${intent.x} ${intent.y}`;
+      case 'waypoint':
+        return `send waypoint ${refsText(intent.units)} ${intent.order} ${intent.x} ${intent.y} ${refText(intent.target)} ${intent.point}`;
       default:
         return `send train ${refText(intent.structure)} ${intent.typeIndex}`;
     }
@@ -1215,10 +1275,15 @@ function controllerCases(t) {
     leftClick: (hit, shift) => call(`leftClick ${hitInput(hit)} ${bool(shift)}`, () => h.controller.leftClick(hit, shift)),
     doubleClick: (hit, rows) => call(`doubleClick ${hitInput(hit)} ${list(rows)}`, () => h.controller.doubleClick(hit, rows)),
     boxSelect: (rows, shift) => call(`boxSelect ${list(rows)} ${bool(shift)}`, () => h.controller.boxSelect(rows, shift)),
-    rightClick: (hit) => call(`rightClick ${hitInput(hit)}`, () => h.controller.rightClick(hit)),
+    rightClick: (hit, shift = false, ctrl = false) =>
+      call(`rightClick ${hitInput(hit)} ${bool(shift)} ${bool(ctrl)}`, () => h.controller.rightClick(hit, shift, ctrl)),
     pointerMove: (hit) => call(`pointerMove ${hitInput(hit)}`, () => h.controller.pointerMove(hit)),
     startAttackMove: () => call('startAttackMove', () => h.controller.startAttackMove()),
     stop: () => call('stop', () => h.controller.stop()),
+    hold: () => call('hold', () => h.controller.hold()),
+    startPatrol: () => call('startPatrol', () => h.controller.startPatrol()),
+    startGuard: () => call('startGuard', () => h.controller.startGuard()),
+    startForceFire: () => call('startForceFire', () => h.controller.startForceFire()),
     startPlacing: (typeIndex) => call(`startPlacing ${typeIndex}`, () => h.controller.startPlacing(typeIndex)),
     train: (typeIndex) => call(`train ${typeIndex}`, () => h.controller.train(typeIndex)),
     cancel: () => call('cancel', () => h.controller.cancel()),
@@ -1326,6 +1391,44 @@ function controllerCases(t) {
   c.orderTo(1.00049, 2.9999);
   c.orderTo(63.9999999, 0.0009765625);
   c.orderTo(Number.NaN, 1);
+
+  harness('queued and forced orders', { points: [0, 30, 30, -1, 0, 0, -1] });
+  c.hold();
+  c.startPatrol();
+  c.boxSelect([RIFLE_A, RIFLE_B], false);
+  c.rightClick(ground(12.25, 3.5), true);
+  c.rightClick(entity(ENEMY_RIFLE), true);
+  c.rightClick(entity(ENEMY_HQ), true, false);
+  c.rightClick(ground(30.5, 30.5), true);
+  c.rightClick(ground(30.5, 30.5), false);
+  c.rightClick(ground(1, 2));
+  c.rightClick(NONE, true);
+  c.rightClick(entity(RIFLE_A), false, true);
+  c.rightClick(entity(OWN_HQ), true, true);
+  c.rightClick(ground(12.25, 3.5), false, true);
+  c.rightClick(NONE, false, true);
+  c.hold();
+  c.startPatrol();
+  c.leftClick(NONE, false);
+  c.leftClick(ground(30, 30), false);
+  c.startGuard();
+  c.leftClick(entity(OWN_TANK), true);
+  c.startForceFire();
+  c.leftClick(entity(ENEMY_HQ), false);
+  c.startForceFire();
+  c.leftClick(ground(7, 7), false);
+  c.startAttackMove();
+  c.leftClick(ground(8, 8), true);
+  c.leftClick(ground(9, 9), true);
+  c.leftClick(ground(10, 10), false);
+  c.startGuard();
+  c.leftClick(entity(OWN_BARRACKS), false);
+  c.startPatrol();
+  c.rightClick(ground(1, 1));
+  c.startForceFire();
+  c.cancel();
+  c.leftClick(entity(OWN_BARRACKS), false);
+  c.rightClick(ground(5.5, 20.25), true, true);
 
   harness('attack-move mode');
   c.leftClick(entity(OWN_TANK), false);

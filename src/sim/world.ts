@@ -18,6 +18,7 @@ import {
   SEPARATION_CELL_TILES_SHIFT,
   SPEED_NORMAL,
   STATE_IDLE,
+  WAYPOINT_LIMIT,
 } from './constants.ts';
 import { addFieldRef, createFlowCache, releaseFieldRef } from './flowfield.ts';
 import type { FlowCache } from './flowfield.ts';
@@ -162,10 +163,7 @@ export type WorldState = World & {
    * start credits, or a build or train command. Only then is the match state hashed.
    */
   matchRules: boolean;
-  // Private per-entity fields.
-  readonly order: Uint8Array; // ORDER_*
-  readonly goalX: Int32Array;
-  readonly goalY: Int32Array;
+  // Private per-entity fields (order, goalX and goalY are public: World).
   /** Distance to the goal at which the order counts as done. */
   readonly arriveRadius: Int32Array;
   /** Flow cache slot of the order, or NO_FIELD. */
@@ -321,6 +319,14 @@ export function createWorld(config: SimConfig): World {
     capturePoint: new Int32Array(capacity).fill(NO_POINT),
     rallyX: new Int32Array(capacity).fill(NO_RALLY),
     rallyY: new Int32Array(capacity),
+    attackTarget: new Int32Array(capacity).fill(NO_ENTITY),
+    patrolX: new Int32Array(capacity),
+    patrolY: new Int32Array(capacity),
+    wpCount: new Uint8Array(capacity),
+    wpOrder: new Uint8Array(capacity * WAYPOINT_LIMIT),
+    wpX: new Int32Array(capacity * WAYPOINT_LIMIT),
+    wpY: new Int32Array(capacity * WAYPOINT_LIMIT),
+    wpRef: new Int32Array(capacity * WAYPOINT_LIMIT),
     map,
     ground,
     groundChanged: false,
@@ -712,6 +718,10 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.swCharge[index] = 0;
   state.rallyX[index] = NO_RALLY;
   state.rallyY[index] = 0;
+  state.attackTarget[index] = NO_ENTITY;
+  state.patrolX[index] = 0;
+  state.patrolY[index] = 0;
+  state.wpCount[index] = 0;
   return index;
 }
 
@@ -767,6 +777,7 @@ export function setOrder(
 export function clearOrder(state: WorldState, i: number): void {
   if (state.fieldSlot[i] !== NO_FIELD) releaseFieldRef(state.flow, state.fieldSlot[i]);
   state.order[i] = ORDER_NONE;
+  state.attackTarget[i] = NO_ENTITY;
   state.fieldSlot[i] = NO_FIELD;
   state.goalX[i] = 0;
   state.goalY[i] = 0;

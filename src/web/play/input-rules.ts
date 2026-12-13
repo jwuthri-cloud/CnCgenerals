@@ -22,8 +22,8 @@ const WHEEL_MODE_PAGE = 2;
 const WHEEL_LINE_PIXELS = 16;
 const WHEEL_PAGE_PIXELS = 800;
 
-/** Letters of the command buttons: A and S for units, then the build and train buttons by position. */
-export const COMMAND_HOTKEYS: readonly string[] = ['A', 'S', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y'];
+/** Letters of the command buttons: A, S, D, G, L and K for unit orders, then the build and train buttons by position. */
+export const COMMAND_HOTKEYS: readonly string[] = ['A', 'S', 'D', 'G', 'L', 'K', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y'];
 
 export type PointerSample = { timeMs: number; x: number; y: number };
 

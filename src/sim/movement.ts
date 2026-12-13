@@ -8,7 +8,14 @@ import {
   FP_SHIFT,
   NO_CHASE,
   NO_ENTITY,
+  NO_POINT,
+  ORDER_ATTACK,
+  ORDER_ATTACK_MOVE,
+  ORDER_GUARD,
+  ORDER_HOLD,
+  ORDER_MOVE,
   ORDER_NONE,
+  ORDER_PATROL,
   SEPARATION_MAX_PUSH,
   SEPARATION_SHIFT,
   STATE_ATTACKING,
@@ -17,6 +24,7 @@ import {
 } from './constants.ts';
 import { ANGLE_PER_DIRECTION, DIR_DX, DIR_DY, NO_PATH, axisStep } from './directions.ts';
 import { angleOf, distSq, divTrunc, isqrt, isqrtSmall } from './intmath.ts';
+import { startNextWaypoint, turnPatrol } from './orders.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
 import { axisTile, isFarPoint } from './symmetry.ts';
 import type { MapData } from './types.ts';
@@ -36,7 +44,12 @@ export function moveUnits(state: WorldState): void {
   applyMoves(state);
 }
 
-/** Writes each unit's intended move into deltaX/deltaY, updates facing and state, handles arrival. */
+/**
+ * Writes each unit's intended move into deltaX/deltaY, updates facing and state, handles arrival.
+ * A move or attack-move ends at its goal and a patrol turns back; a unit without an order then
+ * starts its next queued order. Hold position never moves; a guard at its point stands; an
+ * attack order chases its target without giving up.
+ */
 function planMoves(state: WorldState): void {
   const { alive, typeIndex, types, order, engagement, x, y, goalX, goalY, arriveRadius, deltaX, deltaY, chaseBest, chaseStall } =
     state;
@@ -48,10 +61,15 @@ function planMoves(state: WorldState): void {
       planStructure(state, i);
       continue;
     }
-    if (order[i] !== ORDER_NONE) {
+    const kind = order[i];
+    if (kind === ORDER_MOVE || kind === ORDER_ATTACK_MOVE || kind === ORDER_PATROL) {
       const radius = arriveRadius[i];
-      if (distSq(x[i], y[i], goalX[i], goalY[i]) <= radius * radius) clearOrder(state, i);
+      if (distSq(x[i], y[i], goalX[i], goalY[i]) <= radius * radius) {
+        if (kind === ORDER_PATROL) turnPatrol(state, i);
+        else clearOrder(state, i);
+      }
     }
+    if (order[i] === ORDER_NONE && state.wpCount[i] > 0 && state.capturePoint[i] === NO_POINT) startNextWaypoint(state, i);
     const engagementKind = engagement[i];
     if (engagementKind !== ENGAGE_CHASE) {
       chaseBest[i] = NO_CHASE;
@@ -61,8 +79,16 @@ function planMoves(state: WorldState): void {
       state.state[i] = STATE_ATTACKING;
       continue;
     }
+    if (order[i] === ORDER_HOLD) {
+      state.state[i] = STATE_IDLE;
+      continue;
+    }
     if (engagementKind === ENGAGE_CHASE && planChase(state, i)) {
       state.state[i] = STATE_MOVING;
+      continue;
+    }
+    if (order[i] === ORDER_GUARD && distSq(x[i], y[i], goalX[i], goalY[i]) <= arriveRadius[i] * arriveRadius[i]) {
+      state.state[i] = STATE_IDLE;
       continue;
     }
     if (order[i] !== ORDER_NONE) planFlowMove(state, i);
@@ -83,7 +109,8 @@ function planChase(state: WorldState, i: number): boolean {
   const dy = y[victim] - y[i];
   // The target is out of weapon range (at least 1), so the distance is not 0.
   const distance = isqrt(dx * dx + dy * dy);
-  if (!keepChasing(state, i, distance)) return false;
+  // An attack order never gives its target up: when blocked it follows its flow field to it.
+  if (state.order[i] !== ORDER_ATTACK && !keepChasing(state, i, distance)) return false;
   steerAlong(state, i, dx, dy, distance);
   if (state.order[i] === ORDER_NONE || isClear(state, i)) return true;
   state.deltaX[i] = 0;
@@ -218,7 +245,8 @@ function addSeparation(state: WorldState): void {
     }
   }
   for (let i = 0; i < highWater; i++) {
-    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1) continue;
+    // A unit holding position is not pushed; its neighbours still move away from it.
+    if (alive[i] !== 1 || types.isStructure[typeIndex[i]] === 1 || state.order[i] === ORDER_HOLD) continue;
     deltaX[i] += clampPush(pushX[i]);
     deltaY[i] += clampPush(pushY[i]);
   }

@@ -1,5 +1,5 @@
 // Order markers (contract: docs/spike/play-spec.md, section 11): a ring on the ground that shrinks and fades out in
-// 0.6 s, green for a move, red for an attack-move. A fixed pool of thin instances; the oldest marker gives way when
+// 0.6 s, green for a move, red for an attack, blue for a patrol, teal for a guard. A fixed pool of thin instances; the oldest marker gives way when
 // the pool is full.
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder.js';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
@@ -23,6 +23,8 @@ const COLOR_STRIDE = 4;
 const KIND_COLORS: Readonly<Record<MarkerKind, readonly [number, number, number]>> = {
   move: [0.35, 1, 0.45],
   attack: [1, 0.3, 0.22],
+  patrol: [0.4, 0.7, 1],
+  guard: [0.36, 0.84, 0.88],
 };
 
 export function createMarkers(

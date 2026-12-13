@@ -4,7 +4,18 @@
 
 import type { MatchMap } from '../match/map-file.ts';
 import type { AiFactory, MatchResult } from '../match/match.ts';
-import { FP_SHIFT, QUEUE_LIMIT, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import {
+  FP_SHIFT,
+  QUEUE_LIMIT,
+  WAYPOINT_ATTACK,
+  WAYPOINT_ATTACK_MOVE,
+  WAYPOINT_CAPTURE,
+  WAYPOINT_MOVE,
+  hashWorld,
+  issueCommand,
+  type AnyCommand,
+  type World,
+} from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, PLAY_MAX_TICKS, REPLAY_FORMAT, type ReplayFile } from './protocol.ts';
 import { createSession } from './session.ts';
 
@@ -33,6 +44,12 @@ const COMMAND_KEYS: Readonly<Record<AnyCommand['type'], readonly string[]>> = {
   cancel: [...COMMAND_HEAD_KEYS, 'structure', 'slot'],
   rally: [...COMMAND_HEAD_KEYS, 'structure', 'x', 'y'],
   fire: [...COMMAND_HEAD_KEYS, 'structure', 'x', 'y'],
+  attack: [...COMMAND_HEAD_KEYS, 'units', 'target'],
+  hold: [...COMMAND_HEAD_KEYS, 'units'],
+  guard: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
+  patrol: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
+  attackGround: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
+  waypoint: [...COMMAND_HEAD_KEYS, 'units', 'order', 'x', 'y', 'target'],
 };
 
 export function runReplay(
@@ -159,7 +176,10 @@ function readCommands(values: readonly unknown[], humanPlayer: number | null, en
     const path = `replay.commands[${k}]`;
     const type = expectRecord(value, path, null).type;
     if (typeof type !== 'string' || !Object.hasOwn(COMMAND_KEYS, type)) {
-      fail(`${path}.type`, `expected move, attackMove, stop, build, train, cancel, capture, rally or fire, got ${describe(type)}`);
+      fail(
+        `${path}.type`,
+        `expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got ${describe(type)}`,
+      );
     }
     const command = expectRecord(value, path, COMMAND_KEYS[type as AnyCommand['type']]);
     const tick = expectInteger(command.tick, `${path}.tick`, lastTick, endTick - 1);
@@ -223,6 +243,27 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
         x: expectInteger(command.x, `${path}.x`, 0, (width << FP_SHIFT) - 1),
         y: expectInteger(command.y, `${path}.y`, 0, (height << FP_SHIFT) - 1),
       };
+    case 'attack':
+      return {
+        ...head,
+        type: 'attack',
+        units: readUnits(command.units, `${path}.units`, world.capacity),
+        target: expectInteger(command.target, `${path}.target`, 0, world.capacity - 1),
+      };
+    case 'hold':
+      return { ...head, type: 'hold', units: readUnits(command.units, `${path}.units`, world.capacity) };
+    case 'guard':
+    case 'patrol':
+    case 'attackGround':
+      return {
+        ...head,
+        type: command.type,
+        units: readUnits(command.units, `${path}.units`, world.capacity),
+        x: expectInteger(command.x, `${path}.x`, 0, (width << FP_SHIFT) - 1),
+        y: expectInteger(command.y, `${path}.y`, 0, (height << FP_SHIFT) - 1),
+      };
+    case 'waypoint':
+      return readWaypoint(command, path, head, world);
     case 'stop':
       return {
         ...head,
@@ -240,6 +281,23 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
         y: expectInteger(command.y, `${path}.y`, 0, (height << FP_SHIFT) - 1),
       };
   }
+}
+
+/** As the simulation checks it: a point for a move or attack-move, an entity for an attack, a capture point for a capture. */
+function readWaypoint(command: Record<string, unknown>, path: string, head: CommandHead, world: World): AnyCommand {
+  const { width, height } = world.config.map;
+  const order = expectInteger(command.order, `${path}.order`, WAYPOINT_MOVE, WAYPOINT_CAPTURE);
+  const pointOrder = order === WAYPOINT_MOVE || order === WAYPOINT_ATTACK_MOVE;
+  const lastTarget = pointOrder ? 0 : order === WAYPOINT_ATTACK ? world.capacity - 1 : world.pointCount - 1;
+  return {
+    ...head,
+    type: 'waypoint',
+    units: readUnits(command.units, `${path}.units`, world.capacity),
+    order,
+    x: expectInteger(command.x, `${path}.x`, 0, pointOrder ? (width << FP_SHIFT) - 1 : 0),
+    y: expectInteger(command.y, `${path}.y`, 0, pointOrder ? (height << FP_SHIFT) - 1 : 0),
+    target: expectInteger(command.target, `${path}.target`, 0, lastTarget),
+  };
 }
 
 /** A non-empty list of distinct entity indices. */

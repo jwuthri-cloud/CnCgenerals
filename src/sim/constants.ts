@@ -12,6 +12,25 @@ export const STATE_ATTACKING = 2;
 export const ORDER_NONE = 0;
 export const ORDER_MOVE = 1;
 export const ORDER_ATTACK_MOVE = 2;
+/** Attack one entity (attackTarget): chase it while it lives and its owner sees it, never switch. */
+export const ORDER_ATTACK = 3;
+/** Hold position: fire at what comes in weapon range, never move. */
+export const ORDER_HOLD = 4;
+/** Guard the goal point: fight enemies within GUARD_RADIUS of it, then come back. */
+export const ORDER_GUARD = 5;
+/** Patrol: attack-move to the goal, then back to patrolX/patrolY, and again. */
+export const ORDER_PATROL = 6;
+/** Force-fire at the ground: move into weapon range of the goal point and fire at it. */
+export const ORDER_GROUND = 7;
+
+// Queued orders (shift): per unit, at most WAYPOINT_LIMIT entries after the current order.
+export const WAYPOINT_LIMIT = 8;
+export const WAYPOINT_MOVE = 1;
+export const WAYPOINT_ATTACK_MOVE = 2;
+export const WAYPOINT_ATTACK = 3;
+export const WAYPOINT_CAPTURE = 4;
+/** A guard order engages enemies within this distance of its point. */
+export const GUARD_RADIUS = 8 * FP_ONE;
 
 export const NO_ENTITY = -1;
 export const NO_FIELD = -1;

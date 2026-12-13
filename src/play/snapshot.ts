@@ -2,7 +2,17 @@
 // in ascending entity index, in new typed arrays that can be transferred to the page.
 
 import {
+  NO_POINT,
+  ORDER_ATTACK,
+  ORDER_HOLD,
+  ORDER_MOVE,
+  ORDER_NONE,
+  ORDER_PATROL,
   QUEUE_LIMIT,
+  WAYPOINT_ATTACK,
+  WAYPOINT_CAPTURE,
+  WAYPOINT_LIMIT,
+  type World,
   entityLevel,
   entityMaxHp,
   entityTarget,
@@ -18,7 +28,7 @@ import {
   unitCost,
   writeVision,
 } from '../sim/index.ts';
-import { MEMORY_FIELDS, POINT_FIELDS, POWER_FIELDS, STRIKE_FIELDS, type Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, PATH_CAPTURE, PATH_FIELDS, POINT_FIELDS, POWER_FIELDS, STRIKE_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -58,6 +68,7 @@ export function takeSnapshot(session: Session): Snapshot {
     maxHp: new Int32Array(count),
     level: new Int32Array(count),
     rally: new Int32Array(count * 2),
+    path: new Int32Array(count * PATH_FIELDS),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
     power: powerOf(session),
@@ -72,6 +83,34 @@ export function takeSnapshot(session: Session): Snapshot {
   }
   writeVision(world, snapshot.vision);
   return snapshot;
+}
+
+/** Snapshot.path of entity i at row `row`. */
+function writePath(path: Int32Array, world: World, serial: Uint32Array, i: number, row: number): void {
+  const at = row * PATH_FIELDS;
+  let n = 0;
+  const add = (kind: number, x: number, y: number): void => {
+    path[at + 1 + 3 * n] = kind;
+    path[at + 2 + 3 * n] = x;
+    path[at + 3 + 3 * n] = y;
+    n += 1;
+  };
+  const order = world.order[i];
+  if (order === ORDER_ATTACK) {
+    const j = world.attackTarget[i];
+    add(order, world.x[j], world.y[j]);
+  } else if (order === ORDER_HOLD) {
+    add(order, world.x[i], world.y[i]);
+  } else if (order !== ORDER_NONE) {
+    add(order === ORDER_MOVE && world.capturePoint[i] !== NO_POINT ? PATH_CAPTURE : order, world.goalX[i], world.goalY[i]);
+    if (order === ORDER_PATROL) add(order, world.patrolX[i], world.patrolY[i]);
+  }
+  for (let k = i * WAYPOINT_LIMIT; k < i * WAYPOINT_LIMIT + world.wpCount[i]; k++) {
+    const kind = world.wpOrder[k];
+    if (kind !== WAYPOINT_ATTACK) add(kind === WAYPOINT_CAPTURE ? PATH_CAPTURE : kind, world.wpX[k], world.wpY[k]);
+    else if (world.alive[world.wpRef[k]] === 1 && serial[world.wpRef[k]] === world.wpX[k]) add(ORDER_ATTACK, world.x[world.wpRef[k]], world.y[world.wpRef[k]]);
+  }
+  path[at] = n;
 }
 
 /** The power of every player, POWER_FIELDS numbers each. */
@@ -171,6 +210,7 @@ function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, 
   snapshot.level![row] = entityLevel(world, i);
   snapshot.rally![row * 2] = world.rallyX[i];
   snapshot.rally![row * 2 + 1] = world.rallyY[i];
+  writePath(snapshot.path!, world, session.serial, i, row);
   snapshot.targetRow[row] = targetRowOf(world.tick, i, entityTarget(world, i), rowOf);
   snapshot.constructionLeft[row] = world.constructionLeft[i];
   snapshot.cargo[row] = world.cargo[i];

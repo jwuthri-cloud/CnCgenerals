@@ -69,6 +69,10 @@ export function createCommandBar(deps: CommandBarDeps): CommandBar {
     switch (target.dataset.action) {
       case 'attack-move': controller.startAttackMove(); return;
       case 'stop': controller.stop(); return;
+      case 'hold': controller.hold(); return;
+      case 'guard': controller.startGuard(); return;
+      case 'patrol': controller.startPatrol(); return;
+      case 'force-fire': controller.startForceFire(); return;
       case 'build': controller.startPlacing(typeIndexOf(target)); return;
       case 'train': controller.train(typeIndexOf(target)); return;
       default: throw new Error(`command button with unknown action ${JSON.stringify(target.dataset.action)}`);
@@ -143,7 +147,10 @@ export function createCommandBar(deps: CommandBarDeps): CommandBar {
 function modeHint(mode: Mode, unitTypes: readonly UnitTypeDef[]): string {
   switch (mode.kind) {
     case 'idle': return '';
-    case 'attackMove': return 'Attack move: left click a target point. Right click or Esc cancels.';
+    case 'attackMove': return 'Attack move: left click a target point; Shift + click queues more. Right click or Esc cancels.';
+    case 'patrol': return 'Patrol: left click the far end. Right click or Esc cancels.';
+    case 'guard': return 'Guard: left click a point or a unit. Right click or Esc cancels.';
+    case 'forceFire': return 'Force fire: left click the ground or any unit. Right click or Esc cancels.';
     case 'place': return `Place the ${typeLabel(unitTypes, mode.typeIndex)}: left click to build, hold Shift to build more. Right click or Esc cancels.`;
     case 'target': return mode.reinforce ? 'Call reserves: left click an own Headquarters or Forward Post.' : 'Fire: left click a target point. Right click or Esc cancels.';
   }

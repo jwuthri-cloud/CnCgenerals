@@ -221,16 +221,24 @@ const FACTORY = buttonState({ typeIndex: 2, id: 'factory', label: 'Factory', cos
 const RIFLEMAN = buttonState({ typeIndex: 4, id: 'infantry_rifle', label: 'Rifleman', cost: 100, seconds: 5 });
 const ROCKET = buttonState({ typeIndex: 5, id: 'infantry_rocket', label: 'Rocket soldier', cost: 200, seconds: 7, hotkey: 'X', enabled: false, reason: 'credits' });
 
-test('units get "Attack move" (A) and "Stop" (S) before the build buttons; attack move is active in its mode', () => {
+test('units get their orders (A, S, D, G, L, K) before the build buttons; an order is active in its mode', () => {
   const entries = commandEntries('units', IDLE, [], [BARRACKS, FACTORY]);
   assert.deepEqual(entries.map((entry) => [entry.action, entry.label, entry.hotkey, entry.enabled, entry.active]), [
     ['attack-move', 'Attack move', 'A', true, false],
     ['stop', 'Stop', 'S', true, false],
+    ['hold', 'Hold position', 'D', true, false],
+    ['guard', 'Guard', 'G', true, false],
+    ['patrol', 'Patrol', 'L', true, false],
+    ['force-fire', 'Force fire', 'K', true, false],
     ['build', 'Barracks', 'Z', true, false],
     ['build', 'Factory', 'X', false, false],
   ]);
+  assert.equal(entries[1].title, 'Stop [S]: Drop every order; the units still fight enemies that come in sight');
+  assert.equal(entries[2].title, 'Hold position [D]: Stay put: fire at enemies in range, never move to chase');
   const inMode = commandEntries('units', { kind: 'attackMove' }, [], [BARRACKS]);
-  assert.deepEqual(inMode.map((entry) => entry.active), [true, false, false]);
+  assert.deepEqual(inMode.map((entry) => entry.active), [true, false, false, false, false, false, false]);
+  const patrolling = commandEntries('units', { kind: 'patrol' }, [], []);
+  assert.deepEqual(patrolling.map((entry) => entry.active), [false, false, false, false, true, false]);
 });
 
 test('with units selected the build button being placed is active and the unit orders are not', () => {
@@ -239,6 +247,10 @@ test('with units selected the build button being placed is active and the unit o
   assert.deepEqual(entries.map((entry) => [entry.key, entry.active]), [
     ['attack-move', false],
     ['stop', false],
+    ['hold', false],
+    ['guard', false],
+    ['patrol', false],
+    ['force-fire', false],
     ['build:barracks', true],
     ['build:factory', false],
   ]);

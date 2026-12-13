@@ -2,7 +2,7 @@
 // snapshot through the view and sends intents; it never reads the DOM.
 
 import { MATCH_UPGRADES } from '../data/match-data.ts';
-import type { BuildRefusal, UnitTypeDef } from '../sim/index.ts';
+import { WAYPOINT_ATTACK, WAYPOINT_ATTACK_MOVE, WAYPOINT_CAPTURE, WAYPOINT_MOVE, type BuildRefusal, type UnitTypeDef } from '../sim/index.ts';
 import { POINT_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
 import { toFixedPoint, toWorld } from './convert.ts';
@@ -30,6 +30,10 @@ function containsRef(list: readonly EntityRef[], ref: EntityRef): boolean {
 
 function copyRefs(refs: readonly EntityRef[]): EntityRef[] {
   return refs.map((ref) => ({ id: ref.id, serial: ref.serial }));
+}
+
+function isUnitMode(mode: Mode): boolean {
+  return mode.kind === 'attackMove' || mode.kind === 'patrol' || mode.kind === 'guard' || mode.kind === 'forceFire';
 }
 
 function checkGroup(group: number): number {
@@ -103,8 +107,8 @@ export function createController(deps: ControllerDeps): Controller {
     selection = Object.freeze(copyRefs(refs));
     selectionKind = nextKind;
     revision++;
-    // An attack-move needs units to give the order to.
-    if (mode.kind === 'attackMove' && selectionKind !== 'units') setMode(IDLE);
+    // A unit order mode needs units to give the order to.
+    if (isUnitMode(mode) && selectionKind !== 'units') setMode(IDLE);
     // Targeting needs its superweapon to stay the selection.
     if (mode.kind === 'target' && (selectionKind !== 'structure' || selection[0].id !== mode.structure.id || selection[0].serial !== mode.structure.serial)) setMode(IDLE);
   }
@@ -127,7 +131,7 @@ export function createController(deps: ControllerDeps): Controller {
 
   // --- Orders ----------------------------------------------------------------------------------
 
-  function sendUnitOrder(type: 'move' | 'attackMove', point: GroundPoint, marker: MarkerKind): void {
+  function sendUnitOrder(type: 'move' | 'attackMove' | 'guard' | 'patrol' | 'attackGround', point: GroundPoint, marker: MarkerKind): void {
     deps.send({
       type,
       units: copyRefs(selection),
@@ -135,6 +139,39 @@ export function createController(deps: ControllerDeps): Controller {
       y: toFixedPoint(point.z, map.height),
     });
     deps.marker(point.x, point.z, marker);
+  }
+
+  /** A shift-queued move or attack-move to the point. */
+  function sendWaypoint(order: number, point: GroundPoint, marker: MarkerKind): void {
+    deps.send({
+      type: 'waypoint',
+      units: copyRefs(selection),
+      order,
+      x: toFixedPoint(point.x, map.width),
+      y: toFixedPoint(point.z, map.height),
+      target: null,
+      point: -1,
+    });
+    deps.marker(point.x, point.z, marker);
+  }
+
+  /** Attack the entity of row `row` (with shift: queued), with an attack marker at it. */
+  function sendAttack(row: number, shift: boolean): void {
+    const snapshot = requireLatest();
+    const target = refAt(snapshot, row);
+    if (shift) deps.send({ type: 'waypoint', units: copyRefs(selection), order: WAYPOINT_ATTACK, x: 0, y: 0, target, point: -1 });
+    else deps.send({ type: 'attack', units: copyRefs(selection), target });
+    deps.marker(toWorld(snapshot.x[row]), toWorld(snapshot.y[row]), 'attack');
+  }
+
+  /** Force-fire: an entity hit (own ones too) is attacked, a ground hit is fired at. */
+  function forceFire(hit: Hit): void {
+    if (hit.kind === 'entity') {
+      checkRow(requireLatest(), hit.row);
+      sendAttack(hit.row, false);
+    } else if (hit.kind === 'ground') {
+      sendUnitOrder('attackGround', { x: hit.x, z: hit.z }, 'attack');
+    }
   }
 
   function capturePointAt(hit: Hit): number {
@@ -161,18 +198,43 @@ export function createController(deps: ControllerDeps): Controller {
     return best;
   }
 
-  function orderFromIdle(hit: Hit): void {
+  function orderFromIdle(hit: Hit, shift: boolean, ctrl: boolean): void {
+    if (ctrl) {
+      forceFire(hit);
+      return;
+    }
     const capture = capturePointAt(hit);
     if (capture >= 0) {
       const snapshot = requireLatest();
-      deps.send({ type: 'capture', units: copyRefs(selection), point: capture });
+      if (shift) deps.send({ type: 'waypoint', units: copyRefs(selection), order: WAYPOINT_CAPTURE, x: 0, y: 0, target: null, point: capture });
+      else deps.send({ type: 'capture', units: copyRefs(selection), point: capture });
       deps.marker(snapshot.points[capture * POINT_FIELDS + 1] + 0.5, snapshot.points[capture * POINT_FIELDS + 2] + 0.5, 'move');
       return;
     }
     const point = pointOf(hit);
     if (point === null) return;
-    if (hit.kind === 'entity' && requireLatest().owner[hit.row] !== viewer) sendUnitOrder('attackMove', point, 'attack');
+    if (hit.kind === 'entity' && requireLatest().owner[hit.row] !== viewer) sendAttack(hit.row, shift);
+    else if (shift) sendWaypoint(WAYPOINT_MOVE, point, 'move');
     else sendUnitOrder('move', point, 'move');
+  }
+
+  /** A left click in a unit order mode. */
+  function unitModeClick(hit: Hit, shift: boolean): void {
+    if (mode.kind === 'forceFire') {
+      forceFire(hit);
+      toIdle();
+      return;
+    }
+    const point = pointOf(hit);
+    if (point === null) return;
+    if (mode.kind === 'attackMove' && shift) {
+      sendWaypoint(WAYPOINT_ATTACK_MOVE, point, 'attack');
+      return;
+    }
+    if (mode.kind === 'attackMove') sendUnitOrder('attackMove', point, 'attack');
+    else if (mode.kind === 'patrol') sendUnitOrder('patrol', point, 'patrol');
+    else sendUnitOrder('guard', point, 'guard');
+    toIdle();
   }
 
   /** A ground hit with a production structure selected sets its rally point; an entity hit does not. */
@@ -349,11 +411,8 @@ export function createController(deps: ControllerDeps): Controller {
         targetClick(mode, hit);
         return;
       }
-      if (mode.kind === 'attackMove') {
-        const point = pointOf(hit);
-        if (point === null) return;
-        sendUnitOrder('attackMove', point, 'attack');
-        toIdle();
+      if (isUnitMode(mode)) {
+        unitModeClick(hit, shift);
         return;
       }
       selectClick(hit, shift);
@@ -382,12 +441,12 @@ export function createController(deps: ControllerDeps): Controller {
       else setSelection(refs, 'units');
     },
 
-    rightClick(hit) {
+    rightClick(hit, shift = false, ctrl = false) {
       if (mode.kind !== 'idle') {
         toIdle();
         return;
       }
-      if (selectionKind === 'units') orderFromIdle(hit);
+      if (selectionKind === 'units') orderFromIdle(hit, shift, ctrl);
       else if (selectionKind === 'structure') rallyFromIdle(hit);
     },
 
@@ -404,8 +463,24 @@ export function createController(deps: ControllerDeps): Controller {
       if (selectionKind === 'units' && mode.kind !== 'attackMove') setMode({ kind: 'attackMove' });
     },
 
+    startPatrol() {
+      if (selectionKind === 'units' && mode.kind !== 'patrol') setMode({ kind: 'patrol' });
+    },
+
+    startGuard() {
+      if (selectionKind === 'units' && mode.kind !== 'guard') setMode({ kind: 'guard' });
+    },
+
+    startForceFire() {
+      if (selectionKind === 'units' && mode.kind !== 'forceFire') setMode({ kind: 'forceFire' });
+    },
+
     stop() {
       if (selectionKind === 'units') deps.send({ type: 'stop', units: copyRefs(selection) });
+    },
+
+    hold() {
+      if (selectionKind === 'units') deps.send({ type: 'hold', units: copyRefs(selection) });
     },
 
     startPlacing(typeIndex) {

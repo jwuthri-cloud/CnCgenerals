@@ -13,7 +13,7 @@
 // Parts of a field:
 //   button:      typeIndex/id/label/cost/seconds/hotkey/enabled/reason/missing; reason "null"; missing "a+b" or "-"
 //   buttons:     buttons joined by ";", "-" when empty
-//   mode:        "idle", "attackMove" or "place:<typeIndex>"
+//   mode:        "idle", "attackMove", "patrol", "guard", "forceFire" or "place:<typeIndex>"
 //   entry:       key|action|typeId|label|detail|hotkey|enabled|reason|title|active, "null" for null; joined by ";", "-" when empty
 //   groups:      typeIndex:label:count:hp:maxHp joined by ";", "-" when empty
 //   single:      "null" or hp:maxHp:cargo:construction; cargo "null" or carried+capacity; construction "null" or String(x)
@@ -54,7 +54,7 @@ function buttonsText(buttons) {
 
 function modeOf(text) {
   if (text === 'idle') return { kind: 'idle' };
-  if (text === 'attackMove') return { kind: 'attackMove' };
+  if (text === 'attackMove' || text === 'patrol' || text === 'guard' || text === 'forceFire') return { kind: text };
   const typeIndex = Number(text.slice('place:'.length));
   return { kind: 'place', typeIndex, footprint: 2, tile: null, refusal: null };
 }
@@ -144,6 +144,9 @@ export function write() {
   entryCase('units', 'idle', BARRACKS_TRAIN, START_BUILD);
   entryCase('none', 'idle', [RIFLEMAN], START_BUILD);
   entryCase('units', 'attackMove', [], [BARRACKS, FACTORY]);
+  entryCase('units', 'patrol', [], [BARRACKS]);
+  entryCase('units', 'guard', [], []);
+  entryCase('units', 'forceFire', [], []);
   entryCase('none', 'idle', [], []);
   entryCase('units', 'idle', [], []);
   const moreBuild = [

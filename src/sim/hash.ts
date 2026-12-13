@@ -1,5 +1,5 @@
 // World hash: FNV-1a (32-bit) over the bytes of every value that can change future ticks.
-import { NO_FIELD, NO_RALLY, QUEUE_LIMIT } from './constants.ts';
+import { NO_ENTITY, NO_FIELD, NO_RALLY, ORDER_PATROL, QUEUE_LIMIT, WAYPOINT_LIMIT } from './constants.ts';
 import { commandTypeCode } from './commands.ts';
 import type { World } from './types.ts';
 import { toState } from './world.ts';
@@ -20,8 +20,9 @@ function mixWord(hash: number, value: number): number {
  * Covers the tick, the random state, the entity allocator (high-water mark and free stack),
  * the pending commands, and for each live entity by ascending index: index, type, owner,
  * position, facing, hit points, state, order, goal, arrival radius, flow field goal tile,
- * target, cooldown, chase progress and ignored target. The flow cache content is not hashed: a field is a pure function of
- * the blocked tiles and its goal tile.
+ * target, cooldown, chase progress and ignored target; then, only when set, the attack order's target,
+ * a patrol's other end and the queued orders, so that a world without those orders hashes as before.
+ * The flow cache content is not hashed: a field is a pure function of the blocked tiles and its goal tile.
  *
  * In a world that uses a match feature (section 4.10), the match state follows: per player
  * the credits, defeat, has-owned-a-structure and rejected counters; the node amounts; and per
@@ -140,11 +141,48 @@ function mixPending(hash: number, state: WorldState): number {
       h = mixWord(h, command.point);
       h = mixWord(h, command.units.length);
       for (const unit of command.units) h = mixWord(h, unit);
+    } else if (command.type === 'attack') {
+      h = mixWord(h, command.target);
+      h = mixUnits(h, command.units);
+    } else if (command.type === 'hold') {
+      h = mixUnits(h, command.units);
+    } else if (command.type === 'waypoint') {
+      h = mixWord(h, command.order);
+      h = mixWord(h, command.x);
+      h = mixWord(h, command.y);
+      h = mixWord(h, command.target);
+      h = mixUnits(h, command.units);
     } else {
       h = mixWord(h, command.x);
       h = mixWord(h, command.y);
       h = mixWord(h, command.units.length);
       for (const unit of command.units) h = mixWord(h, unit);
+    }
+  }
+  return h;
+}
+
+function mixUnits(hash: number, units: readonly number[]): number {
+  let h = mixWord(hash, units.length);
+  for (const unit of units) h = mixWord(h, unit);
+  return h;
+}
+
+function mixOrderState(hash: number, state: WorldState, i: number): number {
+  let h = hash;
+  if (state.attackTarget[i] !== NO_ENTITY) h = mixWord(h, state.attackTarget[i]);
+  if (state.order[i] === ORDER_PATROL) {
+    h = mixWord(h, state.patrolX[i]);
+    h = mixWord(h, state.patrolY[i]);
+  }
+  const count = state.wpCount[i];
+  if (count > 0) {
+    h = mixWord(h, count);
+    for (let k = i * WAYPOINT_LIMIT; k < i * WAYPOINT_LIMIT + count; k++) {
+      h = mixWord(h, state.wpOrder[k]);
+      h = mixWord(h, state.wpX[k]);
+      h = mixWord(h, state.wpY[k]);
+      h = mixWord(h, state.wpRef[k]);
     }
   }
   return h;
@@ -169,5 +207,6 @@ function mixEntity(hash: number, state: WorldState, i: number): number {
   h = mixWord(h, state.cooldown[i]);
   h = mixWord(h, state.chaseBest[i]);
   h = mixWord(h, state.chaseStall[i]);
-  return mixWord(h, state.ignoredTarget[i]);
+  h = mixWord(h, state.ignoredTarget[i]);
+  return mixOrderState(h, state, i);
 }

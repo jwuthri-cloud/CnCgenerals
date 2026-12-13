@@ -1,5 +1,5 @@
 // Combat (tick step 7): reload, face and fire at targets in range; mark targets to chase.
-import { ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY } from './constants.ts';
+import { ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY, ORDER_GROUND } from './constants.ts';
 import { angleOf, divTrunc } from './intmath.ts';
 import { isPoweredDown } from './power.ts';
 import { reachSq } from './targeting.ts';
@@ -14,7 +14,8 @@ import type { WorldState } from './world.ts';
  * is measured to its edge. A structure under construction does not fire, nor does a powered structure without power (section 3.1). A target nearer than
  * the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
  * every entity of another player within the splash radius of the target (to its edge) whose
- * armour class its target flag allows, by ascending index (milestone-1 section 3.2).
+ * armour class its target flag allows, by ascending index (milestone-1 section 3.2). A unit on an
+ * attack-ground order fires at its goal point instead (groundShot).
  */
 export function resolveCombat(state: WorldState): void {
   const { alive, typeIndex, target, x, y, hp, facing, cooldown, engagement, constructionLeft, types } = state;
@@ -24,6 +25,10 @@ export function resolveCombat(state: WorldState): void {
     const type = typeIndex[i];
     if (types.hasWeapon[type] !== 1) continue;
     if (cooldown[i] > 0) cooldown[i] -= 1;
+    if (state.order[i] === ORDER_GROUND) {
+      groundShot(state, i);
+      continue;
+    }
     const victim = target[i];
     if (victim === NO_ENTITY) continue;
     const dx = x[victim] - x[i];
@@ -40,6 +45,39 @@ export function resolveCombat(state: WorldState): void {
     cooldown[i] = types.cooldownTicks[type];
     state.lastCombatTick[i] = state.tick;
     if (types.splash[type] > 0) splash(state, i, victim);
+  }
+}
+
+/**
+ * Attack ground: out of weapon range of the goal point the unit keeps moving (no engagement); in
+ * range it stands, faces the point and fires when reloaded and not inside its minimum range. The shot
+ * hits no entity directly; a splash weapon hits every live entity but the shooter, of any owner, within
+ * the splash radius of the point (to its edge) whose armour class its target flag allows, by ascending index.
+ */
+function groundShot(state: WorldState, i: number): void {
+  const { types } = state;
+  const type = state.typeIndex[i];
+  const dx = state.goalX[i] - state.x[i];
+  const dy = state.goalY[i] - state.y[i];
+  const d = dx * dx + dy * dy;
+  const range = rangeOf(state, i);
+  if (d > range * range) return;
+  state.engagement[i] = ENGAGE_HOLD;
+  if (dx !== 0 || dy !== 0) state.facing[i] = angleOf(dx, dy);
+  const minRange = types.minRange[type];
+  if (state.cooldown[i] !== 0 || (minRange > 0 && d < minRange * minRange)) return;
+  state.cooldown[i] = types.cooldownTicks[type];
+  state.lastCombatTick[i] = state.tick;
+  const radius = types.splash[type];
+  if (radius === 0) return;
+  const { alive, typeIndex, x, y, hp } = state;
+  const mask = types.targets[type];
+  for (let j = 0; j < state.highWater; j++) {
+    if (j === i || alive[j] !== 1 || hp[j] <= 0) continue;
+    if (((mask >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
+    const ex = x[j] - state.goalX[i];
+    const ey = y[j] - state.goalY[i];
+    if (ex * ex + ey * ey <= reachSq(state, radius, j)) hit(state, i, j);
   }
 }
 

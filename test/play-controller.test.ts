@@ -262,7 +262,7 @@ test('onSnapshot drops dead entities and entities the viewer no longer owns from
 
 // --- Orders ------------------------------------------------------------------------------------
 
-test('right click with units: attack-move on another player, move on an own entity or the ground', () => {
+test('right click with units: attack on another player, move on an own entity or the ground', () => {
   const h = harness();
   h.controller.boxSelect([RIFLE_A, RIFLE_B], false);
   h.controller.rightClick(entity(ENEMY_RIFLE));
@@ -271,7 +271,7 @@ test('right click with units: attack-move on another player, move on an own enti
   h.controller.rightClick(NONE);
   const units = [ref(2), ref(3)];
   assert.deepEqual(h.sent, [
-    { type: 'attackMove', units, x: fixed(20.5), y: fixed(20.5) },
+    { type: 'attack', units, target: ref(ENEMY_RIFLE) },
     { type: 'move', units, x: fixed(9.5), y: fixed(12.5) },
     { type: 'move', units, x: 12544, y: 3584 },
   ]);
@@ -318,8 +318,76 @@ test('no rally on an entity or with units selected', () => {
   h.controller.rightClick(entity(ENEMY_RIFLE));
   assert.deepEqual(
     h.sent.map((intent) => intent.type),
-    ['attackMove'],
+    ['attack'],
   );
+});
+
+test('shift + right click queues a move, an attack or a capture; without shift the order replaces the queue', () => {
+  const h = harness({ points: [0, 30, 30, -1, 0, 0, -1] });
+  h.controller.boxSelect([RIFLE_A, RIFLE_B], false);
+  const units = [ref(2), ref(3)];
+  h.controller.rightClick(ground(12.25, 3.5), true);
+  h.controller.rightClick(entity(ENEMY_RIFLE), true);
+  h.controller.rightClick(ground(30.5, 30.5), true);
+  h.controller.rightClick(ground(1, 2));
+  assert.deepEqual(h.sent, [
+    { type: 'waypoint', units, order: 1, x: 12544, y: 3584, target: null, point: -1 },
+    { type: 'waypoint', units, order: 3, x: 0, y: 0, target: ref(ENEMY_RIFLE), point: -1 },
+    { type: 'waypoint', units, order: 4, x: 0, y: 0, target: null, point: 0 },
+    { type: 'move', units, x: fixed(1), y: fixed(2) },
+  ]);
+  assert.deepEqual(h.markers.map((m) => m[2]), ['move', 'attack', 'move', 'move']);
+});
+
+test('ctrl + right click force-fires: an own unit is attacked, the ground is fired at', () => {
+  const h = harness();
+  h.controller.leftClick(entity(OWN_TANK), false);
+  h.controller.rightClick(entity(RIFLE_A), false, true);
+  h.controller.rightClick(ground(12.25, 3.5), false, true);
+  assert.deepEqual(h.sent, [
+    { type: 'attack', units: [ref(OWN_TANK)], target: ref(RIFLE_A) },
+    { type: 'attackGround', units: [ref(OWN_TANK)], x: 12544, y: 3584 },
+  ]);
+  assert.deepEqual(h.markers, [
+    [5.5, 12.5, 'attack'],
+    [12.25, 3.5, 'attack'],
+  ]);
+});
+
+test('hold, guard, patrol and force-fire from the command bar', () => {
+  const h = harness();
+  // A function, so that an assertion on the mode does not narrow its type for the next one.
+  const modeKind = (): string => h.controller.mode.kind;
+  h.controller.hold();
+  h.controller.startPatrol();
+  assert.equal(modeKind(), 'idle', 'no units: no mode');
+  h.controller.leftClick(entity(OWN_TANK), false);
+  const units = [ref(OWN_TANK)];
+  h.controller.hold();
+  h.controller.startPatrol();
+  assert.equal(modeKind(), 'patrol');
+  h.controller.leftClick(ground(30, 30), false);
+  h.controller.startGuard();
+  h.controller.leftClick(entity(RIFLE_A), false);
+  h.controller.startForceFire();
+  h.controller.leftClick(entity(OWN_HQ), false);
+  h.controller.startAttackMove();
+  h.controller.leftClick(ground(8, 8), true);
+  assert.equal(modeKind(), 'attackMove', 'shift keeps the attack-move mode');
+  h.controller.leftClick(ground(9, 9), false);
+  assert.equal(modeKind(), 'idle');
+  h.controller.startGuard();
+  h.controller.rightClick(ground(1, 1));
+  assert.equal(modeKind(), 'idle', 'a right click leaves the mode');
+  assert.deepEqual(h.sent, [
+    { type: 'hold', units },
+    { type: 'patrol', units, x: fixed(30), y: fixed(30) },
+    { type: 'guard', units, x: fixed(5.5), y: fixed(12.5) },
+    { type: 'attack', units, target: ref(OWN_HQ) },
+    { type: 'waypoint', units, order: 2, x: fixed(8), y: fixed(8), target: null, point: -1 },
+    { type: 'attackMove', units, x: fixed(9), y: fixed(9) },
+  ]);
+  assert.deepEqual(h.markers.map((m) => m[2]), ['patrol', 'guard', 'attack', 'attack', 'attack']);
 });
 
 test('positions are floored to fixed point and clamped to the map', () => {

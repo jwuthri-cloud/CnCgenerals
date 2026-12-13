@@ -83,13 +83,15 @@ export function freeEntity(state: WorldState, i: number): void {
   state.freeCount += 1;
 }
 
-/** Clears targets, ignored targets and harvester drop-offs that point at a freed index. */
+/** Clears targets, ignored targets, attack orders and harvester drop-offs that point at a freed index. */
 export function clearDanglingReferences(state: WorldState): void {
   const { alive, target, ignoredTarget, harvestDock } = state;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1) continue;
     if (target[i] !== NO_ENTITY && alive[target[i]] !== 1) setTarget(state, i, NO_ENTITY);
     if (ignoredTarget[i] !== NO_ENTITY && alive[ignoredTarget[i]] !== 1) ignoredTarget[i] = NO_ENTITY;
+    // The order ends now, before a new entity can take the index; the next queued order starts in the next movement step.
+    if (state.attackTarget[i] !== NO_ENTITY && alive[state.attackTarget[i]] !== 1) clearOrder(state, i);
     if (harvestDock[i] !== NO_ENTITY && alive[harvestDock[i]] !== 1) harvestDock[i] = NO_ENTITY;
   }
 }

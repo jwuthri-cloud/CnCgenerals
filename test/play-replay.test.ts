@@ -153,6 +153,46 @@ describe('a scripted match', () => {
   });
 });
 
+describe('the unit orders', () => {
+  test('attack, hold, guard, patrol, attack ground and every waypoint kind run again from the replay', () => {
+    const session = createSession({ seed: 11, map: MAP, mapSources: MAP_SOURCES, humanPlayer: HUMAN, maxTicks: PLAY_MAX_TICKS }, createAiPlayer);
+    const human = scriptedHuman(session);
+    const { world } = session;
+    let given = false;
+    while (world.tick < SCRIPTED_TICKS) {
+      human();
+      const riflemen = entitiesOf(world, HUMAN, RIFLEMAN);
+      if (!given && riflemen.length === 3 && world.tick > 1500) {
+        const [a, b, c] = refs(session, riflemen);
+        const enemy = refs(session, entitiesOf(world, 1, HEADQUARTERS))[0];
+        const point = (k: number): number => k * FP_ONE + 300;
+        const submitted = [
+          session.submit({ type: 'attack', units: [a], target: enemy }),
+          session.submit({ type: 'waypoint', units: [a], order: 1, x: point(20), y: point(20), target: null, point: -1 }),
+          session.submit({ type: 'waypoint', units: [a], order: 2, x: point(24), y: point(20), target: null, point: -1 }),
+          session.submit({ type: 'waypoint', units: [a], order: 3, x: 0, y: 0, target: enemy, point: -1 }),
+          session.submit({ type: 'waypoint', units: [a], order: 4, x: 0, y: 0, target: null, point: 0 }),
+          session.submit({ type: 'hold', units: [b] }),
+          session.submit({ type: 'guard', units: [c], x: point(26), y: point(30) }),
+          session.submit({ type: 'patrol', units: [b], x: point(30), y: point(30) }),
+          session.submit({ type: 'attackGround', units: [c], x: point(28), y: point(31) }),
+        ];
+        assert.deepEqual(submitted, Array(submitted.length).fill(true));
+        given = true;
+      }
+      session.step();
+    }
+    assert.ok(given, 'the orders were given');
+    const replay = JSON.parse(JSON.stringify(session.replay())) as ReplayFile;
+    const types = new Set(replay.commands.map((command) => command.type));
+    for (const type of ['attack', 'waypoint', 'hold', 'guard', 'patrol', 'attackGround']) assert.ok(types.has(type as never), type);
+    assert.deepEqual(check(replay), { ok: true, mismatch: null, finalHash: replay.finalHash, result: null });
+    const changed = JSON.parse(JSON.stringify(replay)) as Record<string, any>;
+    changed.commands.find((command: { type: string }) => command.type === 'patrol').x += 3 * FP_ONE;
+    assert.equal(check(changed).ok, false, 'a changed patrol point gives a mismatch');
+  });
+});
+
 describe('a changed replay gives a mismatch or a throw', () => {
   test('a changed move target', () => {
     const replay = damaged((copy) => {
@@ -246,7 +286,7 @@ describe('a malformed replay throws with the path of the bad value', () => {
     ['result not an object', (copy) => (copy.result = 3), /at replay.result: expected an object/],
     ['commands not an array', (copy) => (copy.commands = null), /at replay.commands: expected an array/],
     ['a command that is not an object', (copy) => (copy.commands[0] = 7), /at replay.commands\[0\]: expected an object/],
-    ['an unknown command type', (copy) => (copy.commands[0].type = 'patrol'), /at replay.commands\[0\].type/],
+    ['an unknown command type', (copy) => (copy.commands[0].type = 'teleport'), /at replay.commands\[0\].type/],
     ['a command with an extra key', (copy) => (copy.commands[0].units = []), /at replay.commands\[0\]: unknown key "units"/],
     ['a command with a missing key', (copy) => delete copy.commands[0].tileY, /at replay.commands\[0\]: missing key "tileY"/],
     ['a wrong seq', (copy) => (copy.commands[0].seq = 1), /at replay.commands\[0\].seq: expected 0/],

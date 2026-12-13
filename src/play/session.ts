@@ -7,7 +7,19 @@
 import { MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import type { MatchMap } from '../match/map-file.ts';
 import { createMatch, oraclePairing, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
-import { FP_SHIFT, QUEUE_LIMIT, entitySerials, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import {
+  FP_SHIFT,
+  QUEUE_LIMIT,
+  WAYPOINT_ATTACK,
+  WAYPOINT_ATTACK_MOVE,
+  WAYPOINT_CAPTURE,
+  WAYPOINT_MOVE,
+  entitySerials,
+  hashWorld,
+  issueCommand,
+  type AnyCommand,
+  type World,
+} from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent, type ReplayFile } from './protocol.ts';
 
 export type SessionOptions = {
@@ -116,6 +128,30 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
       case 'fire':
         if (!isCurrent(intent.structure)) return null;
         return { ...head, type: 'fire', structure: intent.structure.id, x: intent.x, y: intent.y };
+      case 'attack': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 || !isCurrent(intent.target) ? null : { ...head, type: 'attack', units, target: intent.target.id };
+      }
+      case 'hold': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 ? null : { ...head, type: 'hold', units };
+      }
+      case 'guard':
+      case 'patrol':
+      case 'attackGround': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 ? null : { ...head, type: intent.type, units, x: intent.x, y: intent.y };
+      }
+      case 'waypoint': {
+        const units = liveUnitsOf(intent.units, player);
+        if (units.length === 0) return null;
+        if (intent.order === WAYPOINT_ATTACK) {
+          if (intent.target === null || !isCurrent(intent.target)) return null;
+          return { ...head, type: 'waypoint', units, order: intent.order, x: 0, y: 0, target: intent.target.id };
+        }
+        const target = intent.order === WAYPOINT_CAPTURE ? intent.point : 0;
+        return { ...head, type: 'waypoint', units, order: intent.order, x: intent.x, y: intent.y, target };
+      }
     }
   }
 
@@ -238,9 +274,43 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
       requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
       return;
+    case 'attack':
+      validateUnitRefs(world, intent.units);
+      validateRef(world, intent.target, 'intent.target');
+      return;
+    case 'hold':
+      validateUnitRefs(world, intent.units);
+      return;
+    case 'guard':
+    case 'patrol':
+    case 'attackGround':
+      validateUnitRefs(world, intent.units);
+      requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
+      requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
+      return;
+    case 'waypoint':
+      validateWaypoint(world, intent);
+      return;
     default:
-      throw new Error(`intent.type must be move, attackMove, stop, build, train, cancel, capture, rally or fire, got ${String((intent as { type: unknown }).type)}`);
+      throw new Error(
+        `intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got ${String((intent as { type: unknown }).type)}`,
+      );
   }
+}
+
+/** A move or attack-move names a point (no target, point -1); an attack a ref (x = y = 0, point -1); a capture a point (x = y = 0, no target). */
+function validateWaypoint(world: World, intent: Extract<PlayerIntent, { type: 'waypoint' }>): void {
+  const { width, height } = world.config.map;
+  validateUnitRefs(world, intent.units);
+  requireInteger(intent.order, WAYPOINT_MOVE, WAYPOINT_CAPTURE, 'intent.order');
+  const order = intent.order;
+  const pointOrder = order === WAYPOINT_MOVE || order === WAYPOINT_ATTACK_MOVE;
+  requireInteger(intent.x, 0, pointOrder ? (width << FP_SHIFT) - 1 : 0, 'intent.x');
+  requireInteger(intent.y, 0, pointOrder ? (height << FP_SHIFT) - 1 : 0, 'intent.y');
+  if (order === WAYPOINT_ATTACK) validateRef(world, intent.target as EntityRef, 'intent.target');
+  else if (intent.target !== null) throw new Error('intent.target must be null unless the order is an attack');
+  if (order === WAYPOINT_CAPTURE) requireInteger(intent.point, 0, world.pointCount - 1, 'intent.point');
+  else requireInteger(intent.point, -1, -1, 'intent.point');
 }
 
 function validateUnitRefs(world: World, units: readonly EntityRef[]): void {

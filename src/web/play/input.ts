@@ -56,12 +56,12 @@ export function createInput(deps: InputDeps): { update(): void; dispose(): void 
     if (controller === null || event.target !== overlay) return;
     if (event.button === RIGHT_BUTTON) {
       lastClick = null;
-      controller.rightClick(hitTester.hitAt(event.clientX, event.clientY));
+      controller.rightClick(hitTester.hitAt(event.clientX, event.clientY), event.shiftKey, event.ctrlKey || event.metaKey);
       return;
     }
     if (event.button !== LEFT_BUTTON) return;
     const modeKind = controller.mode.kind;
-    if (modeKind === 'place' || modeKind === 'attackMove') {
+    if (modeKind === 'place' || modeKind === 'attackMove' || modeKind === 'patrol' || modeKind === 'guard' || modeKind === 'forceFire') {
       lastClick = null;
       controller.leftClick(hitTester.hitAt(event.clientX, event.clientY), event.shiftKey);
       return;

@@ -156,7 +156,7 @@ describe('submit', () => {
 
   const malformed: [string, unknown, RegExp][] = [
     ['not an object', null, /intent must be an object/],
-    ['an unknown type', { type: 'patrol', units: [] }, /intent.type must be/],
+    ['an unknown type', { type: 'teleport', units: [] }, /intent.type must be/],
     ['units not an array', { type: 'stop', units: 3 }, /intent.units must be an array/],
     ['a unit that is not a ref', { type: 'stop', units: [5] }, /intent.units\[0\] must be an entity ref/],
     ['an entity index outside the world', { type: 'stop', units: [{ id: 8192, serial: 1 }] }, /intent.units\[0\].id/],

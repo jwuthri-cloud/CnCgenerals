@@ -30,7 +30,15 @@ export type PlayerIntent =
   | { type: 'cancel'; structure: EntityRef; slot: number } // slot: index into the structure's queue
   | { type: 'capture'; units: readonly EntityRef[]; point: number } // point: index into Snapshot.points
   | { type: 'rally'; structure: EntityRef; x: number; y: number } // x, y: fixed point
-  | { type: 'fire'; structure: EntityRef; x: number; y: number }; // a superweapon at a fixed-point point
+  | { type: 'fire'; structure: EntityRef; x: number; y: number } // a superweapon at a fixed-point point
+  | { type: 'attack'; units: readonly EntityRef[]; target: EntityRef } // an own target is a force-fire
+  | { type: 'hold'; units: readonly EntityRef[] }
+  | { type: 'guard' | 'patrol' | 'attackGround'; units: readonly EntityRef[]; x: number; y: number } // x, y: fixed point
+  /**
+   * A shift-queued order: order WAYPOINT_MOVE or WAYPOINT_ATTACK_MOVE to (x, y) (target null, point -1);
+   * WAYPOINT_ATTACK of `target` (x = y = 0, point -1); WAYPOINT_CAPTURE of `point` (x = y = 0, target null).
+   */
+  | { type: 'waypoint'; units: readonly EntityRef[]; order: number; x: number; y: number; target: EntityRef | null; point: number };
 
 /**
  * The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -96,6 +104,14 @@ export type Snapshot = {
    */
   rally?: Int32Array;
   /**
+   * The orders of each row, PATH_FIELDS numbers each: the number of steps n (0 to PATH_STEPS), then n
+   * steps of kind, x, y (fixed point): the current order first, then the queued ones. Kinds: the
+   * ORDER_* codes of src/sim/index.ts (1 move, 2 attack-move, 3 attack: at the target's position,
+   * 4 hold: at the unit, 5 guard, 6 patrol: its goal, then its other end, 7 attack ground) and
+   * PATH_CAPTURE. Left out of hand-made snapshots; then no row has orders.
+   */
+  path?: Int32Array;
+  /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
    */
@@ -133,6 +149,13 @@ export type Snapshot = {
   /** The match option `superweapons` is off: no superweapon can be built. Left out = on. */
   superweaponsOff?: boolean;
 };
+
+/** Steps per row of Snapshot.path: the current order and WAYPOINT_LIMIT queued ones. */
+export const PATH_STEPS = 9;
+/** Numbers per row of Snapshot.path. */
+export const PATH_FIELDS = 1 + 3 * PATH_STEPS;
+/** A path step to capture a point (after the ORDER_* kinds). */
+export const PATH_CAPTURE = 8;
 
 /** Numbers per entry of Snapshot.memory. */
 export const MEMORY_FIELDS = 9;

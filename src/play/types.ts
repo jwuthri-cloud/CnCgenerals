@@ -123,7 +123,7 @@ export type RingItem = { x: number; z: number; size: number; square: boolean };
 /** The footprint shown while the player places a structure. */
 export type GhostState = { tileX: number; tileY: number; footprint: number; state: 'ok' | 'blocked' | 'pending' };
 
-export type MarkerKind = 'move' | 'attack';
+export type MarkerKind = 'move' | 'attack' | 'patrol' | 'guard';
 
 /** What is under the pointer. `row` is a row of the latest snapshot whose entity is drawn. */
 export type Hit = { kind: 'entity'; row: number } | { kind: 'ground'; x: number; z: number } | { kind: 'none' };
@@ -138,8 +138,14 @@ export type HitTester = {
 /** What the next pointer action means. */
 export type Mode =
   | { kind: 'idle' }
-  /** The next left click orders an attack-move. */
+  /** The next left click orders an attack-move (with shift: queues one and stays in the mode). */
   | { kind: 'attackMove' }
+  /** The next left click orders a patrol between the units and the point. */
+  | { kind: 'patrol' }
+  /** The next left click orders a guard of the point (an entity hit: of its position). */
+  | { kind: 'guard' }
+  /** The next left click force-fires: an entity hit (own ones too) is attacked, the ground is fired at. */
+  | { kind: 'forceFire' }
   /**
    * The player places a structure. `tile` is the top-left tile under the pointer (null before the
    * pointer has met the ground). `refusal`: null = can be built there, 'pending' = the worker has
@@ -186,13 +192,21 @@ export type Controller = {
   doubleClick(hit: Hit, onScreen: readonly number[]): void;
   boxSelect(rows: readonly number[], shift: boolean): void;
   /**
-   * In a mode: leaves it. Units selected: move, attack or capture (never a rally). A production
-   * structure selected: a hit on the ground sets its rally point; a hit on an entity does nothing.
+   * In a mode: leaves it. Units selected: move, attack an enemy entity, or capture (never a rally);
+   * with shift the order is queued after the current ones (a waypoint); with ctrl a force-fire: an
+   * entity hit, own ones too, is attacked, a ground hit is fired at. A production structure
+   * selected: a hit on the ground sets its rally point; a hit on an entity does nothing.
    */
-  rightClick(hit: Hit): void;
+  rightClick(hit: Hit, shift?: boolean, ctrl?: boolean): void;
   pointerMove(hit: Hit): void;
   startAttackMove(): void;
+  startPatrol(): void;
+  startGuard(): void;
+  startForceFire(): void;
+  /** Drops the orders and targets of the selected units; they still fight what comes in sight. */
   stop(): void;
+  /** Hold position: the selected units fire at what comes in range and never move. */
+  hold(): void;
   startPlacing(typeIndex: number): void;
   /** Starts the targeting mode when the selection is the viewer's charged superweapon. */
   startTargeting(): void;

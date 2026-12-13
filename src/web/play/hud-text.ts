@@ -47,7 +47,7 @@ export function percentText(fraction: number): string {
   return `${Math.floor(Math.min(1, Math.max(0, fraction)) * 100)}%`;
 }
 
-export type GridAction = 'build' | 'train' | 'attack-move' | 'stop';
+export type GridAction = 'build' | 'train' | 'attack-move' | 'stop' | 'hold' | 'guard' | 'patrol' | 'force-fire';
 
 /** One button of the command grid, ready to show. */
 export type GridEntry = {
@@ -69,7 +69,8 @@ export type GridEntry = {
 };
 
 /**
- * The grid, in this order: "Attack move" (A) and "Stop" (S) when units are selected; the train
+ * The grid, in this order: the unit orders when units are selected (Attack move A, Stop S, Hold
+ * position D, Guard G, Patrol L, Force fire K: letters no product button uses); the train
  * buttons of the selected structure (empty unless it is a complete production structure); then
  * the build buttons the selection shows (shownBuildButtons of hud-model.ts: with nothing or the
  * headquarters selected). Train and build buttons take their hotkeys from their position among
@@ -86,8 +87,12 @@ export function commandEntries(
   }
   const orders = selectionKind === 'units'
     ? [
-        orderEntry('attack-move', 'Attack move', 'A', 'Move and fight every enemy on the way', mode.kind === 'attackMove'),
-        orderEntry('stop', 'Stop', 'S', 'Stop and hold the current position', false),
+        orderEntry('attack-move', 'Attack move', 'A', 'Move and fight every enemy on the way; Shift + click queues more', mode.kind === 'attackMove'),
+        orderEntry('stop', 'Stop', 'S', 'Drop every order; the units still fight enemies that come in sight', false),
+        orderEntry('hold', 'Hold position', 'D', 'Stay put: fire at enemies in range, never move to chase', false),
+        orderEntry('guard', 'Guard', 'G', 'Guard a point: fight enemies that come near it, then return', mode.kind === 'guard'),
+        orderEntry('patrol', 'Patrol', 'L', 'Patrol between here and a point, fighting on the way', mode.kind === 'patrol'),
+        orderEntry('force-fire', 'Force fire', 'K', 'Fire at the ground or at any unit, own ones too (also Ctrl + right click)', mode.kind === 'forceFire'),
       ]
     : [];
   const shown = [
@@ -101,7 +106,7 @@ export function commandEntries(
   return [...orders, ...products];
 }
 
-function orderEntry(action: 'attack-move' | 'stop', label: string, hotkey: string, description: string, active: boolean): GridEntry {
+function orderEntry(action: 'attack-move' | 'stop' | 'hold' | 'guard' | 'patrol' | 'force-fire', label: string, hotkey: string, description: string, active: boolean): GridEntry {
   return { key: action, action, typeId: null, label, detail: null, hotkey, enabled: true, reason: null, title: `${label} [${hotkey}]: ${description}`, active };
 }
 
