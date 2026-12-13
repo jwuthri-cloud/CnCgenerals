@@ -10,8 +10,8 @@ namespace Rts.Game
 {
     public sealed class PlacementView
     {
-        private static readonly Color OK = new Color(0.35f, 1f, 0.5f, 0.38f);
-        private static readonly Color BLOCKED = new Color(1f, 0.28f, 0.22f, 0.42f);
+        private static readonly Color OK = new Color(0.4f, 1f, 0.55f, 0.5f);
+        private static readonly Color BLOCKED = new Color(1f, 0.3f, 0.25f, 0.5f);
         private static readonly Color PENDING = new Color(0.8f, 0.82f, 0.85f, 0.3f);
 
         private readonly Transform parent;
@@ -26,9 +26,19 @@ namespace Rts.Game
         {
             this.parent = parent;
             this.typeIds = typeIds;
-            // The alpha-blended particle material: unlit, both faces, no depth write, above the fog.
-            material = LookMaterials.Make(LookMaterials.FX_ALPHA);
-            material.SetTexture("_BaseMap", Texture2D.whiteTexture);
+            // The lit prop material (URP Lit) made a transparent surface, so the ghost keeps the building's shading.
+            material = LookMaterials.Make(LookMaterials.PROP);
+            material.SetFloat("_Surface", 1f);
+            material.SetFloat("_Blend", 0f);
+            material.SetFloat("_SrcBlend", 5f);   // SrcAlpha
+            material.SetFloat("_DstBlend", 10f);  // OneMinusSrcAlpha
+            material.SetFloat("_SrcBlendAlpha", 1f);
+            material.SetFloat("_DstBlendAlpha", 10f);
+            material.SetFloat("_ZWrite", 0f);
+            material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            material.SetOverrideTag("RenderType", "Transparent");
+            material.renderQueue = (int)RenderQueue.Transparent;
+            material.enableInstancing = false;
         }
 
         /// Once per frame. Shows the ghost in place mode with a tile, hides it otherwise.

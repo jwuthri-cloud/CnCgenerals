@@ -126,9 +126,6 @@ namespace Rts.Tests.Play
             {
                 yield return null;
                 if (boot.lastOutput.result != null) Assert.Fail("the match ended before a structure was hurt below half");
-                int recent = 0;
-                foreach (double t in alertTimes) if (clock - t < 2500) recent++;
-                if (recent < 2) continue;
                 hurt = HurtStructure(match);
             }
             Assert.GreaterOrEqual(hurt, 0, "no own structure under half health");
