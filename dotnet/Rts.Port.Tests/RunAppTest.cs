@@ -37,10 +37,11 @@ namespace Rts.Port.Tests
         private const double PERSON_FRAME_MS = 100;
         // The watched match of seed 4 (the play layer's match oracle): its end tick, winner and final hash;
         // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411),
-        // and slice 3 again (a watched match plays the oracle pairing, USA against China; it was 12006, 1, 1639972452): docs/unity/round-log.md.
-        private const int WATCH_END_TICK = 7501;
-        private const int WATCH_WINNER = 1;
-        private const uint WATCH_FINAL_HASH = 2388238927u;
+        // and slice 3 again (a watched match plays the oracle pairing, USA against China; it was 12006, 1, 1639972452),
+        // and slice 4 again (power grid and defences; it was 7501, 1, 2388238927): docs/unity/round-log.md.
+        private const int WATCH_END_TICK = 16130;
+        private const int WATCH_WINNER = 0;
+        private const uint WATCH_FINAL_HASH = 2079118892u;
         // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
         // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
         private const double PLACE_X = 18.5;
@@ -534,6 +535,7 @@ namespace Rts.Port.Tests
                 unitCosts = s.unitCosts,
                 vision = s.vision,
                 memory = s.memory,
+                power = s.power,
             };
         }
 

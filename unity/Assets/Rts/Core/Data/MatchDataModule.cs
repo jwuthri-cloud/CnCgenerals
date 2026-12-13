@@ -27,11 +27,23 @@ namespace Rts.Data
         private const int MAX_UNITS_CAP = 10000;
         private const int MAX_WEIGHT = 100;
         private const int MAX_TICKS = 100000;
+        private const int MAX_POWER = 10000;
+        private const int MAX_POWER_PERCENT = 1000;
+        private const int MAX_DEFENCES = 20;
 
         private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "factions" };
         private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
         private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "ai" };
-        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "sharedLessons" };
+        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "sharedLessons", "power" };
+        // The power model of a faction (section 2.1) and the keys of each (TS: POWER_MODEL_KEYS).
+        private static readonly string[] POWER_MODELS = { "grace", "surplus", "none", "mobile" };
+        private static readonly string[][] POWER_MODEL_KEYS =
+        {
+            new[] { "model", "graceTicks" },
+            new[] { "model", "surplusPercent", "speedPercent" },
+            new[] { "model" },
+            new[] { "model", "unit", "supply", "parkTicks" },
+        };
         private static readonly string[] LEARNING_KEYS = { "everyUnits", "percent", "maxPercent" };
         private static readonly string[] FIELD_REPAIR_KEYS = { "capPercent", "delayTicks", "percentPerSecond" };
         private static readonly string[] SHARED_LESSONS_KEYS = { "percent", "radius" };
@@ -40,11 +52,11 @@ namespace Rts.Data
             { "id", "name", "armorClass", "maxHp", "radius", "speed", "sight", "weapon", "structure", "harvester", "repair", "build" };
         private static readonly string[] WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks", "minRange", "splash", "indirect" };
         private static readonly string[] BASE_WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks" };
-        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "survival", "produces" };
+        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "survival", "produces", "power", "powered" };
         private static readonly string[] HARVESTER_KEYS = { "capacity", "gatherTicks" };
         private static readonly string[] REPAIR_KEYS = { "range", "hpPerSecond", "targets" };
         private static readonly string[] BUILD_KEYS = { "cost", "ticks", "requires" };
-        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix" };
+        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix", "power", "defence", "defenceCount" };
         private static readonly string[] DROP_OFF_RULES = { "listed", "any_structure" };
         private static readonly string[] REPAIR_TARGETS = { "all", "one" };
         private const string INFANTRY_CLASS = "infantry";
@@ -91,9 +103,37 @@ namespace Rts.Data
             return indices;
         }
 
-        private static FactionDef ValidateMechanisms(JsonValue value, string path, out bool anyStructureDropOff)
+        /// The faction's power model; `unit` (mobile only) is the id of the type that supplies power while parked.
+        private sealed class PowerModel
+        {
+            public string model;
+            public string unit; // TS: string | null
+            public int supply;
+        }
+
+        private static PowerModel ValidatePowerModel(JsonValue value, string path, FactionDef fields)
+        {
+            // TS: expectRecord(value, path, Object.keys(value ?? {})).model; a value that is not an object fails as in TS.
+            if (value == null || value.kind != JsonKind.Object) ExpectRecord(value, path, new string[0]);
+            string model = POWER_MODELS[ExpectNameIndex(value.Get("model"), path + ".model", POWER_MODELS)];
+            JsonValue raw = ExpectRecord(value, path, POWER_MODEL_KEYS[IndexOf(POWER_MODELS, model)]);
+            if (model == "grace") fields.powerGraceTicks = ExpectInteger(raw.Get("graceTicks"), path + ".graceTicks", 1, MAX_TICKS);
+            if (model == "surplus")
+            {
+                fields.powerSurplusPercent = ExpectInteger(raw.Get("surplusPercent"), path + ".surplusPercent", 100, MAX_POWER_PERCENT);
+                fields.powerSurplusSpeed = ExpectInteger(raw.Get("speedPercent"), path + ".speedPercent", 101, MAX_POWER_PERCENT);
+            }
+            if (model == "mobile") fields.powerParkTicks = ExpectInteger(raw.Get("parkTicks"), path + ".parkTicks", 1, MAX_TICKS);
+            string unit = model == "mobile" ? ExpectName(raw.Get("unit"), path + ".unit") : null;
+            int supply = model == "mobile" ? ExpectInteger(raw.Get("supply"), path + ".supply", 1, MAX_POWER) : 0;
+            return new PowerModel { model = model, unit = unit, supply = supply };
+        }
+
+        private static FactionDef ValidateMechanisms(JsonValue value, string path, out bool anyStructureDropOff, out PowerModel power)
         {
             JsonValue raw = ExpectRecord(value, path, MECHANISM_KEYS);
+            FactionDef powerFields = new FactionDef();
+            power = ValidatePowerModel(raw.Get("power"), path + ".power", powerFields);
             int dropOff = ExpectNameIndex(raw.Get("dropOff"), path + ".dropOff", DROP_OFF_RULES);
             JsonValue learning = IsNull(raw.Get("productionLearning")) ? null : ExpectRecord(raw.Get("productionLearning"), path + ".productionLearning", LEARNING_KEYS);
             JsonValue repair = IsNull(raw.Get("fieldRepair")) ? null : ExpectRecord(raw.Get("fieldRepair"), path + ".fieldRepair", FIELD_REPAIR_KEYS);
@@ -110,6 +150,10 @@ namespace Rts.Data
                 refundPercent = ExpectInteger(raw.Get("recoveryRefundPercent"), path + ".recoveryRefundPercent", 0, 100),
                 sharedXpPercent = lessons == null ? 0 : ExpectInteger(lessons.Get("percent"), path + ".sharedLessons.percent", 1, 100),
                 sharedXpRadius = lessons == null ? 0 : ExpectInteger(lessons.Get("radius"), path + ".sharedLessons.radius", 1, MAX_DISTANCE),
+                powerGraceTicks = powerFields.powerGraceTicks,
+                powerSurplusPercent = powerFields.powerSurplusPercent,
+                powerSurplusSpeed = powerFields.powerSurplusSpeed,
+                powerParkTicks = powerFields.powerParkTicks,
             };
             anyStructureDropOff = DROP_OFF_RULES[dropOff] == "any_structure";
             return def;
@@ -153,7 +197,14 @@ namespace Rts.Data
                 dropOff = anyStructureDropOff ? true : ExpectBoolean(raw.Get("dropOff"), path + ".dropOff"),
                 produces = ExpectIdList(raw.Get("produces"), path + ".produces", typeIds),
                 survival = ExpectBoolean(raw.Get("survival"), path + ".survival"),
+                powered = ExpectBoolean(raw.Get("powered"), path + ".powered"),
             };
+        }
+
+        /// A structure's supply (> 0) or demand (< 0); read apart from the sim's StructureDef, which has no power key.
+        private static int StructurePower(JsonValue value, string path)
+        {
+            return ExpectInteger(value.Get("power"), path + ".power", -MAX_POWER, MAX_POWER);
         }
 
         private static HarvesterDef ValidateHarvester(JsonValue value, string path)
@@ -210,6 +261,15 @@ namespace Rts.Data
                 throw Fail(path + ".harvester", "a harvester is a unit without a weapon or a repair block");
             }
             if (repair != null && structure != null) throw Fail(path + ".repair", "a structure does not repair");
+            if (structure != null)
+            {
+                int power = StructurePower(raw.Get("structure"), path + ".structure");
+                if (power != 0) def.power = power;
+                if (structure.powered == true && weapon == null) throw Fail(path + ".structure.powered", "only a structure with a weapon is powered");
+                // A static defence sees exactly its weapon range (section 3.8).
+                if (weapon != null && weapon.range != def.sight) throw Fail(path + ".sight", "a structure with a weapon sees exactly its range " + weapon.range);
+                if (structure.powered != true) structure.powered = null;
+            }
             if (structure == null && names.armorClasses[armorClass] != INFANTRY_CLASS) def.vehicle = true;
             if (repair != null) def.repair = repair;
             if (structure != null) def.structure = structure;
@@ -270,9 +330,35 @@ namespace Rts.Data
             }
         }
 
+        /// A unit the army trains: not a structure, not a harvester, not a power unit (those come from the power rule).
         private static bool IsArmyType(UnitTypeDef type)
         {
-            return type.structure == null && type.harvester == null;
+            return type.structure == null && type.harvester == null && type.power == null;
+        }
+
+        /// The power model holds for the faction's types: a mobile unit gets its supply; 'none' allows no power at all.
+        private static void ApplyPowerModel(PowerModel power, UnitTypeDef[] types, string[] typeIds, string path)
+        {
+            if (power.unit != null)
+            {
+                int t = ExpectNameIndex(JsonValue.String(power.unit), path + ".mechanisms.power.unit", typeIds);
+                UnitTypeDef type = types[t];
+                if (type.structure != null || type.harvester != null || type.weapon != null || type.repair != null)
+                {
+                    throw Fail(path + ".mechanisms.power.unit", typeIds[t] + " must be a unit without a weapon, a repair block or a harvester block");
+                }
+                type.power = power.supply;
+            }
+            if (power.model == "none")
+            {
+                for (int t = 0; t < types.Length; t++)
+                {
+                    if (types[t].power != null || (types[t].structure != null && types[t].structure.powered == true))
+                    {
+                        throw Fail(path + ".types[" + t + "]", "the faction has no power layer; expected no power");
+                    }
+                }
+            }
         }
 
         private static FactionData ValidateFaction(JsonValue value, string path, TypeNames names, int offset, int faction, List<string> usedIds,
@@ -282,7 +368,8 @@ namespace Rts.Data
             string id = ExpectName(raw.Get("id"), path + ".id");
             string name = ExpectText(raw.Get("name"), path + ".name");
             bool anyStructureDropOff;
-            FactionDef mechanisms = ValidateMechanisms(raw.Get("mechanisms"), path + ".mechanisms", out anyStructureDropOff);
+            PowerModel power;
+            FactionDef mechanisms = ValidateMechanisms(raw.Get("mechanisms"), path + ".mechanisms", out anyStructureDropOff, out power);
             List<JsonValue> entries = ExpectNonEmptyArray(raw.Get("types"), path + ".types");
             string[] typeIds = new string[entries.Count];
             for (int i = 0; i < entries.Count; i++)
@@ -302,6 +389,7 @@ namespace Rts.Data
             string[] localNames = new string[entries.Count];
             for (int i = 0; i < entries.Count; i++) local[i] = ValidateType(entries[i], path + ".types[" + i + "]", names, typeIds, faction, anyStructureDropOff, out localNames[i]);
             CheckFactionReferences(local, path);
+            ApplyPowerModel(power, local, typeIds, path);
 
             JsonValue start = ExpectRecord(raw.Get("start"), path + ".start", FACTION_START_KEYS);
             int startStructure = ExpectNameIndex(start.Get("structure"), path + ".start.structure", typeIds);
@@ -331,6 +419,18 @@ namespace Rts.Data
             {
                 localWeight[t] = IsArmyType(local[t]) ? ExpectInteger(mix.Get(typeIds[t]), path + ".ai.armyMix." + typeIds[t], 0, MAX_WEIGHT) : 0;
             }
+            int powerSource = IsNull(ai.Get("power")) ? -1 : ExpectNameIndex(ai.Get("power"), path + ".ai.power", typeIds);
+            if ((powerSource == -1) != (power.model == "none")) throw Fail(path + ".ai.power", "a faction with a power layer names its power source, and only such a faction");
+            if (powerSource != -1 && !((local[powerSource].power ?? 0) > 0 && local[powerSource].build != null))
+            {
+                throw Fail(path + ".ai.power", typeIds[powerSource] + " does not supply power");
+            }
+            int defence = IsNull(ai.Get("defence")) ? -1 : ExpectNameIndex(ai.Get("defence"), path + ".ai.defence", typeIds);
+            if (defence != -1 && (local[defence].structure == null || local[defence].weapon == null))
+            {
+                throw Fail(path + ".ai.defence", typeIds[defence] + " is not a structure with a weapon");
+            }
+            int defenceCount = ExpectInteger(ai.Get("defenceCount"), path + ".ai.defenceCount", defence == -1 ? 0 : 1, defence == -1 ? 0 : MAX_DEFENCES);
 
             // Shift the local indices to indices of the whole type list.
             int[] types = new int[local.Length];
@@ -356,6 +456,9 @@ namespace Rts.Data
                 startHarvester = startHarvester + offset,
                 types = types,
                 buildOrder = buildOrder,
+                powerSource = powerSource == -1 ? -1 : powerSource + offset,
+                defence = defence == -1 ? -1 : defence + offset,
+                defenceCount = defenceCount,
             };
         }
 
@@ -477,6 +580,11 @@ namespace Rts.Data
         /// The computer player's plan: structures to build in order, and a training weight per type index (0 = never).
         public int[] buildOrder;
         public int[] armyWeight;
+        /// What the computer player adds for power (section 3.8, rule 4): a structure or a unit with supply; -1 without a power layer.
+        public int powerSource;
+        /// The defence it builds once its build order is complete, and how many; -1 and 0 for none.
+        public int defence;
+        public int defenceCount;
     }
 
     /// TS: MatchData = UnitData & { start, factions, typeNames }. Its own sealed class with the fields of UnitData

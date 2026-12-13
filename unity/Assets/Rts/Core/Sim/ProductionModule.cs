@@ -155,7 +155,9 @@ namespace Rts.Sim
             return count;
         }
 
-        /// Tick step 2: construction and production, by ascending entity index.
+        /// Tick step 3: construction and production, by ascending entity index. A busy structure gains its
+        /// owner's production speed percent (section 3.1) and builds one tick per 100 gained; an idle one
+        /// starts again from 0.
         public static void AdvanceStructures(WorldState state)
         {
             if (!state.types.anyStructure) return;
@@ -164,12 +166,24 @@ namespace Rts.Sim
             UnitTypeTable types = state.types;
             int[] constructionLeft = state.constructionLeft;
             byte[] queueLength = state.queueLength;
+            int[] buildProgress = state.buildProgress;
             // state.highWater is read on every pass: AdvanceQueue -> AddEntity can raise it.
             for (int i = 0; i < state.highWater; i++)
             {
                 if (alive[i] != 1 || types.isStructure[typeIndex[i]] != 1) continue;
-                if (constructionLeft[i] > 0) AdvanceConstruction(state, i);
-                else if (queueLength[i] > 0) AdvanceQueue(state, i);
+                if (constructionLeft[i] == 0 && queueLength[i] == 0)
+                {
+                    buildProgress[i] = 0;
+                    continue;
+                }
+                // Both terms are below 1000, so % and / are the TS % and Math.trunc.
+                int progress = buildProgress[i] + state.speedPercent[state.owner[i]];
+                buildProgress[i] = progress % 100;
+                for (int k = progress / 100; k > 0; k--)
+                {
+                    if (constructionLeft[i] > 0) AdvanceConstruction(state, i);
+                    else if (queueLength[i] > 0) AdvanceQueue(state, i);
+                }
             }
         }
 

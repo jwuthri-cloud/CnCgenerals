@@ -55,6 +55,8 @@ namespace Rts.Ai
         private const int ATTACK_STALL_TICKS = 1800;
 
         private const int NONE = -1;
+        // Units sent to the enemy start without a known enemy structure go in groups of this size.
+        private const int SEARCH_GROUP = 4;
 
         // A stuck harvester steps this far to its side (a quarter turn from its facing); when that
         // move ends, the simulation sends it back to work by itself (section 4.7).
@@ -113,6 +115,7 @@ namespace Rts.Ai
                 pendingPick = NONE,
                 seenEnemyStructure = false,
                 scout = NONE,
+                launched = false,
             };
             return new AiBrain(player, profile, (world, issue) => Think(state, starts, faction, world, issue));
         }
@@ -293,15 +296,39 @@ namespace Rts.Ai
             return NONE;
         }
 
-        /// At most one build per think: a lost headquarters first, then the next structure of the build order.
+        /// At most one build per think: a lost headquarters first; then power, while the ready supply is
+        /// below the demand plus one consumer (rule 4; it also rebuilds a lost power structure, rule 8):
+        /// one power source at a time, and no other structure until it is ready; then the next structure
+        /// of the build order; then, once it has attacked, the faction's defences.
         private static void BuildStructures(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
             if (scan.anchor == NONE) return;
             if (scan.liveOfType[roles.headquartersType] == 0 && TryBuild(state, turn, roles.headquartersType)) return;
+            if (roles.powerSource != NONE && scan.readySupply < scan.plannedDemand + roles.powerMargin)
+            {
+                if (scan.pendingPower == 0) AddPowerSource(state, turn);
+                return;
+            }
             int next = NextInBuildOrder(roles, scan);
             if (next != NONE) TryBuild(state, turn, next);
+            else if (state.launched && roles.defence != NONE && scan.liveOfType[roles.defence] < roles.defenceCount) TryBuild(state, turn, roles.defence);
+        }
+
+        /// Builds the power structure, or trains the power unit (Iraq's Generator Truck, which stays parked where it appears).
+        private static void AddPowerSource(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            int type = roles.powerSource;
+            if (roles.isStructure[type] == 1)
+            {
+                TryBuild(state, turn, type);
+                return;
+            }
+            if (turn.budget < roles.cost[type] || !UnderUnitCap(turn)) return;
+            int producer = ShortestQueue(turn, structureType => roles.trainsPower[structureType] == 1, HARVESTER_QUEUE_LIMIT);
+            if (producer != NONE) Train(state, turn, producer, type);
         }
 
         private static bool TryBuild(BrainState state, Turn turn, int typeIndex)
@@ -488,6 +515,7 @@ namespace Rts.Ai
         {
             WorldScan scan = turn.bound.scan;
             state.attacking = true;
+            state.launched = true;
             state.defending = false;
             state.launchSize = scan.combatCount;
             state.targetSkip = 0;
@@ -528,7 +556,7 @@ namespace Rts.Ai
 
         /// Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
         /// to the mean position of the whole army (rounded toward the map centre), by centre distance;
-        /// ties go to the lower index. With no known enemy structure, to the enemy start.
+        /// ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP.
         private static void SendToTarget(BrainState state, Turn turn, int[] units, int count)
         {
             WorldState world = turn.world;
@@ -538,7 +566,15 @@ namespace Rts.Ai
             if (known.Count == 0)
             {
                 int enemy = EnemyStartPlayer(state, world);
-                if (enemy != NONE) AttackMove(state, turn, units, count, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+                if (enemy == NONE) return;
+                // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
+                for (int k = 0; k < count; k += SEARCH_GROUP)
+                {
+                    int size = Js.Min(SEARCH_GROUP, count - k);
+                    int[] group = new int[size];
+                    Array.Copy(units, k, group, 0, size); // TS: units.subarray(k)
+                    AttackMove(state, turn, group, size, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+                }
                 return;
             }
             int width = world.config.map.width;
@@ -807,6 +843,8 @@ namespace Rts.Ai
         /// Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2).
         public bool seenEnemyStructure;
         public int scout;
+        /// Set by the first attack: the defences wait for it, so they do not slow the first army.
+        public bool launched;
     }
 
     /// The world the brain plays in, with the buffers sized for it.

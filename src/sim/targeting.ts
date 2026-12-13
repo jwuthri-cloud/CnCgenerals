@@ -3,6 +3,7 @@ import { ACQUIRE_INTERVAL, NO_ENTITY, ORDER_MOVE } from './constants.ts';
 import { tooClose } from './combat.ts';
 import { distSq } from './intmath.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
+import { isPoweredDown } from './power.ts';
 import { seesUnitNow } from './vision.ts';
 import { setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
@@ -22,7 +23,7 @@ export function reachSq(state: WorldState, distance: number, target: number): nu
  * target. Dead targets were already cleared in the death step. A structure under
  * construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
  * as its range, at what its owner sees now; it drops a target its owner no longer sees, and
- * a target inside its minimum range.
+ * a target inside its minimum range. A powered structure without power (section 3.1) drops its target.
  */
 export function acquireTargets(state: WorldState): void {
   const { alive, typeIndex, order, target, ignoredTarget, constructionLeft, x, y, types, tick } = state;
@@ -30,6 +31,10 @@ export function acquireTargets(state: WorldState): void {
     if (alive[i] !== 1 || order[i] === ORDER_MOVE || constructionLeft[i] > 0) continue;
     const type = typeIndex[i];
     if (types.hasWeapon[type] !== 1) continue;
+    if (isPoweredDown(state, i)) {
+      setTarget(state, i, NO_ENTITY);
+      continue;
+    }
     const sight = acquireReach(state, type);
     const ignored = ignoredTarget[i];
     if (ignored !== NO_ENTITY && distSq(x[i], y[i], x[ignored], y[ignored]) > reachSq(state, sight, ignored)) {

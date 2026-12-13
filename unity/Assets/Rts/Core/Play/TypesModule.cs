@@ -238,4 +238,23 @@ namespace Rts.Play
         public int structures;
         public bool defeated;
     }
+
+    /// The power bar of the top bar (milestone-1 section 3.1).
+    public sealed class PowerView
+    {
+        /// The player has supply or demand: false for a faction without a power layer, and the bar is hidden.
+        public bool shown;
+        public int supply;
+        public int demand;
+        /// "normal", "short" or "blackout", from supply and demand alone (the bar's colour).
+        public string level;
+        /// Whole seconds of grace left (USA), rounded up; 0 when no grace timer runs.
+        public int graceSeconds;
+        /// Production speed percent.
+        public int speed;
+        /// What the power level switches off now, for the tooltip; empty when nothing is off. Read only.
+        public string[] switchedOff;
+        /// The minimap is drawn: false while the power is short or out.
+        public bool minimap;
+    }
 }

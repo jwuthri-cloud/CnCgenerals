@@ -349,6 +349,34 @@ namespace Rts.Play
             };
         }
 
+        /// The power levels by code (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT of ConstantsModule).
+        private static readonly string[] POWER_LEVELS = { "normal", "short", "blackout" };
+        /// What a power level other than normal switches off (section 3.1), in the tooltip's order. Read only.
+        public static readonly string[] POWER_SWITCH_OFFS = { "Powered defences", "Minimap", "Superweapon countdown" };
+        private static readonly string[] NOTHING_OFF = new string[0];
+
+        public static PowerView PowerView_(Snapshot snapshot, int player)
+        {
+            CheckPlayer(snapshot, player);
+            int at = player * ProtocolModule.POWER_FIELDS;
+            int[] p = snapshot.power;
+            int supply = p[at];
+            int demand = p[at + 1];
+            int switchedOff = p[at + 6];
+            return new PowerView
+            {
+                shown = supply > 0 || demand > 0,
+                supply = supply,
+                demand = demand,
+                level = POWER_LEVELS[p[at + 2]],
+                // TS: Math.ceil(graceTicks / TICKS_PER_SECOND) of a non-negative int: (a + b - 1) / b.
+                graceSeconds = (p[at + 4] + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND,
+                speed = p[at + 5],
+                switchedOff = switchedOff == 1 ? POWER_SWITCH_OFFS : NOTHING_OFF,
+                minimap = switchedOff == 0,
+            };
+        }
+
         /// Game time as "m:ss".
         public static string FormatClock(int tick)
         {

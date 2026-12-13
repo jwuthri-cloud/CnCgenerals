@@ -87,6 +87,9 @@ namespace Rts.Sim
                 resourceTileY = resourceTileY,
                 resourceAmount = resourceAmount,
                 xp = new int[capacity],
+                powerSupply = new int[players],
+                powerDemand = new int[players],
+                powerDeficitTicks = new int[players],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -94,7 +97,7 @@ namespace Rts.Sim
                 armorPercent = armorPercent,
                 armorClasses = own.armorTable[0].Length,
                 playerCount = players,
-                matchRules = types.anyStructure || types.anyHarvester || resources.Length > 0 || startCredits > 0 || factions.Length > 0,
+                matchRules = types.anyStructure || types.anyHarvester || types.anyPower || resources.Length > 0 || startCredits > 0 || factions.Length > 0,
                 order = new byte[capacity],
                 goalX = new int[capacity],
                 goalY = new int[capacity],
@@ -113,12 +116,16 @@ namespace Rts.Sim
                 harvestTimer = new int[capacity],
                 harvestNode = Js.Filled(capacity, NO_NODE),
                 harvestDock = Js.Filled(capacity, NO_ENTITY),
+                buildProgress = new int[capacity],
+                stillSince = new int[capacity],
                 lastCombatTick = new int[capacity],
                 killer = Js.Filled(capacity, NO_ENTITY),
                 playerFaction = playerFaction,
                 playerFactionIndex = playerFactionIndex,
                 // players <= 255 and types <= 65535: below 2^24.
                 trained = new int[players * own.unitTypes.Length],
+                switchedOff = new byte[players],
+                speedPercent = Js.Filled(players, SPEED_NORMAL),
                 ownedStructure = new byte[players],
                 liveStructures = new int[players],
                 nodeAtTile = NodeTileIndex(map, resources),
@@ -231,6 +238,7 @@ namespace Rts.Sim
             };
             if (def.faction != null) copy.faction = def.faction;
             if (def.vehicle != null) copy.vehicle = def.vehicle;
+            if (def.power != null) copy.power = def.power;
             if (def.repair != null) copy.repair = new RepairDef { range = def.repair.range, hpPerSecond = def.repair.hpPerSecond, single = def.repair.single };
             if (def.structure != null) copy.structure = CopyStructure(def.structure);
             if (def.harvester != null) copy.harvester = CopyHarvester(def.harvester);
@@ -240,7 +248,7 @@ namespace Rts.Sim
 
         private static StructureDef CopyStructure(StructureDef def)
         {
-            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces), survival = def.survival };
+            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces), survival = def.survival, powered = def.powered };
         }
 
         private static FactionDef CopyFaction(FactionDef f)
@@ -256,6 +264,10 @@ namespace Rts.Sim
                 refundPercent = f.refundPercent,
                 sharedXpPercent = f.sharedXpPercent,
                 sharedXpRadius = f.sharedXpRadius,
+                powerGraceTicks = f.powerGraceTicks,
+                powerSurplusPercent = f.powerSurplusPercent,
+                powerSurplusSpeed = f.powerSurplusSpeed,
+                powerParkTicks = f.powerParkTicks,
             };
         }
 
@@ -327,6 +339,8 @@ namespace Rts.Sim
                 repairHp = new int[count],
                 repairSingle = new byte[count],
                 survival = new byte[count],
+                power = new int[count],
+                powered = new byte[count],
                 isStructure = new byte[count],
                 footprint = new int[count],
                 isDropOff = new byte[count],
@@ -362,6 +376,7 @@ namespace Rts.Sim
                 }
                 if (def.faction != null) table.faction[t] = def.faction.Value;
                 if (def.vehicle == true) table.isVehicle[t] = 1;
+                table.power[t] = def.power ?? 0;
                 if (def.repair != null)
                 {
                     table.repairRange[t] = def.repair.range;
@@ -374,6 +389,7 @@ namespace Rts.Sim
                     table.footprint[t] = def.structure.footprint;
                     table.isDropOff[t] = (byte)(def.structure.dropOff ? 1 : 0);
                     table.survival[t] = (byte)(def.structure.survival == false ? 0 : 1);
+                    table.powered[t] = (byte)(def.structure.powered == true ? 1 : 0);
                     table.edgeRadius[t] = def.radius;
                     maxEdgeRadius = Js.Max(maxEdgeRadius, def.radius);
                 }
@@ -405,6 +421,10 @@ namespace Rts.Sim
             table.produces = produces;
             table.anyStructure = Js.Includes(table.isStructure, 1);
             table.anyHarvester = Js.Includes(table.isHarvester, 1);
+            // TS: table.power.some((p) => p !== 0).
+            bool anyPower = false;
+            for (int t = 0; t < count; t++) if (table.power[t] != 0) anyPower = true;
+            table.anyPower = anyPower;
             return table;
         }
 
@@ -490,6 +510,8 @@ namespace Rts.Sim
             state.harvestNode[index] = NO_NODE;
             state.harvestDock[index] = NO_ENTITY;
             state.xp[index] = 0;
+            state.buildProgress[index] = 0;
+            state.stillSince[index] = state.tick;
             state.lastCombatTick[index] = state.tick;
             state.killer[index] = NO_ENTITY;
             return index;
@@ -589,6 +611,8 @@ namespace Rts.Sim
         public int[] repairHp;
         public byte[] repairSingle;
         public byte[] survival; // a structure that counts for survival (section 3.9)
+        public int[] power; // supply (> 0) or demand (< 0), section 3.1
+        public byte[] powered; // a structure whose weapon needs its owner's power on
         /// Largest radius of a type that is not a structure: the reach of separation.
         public int maxRadius;
         public byte[] isStructure;
@@ -607,6 +631,7 @@ namespace Rts.Sim
         public int[][] produces;
         public bool anyStructure;
         public bool anyHarvester;
+        public bool anyPower;
     }
 
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
@@ -639,6 +664,10 @@ namespace Rts.Sim
         public int[] resourceTileY;
         public int[] resourceAmount; // credits left; 0 = empty
         public int[] xp; // per entity; experience from kills (milestone-1 section 3.4)
+        // Power (milestone-1 section 3.1, power.ts), per player, as of the last power step.
+        public int[] powerSupply;
+        public int[] powerDemand;
+        public int[] powerDeficitTicks; // ticks in a row with supply below demand; 0 when normal
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -682,6 +711,10 @@ namespace Rts.Sim
         public int[] harvestTimer; // gather ticks left
         public int[] harvestNode; // node of the trip, or NO_NODE
         public int[] harvestDock; // drop-off structure of the trip, or NO_ENTITY
+        /// Build ticks owed, in percent: a structure gains its owner's speed percent per tick and builds one tick per 100.
+        public int[] buildProgress;
+        /// The last power step at which the unit was moving (a unit with power supplies once parked).
+        public int[] stillSince;
         /// The last tick the entity fired or was hit (field repair waits for calm).
         public int[] lastCombatTick;
         /// Per-tick scratch: the entity whose hit brought this one to 0 hit points this tick, or NO_ENTITY.
@@ -693,6 +726,10 @@ namespace Rts.Sim
         public int[] playerFactionIndex;
         /// Units of each type trained by each player, at player * typeCount + type (production learning).
         public int[] trained;
+        /// Per player, set by the power step: 1 = powered defences and the other switch-offs of section 3.1 are off.
+        public byte[] switchedOff;
+        /// Per player, set by the power step: production speed percent (section 3.1).
+        public int[] speedPercent;
         /// 1 once the player has owned a structure (section 4.8).
         public byte[] ownedStructure;
         /// Live structures, complete or under construction.

@@ -6,12 +6,13 @@ import {
   entityTarget,
   productionQueueEntry,
   productionQueueLength,
+  powerStatus,
   productionTicksLeft,
   rememberedStructures,
   unitCost,
   writeVision,
 } from '../sim/index.ts';
-import { MEMORY_FIELDS, type Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, POWER_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -49,6 +50,7 @@ export function takeSnapshot(session: Session): Snapshot {
     unitCosts: unitCostsOf(session),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
+    power: powerOf(session),
   };
   for (let i = 0; i < world.highWater; i++) {
     const row = rowOf[i];
@@ -56,6 +58,17 @@ export function takeSnapshot(session: Session): Snapshot {
   }
   writeVision(world, snapshot.vision);
   return snapshot;
+}
+
+/** The power of every player, POWER_FIELDS numbers each. */
+function powerOf(session: Session): Int32Array {
+  const { world } = session;
+  const power = new Int32Array(world.credits.length * POWER_FIELDS);
+  for (let player = 0; player < world.credits.length; player++) {
+    const s = powerStatus(world, player);
+    power.set([s.supply, s.demand, s.level, s.effective, s.graceLeft, s.speed, s.switchedOff], player * POWER_FIELDS);
+  }
+  return power;
 }
 
 /** What each type costs each player now, types numbers per player. */
@@ -139,6 +152,7 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
     snapshot.vision,
     snapshot.memory,
+    snapshot.power,
   ];
   return arrays.map((array) => {
     if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');

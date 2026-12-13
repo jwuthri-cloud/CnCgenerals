@@ -110,5 +110,15 @@ namespace Rts.Sim
         public const int VISION_LINGER_TICKS = 2 * TICKS_PER_SECOND; // 60
         // seenTick of a tile that was never seen.
         public const int NEVER_SEEN = -1;
+
+        // Power grid (milestone-1 section 3.1). Levels compare supply with demand.
+        public const int POWER_NORMAL = 0; // supply >= demand (0 and 0 is normal)
+        public const int POWER_SHORT = 1; // demand / 2 <= supply < demand
+        public const int POWER_BLACKOUT = 2; // supply < demand / 2
+        // Production speed in percent per level; a build progress counter gains it per tick, one build tick per 100.
+        public const int SPEED_NORMAL = 100;
+        public const int SPEED_SHORT = 75;
+        public const int SPEED_BLACKOUT = 60;
+        public const int MAX_POWER = 100000;
     }
 }

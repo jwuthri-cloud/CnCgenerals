@@ -2,7 +2,7 @@
 // the Snapshot type (src/play/protocol.ts). No dependency on the session or the simulation.
 import { MATCH_UNIT_TYPES } from '../../src/data/match-data.ts';
 import { FP_ONE, QUEUE_LIMIT, STATE_IDLE, VISION_SEEN, VISION_UNSEEN } from '../../src/sim/index.ts';
-import { MEMORY_FIELDS, type Snapshot } from '../../src/play/protocol.ts';
+import { MEMORY_FIELDS, POWER_FIELDS, type Snapshot } from '../../src/play/protocol.ts';
 import type { MapRender } from '../../src/play/types.ts';
 
 export type EntitySpec = {
@@ -42,6 +42,8 @@ export type SnapshotSpec = {
   vision?: readonly (readonly number[])[];
   /** Remembered enemy structures (Snapshot.memory); default none. */
   memory?: readonly MemorySpec[];
+  /** Snapshot.power, POWER_FIELDS numbers per player; default all 0 (normal, no grid). */
+  power?: readonly number[];
 };
 
 export type MemorySpec = { player: number; id: number; serial?: number; typeIndex: number; owner: number; x: number; y: number; hp?: number; constructionLeft?: number };
@@ -142,6 +144,7 @@ export function makeSnapshot(spec: SnapshotSpec = {}): Snapshot {
     resourceAmount: Int32Array.from(spec.resourceAmount ?? []),
     vision: visionOf(spec, entities, players),
     memory: memoryOf(spec),
+    power: Int32Array.from(spec.power ?? new Array<number>(players * POWER_FIELDS).fill(0)),
   };
 }
 

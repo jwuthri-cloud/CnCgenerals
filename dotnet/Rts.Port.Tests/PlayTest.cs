@@ -484,6 +484,7 @@ namespace Rts.Port.Tests
             }
             s.vision = vision;
             if (s.memory == null) s.memory = new int[0];
+            if (s.power == null) s.power = new int[s.credits.Length * ProtocolModule.POWER_FIELDS];
             return s;
         }
 
@@ -626,6 +627,12 @@ namespace Rts.Port.Tests
         {
             return "credits=" + N(stats.credits) + " units=" + N(stats.units) + " unitCap=" + N(stats.unitCap) + " structures=" + N(stats.structures)
                 + " defeated=" + B(stats.defeated);
+        }
+
+        public static string Power(PowerView v)
+        {
+            return "shown=" + B(v.shown) + " " + N(v.supply) + "/" + N(v.demand) + " " + v.level + " grace=" + N(v.graceSeconds) + " speed=" + N(v.speed)
+                + " off=" + (v.switchedOff.Length == 0 ? "-" : string.Join("/", v.switchedOff)) + " minimap=" + B(v.minimap);
         }
 
         public static string Rings(IList<RingItem> rings)
@@ -837,6 +844,7 @@ namespace Rts.Port.Tests
                 resourceAmount = Ints(keys["resources"]),
                 vision = keys.ContainsKey("vision") ? ParseRuns(keys["vision"]) : new byte[0],
                 memory = keys.ContainsKey("memory") ? Ints(keys["memory"]) : new int[0],
+                power = new int[Ints(keys["credits"]).Length * ProtocolModule.POWER_FIELDS],
             };
             for (int row = 0; row < count; row++)
             {
@@ -1171,6 +1179,7 @@ namespace Rts.Port.Tests
                 string p = "h " + T + " p" + Lines.N(player);
                 t.Line(p + " stats " + Lines.Stats(HudModelModule.PlayerStats_(snapshot, player, types, world.cap)));
                 t.Line(p + " cap " + Lines.N(HudModelModule.UnitsTowardCap(snapshot, player, types)));
+                t.Line(p + " power " + Lines.Power(HudModelModule.PowerView_(snapshot, player)));
                 t.Line(p + " build " + Lines.Buttons(HudModelModule.BuildButtons(snapshot, player, types)));
                 List<int> units = new List<int>();
                 int firstUnit = -1;

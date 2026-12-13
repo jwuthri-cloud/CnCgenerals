@@ -8,6 +8,7 @@ using static Rts.Sim.Js;
 using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.InspectModule;
+using static Rts.Sim.PowerModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.VisionModule;
 using static Rts.Play.ProtocolModule;
@@ -54,6 +55,7 @@ namespace Rts.Play
                 unitCosts = UnitCostsOf(session),
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
+                power = PowerOf(session),
             };
             for (int i = 0; i < world.highWater; i++)
             {
@@ -62,6 +64,27 @@ namespace Rts.Play
             }
             WriteVision(world, snapshot.vision);
             return snapshot;
+        }
+
+        /// The power of every player, POWER_FIELDS numbers each.
+        private static int[] PowerOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int[] power = new int[players * POWER_FIELDS];
+            for (int player = 0; player < players; player++)
+            {
+                PowerStatus s = GetPowerStatus(world, player);
+                int at = player * POWER_FIELDS;
+                power[at] = s.supply;
+                power[at + 1] = s.demand;
+                power[at + 2] = s.level;
+                power[at + 3] = s.effective;
+                power[at + 4] = s.graceLeft;
+                power[at + 5] = s.speed;
+                power[at + 6] = s.switchedOff;
+            }
+            return power;
         }
 
         /// What each type costs each player now, types numbers per player.

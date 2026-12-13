@@ -40,11 +40,22 @@ const MAX_START_CREDITS = 1_000_000_000;
 const MAX_UNITS_CAP = 10_000;
 const MAX_WEIGHT = 100;
 const MAX_TICKS = 100_000;
+const MAX_POWER = 10_000;
+const MAX_POWER_PERCENT = 1000;
+const MAX_DEFENCES = 20;
 
 const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'factions'] as const;
 const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
 const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'ai'] as const;
-const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'sharedLessons'] as const;
+const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'sharedLessons', 'power'] as const;
+// The power model of a faction (section 2.1) and the keys of each.
+const POWER_MODELS = ['grace', 'surplus', 'none', 'mobile'] as const;
+const POWER_MODEL_KEYS: Record<(typeof POWER_MODELS)[number], readonly string[]> = {
+  grace: ['model', 'graceTicks'],
+  surplus: ['model', 'surplusPercent', 'speedPercent'],
+  none: ['model'],
+  mobile: ['model', 'unit', 'supply', 'parkTicks'],
+};
 const LEARNING_KEYS = ['everyUnits', 'percent', 'maxPercent'] as const;
 const FIELD_REPAIR_KEYS = ['capPercent', 'delayTicks', 'percentPerSecond'] as const;
 const SHARED_LESSONS_KEYS = ['percent', 'radius'] as const;
@@ -52,11 +63,11 @@ const FACTION_START_KEYS = ['structure', 'harvester'] as const;
 const TYPE_KEYS = ['id', 'name', 'armorClass', 'maxHp', 'radius', 'speed', 'sight', 'weapon', 'structure', 'harvester', 'repair', 'build'] as const;
 const WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks', 'minRange', 'splash', 'indirect'] as const;
 const BASE_WEAPON_KEYS = ['damage', 'damageType', 'targets', 'range', 'cooldownTicks'] as const;
-const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces'] as const;
+const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces', 'power', 'powered'] as const;
 const HARVESTER_KEYS = ['capacity', 'gatherTicks'] as const;
 const REPAIR_KEYS = ['range', 'hpPerSecond', 'targets'] as const;
 const BUILD_KEYS = ['cost', 'ticks', 'requires'] as const;
-const AI_KEYS = ['buildOrder', 'armyMix'] as const;
+const AI_KEYS = ['buildOrder', 'armyMix', 'power', 'defence', 'defenceCount'] as const;
 const DROP_OFF_RULES = ['listed', 'any_structure'] as const;
 const REPAIR_TARGETS = ['all', 'one'] as const;
 const INFANTRY_CLASS = 'infantry';
@@ -81,6 +92,11 @@ export type FactionData = {
   /** The computer player's plan: structures to build in order, and a training weight per type index (0 = never). */
   readonly buildOrder: readonly number[];
   readonly armyWeight: readonly number[];
+  /** What the computer player adds for power (section 3.8, rule 4): a structure or a unit with supply; -1 without a power layer. */
+  readonly powerSource: number;
+  /** The defence it builds once its build order is complete, and how many; -1 and 0 for none. */
+  readonly defence: number;
+  readonly defenceCount: number;
 };
 
 export type MatchData = UnitData & {
@@ -126,8 +142,28 @@ function nullOr<T>(value: unknown, read: (record: unknown) => T): T | null {
   return value === null ? null : read(value);
 }
 
-function validateMechanisms(value: unknown, path: string): { def: FactionDef; anyStructureDropOff: boolean } {
+/** The faction's power model; `unit` (mobile only) is the id of the type that supplies power while parked. */
+type PowerModel = { model: (typeof POWER_MODELS)[number]; unit: string | null; supply: number };
+
+function validatePowerModel(value: unknown, path: string): { model: PowerModel; fields: Pick<FactionDef, 'powerGraceTicks' | 'powerSurplusPercent' | 'powerSurplusSpeed' | 'powerParkTicks'> } {
+  const kind = expectRecord(value, path, Object.keys(value ?? {})).model;
+  const model = POWER_MODELS[expectNameIndex(kind, `${path}.model`, POWER_MODELS)];
+  const raw = expectRecord(value, path, POWER_MODEL_KEYS[model]);
+  const fields = { powerGraceTicks: 0, powerSurplusPercent: 0, powerSurplusSpeed: 0, powerParkTicks: 0 };
+  if (model === 'grace') fields.powerGraceTicks = expectInteger(raw.graceTicks, `${path}.graceTicks`, 1, MAX_TICKS);
+  if (model === 'surplus') {
+    fields.powerSurplusPercent = expectInteger(raw.surplusPercent, `${path}.surplusPercent`, 100, MAX_POWER_PERCENT);
+    fields.powerSurplusSpeed = expectInteger(raw.speedPercent, `${path}.speedPercent`, 101, MAX_POWER_PERCENT);
+  }
+  if (model === 'mobile') fields.powerParkTicks = expectInteger(raw.parkTicks, `${path}.parkTicks`, 1, MAX_TICKS);
+  const unit = model === 'mobile' ? expectName(raw.unit, `${path}.unit`) : null;
+  const supply = model === 'mobile' ? expectInteger(raw.supply, `${path}.supply`, 1, MAX_POWER) : 0;
+  return { model: { model, unit, supply }, fields };
+}
+
+function validateMechanisms(value: unknown, path: string): { def: FactionDef; anyStructureDropOff: boolean; power: PowerModel } {
   const raw = expectRecord(value, path, MECHANISM_KEYS);
+  const power = validatePowerModel(raw.power, `${path}.power`);
   const dropOff = expectNameIndex(raw.dropOff, `${path}.dropOff`, DROP_OFF_RULES);
   const learning = nullOr(raw.productionLearning, (v) => expectRecord(v, `${path}.productionLearning`, LEARNING_KEYS));
   const repair = nullOr(raw.fieldRepair, (v) => expectRecord(v, `${path}.fieldRepair`, FIELD_REPAIR_KEYS));
@@ -142,8 +178,9 @@ function validateMechanisms(value: unknown, path: string): { def: FactionDef; an
     refundPercent: expectInteger(raw.recoveryRefundPercent, `${path}.recoveryRefundPercent`, 0, 100),
     sharedXpPercent: lessons === null ? 0 : expectInteger(lessons.percent, `${path}.sharedLessons.percent`, 1, 100),
     sharedXpRadius: lessons === null ? 0 : expectInteger(lessons.radius, `${path}.sharedLessons.radius`, 1, MAX_DISTANCE),
+    ...power.fields,
   };
-  return { def, anyStructureDropOff: DROP_OFF_RULES[dropOff] === 'any_structure' };
+  return { def, anyStructureDropOff: DROP_OFF_RULES[dropOff] === 'any_structure', power: power.model };
 }
 
 /** The shared weapon of src/data/index.ts plus minimum range, splash and indirect fire (section 3.2). */
@@ -180,7 +217,13 @@ function validateStructure(value: unknown, path: string, typeIds: readonly strin
     dropOff: anyStructureDropOff ? true : expectBoolean(raw.dropOff, `${path}.dropOff`),
     produces: expectIdList(raw.produces, `${path}.produces`, typeIds),
     survival: expectBoolean(raw.survival, `${path}.survival`),
+    powered: expectBoolean(raw.powered, `${path}.powered`),
   };
+}
+
+/** A structure's supply (> 0) or demand (< 0); read apart from the sim's StructureDef, which has no power key. */
+function structurePower(value: unknown, path: string): number {
+  return expectInteger((value as RawRecord).power, `${path}.power`, -MAX_POWER, MAX_POWER);
 }
 
 function validateHarvester(value: unknown, path: string): HarvesterDef | null {
@@ -232,6 +275,14 @@ function validateType(value: unknown, path: string, context: FactionContext): { 
     fail(`${path}.harvester`, 'a harvester is a unit without a weapon or a repair block');
   }
   if (repair !== null && structure !== null) fail(`${path}.repair`, 'a structure does not repair');
+  if (structure !== null) {
+    const power = structurePower(raw.structure, `${path}.structure`);
+    if (power !== 0) def.power = power;
+    if (structure.powered === true && weapon === null) fail(`${path}.structure.powered`, 'only a structure with a weapon is powered');
+    // A static defence sees exactly its weapon range (section 3.8).
+    if (weapon !== null && weapon.range !== def.sight) fail(`${path}.sight`, `a structure with a weapon sees exactly its range ${weapon.range}`);
+    if (structure.powered !== true) delete structure.powered;
+  }
   if (structure === null && names.armorClasses[armorClass] !== INFANTRY_CLASS) def.vehicle = true;
   if (repair !== null) def.repair = repair;
   if (structure !== null) def.structure = structure;
@@ -270,15 +321,33 @@ function checkFactionReferences(types: readonly UnitTypeDef[], path: string): vo
   });
 }
 
+/** A unit the army trains: not a structure, not a harvester, not a power unit (those come from the power rule). */
 function isArmyType(type: UnitTypeDef): boolean {
-  return type.structure === undefined && type.harvester === undefined;
+  return type.structure === undefined && type.harvester === undefined && type.power === undefined;
+}
+
+/** The power model holds for the faction's types: a mobile unit gets its supply; 'none' allows no power at all. */
+function applyPowerModel(power: PowerModel, types: UnitTypeDef[], typeIds: readonly string[], path: string): void {
+  if (power.unit !== null) {
+    const t = expectNameIndex(power.unit, `${path}.mechanisms.power.unit`, typeIds);
+    const type = types[t];
+    if (type.structure !== undefined || type.harvester !== undefined || type.weapon !== null || type.repair !== undefined) {
+      fail(`${path}.mechanisms.power.unit`, `${typeIds[t]} must be a unit without a weapon, a repair block or a harvester block`);
+    }
+    type.power = power.supply;
+  }
+  if (power.model === 'none') {
+    types.forEach((type, t) => {
+      if (type.power !== undefined || type.structure?.powered === true) fail(`${path}.types[${t}]`, 'the faction has no power layer; expected no power');
+    });
+  }
 }
 
 function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>) {
   const raw = expectRecord(value, path, FACTION_KEYS);
   const id = expectName(raw.id, `${path}.id`);
   const name = expectText(raw.name, `${path}.name`);
-  const { def: mechanisms, anyStructureDropOff } = validateMechanisms(raw.mechanisms, `${path}.mechanisms`);
+  const { def: mechanisms, anyStructureDropOff, power } = validateMechanisms(raw.mechanisms, `${path}.mechanisms`);
   const entries = expectNonEmptyArray(raw.types, `${path}.types`);
   const typeIds = entries.map((entry, i) => expectName(expectRecord(entry, `${path}.types[${i}]`, TYPE_KEYS).id, `${path}.types[${i}].id`));
   typeIds.forEach((typeId, i) => {
@@ -290,6 +359,7 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const validated = entries.map((entry, i) => validateType(entry, `${path}.types[${i}]`, context));
   const local = validated.map((v) => v.def);
   checkFactionReferences(local, path);
+  applyPowerModel(power, local, typeIds, path);
 
   const start = expectRecord(raw.start, `${path}.start`, FACTION_START_KEYS);
   const startStructure = expectNameIndex(start.structure, `${path}.start.structure`, typeIds);
@@ -308,6 +378,16 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const armyIds = typeIds.filter((_, t) => isArmyType(local[t]));
   const mix = expectRecord(ai.armyMix, `${path}.ai.armyMix`, armyIds);
   const armyWeight = local.map((type, t) => (isArmyType(type) ? expectInteger(mix[typeIds[t]], `${path}.ai.armyMix.${typeIds[t]}`, 0, MAX_WEIGHT) : 0));
+  const powerSource = ai.power === null ? -1 : expectNameIndex(ai.power, `${path}.ai.power`, typeIds);
+  if ((powerSource === -1) !== (power.model === 'none')) fail(`${path}.ai.power`, 'a faction with a power layer names its power source, and only such a faction');
+  if (powerSource !== -1 && !((local[powerSource].power ?? 0) > 0 && local[powerSource].build !== undefined)) {
+    fail(`${path}.ai.power`, `${typeIds[powerSource]} does not supply power`);
+  }
+  const defence = ai.defence === null ? -1 : expectNameIndex(ai.defence, `${path}.ai.defence`, typeIds);
+  if (defence !== -1 && (local[defence].structure === undefined || local[defence].weapon === null)) {
+    fail(`${path}.ai.defence`, `${typeIds[defence]} is not a structure with a weapon`);
+  }
+  const defenceCount = expectInteger(ai.defenceCount, `${path}.ai.defenceCount`, defence === -1 ? 0 : 1, defence === -1 ? 0 : MAX_DEFENCES);
 
   // Shift the local indices to indices of the whole type list.
   const shift = (t: number) => t + offset;
@@ -323,6 +403,9 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     startHarvester: shift(startHarvester),
     types: local.map((_, t) => shift(t)),
     buildOrder: buildOrder.map(shift),
+    powerSource: powerSource === -1 ? -1 : shift(powerSource),
+    defence: defence === -1 ? -1 : shift(defence),
+    defenceCount,
     localWeight: armyWeight,
   };
   return { data, types: local, typeNames: validated.map((v) => v.name) };

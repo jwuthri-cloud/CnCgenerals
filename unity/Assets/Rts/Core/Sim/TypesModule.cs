@@ -40,6 +40,7 @@ namespace Rts.Sim
         public bool dropOff; // harvesters unload here
         public int[] produces; // type indices this structure can train
         public bool? survival; // counts for survival (milestone-1 section 3.9); TS optional, default true
+        public bool? powered; // its weapon fires only while its owner's power is on (section 3.1); default false
     }
 
     /// Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew).
@@ -63,6 +64,10 @@ namespace Rts.Sim
         public int refundPercent; // a destroyed vehicle returns this percent of its cost
         public int sharedXpPercent; // kill XP: other own armed units near the victim gain this percent of it ...
         public int sharedXpRadius; // ... within this distance (fixed point) of the victim
+        public int powerGraceTicks; // power (section 3.1): a deficit has no effect for this many ticks
+        public int powerSurplusPercent; // supply at this percent of demand or more (supply > 0) ...
+        public int powerSurplusSpeed; // ... gives this production speed percent instead of 100; 0 = no surplus rule
+        public int powerParkTicks; // a unit with power supplies only after standing still this many ticks
     }
 
     /// Present on a type that gathers resources.
@@ -90,6 +95,9 @@ namespace Rts.Sim
         public int sight; // fixed point, also the acquire range
         public WeaponDef weapon; // TS: WeaponDef | null
         public int? faction; // index into SimConfig.factions; only a player of that faction may build it
+        /// Power (section 3.1): a structure gives this supply (> 0) or demand (< 0) while complete; a unit
+        /// gives this supply (> 0 only) after standing still for its faction's powerParkTicks. TS optional, default 0.
+        public int? power;
         public bool? vehicle; // a vehicle: repaired by repair units, refunded by recovery
         public RepairDef repair; // TS optional: null = undefined
         public StructureDef structure; // TS optional: null = undefined

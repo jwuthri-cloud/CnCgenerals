@@ -49,6 +49,8 @@ const ARMY_STALL_TICKS = 1800;
 const ATTACK_STALL_TICKS = 1800;
 
 const NONE = -1;
+// Units sent to the enemy start without a known enemy structure go in groups of this size.
+const SEARCH_GROUP = 4;
 
 // A stuck harvester steps this far to its side (a quarter turn from its facing); when that
 // move ends, the simulation sends it back to work by itself (section 4.7).
@@ -106,6 +108,8 @@ type BrainState = {
   /** Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2). */
   seenEnemyStructure: boolean;
   scout: number;
+  /** Set by the first attack: the defences wait for it, so they do not slow the first army. */
+  launched: boolean;
 };
 
 /** The world the brain plays in, with the buffers sized for it. */
@@ -161,6 +165,7 @@ export function createAiBrain(options: { player: number; seed: number; starts: S
     pendingPick: NONE,
     seenEnemyStructure: false,
     scout: NONE,
+    launched: false,
   };
   return { player, profile, think: (world, issue) => think(state, starts, faction, world, issue) };
 }
@@ -284,13 +289,36 @@ function nextInBuildOrder(roles: Roles, scan: WorldScan): number {
   return NONE;
 }
 
-/** At most one build per think: a lost headquarters first, then the next structure of the build order. */
+/**
+ * At most one build per think: a lost headquarters first; then power, while the ready supply is
+ * below the demand plus one consumer (rule 4; it also rebuilds a lost power structure, rule 8):
+ * one power source at a time, and no other structure until it is ready; then the next structure
+ * of the build order; then, once it has attacked, the faction's defences.
+ */
 function buildStructures(state: BrainState, turn: Turn): void {
   const { roles, scan } = turn.bound;
   if (scan.anchor === NONE) return;
   if (scan.liveOfType[roles.headquartersType] === 0 && tryBuild(state, turn, roles.headquartersType)) return;
+  if (roles.powerSource !== NONE && scan.readySupply < scan.plannedDemand + roles.powerMargin) {
+    if (scan.pendingPower === 0) addPowerSource(state, turn);
+    return;
+  }
   const next = nextInBuildOrder(roles, scan);
   if (next !== NONE) tryBuild(state, turn, next);
+  else if (state.launched && roles.defence !== NONE && scan.liveOfType[roles.defence] < roles.defenceCount) tryBuild(state, turn, roles.defence);
+}
+
+/** Builds the power structure, or trains the power unit (Iraq's Generator Truck, which stays parked where it appears). */
+function addPowerSource(state: BrainState, turn: Turn): void {
+  const { roles } = turn.bound;
+  const type = roles.powerSource;
+  if (roles.isStructure[type] === 1) {
+    tryBuild(state, turn, type);
+    return;
+  }
+  if (turn.budget < roles.cost[type] || !underUnitCap(turn)) return;
+  const producer = shortestQueue(turn, (structureType) => roles.trainsPower[structureType] === 1, HARVESTER_QUEUE_LIMIT);
+  if (producer !== NONE) train(state, turn, producer, type);
 }
 
 function tryBuild(state: BrainState, turn: Turn, typeIndex: number): boolean {
@@ -438,6 +466,7 @@ function commandArmy(state: BrainState, turn: Turn): void {
 function launchAttack(state: BrainState, turn: Turn): void {
   const { scan } = turn.bound;
   state.attacking = true;
+  state.launched = true;
   state.defending = false;
   state.launchSize = scan.combatCount;
   state.targetSkip = 0;
@@ -476,7 +505,7 @@ function endAttack(state: BrainState, turn: Turn): void {
 /**
  * Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
  * to the mean position of the whole army (rounded toward the map centre), by centre distance;
- * ties go to the lower index. With no known enemy structure, to the enemy start.
+ * ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP.
  */
 function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: number): void {
   const { world } = turn;
@@ -485,7 +514,11 @@ function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: n
   const known = scan.enemyStructures;
   if (known.length === 0) {
     const enemy = enemyStartPlayer(state, world);
-    if (enemy !== NONE) attackMove(state, turn, units, count, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+    if (enemy === NONE) return;
+    // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
+    for (let k = 0; k < count; k += SEARCH_GROUP) {
+      attackMove(state, turn, units.subarray(k), Math.min(SEARCH_GROUP, count - k), turn.bound.startX[enemy], turn.bound.startY[enemy]);
+    }
     return;
   }
   const { width, height } = world.config.map;

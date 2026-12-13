@@ -36,7 +36,8 @@ namespace Rts.Sim
         /// In a world that uses a match feature (section 4.10), the match state follows: per player
         /// the credits, defeat, has-owned-a-structure and rejected counters; the node amounts; and per
         /// live entity the construction time left, cargo, harvester state, timer, node and drop-off,
-        /// the production queue with its timer, XP and last combat tick; and the units trained per player
+        /// the production queue with its timer, XP, build progress, still-since tick and last combat tick;
+        /// the power deficit ticks per player; and the units trained per player
         /// and type (production learning). A world without match features hashes as before.
         public static uint HashWorld(WorldState world)
         {
@@ -66,6 +67,7 @@ namespace Rts.Sim
                 h = MixWord(h, state.defeated[p]);
                 h = MixWord(h, state.ownedStructure[p]);
                 h = MixWord(h, state.rejected[p]);
+                h = MixWord(h, state.powerDeficitTicks[p]);
             }
             for (int k = 0; k < state.trained.Length; k++) h = MixWord(h, state.trained[k]);
             for (int n = 0; n < state.resourceCount; n++) h = MixWord(h, state.resourceAmount[n]);
@@ -91,6 +93,8 @@ namespace Rts.Sim
             // i <= 65534: i * QUEUE_LIMIT + k <= 327,674 fits an int.
             for (int k = 0; k < length; k++) h = MixWord(h, state.queueType[i * QUEUE_LIMIT + k]);
             h = MixWord(h, state.xp[i]);
+            h = MixWord(h, state.buildProgress[i]);
+            h = MixWord(h, state.stillSince[i]);
             return MixWord(h, state.lastCombatTick[i]);
         }
 

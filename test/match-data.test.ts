@@ -24,7 +24,7 @@ test('the four factions in file order, each with its own types, all on the share
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.types.length),
-    [12, 10, 11, 11],
+    [14, 12, 12, 13],
   );
   MATCH_FACTIONS.forEach((faction, f) => {
     for (const t of faction.types) {
@@ -77,6 +77,52 @@ test('structures of section 4.2: hit points, cost, time; only Iraq makes every s
   }
 });
 
+test('power of section 4.2: supply and demand, power structures count for survival, defences do not', () => {
+  const power = (id: string) => MATCH_UNIT_TYPES[matchTypeIndex(id)].power;
+  assert.deepEqual(
+    ['usa_headquarters', 'usa_fuel_cell_array', 'usa_training_ground', 'usa_vehicle_plant', 'usa_missile_battery'].map(power),
+    [30, 40, -10, -20, -25],
+  );
+  assert.deepEqual(['china_headquarters', 'china_grid_station', 'china_infantry_hall', 'china_vehicle_works', 'china_cannon_tower'].map(power), [
+    undefined,
+    100,
+    -10,
+    -20,
+    -25,
+  ]);
+  assert.deepEqual(['iraq_headquarters', 'iraq_generator_truck', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_gun_post'].map(power), [20, 45, -10, -20, -20]);
+  for (const id of MATCH_FACTIONS[2].types.map((t) => MATCH_UNIT_TYPES[t].id)) assert.equal(power(id), undefined, `${id}: the Soviet has no power layer`);
+  const rows: [string, number, number, number, number, number, string, number, string, boolean][] = [
+    // id, hp, cost, ticks, footprint, damage, type, range in tiles, targets, powered
+    ['usa_missile_battery', 1000, 900, 600, 2, 50, 'rocket', 9, 'both', true],
+    ['china_cannon_tower', 1200, 600, 450, 2, 45, 'cannon', 8, 'ground', true],
+    ['soviet_gun_emplacement', 1600, 700, 450, 2, 60, 'cannon', 8, 'ground', false],
+    ['iraq_gun_post', 1000, 550, 360, 2, 50, 'cannon', 7, 'ground', true],
+  ];
+  const mask = { ground: 0b01111, both: 0b11111 } as Record<string, number>;
+  for (const [id, maxHp, cost, ticks, footprint, damage, kind, range, targets, powered] of rows) {
+    const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
+    assert.deepEqual([type.maxHp, type.build?.cost, type.build?.ticks, type.structure?.footprint, type.structure?.survival], [maxHp, cost, ticks, footprint, false], id);
+    assert.equal(type.structure?.powered, powered ? true : undefined, id);
+    assert.deepEqual([type.weapon?.damage, type.weapon?.damageType, type.weapon?.range, type.weapon?.targets], [damage, MATCH_DATA.damageTypes.indexOf(kind), range * TILE, mask[targets]], id);
+    assert.equal(type.sight, range * TILE, `${id}: a defence sees exactly its range`);
+  }
+  assert.equal(MATCH_UNIT_TYPES[matchTypeIndex('iraq_gun_post')].structure?.dropOff, true, 'every Iraq structure is a drop-off');
+  for (const id of ['usa_fuel_cell_array', 'china_grid_station']) assert.equal(MATCH_UNIT_TYPES[matchTypeIndex(id)].structure?.survival, true, id);
+  const truck = MATCH_UNIT_TYPES[matchTypeIndex('iraq_generator_truck')];
+  assert.deepEqual([truck.maxHp, truck.build?.cost, truck.build?.ticks, truck.speed, truck.weapon, truck.vehicle], [300, 450, 270, 90, null, true]);
+  assert.ok(MATCH_UNIT_TYPES[MATCH_FACTIONS[3].startStructure].structure?.produces.includes(matchTypeIndex('iraq_generator_truck')), 'trained at the Iraq HQ');
+  assert.deepEqual(
+    MATCH_FACTIONS.map((f) => [f.powerSource === -1 ? null : MATCH_UNIT_TYPES[f.powerSource].id, MATCH_UNIT_TYPES[f.defence].id, f.defenceCount]),
+    [
+      ['usa_fuel_cell_array', 'usa_missile_battery', 2],
+      ['china_grid_station', 'china_cannon_tower', 2],
+      [null, 'soviet_gun_emplacement', 2],
+      ['iraq_generator_truck', 'iraq_gun_post', 2],
+    ],
+  );
+});
+
 test('harvester shapes of section 4.1: load, gather time, speed, armour', () => {
   const rows: [string, number, number, number, string, number][] = [
     ['usa_cargo_hauler', 300, 75, 80, 'light', 700],
@@ -115,14 +161,28 @@ test('weapons of section 4.1: indirect fire with minimum range and splash, the A
 test('repair units and the faction mechanisms come out as the simulation shapes', () => {
   assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex('usa_repair_truck')].repair, { range: 3 * TILE, hpPerSecond: 6, single: false });
   assert.deepEqual(MATCH_UNIT_TYPES[matchTypeIndex('iraq_recovery_crew')].repair, { range: 2 * TILE, hpPerSecond: 8, single: true });
-  const off = { learningEvery: 0, learningPercent: 0, learningMaxPercent: 0, fieldRepairCapPercent: 0, fieldRepairDelayTicks: 0, fieldRepairPercentPerSecond: 0, refundPercent: 0, sharedXpPercent: 0, sharedXpRadius: 0 };
+  const off = {
+    learningEvery: 0,
+    learningPercent: 0,
+    learningMaxPercent: 0,
+    fieldRepairCapPercent: 0,
+    fieldRepairDelayTicks: 0,
+    fieldRepairPercentPerSecond: 0,
+    refundPercent: 0,
+    sharedXpPercent: 0,
+    sharedXpRadius: 0,
+    powerGraceTicks: 0,
+    powerSurplusPercent: 0,
+    powerSurplusSpeed: 0,
+    powerParkTicks: 0,
+  };
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.mechanisms),
     [
-      off,
-      { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20 },
+      { ...off, powerGraceTicks: 600 },
+      { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
       { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2 },
-      { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE },
+      { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
     ],
   );
 });
@@ -179,10 +239,10 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['learning without a percent', (raw) => { delete record(record(faction(raw, 'china').mechanisms).productionLearning).percent; }, /productionLearning: missing key "percent"/],
   ['refund above 100', (raw) => { record(faction(raw, 'iraq').mechanisms).recoveryRefundPercent = 101; }, /recoveryRefundPercent: expected a value in \[0, 100\], got 101/],
   ['duplicate faction id', (raw) => { raw.factions.push(structuredClone(raw.factions[0])); }, /factions\[4\].types\[0\].id: duplicate id "usa_headquarters"/],
-  ['unknown type key', (raw) => { type(raw, 'usa_rifleman').power = 5; }, /factions\[0\].types\[4\]: unknown key "power"/],
-  ['missing type key', (raw) => { delete type(raw, 'usa_rifleman').repair; }, /factions\[0\].types\[4\]: missing key "repair"/],
+  ['unknown type key', (raw) => { type(raw, 'usa_rifleman').power = 5; }, /factions\[0\].types\[6\]: unknown key "power"/],
+  ['missing type key', (raw) => { delete type(raw, 'usa_rifleman').repair; }, /factions\[0\].types\[6\]: missing key "repair"/],
   ['id of another faction', (raw) => { type(raw, 'usa_rifleman').id = 'china_rifleman'; }, /expected an id that starts with "usa_", got "china_rifleman"/],
-  ['missing name', (raw) => { type(raw, 'usa_rifleman').name = ''; }, /types\[4\].name: expected a non-empty trimmed text/],
+  ['missing name', (raw) => { type(raw, 'usa_rifleman').name = ''; }, /types\[6\].name: expected a non-empty trimmed text/],
   ['unused type', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['usa_rifleman', 'usa_missile_team']; }, /no structure of the faction produces usa_long_rifle; an unused type/],
   ['produces another faction', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['china_rifle_trooper']; }, /produces\[0\]: unknown name "china_rifle_trooper"/],
   ['produces a structure', (raw) => { block(raw, 'usa_headquarters', 'structure').produces = ['usa_training_ground', 'usa_cargo_hauler']; }, /produces\[0\]: usa_training_ground is a structure/],
@@ -198,11 +258,22 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['direct fire beyond sight', (raw) => { block(raw, 'usa_guided_howitzer', 'weapon').indirect = false; }, /range 13312 exceeds sight 7168; only an indirect weapon may outrange its sight/],
   ['armed harvester', (raw) => { type(raw, 'usa_cargo_hauler').repair = { range: 1024, hpPerSecond: 1, targets: 'all' }; }, /harvester: a harvester is a unit without a weapon or a repair block/],
   ['repair targets', (raw) => { block(raw, 'usa_repair_truck', 'repair').targets = 'some'; }, /repair.targets: unknown name "some"/],
-  ['no build block', (raw) => { type(raw, 'usa_rifleman').build = null; }, /types\[4\].build: expected an object, got null/],
+  ['no build block', (raw) => { type(raw, 'usa_rifleman').build = null; }, /types\[6\].build: expected an object, got null/],
   ['start harvester not a harvester', (raw) => { record(faction(raw, 'usa').start).harvester = 'usa_rifleman'; }, /start.structure: usa_headquarters must be a drop-off structure that trains the start harvester/],
   ['build order of a unit', (raw) => { record(faction(raw, 'usa').ai).buildOrder = ['usa_rifleman']; }, /ai.buildOrder\[0\]: usa_rifleman is not a structure to build/],
   ['army mix of a structure', (raw) => { record(record(faction(raw, 'usa').ai).armyMix).usa_vehicle_plant = 1; }, /ai.armyMix: unknown key "usa_vehicle_plant"/],
   ['army mix missing a unit', (raw) => { delete record(record(faction(raw, 'usa').ai).armyMix).usa_long_rifle; }, /ai.armyMix: missing key "usa_long_rifle"/],
+  ['unknown power model', (raw) => { record(faction(raw, 'usa').mechanisms).power = { model: 'nuclear' }; }, /mechanisms.power.model: unknown name "nuclear"/],
+  ['grace without its ticks', (raw) => { record(faction(raw, 'usa').mechanisms).power = { model: 'grace' }; }, /mechanisms.power: missing key "graceTicks"/],
+  ['surplus speed of 100', (raw) => { record(record(faction(raw, 'china').mechanisms).power).speedPercent = 100; }, /power.speedPercent: expected a value in \[101, 1000\], got 100/],
+  ['power under the model none', (raw) => { block(raw, 'soviet_muster_hall', 'structure').power = -10; }, /the faction has no power layer; expected no power/],
+  ['mobile power on an armed unit', (raw) => { record(record(faction(raw, 'iraq').mechanisms).power).unit = 'iraq_wheel_gun'; }, /iraq_wheel_gun must be a unit without a weapon/],
+  ['powered without a weapon', (raw) => { block(raw, 'usa_fuel_cell_array', 'structure').powered = true; }, /only a structure with a weapon is powered/],
+  ['structure power missing', (raw) => { delete block(raw, 'usa_vehicle_plant', 'structure').power; }, /structure: missing key "power"/],
+  ['defence sight beyond range', (raw) => { type(raw, 'usa_missile_battery').sight = 10 * TILE; }, /a structure with a weapon sees exactly its range 9216/],
+  ['power source that gives no power', (raw) => { record(faction(raw, 'usa').ai).power = 'usa_training_ground'; }, /ai.power: usa_training_ground does not supply power/],
+  ['power source missing on a grid', (raw) => { record(faction(raw, 'china').ai).power = null; }, /ai.power: a faction with a power layer names its power source/],
+  ['defence without a weapon', (raw) => { record(faction(raw, 'usa').ai).defence = 'usa_fuel_cell_array'; }, /ai.defence: usa_fuel_cell_array is not a structure with a weapon/],
   ['start credits negative', (raw) => { raw.start.credits = -5; }, /start.credits: expected a value in \[0, 1000000000\], got -5/],
   ['start key unknown', (raw) => { raw.start.structure = 'usa_headquarters'; }, /at start: unknown key "structure"/],
 ];

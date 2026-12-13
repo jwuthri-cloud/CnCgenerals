@@ -137,6 +137,8 @@ namespace Rts.Sim
                 // Without factions in the config a type's faction restricts nothing, so it only needs to be a faction index.
                 if (type.faction != null) RequireInt(type.faction.Value, 0, factionCount > 0 ? factionCount - 1 : MAX_PLAYERS - 1, label + ".faction");
                 // TS: typeof type.vehicle !== 'boolean' throws. A C# bool? is always a boolean: no check.
+                // A unit only supplies power (a parked generator); a structure supplies or demands it.
+                if (type.power != null) RequireInt(type.power.Value, type.structure == null ? 0 : -MAX_POWER, MAX_POWER, label + ".power");
                 if (type.repair != null) ValidateRepair(type, type.repair, label);
                 if (type.structure != null)
                 {
@@ -176,7 +178,8 @@ namespace Rts.Sim
             RequireObject(structure, label + ".structure");
             int footprint = RequireInt(structure.footprint, 1, MAX_FOOTPRINT, label + ".structure.footprint");
             // TS: typeof structure.dropOff !== 'boolean' throws. A C# bool field is always a boolean: no check.
-            // The same for structure.survival (bool?).
+            // The same for structure.survival and structure.powered (bool?).
+            if (structure.powered == true && type.weapon == null) throw new SimException(label + ".structure.powered needs a weapon");
             RequireInt(type.speed, 0, 0, label + ".speed (a structure does not move)");
             int radius = (footprint * FP_ONE) >> 1; // footprint <= 8: at most 4096
             RequireInt(type.radius, radius, radius, label + ".radius (footprint * 512 for a structure)");
@@ -302,6 +305,10 @@ namespace Rts.Sim
                 RequireInt(faction.refundPercent, 0, 100, label + ".refundPercent");
                 RequireInt(faction.sharedXpPercent, 0, 100, label + ".sharedXpPercent");
                 RequireInt(faction.sharedXpRadius, 0, MAX_MAP_SIDE << 10, label + ".sharedXpRadius");
+                RequireInt(faction.powerGraceTicks, 0, INT32_MAX, label + ".powerGraceTicks");
+                RequireInt(faction.powerSurplusPercent, 0, 1000, label + ".powerSurplusPercent");
+                RequireInt(faction.powerSurplusSpeed, 0, 1000, label + ".powerSurplusSpeed");
+                RequireInt(faction.powerParkTicks, 0, INT32_MAX, label + ".powerParkTicks");
             }
             return config.factions.Length;
         }

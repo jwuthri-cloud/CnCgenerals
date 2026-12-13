@@ -108,7 +108,8 @@ namespace Rts.Run
 
         /// The top of a structure's built-in model above its base at full size, world units: the `height` of each
         /// model of src/render/match/structure-models.ts, by role: every faction's headquarters, infantry building
-        /// (first of its build order) and vehicle building (second). The bars of a structure sit above it. Throws for any other id.
+        /// (first of its build order), vehicle building (second), power structure and defence. The bars of a structure sit above it.
+        /// Throws for any other id.
         public static double StructureModelHeight(string typeId)
         {
             foreach (FactionData faction in MatchDataModule.MATCH_FACTIONS)
@@ -117,6 +118,8 @@ namespace Rts.Run
                 if (types[faction.startStructure].id == typeId) return 3.25; // structure-models.ts buildHeadquarters
                 if (types[faction.buildOrder[0]].id == typeId) return 1.65; // buildBarracks
                 if (types[faction.buildOrder[1]].id == typeId) return 2.15; // buildFactory
+                if (faction.powerSource != -1 && types[faction.powerSource].structure != null && types[faction.powerSource].id == typeId) return 1.9; // buildPower
+                if (faction.defence != -1 && types[faction.defence].id == typeId) return 0.9; // buildDefence
             }
             throw new SimException("overlay style: no model height for the type id \"" + typeId + "\"");
         }

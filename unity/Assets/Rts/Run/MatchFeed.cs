@@ -70,6 +70,10 @@ namespace Rts.Run
         public int[] slabMaterial;      // MatchMaterials.SLAB or MatchMaterials.SLAB_REMEMBERED
         public double[] health;         // [0, 1] when a bar is due, else MatchFeed.NO_BAR
         public double[] construction;   // progress [0, 1] while built, else MatchFeed.COMPLETE
+        /// The turret slot of a structure with a weapon (a defence, milestone-1 slice 4): its turn about the up axis,
+        /// Unity sign, from the facing that the simulation turns toward the target. 0 for other structures and for
+        /// one as last seen.
+        public double[] turretYawDegrees;
     }
 
     /// One entry per node of the map file, in its order; count never changes. x, y, z and yawDegrees are fixed per
@@ -581,6 +585,8 @@ namespace Rts.Run
             // structures.ts:155-156: a bar when damaged or under construction.
             structures.health[entry] = seen.hp < type.maxHp || building ? Min(1, Max(0, (double)seen.hp / type.maxHp)) : NO_BAR;
             structures.construction[entry] = progress;
+            // Contract 7.2: the yaw of a facing f is -360 f / 1024. The structure's root has no turn.
+            structures.turretYawDegrees[entry] = type.weapon != null && seen.row >= 0 ? -(view.latest.facing[seen.row] * 360.0) / FACING_STEPS : 0;
         }
 
         private void GrowStructures()
@@ -604,6 +610,7 @@ namespace Rts.Run
             structures.slabMaterial = Grown(structures.slabMaterial, capacity);
             structures.health = Grown(structures.health, capacity);
             structures.construction = Grown(structures.construction, capacity);
+            structures.turretYawDegrees = Grown(structures.turretYawDegrees, capacity);
         }
 
         private static FeedStructures NewStructures(int capacity)
@@ -629,6 +636,7 @@ namespace Rts.Run
                 slabMaterial = new int[capacity],
                 health = new double[capacity],
                 construction = new double[capacity],
+                turretYawDegrees = new double[capacity],
             };
         }
 

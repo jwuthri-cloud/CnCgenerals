@@ -8,6 +8,7 @@ import {
   buildButtons,
   formatClock,
   playerStats,
+  powerView,
   queueOf,
   selectionRings,
   summarize,
@@ -47,8 +48,23 @@ function reasons(buttons: { reason: string | null }[]): (string | null)[] {
 
 test('labels of the USA types come from the faction file', () => {
   assert.deepEqual(
-    MATCH_UNIT_TYPES.slice(0, 12).map((unitType) => TYPE_LABELS[unitType.id]),
-    ['Headquarters', 'Training Ground', 'Vehicle Plant', 'Cargo Hauler', 'Rifleman', 'Missile Team', 'Recon Car', 'Strike Tank', 'Repair Truck', 'Long Rifle', 'Missile Car', 'Guided Howitzer'],
+    MATCH_UNIT_TYPES.slice(0, 14).map((unitType) => TYPE_LABELS[unitType.id]),
+    [
+      'Headquarters',
+      'Training Ground',
+      'Vehicle Plant',
+      'Fuel Cell Array',
+      'Missile Battery',
+      'Cargo Hauler',
+      'Rifleman',
+      'Missile Team',
+      'Recon Car',
+      'Strike Tank',
+      'Repair Truck',
+      'Long Rifle',
+      'Missile Car',
+      'Guided Howitzer',
+    ],
   );
   assert.equal(TYPE_LABELS[MATCH_UNIT_TYPES[matchTypeIndex('iraq_motor_pool')].id], 'Motor Pool');
 });
@@ -58,7 +74,7 @@ test("buildButtons: only the player's faction's structures", () => {
   const snapshot = makeSnapshot({ credits: [10_000, 0], entities: [{ id: 0, typeIndex: china, owner: 0, x: fixed(30), y: fixed(30) }] });
   assert.deepEqual(
     buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
-    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works'],
+    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower'],
   );
 });
 
@@ -70,19 +86,21 @@ test('buildButtons: one per buildable structure type, ascending, with cost, seco
       [HQ, 'usa_headquarters', 'Headquarters', 3000, 60, 'Z'],
       [BARRACKS, 'usa_training_ground', 'Training Ground', 500, 15, 'X'],
       [FACTORY, 'usa_vehicle_plant', 'Vehicle Plant', 1200, 25, 'C'],
+      [matchTypeIndex('usa_fuel_cell_array'), 'usa_fuel_cell_array', 'Fuel Cell Array', 400, 10, 'V'],
+      [matchTypeIndex('usa_missile_battery'), 'usa_missile_battery', 'Missile Battery', 900, 20, 'B'],
     ],
   );
 });
 
 test('buildButtons: requires (with the missing labels) comes before credits', () => {
   const nothing = buildButtons(makeSnapshot({ credits: [100, 0], entities: PRESENT }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires']);
+  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires', 'requires', 'requires']);
   assert.deepEqual(nothing[1].missing, ['Headquarters']);
   assert.deepEqual(nothing[2].missing, ['Training Ground']);
   assert.equal(nothing[1].enabled, false);
 
   const withHq = buildButtons(makeSnapshot({ credits: [600, 0], entities: [structure(0, 0, HQ, 2)] }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(withHq), ['credits', null, 'requires']);
+  assert.deepEqual(reasons(withHq), ['credits', null, 'requires', null, 'credits']);
   assert.deepEqual(withHq[1].missing, []);
   assert.equal(withHq[1].enabled, true);
 });
@@ -92,8 +110,8 @@ test('buildButtons: a structure under construction or of another player satisfie
     credits: [5000, 5000],
     entities: [structure(0, 0, HQ, 2, { constructionLeft: 10 }), structure(1, 1, HQ, 10), structure(2, 1, BARRACKS, 20)],
   });
-  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires']);
-  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null]);
+  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires', 'requires', 'requires']);
+  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null, null, null]);
 });
 
 test('trainButtons: one per produced type with hotkeys by position; empty for anything but a complete own structure', () => {
@@ -272,4 +290,23 @@ test('selectionRings: a ring per unit at its interpolated position, a square per
     { x: 5, z: 7, size: (2.6 * MATCH_UNIT_TYPES[TANK].radius) / 1024, square: false },
     { x: 11.5, z: 5.5, size: 3, square: true },
   ]);
+});
+
+test('powerView: the bar, the grace in whole seconds, the tooltip list and the minimap switch', () => {
+  // Per player: supply, demand, level, effective, grace ticks left, speed, switched off.
+  const snapshot = makeSnapshot({ credits: [0, 0, 0], power: [30, 45, 1, 0, 451, 100, 0, 20, 50, 2, 2, 0, 60, 1, 0, 0, 0, 0, 0, 100, 0] });
+  assert.deepEqual(powerView(snapshot, 0), { shown: true, supply: 30, demand: 45, level: 'short', graceSeconds: 16, speed: 100, switchedOff: [], minimap: true });
+  assert.deepEqual(powerView(snapshot, 1), {
+    shown: true,
+    supply: 20,
+    demand: 50,
+    level: 'blackout',
+    graceSeconds: 0,
+    speed: 60,
+    switchedOff: ['Powered defences', 'Minimap', 'Superweapon countdown'],
+    minimap: false,
+  });
+  assert.equal(powerView(snapshot, 2).shown, false, '0 and 0: no power layer to show');
+  assert.equal(powerView(snapshot, 2).minimap, true);
+  assert.throws(() => powerView(snapshot, 3), /player 3 is not a player/);
 });

@@ -101,3 +101,13 @@ export const VISION_SEEN = 2;
 export const VISION_LINGER_TICKS = 2 * TICKS_PER_SECOND;
 // seenTick of a tile that was never seen.
 export const NEVER_SEEN = -1;
+
+// Power grid (milestone-1 section 3.1). Levels compare supply with demand.
+export const POWER_NORMAL = 0; // supply >= demand (0 and 0 is normal)
+export const POWER_SHORT = 1; // demand / 2 <= supply < demand
+export const POWER_BLACKOUT = 2; // supply < demand / 2
+// Production speed in percent per level; a build progress counter gains it per tick, one build tick per 100.
+export const SPEED_NORMAL = 100;
+export const SPEED_SHORT = 75;
+export const SPEED_BLACKOUT = 60;
+export const MAX_POWER = 100000;

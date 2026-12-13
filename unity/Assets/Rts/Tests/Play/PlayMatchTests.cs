@@ -160,9 +160,20 @@ namespace Rts.Tests.Play
             // the nearest pair), the camera is put at the closest zoom over the pair and drawn in that same frame, then put
             // back. The camera is view only; nothing of the match changes.
             bool closeupDone = false;
+            // The defence close-up (milestone-1 slice 4): the first defence that has turned its turret toward a target.
+            bool defenceDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
+                if (!defenceDone && boot.app != null)
+                {
+                    double dx, dz;
+                    if (DefenceSpot(output, out dx, out dz))
+                    {
+                        CloseupPicture(run, "defence.png", dx, dz);
+                        defenceDone = true;
+                    }
+                }
                 if (!closeupDone && boot.app != null)
                 {
                     double tx, tz;
@@ -700,6 +711,39 @@ namespace Rts.Tests.Play
                 }
             }
             return found;
+        }
+
+        /// A complete defence in view whose turret has turned (it has aimed at a target), as Rts.Run feeds it.
+        private static bool DefenceSpot(FrameOutput output, out double x, out double z)
+        {
+            x = z = 0;
+            FeedStructures structures = output.structures;
+            if (structures == null) return false;
+            for (int j = 0; j < structures.count; j++)
+            {
+                if (!structures.current[j] || structures.construction[j] != MatchFeed.COMPLETE || structures.turretYawDegrees[j] == 0) continue;
+                x = structures.x[j];
+                z = structures.z[j];
+                return true;
+            }
+            return false;
+        }
+
+        /// The camera at its closest zoom over (x, z), one picture, and the camera back where it was. View only.
+        private void CloseupPicture(PlayRun run, string name, double x, double z)
+        {
+            MatchCamera camera = boot.app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt(x, z);
+            camera.SetRadius(MatchCamera.MIN_RADIUS);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            Picture(run, name);
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
         }
 
         /// Draws the match camera into unity/Report/play/<name> and lists the picture for the states file.

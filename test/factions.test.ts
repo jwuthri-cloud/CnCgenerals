@@ -48,6 +48,7 @@ function steps(w: World, count: number): void {
 test('China production learning: every 5 units of a type trained cut its cost by 4%, down to -20%', () => {
   const w = world(['china', 'usa'], { credits: 10_000 });
   const hall = spawnStructure(w, T('china_infantry_hall'), 0, 10, 10);
+  spawnStructure(w, T('china_grid_station'), 0, 20, 10); // power on: no penalty (the surplus speeds it up)
   const trooper = T('china_rifle_trooper');
   assert.equal(unitCost(w, 0, trooper), 100);
   for (let seq = 0; seq < 5; seq++) issueCommand(w, { tick: 0, player: 0, seq, type: 'train', structure: hall, typeIndex: trooper });
