@@ -3,7 +3,8 @@
 //    MatchRunner pumped in this thread (OracleTests checks that one against the oracle line).
 // 2. A person's match with random orders, speed and pause changes sent from this thread while the worker runs: the
 //    worker's replay, run again tick by tick in one thread, gives every hash of the replay.
-// 3. A snapshot written into the arrays of an old one (SnapshotModule.TakeSnapshot with a spare) equals a new one.
+// 3. After SetPaused(true) returns, one Pump gives the last snapshot of the worker; none follows while paused.
+// 4. A snapshot written into the arrays of an old one (SnapshotModule.TakeSnapshot with a spare) equals a new one.
 // The test bodies use no Unity API.
 using System;
 using System.Collections.Generic;
@@ -146,6 +147,41 @@ namespace Rts.Tests
             }
             Assert.AreEqual(replay.commands.Length, next);
             Assert.AreEqual(replay.finalHash, HashModule.HashWorld(session.world));
+        }
+
+        /// After SetPaused(true) returns, one Pump gives the last snapshot: no tick comes later while paused.
+        [Test, Timeout(TIMEOUT_MS)]
+        public void PauseStopsTheTicksAtOnce()
+        {
+            MatchRunner runner = new MatchRunner(MatchConfig.Create(4, MAP, true, ProtocolModule.SPEED_MAX, null), mapJson, Clock, Clock());
+            runner.Pump(Clock());
+            using (SimThread thread = new SimThread(runner, Clock))
+            {
+                thread.ReleaseHold(Clock());
+                int tick = 0;
+                for (int round = 0; round < 5; round++)
+                {
+                    double start = Clock();
+                    while (Clock() - start < 30) { tick = Math.Max(tick, LastTick(thread.Pump(Clock()))); Thread.Sleep(1); }
+                    thread.SetPaused(true, Clock());
+                    tick = Math.Max(tick, LastTick(thread.Pump(Clock())));
+                    Thread.Sleep(60);
+                    Assert.AreEqual(0, LastTick(thread.Pump(Clock())), "a snapshot came after the pause, round " + round);
+                    thread.SetPaused(false, Clock());
+                }
+                Assert.Greater(tick, 0);
+            }
+        }
+
+        private static int LastTick(List<RunnerEvent> events)
+        {
+            int tick = 0;
+            foreach (RunnerEvent e in events)
+            {
+                if (e.kind == "error") Assert.Fail("the sim thread failed: " + e.message);
+                if (e.kind == "snapshot") tick = e.snapshot.tick;
+            }
+            return tick;
         }
 
         [Test, Timeout(TIMEOUT_MS)]

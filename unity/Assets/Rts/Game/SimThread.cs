@@ -22,6 +22,8 @@ namespace Rts.Game
         /// The wait of the worker after the end or a stop: it only answers probes then.
         private const int IDLE_MS = 50;
         private const int JOIN_MS = 2000;
+        /// The longest that SetPaused waits for the worker to apply the pause (a wake at speed max takes about 12 ms).
+        private const int PAUSE_WAIT_MS = 250;
 
         private enum Kind { Submit, Probe, Speed, Pause, Release }
 
@@ -47,6 +49,9 @@ namespace Rts.Game
         private readonly AutoResetEvent wake = new AutoResetEvent(false);
         private readonly Thread thread;
         private volatile bool stopping;
+        /// Commands queued and commands applied, counted from the start (under gate).
+        private long queued;
+        private long applied;
 
         /// The person's pause state, kept on the main thread (the runner's own copy changes at the worker's next wake).
         public bool paused { get; private set; }
@@ -73,10 +78,22 @@ namespace Rts.Game
         {
             Queue(new Command { kind = Kind.Speed, speed = speed });
         }
+        /// Waits (at most PAUSE_WAIT_MS) until the worker has applied the pause: the snapshot of a wake that was under
+        /// way is then already in the outbox, so the next Pump gives the last tick and no later one follows.
         public void SetPaused(bool paused, double nowMs)
         {
             this.paused = paused;
-            Queue(new Command { kind = Kind.Pause, paused = paused });
+            long seq = Queue(new Command { kind = Kind.Pause, paused = paused });
+            long deadline = System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency * PAUSE_WAIT_MS / 1000;
+            lock (gate)
+            {
+                while (applied < seq && !stopping && thread.IsAlive)
+                {
+                    long left = (deadline - System.Diagnostics.Stopwatch.GetTimestamp()) * 1000 / System.Diagnostics.Stopwatch.Frequency;
+                    if (left <= 0) break;
+                    Monitor.Wait(gate, (int)left);
+                }
+            }
         }
 
         /// Every event that the worker finished since the last call, in order. Valid until the next call.
@@ -111,10 +128,17 @@ namespace Rts.Game
             if (Thread.CurrentThread != thread) thread.Join(JOIN_MS);
         }
 
-        private void Queue(Command command)
+        /// Returns the number of the command (1 for the first).
+        private long Queue(Command command)
         {
-            lock (gate) inbox.Add(command);
+            long seq;
+            lock (gate)
+            {
+                inbox.Add(command);
+                seq = ++queued;
+            }
             wake.Set();
+            return seq;
         }
 
         private Snapshot TakeSpare()
@@ -132,14 +156,21 @@ namespace Rts.Game
                     lock (sim)
                     {
                         double now = clock();
+                        long taking;
                         lock (gate)
                         {
                             List<Command> taken = inbox;
                             inbox = applying;
                             applying = taken;
+                            taking = queued;
                         }
                         for (int i = 0; i < applying.Count; i++) Apply(applying[i], now);
                         applying.Clear();
+                        lock (gate)
+                        {
+                            applied = taking;
+                            Monitor.PulseAll(gate);
+                        }
                         List<RunnerEvent> events = runner.Pump(now);
                         if (events.Count > 0) lock (gate) outbox.AddRange(events);
                         delay = runner.ended || runner.stopped ? IDLE_MS : runner.NextDelayMs();

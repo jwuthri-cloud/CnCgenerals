@@ -1,7 +1,7 @@
 // The frame-time harness of the match (explicit: the test round does not run it).
 //
 // A watched match of seed 4 on Spike Crossing, drawn to a 1920 x 1080 target with the real clock, as the watched
-// test of PlayMatchTests. It runs at the highest speed to WARM_TICKS (a mid-game state), then measures MEASURE_SECONDS
+// test of PlayMatchTests. It runs at speed 8 to WARM_TICKS (a mid-game state), then measures MEASURE_SECONDS
 // at speed 1, at speed 4 and at the highest speed. Per phase: median and 95th-percentile frame time, frames per second,
 // the bytes the GC allocated per frame ("GC Allocated In Frame"), and the ticks run.
 // It writes unity/Report/play/perf.txt. Run it alone:
@@ -60,6 +60,9 @@ namespace Rts.Tests.Play
             };
             for (int i = 0; i < 600 && boot.lastOutput == null; i++) yield return null;
             Assert.IsNotNull(boot.app, "the match did not start: " + boot.startError);
+            // Warm up at 8x, not at the highest speed: a sim on its own thread would run far past WARM_TICKS between
+            // two frames, and the phases would start in different states.
+            SetSpeed(boot.app, 8);
 
             for (int i = 0; i < WARM_MAX_FRAMES && boot.app != null && boot.app.view.latest.tick < WARM_TICKS; i++) yield return null;
             Assert.IsNotNull(boot.app, "the match stopped while warming up");
