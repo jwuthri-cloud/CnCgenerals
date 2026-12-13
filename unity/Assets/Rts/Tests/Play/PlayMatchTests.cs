@@ -505,9 +505,11 @@ namespace Rts.Tests.Play
                 if (row >= 0)
                 {
                     boot.app.controller.LeftClick(new Hit { kind = "entity", row = row }, false);
-                    for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
+                    for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
                     Snapshot latest = boot.app.view.latest;
                     int now = RowOfEntity(latest, veteran);
+                    EntityRef[] picked = boot.app.controller.selection;
+                    if (picked.Length != 1 || picked[0].id != veteran) run.Fail("the click did not select the promoted unit");
                     if (now >= 0) CloseupPicture(run, "veteran-panel.png", latest.x[now] / (double)ConstantsModule.FP_ONE, latest.y[now] / (double)ConstantsModule.FP_ONE);
                 }
                 else run.Fail("the test could not put in the units to promote");
