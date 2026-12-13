@@ -46,6 +46,10 @@ namespace Rts.Run
         public int[] clip;              // MatchFeed.CLIP_*
         public double[] clipPhase;      // [0, 1): offset of this copy in its clip, as a share of the clip's length
         public double[] health;         // (0, 1) when a bar is due, else MatchFeed.NO_BAR
+        // Aircraft (new in slice 8, AirPose): y and the rotation above already carry the flight height and the bank.
+        public double[] altitude;       // drawn height above the ground; 0 for a ground unit and a jet on its pad
+        public long[] padHost;          // a docked jet: the key of the air building it stands on; else -1
+        public int[] pad;               // a docked jet: its pad of padHost (0-based); else -1
     }
 
     /// The structures to draw: entries 0..count-1, in the order of Sight.structures. Same array rules as FeedUnits.
@@ -178,6 +182,14 @@ namespace Rts.Run
         private readonly GroundPoint targetPosition = new GroundPoint();
         private readonly double[] basis = new double[9];
         private readonly double[] rotation = new double[4];
+        // Aircraft poses by entity key, kept between frames; frames counted for dropping the poses of gone keys.
+        private readonly Dictionary<long, AirPose.Memory> airPoses = new Dictionary<long, AirPose.Memory>();
+        private readonly List<long> goneAirKeys = new List<long>();
+        private int airFrame;
+        private double frameSeconds;
+        // Game time of the last frame, in seconds (latest tick + alpha): AirPose moves in game time, so a jet lands as
+        // fast, in ticks, at every speed. Negative before the first frame.
+        private double lastGameSeconds = -1;
         private readonly FootprintGround footprintGround = new FootprintGround();
 
         /// Makes the feed. Throws SimException for a null argument and for a unit type that is not a structure and
@@ -228,7 +240,12 @@ namespace Rts.Run
                 return;
             }
             if (sight.drawn.Length != latest.count) throw new SimException("match feed: sight was not updated for the latest snapshot");
+            airFrame += 1;
+            double gameSeconds = (latest.tick + alpha) / ConstantsModule.TICKS_PER_SECOND;
+            frameSeconds = lastGameSeconds < 0 ? 0 : Max(0, gameSeconds - lastGameSeconds);
+            lastGameSeconds = gameSeconds;
             BuildUnits(latest, alpha);
+            DropGoneAirPoses();
             BuildStructures();
             BuildResources(latest);
         }
@@ -428,6 +445,58 @@ namespace Rts.Run
             units.clipPhase[entry] = SlotPhase(id); // instancing.ts:174-180, by entity id (new in the Unity build)
             // The snapshot's max hit points carry the owner's upgrades (section 3.3).
             units.health[entry] = HealthOf(latest.hp[row], HudModelModule.MaxHpOf(latest, row, unitTypes[typeIndex]));
+            units.altitude[entry] = 0;
+            units.padHost[entry] = -1;
+            units.pad[entry] = -1;
+            if (unitTypes[typeIndex].air != null) WriteAir(entry, latest, row, unitTypes[typeIndex], yaw);
+        }
+
+        /// An aircraft's drawn flight (AirPose): its pose memory steps one frame; y rises by the height and the
+        /// rotation turns to the smoothed yaw and the bank. A docked jet names the air building and pad it stands on.
+        private void WriteAir(int entry, Snapshot latest, int row, UnitTypeDef type, double yaw)
+        {
+            long key = units.key[entry];
+            int airState = latest.air != null ? latest.air[row] : 0;
+            if (!airPoses.TryGetValue(key, out AirPose.Memory memory))
+            {
+                memory = new AirPose.Memory();
+                airPoses.Add(key, memory);
+            }
+            // A docked jet turns to face out of its building, along +x (yaw 0): the air buildings' pads are on that side.
+            AirPose.Step(memory, type, airState, airState == ConstantsModule.AIR_DOCKED ? 0 : yaw, frameSeconds);
+            memory.frame = airFrame;
+            units.altitude[entry] = memory.height;
+            units.y[entry] += memory.height;
+            units.yawDegrees[entry] = memory.yawDegrees;
+            AirPose.Rotation(memory.yawDegrees, memory.bankDegrees, rotation);
+            units.rotX[entry] = rotation[0];
+            units.rotY[entry] = rotation[1];
+            units.rotZ[entry] = rotation[2];
+            units.rotW[entry] = rotation[3];
+            if (airState != ConstantsModule.AIR_DOCKED) return;
+            for (int s = 0; s < latest.count; s++)
+            {
+                StructureDef structure = unitTypes[latest.typeIndex[s]].structure;
+                if (structure == null || (structure.pads ?? 0) == 0 || latest.owner[s] != latest.owner[row]) continue;
+                int radius = unitTypes[latest.typeIndex[s]].radius;
+                if (Abs(latest.x[row] - latest.x[s]) > radius || Abs(latest.y[row] - latest.y[s]) > radius) continue;
+                int k = AirPose.PadIndexAt(latest.x[s], latest.y[s], radius, structure.pads.Value, latest.x[row], ground.width, ground.height);
+                if (k < 0 || latest.y[row] != latest.y[s]) continue;
+                units.padHost[entry] = KeyOf(latest.id[s], latest.serial[s]);
+                units.pad[entry] = k;
+                return;
+            }
+        }
+
+        /// Forgets the poses of aircraft that were not drawn this frame.
+        private void DropGoneAirPoses()
+        {
+            goneAirKeys.Clear();
+            foreach (KeyValuePair<long, AirPose.Memory> pair in airPoses)
+            {
+                if (pair.Value.frame != airFrame) goneAirKeys.Add(pair.Key);
+            }
+            foreach (long key in goneAirKeys) airPoses.Remove(key);
         }
 
         /// feed.ts:112-119, between interpolated positions: from the unit to its target; the facing when it has no
@@ -491,6 +560,9 @@ namespace Rts.Run
             units.clip = Grown(units.clip, capacity);
             units.clipPhase = Grown(units.clipPhase, capacity);
             units.health = Grown(units.health, capacity);
+            units.altitude = Grown(units.altitude, capacity);
+            units.padHost = Grown(units.padHost, capacity);
+            units.pad = Grown(units.pad, capacity);
         }
 
         private static FeedUnits NewUnits(int capacity)
@@ -520,6 +592,9 @@ namespace Rts.Run
                 clip = new int[capacity],
                 clipPhase = new double[capacity],
                 health = new double[capacity],
+                altitude = new double[capacity],
+                padHost = new long[capacity],
+                pad = new int[capacity],
             };
         }
 

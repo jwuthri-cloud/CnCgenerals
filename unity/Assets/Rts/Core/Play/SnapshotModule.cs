@@ -66,6 +66,8 @@ namespace Rts.Play
                 unitCosts = UnitCostsOf(session, spare?.unitCosts),
                 upgrades = UpgradesOf(session, spare?.upgrades),
                 maxHp = Reuse(spare?.maxHp, count),
+                air = Reuse(spare?.air, count),
+                freePads = Reuse(spare?.freePads, count),
                 level = Reuse(spare?.level, count),
                 rally = Reuse(spare?.rally, count * 2),
                 vision = Reuse(spare?.vision, world.credits.Length * world.config.map.width * world.config.map.height),
@@ -269,6 +271,9 @@ namespace Rts.Play
             snapshot.facing[row] = world.facing[i];
             snapshot.hp[row] = world.hp[i];
             snapshot.maxHp[row] = UpgradesModule.EntityMaxHp(world, i);
+            snapshot.air[row] = world.airState[i];
+            // JS: a Uint8Array store wraps; free pads are 0..16.
+            snapshot.freePads[row] = (byte)AirModule.FreePads(world, i);
             snapshot.level[row] = UpgradesModule.EntityLevel(world, i);
             snapshot.rally[row * 2] = world.rallyX[i];
             snapshot.rally[row * 2 + 1] = world.rallyY[i];

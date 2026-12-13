@@ -674,6 +674,8 @@ namespace Rts.Port.Tests
             t.Line(prefix + " unitCosts " + (s.unitCosts == null ? "-" : NumberList(s.unitCosts)));
             t.Line(prefix + " upgrades " + (s.upgrades == null ? "-" : NumberList(s.upgrades)));
             t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
+            t.Line(prefix + " air " + (s.air == null ? "-" : NumberList(s.air)));
+            t.Line(prefix + " freePads " + (s.freePads == null ? "-" : NumberList(s.freePads)));
             t.Line(prefix + " level " + (s.level == null ? "-" : NumberList(s.level)));
             t.Line(prefix + " rally " + (s.rally == null ? "-" : NumberList(s.rally)));
             t.Line(prefix + " points " + NumberList(s.points));

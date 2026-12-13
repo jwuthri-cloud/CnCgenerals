@@ -55,6 +55,7 @@ namespace Rts.Game
         public const string VIEW_INPUT = "view.input";
         public const string VIEW_PROPS = "view.props";
         public const string VIEW_FX = "view.fx";
+        public const string VIEW_SOUND = "view.sound";
 
         /// The look: a high, wide battlefield view, the classic strategy camera. The eye 52 degrees above the ground
         /// (the browser: 50) with a 38 degree field of view (the browser: 46): the sides of buildings and vehicles still
@@ -96,6 +97,8 @@ namespace Rts.Game
 
         /// False hides the heads-up display (the menu background, the shell's end screen).
         [NonSerialized] public bool hud = true;
+        /// False: the match is silent (the main menu's background match).
+        [NonSerialized] public bool sound = true;
         /// True gives the match an empty input frame: a menu of the shell is open over it.
         [NonSerialized] public bool inputBlocked;
 
@@ -143,6 +146,7 @@ namespace Rts.Game
         /// world fades out instead of ending in a black void.
         private static readonly Color HAZE = new Color(0.74f, 0.76f, 0.76f);
         private FxView fxView;
+        private MatchAudio matchAudio;
         private SuperweaponViews superweaponViews;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
@@ -296,6 +300,10 @@ namespace Rts.Game
             if (Usable(VIEW_FX))
             {
                 try { ApplyFx(output, nowMs); } catch (Exception error) { FailView(VIEW_FX, error); }
+            }
+            if (sound && Usable(VIEW_SOUND))
+            {
+                try { ApplySound(output); } catch (Exception error) { FailView(VIEW_SOUND, error); }
             }
             if (Usable(VIEW_HUD))
             {
@@ -570,6 +578,18 @@ namespace Rts.Game
             if (propsView != null) fxView.Chimneys(propsView.chimneys, propsView.Shown, dt);
         }
 
+        private void ApplySound(FrameOutput output)
+        {
+            if (matchAudio == null) matchAudio = new MatchAudio(SoundPlayer.Shared, matchCamera, app.unitTypes, Rts.Data.MatchDataModule.MATCH_DATA.damageTypes);
+            if (fxView != null && fxView.shotSound == null)
+            {
+                fxView.shotSound = matchAudio.Shot;
+                fxView.impactSound = matchAudio.Impact;
+                fxView.blastSound = matchAudio.Blast;
+            }
+            matchAudio.Apply(output);
+        }
+
         private void ApplyHud(FrameOutput output)
         {
             if (hudView == null && output.hud != null && hud) hudView = new HudView(root.transform, matchCamera);
@@ -607,6 +627,7 @@ namespace Rts.Game
             DisposeViewOf(VIEW_HUD);
             DisposeViewOf(VIEW_PROPS);
             DisposeViewOf(VIEW_FX);
+            DisposeViewOf(VIEW_SOUND);
         }
 
         /// Disposes the view of one key when it exists. The keys view.camera and view.input have no view object.
@@ -642,6 +663,11 @@ namespace Rts.Game
                     propsView = null;
                     if (cityView != null) DisposeView(view, cityView.Dispose);
                     cityView = null;
+                    break;
+                case VIEW_SOUND:
+                    if (matchAudio != null) DisposeView(view, matchAudio.Dispose);
+                    matchAudio = null;
+                    if (fxView != null) fxView.shotSound = null;
                     break;
                 case VIEW_FX:
                     if (superweaponViews != null) superweaponViews.Dispose();

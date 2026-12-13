@@ -11,6 +11,7 @@ using static Rts.Sim.IntmathModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
+using static Rts.Sim.AirModule;
 
 namespace Rts.Sim
 {
@@ -216,6 +217,25 @@ namespace Rts.Sim
             else ExecuteUnitCommand(state, command);
         }
 
+        /// A move or attack-move for aircraft `i` (section 3.5): straight to (x, y), without a flow field.
+        /// A docked jet takes off; a returning jet with an empty clip ignores it. A bomber's attack-move is a
+        /// bomb run from (x, y) (AirModule.StartRun); its move ends any run.
+        private static void AirOrder(WorldState state, int i, int order, int x, int y, int radius)
+        {
+            if (!LaunchJet(state, i)) return;
+            state.running[i] = 0;
+            state.ignoredTarget[i] = NO_ENTITY;
+            if (state.types.runSpacing[state.typeIndex[i]] > 0 && order == ORDER_ATTACK_MOVE)
+            {
+                SetOrder(state, i, ORDER_MOVE, NO_FIELD, x, y, 0);
+                StartRun(state, i, x, y);
+                SetTarget(state, i, NO_ENTITY);
+                return;
+            }
+            SetOrder(state, i, order, NO_FIELD, x, y, radius);
+            if (order == ORDER_MOVE) SetTarget(state, i, NO_ENTITY);
+        }
+
         private static void ExecuteUnitCommand(WorldState state, Command command)
         {
             int[] units = command.units;
@@ -228,30 +248,46 @@ namespace Rts.Sim
                     TakeCommandIfHarvester(state, i);
                     ClearOrder(state, i);
                     state.capturePoint[i] = NO_POINT;
+                    state.running[i] = 0;
                     SetTarget(state, i, NO_ENTITY);
                     state.ignoredTarget[i] = NO_ENTITY;
                 }
                 return;
             }
             int groupSize = 0;
+            int groundUnits = 0;
             for (int k = 0; k < units.Length; k++)
             {
-                if (IsCommandable(state, units[k], command.player)) groupSize += 1;
+                if (!IsCommandable(state, units[k], command.player)) continue;
+                groupSize += 1;
+                if (state.types.isAir[state.typeIndex[units[k]]] != 1) groundUnits += 1;
             }
             if (groupSize == 0) return;
             int width = state.map.width;
-            int requestedTile = TileOf(state, command.x, command.y);
-            int goalTile = ResolveGoalTile(state.ground, requestedTile);
-            int slot = AcquireField(state.flow, goalTile);
-            // An impassable goal tile is replaced by the nearest passable one; aim at that tile's center.
-            // goalTile >= 0 and width >= 1: plain % and / (JS: floor of a division of non-negative values).
-            int goalX = goalTile == requestedTile ? command.x : TileCenter(goalTile % width);
-            int goalY = goalTile == requestedTile ? command.y : TileCenter(goalTile / width);
+            int slot = NO_FIELD;
+            int goalX = command.x;
+            int goalY = command.y;
+            // Ground units follow a flow field; aircraft fly straight to the point itself (section 3.5).
+            if (groundUnits > 0)
+            {
+                int requestedTile = TileOf(state, command.x, command.y);
+                int goalTile = ResolveGoalTile(state.ground, requestedTile);
+                slot = AcquireField(state.flow, goalTile);
+                // An impassable goal tile is replaced by the nearest passable one; aim at that tile's center.
+                // goalTile >= 0 and width >= 1: plain % and / (JS: floor of a division of non-negative values).
+                goalX = goalTile == requestedTile ? command.x : TileCenter(goalTile % width);
+                goalY = goalTile == requestedTile ? command.y : TileCenter(goalTile / width);
+            }
             int order = command.type == "move" ? ORDER_MOVE : ORDER_ATTACK_MOVE;
             for (int k = 0; k < units.Length; k++)
             {
                 int i = units[k];
                 if (!IsCommandable(state, i, command.player)) continue;
+                if (state.types.isAir[state.typeIndex[i]] == 1)
+                {
+                    AirOrder(state, i, order, command.x, command.y, ArrivalRadius(state, i, groupSize));
+                    continue;
+                }
                 TakeCommandIfHarvester(state, i);
                 SetOrder(state, i, order, slot, goalX, goalY, ArrivalRadius(state, i, groupSize));
                 state.capturePoint[i] = NO_POINT;

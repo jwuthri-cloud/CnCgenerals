@@ -31,6 +31,9 @@ namespace Rts.Game
             /// The dirt apron around a structure (null without decals) and the slab side it was sized for.
             public UnityEngine.Rendering.Universal.DecalProjector apron;
             public float apronSide;
+            /// An aircraft: from where the simulation puts a docked jet to the model's pad slot, at the ground; it fades
+            /// out as the jet climbs, so a jet lands on, and takes off from, the slot of its building's model.
+            public Vector3 padOffset;
         }
 
         private readonly Transform parent;
@@ -106,11 +109,7 @@ namespace Rts.Game
                 {
                     throw new System.InvalidOperationException("EntityViews: units without structures. Both come from one MatchFeed; MatchBoot must pass FrameOutput.units and FrameOutput.structures together.");
                 }
-                for (int i = 0; i < units.count; i++)
-                {
-                    View view = Take(units.key[i], units.typeIndex[i], false);
-                    PlaceUnit(view, units, i, animationSeconds);
-                }
+                // Structures first: a docked jet parks on a pad slot of its building's copy.
                 for (int j = 0; j < structures.count; j++)
                 {
                     View view = Take(structures.key[j], structures.typeIndex[j], true);
@@ -118,6 +117,12 @@ namespace Rts.Game
                     // The look only: the scaffold while built, the spinners of a structure in view.
                     view.visual.ShowConstruction(structures.construction[j] != MatchFeed.COMPLETE);
                     if (structures.current[j]) view.visual.Spin(animationSeconds);
+                }
+                for (int i = 0; i < units.count; i++)
+                {
+                    View view = Take(units.key[i], units.typeIndex[i], false);
+                    PlaceUnit(view, units, i, animationSeconds);
+                    if (units.altitude[i] > 0 || units.padHost[i] >= 0) PlaceAircraft(view, units, i, animationSeconds);
                 }
             }
             RemoveOld();
@@ -283,6 +288,23 @@ namespace Rts.Game
             }
             SetColour(view, units.colour[i]);
             if (view.clips != null) PlayClip(view, units.clip[i], units.clipPhase[i], animationSeconds);
+        }
+
+        /// The look of an aircraft on top of PlaceUnit: rotors turn while it is up, the gear shows near the ground, and a
+        /// docked jet slides onto the pad slot of its building's model as it sinks (View.padOffset).
+        private void PlaceAircraft(View view, FeedUnits units, int i, double animationSeconds)
+        {
+            float altitude = (float)units.altitude[i];
+            if (units.padHost[i] >= 0 && byKey.TryGetValue(units.padHost[i], out View host) && units.pad[i] < host.visual.pads.Length)
+            {
+                Vector3 slot = host.visual.pads[units.pad[i]].position;
+                view.padOffset = new Vector3(slot.x - (float)units.x[i], slot.y - ((float)units.y[i] - altitude), slot.z - (float)units.z[i]);
+            }
+            float onGround = 1f - Mathf.Clamp01(altitude / (float)AirPose.JET_HEIGHT);
+            view.root.transform.position += view.padOffset * onGround;
+            if (onGround == 0f) view.padOffset = Vector3.zero;
+            if (altitude > 0f) view.visual.Spin(animationSeconds);
+            view.visual.ShowGear(altitude < 0.8f);
         }
 
         private void PlaceStructure(View view, FeedStructures structures, int j)

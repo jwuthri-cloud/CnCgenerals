@@ -124,6 +124,17 @@ namespace Rts.Sim
             h = MixWord(h, state.buildProgress[i]);
             h = MixWord(h, state.stillSince[i]);
             if (state.pointCount > 0) h = MixWord(h, state.capturePoint[i]);
+            if (state.types.anyAir)
+            {
+                h = MixWord(h, state.airState[i]);
+                h = MixWord(h, state.ammo[i]);
+                h = MixWord(h, state.home[i]);
+                h = MixWord(h, state.pad[i]);
+                h = MixWord(h, state.rearmTimer[i]);
+                h = MixWord(h, state.running[i]);
+                h = MixWord(h, state.runStepX[i]);
+                h = MixWord(h, state.runStepY[i]);
+            }
             // Only a set rally point is hashed, so a match without rally commands keeps its hashes.
             if (state.rallyX[i] != NO_RALLY)
             {

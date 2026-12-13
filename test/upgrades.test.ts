@@ -122,12 +122,12 @@ const EXPECTED: Record<string, { faction: string; named: RegExp; changes: (reado
   usa_reactive_plating: {
     faction: 'usa',
     named: /\+15% max HP/,
-    changes: ['usa_cargo_hauler', 'usa_recon_car', 'usa_strike_tank', 'usa_repair_truck', 'usa_missile_car', 'usa_guided_howitzer'].map((id) => hp(id, 15)),
+    changes: ['usa_cargo_hauler', 'usa_recon_car', 'usa_strike_tank', 'usa_repair_truck', 'usa_missile_car', 'usa_guided_howitzer', 'usa_attack_helicopter', 'usa_strike_jet'].map((id) => hp(id, 15)),
   },
   usa_precision_munitions: {
     faction: 'usa',
     named: /Rocket weapons \+12% damage/,
-    changes: ['usa_missile_battery', 'usa_missile_team', 'usa_missile_car'].map((id) => dmg(id, 12)),
+    changes: ['usa_missile_battery', 'usa_missile_team', 'usa_missile_car', 'usa_attack_helicopter', 'usa_strike_jet'].map((id) => dmg(id, 12)),
   },
   china_refining_line: { faction: 'china', named: /\+25% credits per harvester delivery/, changes: [['harvest', [0, 25]]] },
   china_datalink: {
@@ -156,7 +156,7 @@ const EXPECTED: Record<string, { faction: string; named: RegExp; changes: (reado
   iraq_rangefinders: {
     faction: 'iraq',
     named: /Cannon weapons \+1 tile range/,
-    changes: [rng('iraq_gun_post', FP_ONE), sgt('iraq_gun_post', FP_ONE), rng('iraq_cavalry_tank', FP_ONE), rng('iraq_wheel_gun', FP_ONE)],
+    changes: [rng('iraq_gun_post', FP_ONE), sgt('iraq_gun_post', FP_ONE), rng('iraq_cavalry_tank', FP_ONE), rng('iraq_wheel_gun', FP_ONE), rng('iraq_ground_attack_jet', FP_ONE)],
   },
 };
 

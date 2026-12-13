@@ -11,6 +11,8 @@
 //   each, with the TypeScript line in a comment.
 // Two rules are new in the Unity build on purpose: the facing is interpolated along the shorter arc (feed.ts:92
 // draws the latest facing), and the clip phase comes from the entity id (infantry.ts:148 uses the feed index).
+// A third came with slice 8: aircraft fly (Rts.Run.AirPose, written here in a few lines): their y adds the drawn
+// flight height, and their yaw and axes are the drawn turn and bank.
 //
 // Line formats, the same on both sides. A word "key=value" must be equal in both texts. A bare integer word is a
 // real in micro-units that went through Sin, Cos, Atan2 or Sqrt; the C# test lets it differ by 2 micro-units.
@@ -134,6 +136,10 @@ function vehicleAxes(heightAt, x, z, facing) {
 /** What MatchFeed keeps between frames: the clip clock and the memory of the resource nodes (resources.ts:61-62). */
 function createModel(view, sight, ground, unitTypes, nodes) {
   return {
+    airPoses: new Map(),
+    airFrame: 0,
+    frameSeconds: 0,
+    lastGameSeconds: -1,
     view,
     sight,
     ground,
@@ -185,6 +191,70 @@ function unitLine(m, latest, row, kind, hpByte, alpha) {
   const yaw = firing ? (-aim * 180) / Math.PI : -(facingSteps * 360) / 1024;
   const [forward, up, side] = infantry ? uprightAxes(body) : vehicleAxes(m.heightAt, x, z, body);
   const turret = (-(aim - body) * 180) / Math.PI; // vehicle-matrices.ts:60: the turret turns by aim - facing
+  const air = m.unitTypes[latest.typeIndex[row]].air;
+  if (air !== undefined) {
+    const pose = airPose(m, keyOf(latest.id[row], latest.serial[row]), air, latest.air?.[row] ?? 0, yaw);
+    const q = poseRotation(pose.yaw, pose.bank);
+    return unitText(m, latest, row, kind, hpByte, x, y + pose.height, z, state, pose.yaw, aim, turret, [rotate(q, 1, 0, 0), rotate(q, 0, 1, 0), rotate(q, 0, 0, 1)]);
+  }
+  return unitText(m, latest, row, kind, hpByte, x, y, z, state, yaw, aim, turret, [forward, up, side]);
+}
+
+// Rts.Run.AirPose (new in the Unity build, slice 8).
+const AIR = { HELICOPTER_HEIGHT: 2.4, JET_HEIGHT: 3.6, CLIMB_RATE: 3, JET_TURN_RATE: 220, HELICOPTER_TURN_RATE: 150, BANK_PER_TURN_RATE: 0.3, JET_MAX_BANK: 55, HELICOPTER_MAX_BANK: 20, BANK_FOLLOW: 5 };
+const AIR_DOCKED = 3;
+
+function airPose(m, key, air, airState, yaw) {
+  let memory = m.airPoses.get(key);
+  if (memory === undefined) {
+    memory = { height: 0, yaw: 0, bank: 0, frame: 0 };
+    m.airPoses.set(key, memory);
+  }
+  const docked = airState === AIR_DOCKED;
+  const height = !air.jet ? AIR.HELICOPTER_HEIGHT : docked ? 0 : AIR.JET_HEIGHT;
+  const target = docked ? 0 : yaw;
+  const seconds = m.frameSeconds;
+  if (memory.frame === 0) {
+    memory.height = height;
+    memory.yaw = target;
+    memory.bank = 0;
+  } else {
+    const climb = AIR.CLIMB_RATE * seconds;
+    memory.height += Math.max(-climb, Math.min(climb, height - memory.height));
+    let turn = (target - memory.yaw) % 360;
+    if (turn > 180) turn -= 360;
+    else if (turn < -180) turn += 360;
+    const maxTurn = (air.jet ? AIR.JET_TURN_RATE : AIR.HELICOPTER_TURN_RATE) * seconds;
+    const step = Math.max(-maxTurn, Math.min(maxTurn, turn));
+    const wrapped = (memory.yaw + step) % 360;
+    memory.yaw = wrapped < 0 ? wrapped + 360 : wrapped;
+    const rate = seconds > 0 ? step / seconds : 0;
+    const maxBank = air.jet ? AIR.JET_MAX_BANK : AIR.HELICOPTER_MAX_BANK;
+    const bank = docked || memory.height <= 0 ? 0 : Math.max(-maxBank, Math.min(maxBank, -rate * AIR.BANK_PER_TURN_RATE));
+    memory.bank += (bank - memory.bank) * Math.min(1, AIR.BANK_FOLLOW * seconds);
+  }
+  memory.frame = m.airFrame;
+  return memory;
+}
+
+/** Yaw about +y, then bank about the body's +x, as a quaternion (x, y, z, w): AirPose.Rotation. */
+function poseRotation(yawDegrees, bankDegrees) {
+  const yaw = (yawDegrees * Math.PI) / 360;
+  const bank = (bankDegrees * Math.PI) / 360;
+  const [ax, ay, az, aw] = [0, Math.sin(yaw), 0, Math.cos(yaw)];
+  const [bx, by, bz, bw] = [Math.sin(bank), 0, 0, Math.cos(bank)];
+  return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz];
+}
+
+/** FeedGeometry.Rotate: (vx, vy, vz) turned by the unit quaternion q. */
+function rotate([qx, qy, qz, qw], vx, vy, vz) {
+  const tx = 2 * (qy * vz - qz * vy);
+  const ty = 2 * (qz * vx - qx * vz);
+  const tz = 2 * (qx * vy - qy * vx);
+  return [vx + qw * tx + (qy * tz - qz * ty), vy + qw * ty + (qz * tx - qx * tz), vz + qw * tz + (qx * ty - qy * tx)];
+}
+
+function unitText(m, latest, row, kind, hpByte, x, y, z, state, yaw, aim, turret, [forward, up, side]) {
   const clip = CLIP_BY_STATE.get(state);
   if (clip === undefined) throw new Error(`match feed: unknown unit state ${state}`);
   const id = latest.id[row];
@@ -267,9 +337,15 @@ function frameOf(m, nowMs, stepMs) {
   }
   if (m.sight.drawn.length !== latest.count) throw new Error('match feed: sight was not updated for the latest snapshot');
   m.feed.update(nowMs);
+  m.airFrame += 1;
+  // AirPose moves in game time: the latest tick plus alpha, in seconds.
+  const gameSeconds = (latest.tick + alpha) / 30;
+  m.frameSeconds = m.lastGameSeconds < 0 ? 0 : Math.max(0, gameSeconds - m.lastGameSeconds);
+  m.lastGameSeconds = gameSeconds;
   for (let entry = 0; entry < m.feed.count; entry++) {
     lines.push(unitLine(m, latest, m.feed.row[entry], m.feed.kind[entry], m.feed.hp[entry], alpha));
   }
+  for (const [key, memory] of m.airPoses) if (memory.frame !== m.airFrame) m.airPoses.delete(key);
   const structures = m.sight.structures.map((seen) => structureLine(m, seen));
   const nodes = nodeLines(m, latest.resourceAmount);
   const shown = nodes.filter((line) => line.includes(' shown=true ')).length;

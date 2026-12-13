@@ -2,6 +2,8 @@
 // Enemies are read only through the player's own vision (milestone-1 section 3.8, rule 1):
 // units seen now, structures seen now or remembered.
 import {
+  AIR_DOCKED,
+  AIR_RETURNING,
   FP_ONE,
   STATE_IDLE,
   STATE_MOVING,
@@ -173,12 +175,18 @@ function addOwn(world: World, roles: Roles, scan: WorldScan, i: number, type: nu
     scan.harvesters += 1;
     scan.cargo += world.cargo[i];
     watchHarvester(world, scan, i);
-  } else if (roles.isCombat[type] === 1) {
+  } else if (roles.isCombat[type] === 1 && !isRearming(world, roles, i, type)) {
     scan.combat[scan.combatCount++] = i;
     scan.armySumX += world.x[i];
     scan.armySumY += world.y[i];
     if (world.state[i] === STATE_IDLE) scan.idle[scan.idleCount++] = i;
   }
+}
+
+/** A jet on its way home, or on its pad with a clip that is not full: not in the army until it is ready (section 3.5). */
+function isRearming(world: World, roles: Roles, i: number, type: number): boolean {
+  if (roles.clip[type] === 0) return false;
+  return world.airState[i] === AIR_RETURNING || (world.airState[i] === AIR_DOCKED && world.ammo[i] < roles.clip[type]);
 }
 
 function addOwnStructure(world: World, roles: Roles, scan: WorldScan, i: number, type: number): void {

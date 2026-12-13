@@ -127,7 +127,8 @@ namespace Rts.Run
                 double shift = (width - fullWidth) * 0.5;
                 double barX = prevX + (x - prevX) * alpha;
                 double barZ = prevZ + (z - prevZ) * alpha;
-                double y = ground.HeightAt(barX, barZ) + barLifts[typeIndex];
+                // An aircraft's bar rides at its flight height (AirPose; the drawn height eases, the bar's does not).
+                double y = ground.HeightAt(barX, barZ) + barLifts[typeIndex] + AirPose.TargetHeight(unitTypes[typeIndex], latest.air != null ? latest.air[row] : 0);
                 AddQuad(out_, barX, y, barZ, 0, fullWidth + OverlayStyle.UNIT_BAR_BORDER, OverlayStyle.UNIT_BAR_THICKNESS + OverlayStyle.UNIT_BAR_BORDER,
                     OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY);
                 double[] colour = OverlayStyle.HealthColour(fraction);

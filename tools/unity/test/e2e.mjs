@@ -192,8 +192,9 @@ const SCENARIOS = [
       // The oracle row of seed 4. Milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags;
       // it was 0 | elimination | 7183 | 1764136411), slice 3 (1 | elimination | 7501 | 2388238927), slice 4 (power),
       // slice 5 (0 | elimination | 12830 | 318444209), slice 6 (1 | elimination | 10168 | 1454028605), slice 7
-      // (1 | elimination | 8987 | 1934906261) and slice 10 (superweapons): docs/unity/round-log.md.
-      check(scope, 'report.md: the oracle row', /\| Oracle \| 1 \| elimination \| 10900 \| 1107208871 \|/.test(md));
+      // (1 | elimination | 8987 | 1934906261), slice 10
+      // (1 | elimination | 10900 | 1107208871) and slice 8 (aircraft): docs/unity/round-log.md.
+      check(scope, 'report.md: the oracle row', /\| Oracle \| 0 \| elimination \| 29718 \| 1625167083 \|/.test(md));
       check(scope, 'scripted match: 3 pictures in its table', (md.match(/\| \d+ \| \d+ \| `play\/scripted-tick-/g) ?? []).length === 3);
       check(scope, 'no compiler error', json.compilerErrors.length === 0);
     },

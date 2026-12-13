@@ -41,10 +41,11 @@ namespace Rts.Port.Tests
         // and slice 4 again (power grid and defences; it was 7501, 1, 2388238927), and slice 5 again (capture points;
         // it was 16130, 0, 2079118892), and slice 6 again (tech buildings, upgrades and income buildings; it was
         // 12830, 0, 318444209), slice 7 again (veterancy; it was 10168, 1, 1454028605), and slice 10 again
-        // (superweapons and the Iraq Forward Post; it was 8987, 1, 1934906261): docs/unity/round-log.md.
-        private const int WATCH_END_TICK = 10900;
-        private const int WATCH_WINNER = 1;
-        private const uint WATCH_FINAL_HASH = 1107208871u;
+        // (superweapons and the Iraq Forward Post; it was 8987, 1, 1934906261), and slice 8 again
+        // (aircraft and anti-air; it was 10900, 1, 1107208871): docs/unity/round-log.md.
+        private const int WATCH_END_TICK = 29718;
+        private const int WATCH_WINNER = 0;
+        private const uint WATCH_FINAL_HASH = 1625167083u;
         // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
         // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
         private const double PLACE_X = 18.5;
