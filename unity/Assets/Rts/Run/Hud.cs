@@ -104,6 +104,8 @@ namespace Rts.Run
         private const string ACTION_STOP = "stop";
         private const string ACTION_BUILD = "build";
         private const string ACTION_TRAIN = "train";
+        /// A cell of the production queue strip; `group` is its slot. A click cancels it with a full refund.
+        private const string ACTION_UNQUEUE = "unqueue";
         private const string MINIMAP_IMAGE = "minimap";
 
         private readonly HudDeps deps;
@@ -472,6 +474,13 @@ namespace Rts.Run
                 GroundPoint point = MinimapPoint(clientX, clientY);
                 deps.controller.OrderTo(point.x, point.z);
             }
+            else if (button == MatchInput.RIGHT_BUTTON && deps.controller != null)
+            {
+                // Right click on a queue cell, or on a train or research button with entries queued, cancels: the
+                // cell's entry, or the button's last queued entry. The refund shows as a credit change.
+                int slot = region.action == ACTION_UNQUEUE ? region.group : region.action == ACTION_TRAIN ? LastQueuedSlot(region.typeId) : -1;
+                if (slot >= 0) deps.controller.CancelEntry(slot);
+            }
         }
 
         /// While a minimap drag runs, the camera follows the point (clamped to the map), also outside the minimap
@@ -497,6 +506,7 @@ namespace Rts.Run
             if (region.key == key && region.enabled)
             {
                 if (region.action == ACTION_RECALL_GROUP) RecallArmy(region.group);
+                else if (region.action == ACTION_UNQUEUE) RequireController().CancelEntry(region.group);
                 else if (region.action == ACTION_EVENT) { if (region.group < events.Count) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
                 else Run(region.action, region.speed, region.typeId);
             }
@@ -731,7 +741,8 @@ namespace Rts.Run
         private bool Produces(Snapshot snapshot, int structureRow)
         {
             StructureDef structure = deps.unitTypes[snapshot.typeIndex[structureRow]].structure;
-            return structure != null && structure.produces.Length > 0;
+            // A tech building only researches; its queue shows too, so research can be cancelled from it.
+            return structure != null && (structure.produces.Length > 0 || (structure.researches?.Length ?? 0) > 0);
         }
 
         /// A ping where an entity of the viewer lost health since the last refresh, unless a ping younger than
@@ -842,14 +853,16 @@ namespace Rts.Run
             public double startMs;
         }
 
-        /// command-bar.ts:107-110: train buttons only for the structure row; build buttons always.
+        /// command-bar.ts gridEntries: train buttons only for the structure row; build buttons with nothing or the
+        /// headquarters selected (HudModelModule.ShownBuildButtons).
         private List<GridEntry> GridEntries(Snapshot snapshot, Controller controller, int structureRow)
         {
             int viewer = deps.viewer.Value;
             List<ButtonState> train = structureRow >= 0
                 ? HudModelModule.TrainButtons(snapshot, viewer, deps.unitTypes, deps.maxUnitsPerPlayer, structureRow)
                 : new List<ButtonState>();
-            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, HudModelModule.BuildButtons(snapshot, viewer, deps.unitTypes));
+            List<ButtonState> build = HudModelModule.ShownBuildButtons(snapshot, viewer, deps.unitTypes, controller.selectionKind, structureRow);
+            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, build);
         }
 
         /// command-bar.ts:117-123: while the left button is pressed on the grid, a new set of buttons waits, and the
@@ -1576,6 +1589,7 @@ namespace Rts.Run
                         AddRect(qx, cy + cell - 10, cell * progress, 2, ACCENT);
                     }
                     AddSkin(qx, cy - 12, cell, cell, i == 0 ? Fade(ACCENT, 90) : HAIR, HudSkin.Edge);
+                    if (deps.controller != null) AddRegion("unqueue:" + i, ACTION_UNQUEUE, qx, cy - 12, cell, cell).group = i;
                 }
                 else
                 {
@@ -1786,6 +1800,17 @@ namespace Rts.Run
                 if (EntryId(queue.entries[i].typeIndex) == entry.typeId) count++;
             }
             return count;
+        }
+
+        /// The slot of the last entry of this type in the selected structure's queue, or -1.
+        private int LastQueuedSlot(string typeId)
+        {
+            if (queue == null || typeId == null) return -1;
+            for (int i = queue.entries.Count - 1; i >= 0; i--)
+            {
+                if (EntryId(queue.entries[i].typeIndex) == typeId) return i;
+            }
+            return -1;
         }
 
         private static bool IsUpgradeId(string id)

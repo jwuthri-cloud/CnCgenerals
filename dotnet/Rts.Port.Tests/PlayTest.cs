@@ -566,6 +566,7 @@ namespace Rts.Port.Tests
             if (command.type == "build") return head + " typeIndex=" + N(command.typeIndex) + " tileX=" + N(command.tileX) + " tileY=" + N(command.tileY);
             if (command.type == "train") return head + " structure=" + N(command.structure) + " typeIndex=" + N(command.typeIndex);
             if (command.type == "capture") return head + " units=" + NumberList(command.units) + " point=" + N(command.point);
+            if (command.type == "rally") return head + " structure=" + N(command.structure) + " x=" + N(command.x) + " y=" + N(command.y);
             return head + " units=" + NumberList(command.units) + " x=" + N(command.x) + " y=" + N(command.y);
         }
 
@@ -673,6 +674,7 @@ namespace Rts.Port.Tests
             t.Line(prefix + " upgrades " + (s.upgrades == null ? "-" : NumberList(s.upgrades)));
             t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
             t.Line(prefix + " level " + (s.level == null ? "-" : NumberList(s.level)));
+            t.Line(prefix + " rally " + (s.rally == null ? "-" : NumberList(s.rally)));
             t.Line(prefix + " points " + NumberList(s.points));
         }
 
@@ -808,6 +810,11 @@ namespace Rts.Port.Tests
                 case "capture":
                     intent.units = ParseRefs(keys["units"]);
                     intent.point = Int(keys["point"]);
+                    break;
+                case "rally":
+                    intent.structure = ParseRef(keys["structure"]);
+                    intent.x = Int(keys["x"]);
+                    intent.y = Int(keys["y"]);
                     break;
                 default:
                     throw new FormatException("unknown intent " + intent.type);
@@ -1265,6 +1272,13 @@ namespace Rts.Port.Tests
                     case "cap":
                         t.Case(input, () => Lines.N(HudModelModule.UnitsTowardCap(snapshots[w[1]], Lines.Int(w[2]), types)));
                         break;
+                    case "headquarters":
+                        t.Case(input, () => Lines.B(HudModelModule.IsHeadquarters(types[Lines.Int(w[1])], types)));
+                        break;
+                    case "shown":
+                        // shown <snapshot> <player> <selectionKind> <structureRow>
+                        t.Case(input, () => Lines.Buttons(HudModelModule.ShownBuildButtons(snapshots[w[1]], Lines.Int(w[2]), types, w[3], Lines.Int(w[4]))));
+                        break;
                     case "queue":
                         t.Case(input, () => Lines.Queue(HudModelModule.QueueOf(snapshots[w[1]], Lines.Int(w[2]), types)));
                         break;
@@ -1671,6 +1685,8 @@ namespace Rts.Port.Tests
                     return "send build " + Lines.N(intent.typeIndex) + " " + Lines.N(intent.tileX) + " " + Lines.N(intent.tileY);
                 case "capture":
                     return "send capture " + Lines.Refs(intent.units) + " " + Lines.N(intent.point);
+                case "rally":
+                    return "send rally " + Lines.Ref(intent.structure) + " " + Lines.N(intent.x) + " " + Lines.N(intent.y);
                 default:
                     return "send train " + Lines.Ref(intent.structure) + " " + Lines.N(intent.typeIndex);
             }

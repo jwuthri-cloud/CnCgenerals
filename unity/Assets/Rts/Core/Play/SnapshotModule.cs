@@ -57,6 +57,7 @@ namespace Rts.Play
                 upgrades = UpgradesOf(session),
                 maxHp = new int[count],
                 level = new int[count],
+                rally = new int[count * 2],
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
                 power = PowerOf(session),
@@ -186,6 +187,8 @@ namespace Rts.Play
             snapshot.hp[row] = world.hp[i];
             snapshot.maxHp[row] = UpgradesModule.EntityMaxHp(world, i);
             snapshot.level[row] = UpgradesModule.EntityLevel(world, i);
+            snapshot.rally[row * 2] = world.rallyX[i];
+            snapshot.rally[row * 2 + 1] = world.rallyY[i];
             snapshot.targetRow[row] = TargetRowOf(world.tick, i, EntityTarget(world, i), rowOf);
             snapshot.constructionLeft[row] = world.constructionLeft[i];
             snapshot.cargo[row] = world.cargo[i];

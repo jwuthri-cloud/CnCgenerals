@@ -197,6 +197,35 @@ namespace Rts.Play
             return buttons;
         }
 
+        /// The headquarters: a structure that trains a harvester (each faction's start structure).
+        public static bool IsHeadquarters(UnitTypeDef unitType, UnitTypeDef[] unitTypes)
+        {
+            if (unitType.structure == null) return false;
+            // TS: produces.some(...): stops at the first harvester.
+            foreach (int typeIndex in unitType.structure.produces)
+            {
+                if (TypeAt(unitTypes, typeIndex).harvester != null) return true;
+            }
+            return false;
+        }
+
+        /// The build buttons the command bar shows for a selection: all of them with nothing selected or
+        /// the headquarters selected, none for units or another structure. Milestone 1 has no builder
+        /// units: structures go up within the build range, so they belong on the headquarters.
+        /// selectionKind: "none", "units" or "structure"; `structureRow` is the selected structure's row
+        /// when the selection is a structure, else -1.
+        public static List<ButtonState> ShownBuildButtons(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, string selectionKind, int structureRow)
+        {
+            if (selectionKind == "units") return new List<ButtonState>();
+            if (selectionKind == "structure")
+            {
+                if (structureRow < 0) return new List<ButtonState>();
+                CheckRow(snapshot, structureRow);
+                if (!IsHeadquarters(TypeAt(unitTypes, snapshot.typeIndex[structureRow]), unitTypes)) return new List<ButtonState>();
+            }
+            return BuildButtons(snapshot, player, unitTypes);
+        }
+
         /// The player's faction: the faction of the type of its first own row (a player sees all its own
         /// entities); null when that type carries no faction. anyRow false (TS: null) when the player has no
         /// entity (it is defeated, or the snapshot is empty) and so builds nothing.

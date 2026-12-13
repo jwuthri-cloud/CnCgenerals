@@ -38,6 +38,9 @@ namespace Rts.Game
         private readonly GameObject[] prefabs;
         /// Per type index, the top of a structure's drawn model above its base at full size; 0 until a copy is made.
         public readonly float[] structureTop;
+        /// Per type index, a unit model's drawn half length (its longest side on the ground, halved) and height,
+        /// at its look scale; 0 until a copy is made. The picker and the hover ring use them.
+        public readonly float[] unitRadius, unitHeight;
         // Indexed by the MatchMaterials index; only the slab entries are set.
         private readonly Material[] slabMaterials = new Material[MatchMaterials.COUNT];
         private readonly Dictionary<long, View> byKey = new Dictionary<long, View>();
@@ -58,6 +61,8 @@ namespace Rts.Game
             this.typeIds = typeIds;
             prefabs = new GameObject[typeIds.Length];
             structureTop = new float[typeIds.Length];
+            unitRadius = new float[typeIds.Length];
+            unitHeight = new float[typeIds.Length];
             for (int t = 0; t < typeIds.Length; t++)
             {
                 prefabs[t] = MatchResources.LoadPrefab(typeIds[t]);
@@ -210,6 +215,8 @@ namespace Rts.Game
                 unitScale[t] = LookModels.UnitLookScale(view.root);
                 Bounds bounds = LookModels.BoundsOf(view.root);
                 unitFootprint[t] = new Vector2(bounds.size.x, bounds.size.z) * unitScale[t];
+                unitRadius[t] = 0.5f * Mathf.Max(unitFootprint[t].x, unitFootprint[t].y);
+                unitHeight[t] = bounds.size.y * unitScale[t];
             }
             view.root.transform.localScale = Vector3.one * unitScale[t];
             Vector2 foot = unitFootprint[t];

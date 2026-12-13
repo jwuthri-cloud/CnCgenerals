@@ -5,6 +5,7 @@
 // smokestack (FxView draws its smoke). Everything keeps clear of the roads, the start bases and the crystal
 // fields. The same map gives the same dressing (a hash, no random source).
 //
+// The trees are the Codex plane trees of the Paris map, alpha-cut leaf cards (LoadTreeModel); without them, code-made trees.
 // The realistic look: leaves are a CC0 leaf photo cut out on soft crowns (Rts/Foliage), rocks, wrecks and ruined
 // walls carry CC0 rock and concrete photos (Rts/Triplanar), every mesh bakes a little ambient occlusion toward its
 // foot into its vertex colour, grass tufts cover the open grass near the camera and small stones the dirt. When the
@@ -70,6 +71,9 @@ namespace Rts.Game
         private readonly Material[] dimMaterials = new Material[MATERIALS];
         private readonly Mesh[] meshes = new Mesh[KINDS];
         private readonly int[][] kindMaterials = new int[KINDS][];
+        /// Per kind drawn from a model (the trees): its own materials per sub-mesh, and the dim copies; null otherwise.
+        private readonly Material[][] modelMaterials = new Material[KINDS][];
+        private readonly Material[][] modelDimMaterials = new Material[KINDS][];
         private readonly Dictionary<int, Region> regionOf = new Dictionary<int, Region>();
         private readonly List<Region> regions = new List<Region>();
         private readonly int chunkColumns, chunkRows;
@@ -148,7 +152,7 @@ namespace Rts.Game
                     made.enableInstancing = true;
                     return made;
                 }
-                if (made != null) UnityEngine.Object.Destroy(made);
+                if (made != null) WorldViewParts.DestroyIfAlive(made);
             }
             Material lit = LookMaterials.Make(LookMaterials.PROP);
             lit.SetColor("_BaseColor", COLOURS[m] * light);
@@ -164,6 +168,11 @@ namespace Rts.Game
             foreach (GameObject decal in decals) WorldViewParts.DestroyIfAlive(decal);
             decals.Clear();
             for (int m = 0; m < MATERIALS; m++) { WorldViewParts.DestroyIfAlive(materials[m]); WorldViewParts.DestroyIfAlive(dimMaterials[m]); }
+            for (int k = 0; k < KINDS; k++)
+            {
+                foreach (Material m in modelMaterials[k] ?? new Material[0]) WorldViewParts.DestroyIfAlive(m);
+                foreach (Material m in modelDimMaterials[k] ?? new Material[0]) WorldViewParts.DestroyIfAlive(m);
+            }
         }
 
         /// Called once per frame: updates which chunks show (with no viewer, a watched match, all show) and draws.
@@ -233,9 +242,10 @@ namespace Rts.Game
                     if (shown.Count == 0) continue;
                     if (k == GRASS_TUFT && !grassNear) continue;
                     int[] parts = kindMaterials[k];
+                    Material[] own = (region.dim ? modelDimMaterials : modelMaterials)[k];
                     for (int sub = 0; sub < parts.Length; sub++)
                     {
-                        RenderParams rp = new RenderParams((region.dim ? dimMaterials : materials)[parts[sub]]);
+                        RenderParams rp = new RenderParams(own != null ? own[sub] : (region.dim ? dimMaterials : materials)[parts[sub]]);
                         rp.worldBounds = region.bounds;
                         // Props past the edge cast no shadow: they are far and dim, and shadows are the dearest part.
                         rp.shadowCastingMode = region.dim || k == GRASS_TUFT ? ShadowCastingMode.Off : ShadowCastingMode.On;
@@ -281,6 +291,8 @@ namespace Rts.Game
 
         private void Tree(float x, float z, float size, int seed, bool pinesOnly)
         {
+            // Off the base barrier ring and what it holds, so the barriers never stand in the wood line.
+            foreach (Vector2 c in shape.bases) if ((new Vector2(x, z) - c).sqrMagnitude < TREE_CLEAR_OF_BASE * TREE_CLEAR_OF_BASE) return;
             float pick = H(seed, 1);
             int kind;
             if (pinesOnly || pick < 0.42f) kind = H(seed, 2) < 0.55f ? PINE_DARK : PINE_LIGHT;
@@ -540,6 +552,8 @@ namespace Rts.Game
         /// barriers with gaps (roads, capture points, crystal fields, water, a few at random), two helipads (hidden until
         /// slice 8) and a smokestack.
         private const float BARRIER_RING = 18.5f;
+        /// No tree within this of a base centre: the ring and a tree crown past it.
+        private const float TREE_CLEAR_OF_BASE = BARRIER_RING + 4f;
         /// Off until aircraft arrive in slice 8: a helipad with nothing to land on it reads as decoration.
         private static readonly bool SHOW_HELIPADS = false;
         private void PlaceBases()
@@ -784,6 +798,145 @@ namespace Rts.Game
             Prism(b[STACK], BURNT, new Vector3(0, STACK_TOP - 0.7f, 0), 0.475f, 0.7f, 10, 0f, 0.98f);
             Prism(b[STACK], BURNT, new Vector3(0, STACK_TOP, 0), 0.47f, 0.01f, 10, 0f, 0f);
             for (int k = 0; k < KINDS; k++) meshes[k] = b[k].Make("Prop " + k, out kindMaterials[k]);
+            for (int k = PINE_DARK; k <= DEAD_TREE; k++) LoadTreeModel(k);
+        }
+
+        // ---- the tree models
+
+        /// Per tree kind (PINE_DARK .. DEAD_TREE): the Paris plane trees, Codex models of alpha-cut leaf cards
+        /// (docs/art/briefs/paris-trees.md; prefabs that CityAssets made under Generated/Resources/Rts/City/), and the
+        /// tint of their leaves, so the kinds still differ: darker and lighter, a dry olive and an autumn one.
+        private static readonly string[] TREE_MODELS =
+        {
+            "paris-plane-tree-codex", "paris-plane-tree-codex", "paris-plane-tree-codex", "paris-plane-tree-codex",
+            "paris-plane-tree-codex", "paris-plane-tree-bare-codex",
+        };
+        private static readonly Color[] TREE_LEAF_TINT =
+        {
+            new Color(0.72f, 0.8f, 0.74f), new Color(0.95f, 0.98f, 0.86f), new Color(1.08f, 1.06f, 0.86f), new Color(0.86f, 0.9f, 0.8f),
+            new Color(1.2f, 0.98f, 0.64f), Color.white,
+        };
+
+        /// Puts the model of tree kind `k` in place of its code-made mesh: one mesh one unit tall (the instance scale gives
+        /// the size, as before), a sub-mesh for the bark (Lit) and one for the leaf cards (Rts/Foliage, uv mode, alpha cut).
+        /// A missing or unreadable model keeps the code-made tree.
+        private void LoadTreeModel(int k)
+        {
+            GameObject prefab = Resources.Load<GameObject>(CityView.RESOURCES + TREE_MODELS[k]);
+            if (prefab == null) return;
+            List<Vector3> v = new List<Vector3>(), n = new List<Vector3>();
+            List<Vector2> uv = new List<Vector2>();
+            List<int>[] parts = { new List<int>(), new List<int>() }; // bark, leaves
+            Texture texture = null;
+            Matrix4x4 toRoot = prefab.transform.worldToLocalMatrix;
+            foreach (MeshFilter filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+            {
+                Mesh mesh = filter.sharedMesh;
+                MeshRenderer renderer = filter.GetComponent<MeshRenderer>();
+                // The street grate at the foot stays in Paris.
+                if (mesh == null || renderer == null || !mesh.isReadable || filter.name.EndsWith("_Grate")) continue;
+                Matrix4x4 t = toRoot * filter.transform.localToWorldMatrix;
+                int at = v.Count;
+                Vector3[] mv = mesh.vertices, mn = mesh.normals;
+                Vector2[] muv = mesh.uv;
+                for (int i = 0; i < mv.Length; i++)
+                {
+                    v.Add(t.MultiplyPoint3x4(mv[i]));
+                    n.Add(mn.Length == mv.Length ? t.MultiplyVector(mn[i]).normalized : Vector3.up);
+                    uv.Add(muv.Length == mv.Length ? muv[i] : Vector2.zero);
+                }
+                Material[] used = renderer.sharedMaterials;
+                for (int sub = 0; sub < mesh.subMeshCount; sub++)
+                {
+                    Material source = used.Length == 0 ? null : used[Math.Min(sub, used.Length - 1)];
+                    if (texture == null) texture = BaseTexture(source);
+                    List<int> part = parts[source != null && source.name.StartsWith("Leaves") ? 1 : 0];
+                    foreach (int i in mesh.GetTriangles(sub)) part.Add(at + i);
+                }
+            }
+            if (v.Count == 0 || texture == null) return;
+            // One unit tall, foot at 0; the leaf normals point out of the crown (it lights as one mass) and the red of the
+            // vertex colour darkens toward the foot and the inside of the crown.
+            float top = 1e-3f;
+            foreach (Vector3 p in v) top = Mathf.Max(top, p.y);
+            Bounds crown = new Bounds();
+            bool first = true;
+            foreach (int i in parts[1]) { if (first) crown = new Bounds(v[i] / top, Vector3.zero); else crown.Encapsulate(v[i] / top); first = false; }
+            bool[] leaf = new bool[v.Count];
+            foreach (int i in parts[1]) leaf[i] = true;
+            Color[] colours = new Color[v.Count];
+            float reach = Mathf.Max(1e-3f, crown.extents.magnitude);
+            for (int i = 0; i < v.Count; i++)
+            {
+                v[i] /= top;
+                float ao = Mathf.Lerp(0.42f, 1f, Mathf.Sqrt(Mathf.Clamp01(v[i].y / 0.7f)));
+                if (leaf[i])
+                {
+                    Vector3 outward = v[i] - crown.center;
+                    n[i] = (outward.normalized + 0.5f * Vector3.up).normalized;
+                    ao = Mathf.Lerp(0.6f, 1f, Mathf.Clamp01(outward.magnitude / reach * 1.4f)) * Mathf.Lerp(0.8f, 1f, Mathf.Clamp01(v[i].y));
+                }
+                colours[i] = new Color(ao, ao, ao, 1f);
+            }
+            Mesh made = new Mesh { name = TREE_MODELS[k] };
+            made.SetVertices(v);
+            made.SetNormals(n);
+            made.SetUVs(0, uv);
+            made.colors = colours;
+            int subs = parts[1].Count > 0 ? 2 : 1;
+            made.subMeshCount = subs;
+            for (int s = 0; s < subs; s++) made.SetTriangles(parts[s], s);
+            made.RecalculateBounds();
+            Material[] lit = new Material[subs], dim = new Material[subs];
+            for (int s = 0; s < subs; s++)
+            {
+                lit[s] = TreeMaterial(s == 1, texture, TREE_LEAF_TINT[k], 1f);
+                dim[s] = TreeMaterial(s == 1, texture, TREE_LEAF_TINT[k], 0.62f);
+                if (lit[s] == null || dim[s] == null)
+                {
+                    foreach (Material m in lit) WorldViewParts.DestroyIfAlive(m);
+                    foreach (Material m in dim) WorldViewParts.DestroyIfAlive(m);
+                    WorldViewParts.DestroyIfAlive(made);
+                    return;
+                }
+            }
+            WorldViewParts.DestroyIfAlive(meshes[k]);
+            meshes[k] = made;
+            kindMaterials[k] = new int[subs];
+            modelMaterials[k] = lit;
+            modelDimMaterials[k] = dim;
+        }
+
+        /// The base-colour texture of a glTF material (glTFast's shader graphs call it baseColorTexture).
+        private static Texture BaseTexture(Material m)
+        {
+            if (m == null) return null;
+            foreach (string name in new[] { "baseColorTexture", "_BaseMap", "_MainTex" })
+                if (m.HasProperty(name) && m.GetTexture(name) != null) return m.GetTexture(name);
+            return null;
+        }
+
+        /// The bark: Lit with the model's atlas. The leaves: Rts/Foliage in tree mode (the atlas on uv0, cut at the glTF
+        /// MASK cutoff 0.5, both faces, alpha to coverage), instanced. Null when a shader is missing.
+        private static Material TreeMaterial(bool leaves, Texture texture, Color tint, float light)
+        {
+            Material m = leaves ? LookMaterials.TryMake(LookMaterials.CANOPY) : LookMaterials.Make(LookMaterials.PROP);
+            if (m == null) return null;
+            m.SetTexture("_BaseMap", texture);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            Color c = (leaves ? tint : Color.white) * light;
+            c.a = 1f;
+            m.SetColor("_BaseColor", c);
+            if (leaves)
+            {
+                m.EnableKeyword("_TREE");
+                m.SetFloat("_Cutoff", 0.5f);
+                m.SetColor("_TintA", new Color(0.88f, 0.92f, 0.86f));
+                m.SetColor("_TintB", new Color(1.08f, 1.04f, 0.94f));
+            }
+            else m.SetFloat("_Smoothness", 0.08f);
+            m.enableInstancing = true;
+            return m;
         }
 
         /// A conifer: a thin trunk and five drooping tiers of needles with ragged rims, narrowing to a spire.

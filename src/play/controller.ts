@@ -172,6 +172,16 @@ export function createController(deps: ControllerDeps): Controller {
     else sendUnitOrder('move', point, 'move');
   }
 
+  /** A ground hit with a production structure selected sets its rally point; an entity hit does not. */
+  function rallyFromIdle(hit: Hit): void {
+    const row = selectedStructureRow();
+    if (row < 0 || hit.kind !== 'ground') return;
+    const snapshot = requireLatest();
+    if ((typeOf(snapshot, row).structure?.produces.length ?? 0) === 0) return;
+    deps.send({ type: 'rally', structure: refAt(snapshot, row), x: toFixedPoint(hit.x, map.width), y: toFixedPoint(hit.z, map.height) });
+    deps.marker(hit.x, hit.z, 'move');
+  }
+
   // --- Placement -------------------------------------------------------------------------------
 
   function placeMode(): PlaceMode | null {
@@ -342,6 +352,7 @@ export function createController(deps: ControllerDeps): Controller {
         return;
       }
       if (selectionKind === 'units') orderFromIdle(hit);
+      else if (selectionKind === 'structure') rallyFromIdle(hit);
     },
 
     pointerMove(hit) {
@@ -385,6 +396,15 @@ export function createController(deps: ControllerDeps): Controller {
         (button) => button.typeIndex === typeIndex && button.enabled,
       );
       if (enabled) deps.send({ type: 'train', structure: refAt(snapshot, row), typeIndex });
+    },
+
+    cancelEntry(slot) {
+      const row = selectedStructureRow();
+      if (row < 0) return;
+      const snapshot = requireLatest();
+      if (Number.isInteger(slot) && slot >= 0 && slot < snapshot.queueLength[row]) {
+        deps.send({ type: 'cancel', structure: refAt(snapshot, row), slot });
+      }
     },
 
     cancel() {

@@ -154,5 +154,8 @@ namespace Rts.Sim
         public const int VETERANCY_DAMAGE_PERCENT = 12; // weapon damage per level
         public const int PROMOTION_HEAL_PERCENT = 25; // of the new max HP, per level gained
         public const int KILL_XP_LEVEL_PERCENT = 50; // kill XP = victim cost * (100 + this * victim level) / 100
+
+        // A structure without a rally point (RallyCommand).
+        public const int NO_RALLY = -1;
     }
 }

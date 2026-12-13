@@ -27,7 +27,9 @@ export type PlayerIntent =
   | { type: 'stop'; units: readonly EntityRef[] }
   | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
   | { type: 'train'; structure: EntityRef; typeIndex: number }
-  | { type: 'capture'; units: readonly EntityRef[]; point: number }; // point: index into Snapshot.points
+  | { type: 'cancel'; structure: EntityRef; slot: number } // slot: index into the structure's queue
+  | { type: 'capture'; units: readonly EntityRef[]; point: number } // point: index into Snapshot.points
+  | { type: 'rally'; structure: EntityRef; x: number; y: number }; // x, y: fixed point
 
 /**
  * The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -87,6 +89,11 @@ export type Snapshot = {
   maxHp?: Int32Array;
   /** Veterancy level of each row: 0, or 1 to 3 (Seasoned, Proven, Ace). Left out of hand-made snapshots; then 0. */
   level?: Int32Array;
+  /**
+   * The rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1) for a row
+   * without one. Left out of hand-made snapshots; then no row has one.
+   */
+  rally?: Int32Array;
   /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.

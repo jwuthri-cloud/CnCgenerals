@@ -145,3 +145,6 @@ export const VETERANCY_HP_PERCENT = 15; // max HP per level
 export const VETERANCY_DAMAGE_PERCENT = 12; // weapon damage per level
 export const PROMOTION_HEAL_PERCENT = 25; // of the new max HP, per level gained
 export const KILL_XP_LEVEL_PERCENT = 50; // kill XP = victim cost * (100 + this * victim level) / 100
+
+// A structure without a rally point (RallyCommand).
+export const NO_RALLY = -1;

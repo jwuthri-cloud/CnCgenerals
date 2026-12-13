@@ -108,6 +108,8 @@ namespace Rts.Sim
                 pointProgress = new int[points.Length],
                 pointCaptor = Js.Filled(points.Length, NO_ENTITY),
                 capturePoint = Js.Filled(capacity, NO_POINT),
+                rallyX = Js.Filled(capacity, NO_RALLY),
+                rallyY = new int[capacity],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -137,6 +139,7 @@ namespace Rts.Sim
                 // capacity <= 65535, so capacity * QUEUE_LIMIT <= 327,675: int.
                 queueType = new ushort[capacity * QUEUE_LIMIT],
                 queueLength = new byte[capacity],
+                queuePaid = new int[capacity * QUEUE_LIMIT],
                 queueTimer = new int[capacity],
                 harvestState = new byte[capacity],
                 harvestTimer = new int[capacity],
@@ -626,6 +629,8 @@ namespace Rts.Sim
             state.lastCombatTick[index] = state.tick;
             state.killer[index] = NO_ENTITY;
             state.capturePoint[index] = NO_POINT;
+            state.rallyX[index] = NO_RALLY;
+            state.rallyY[index] = 0;
             return index;
         }
 
@@ -795,6 +800,9 @@ namespace Rts.Sim
         public int[] pointProgress; // capture ticks so far of the current captor
         public int[] pointCaptor; // entity index of the unit capturing it now, or NO_ENTITY
         public int[] capturePoint; // per entity: the point it is ordered to capture, or NO_POINT (-1)
+        // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
+        public int[] rallyX;
+        public int[] rallyY;
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -832,6 +840,8 @@ namespace Rts.Sim
         /// Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..].
         public ushort[] queueType;
         public byte[] queueLength;
+        /// Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are).
+        public int[] queuePaid;
         /// Ticks left for the first queue entry; 0 while it waits for a free exit tile.
         public int[] queueTimer;
         public byte[] harvestState; // HARVEST_*

@@ -7,10 +7,12 @@ import {
   TYPE_LABELS,
   buildButtons,
   formatClock,
+  isHeadquarters,
   playerStats,
   powerView,
   queueOf,
   selectionRings,
+  shownBuildButtons,
   summarize,
   trainButtons,
 } from '../src/play/hud-model.ts';
@@ -78,6 +80,25 @@ test("buildButtons: only the player's faction's structures", () => {
     buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
     ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower', 'china_planning_bureau', 'china_coal_mine'],
   );
+});
+
+test('isHeadquarters: the structure that trains the harvester, in every faction', () => {
+  const headquarters = MATCH_UNIT_TYPES.filter((unitType) => isHeadquarters(unitType, MATCH_UNIT_TYPES)).map((unitType) => unitType.id);
+  assert.deepEqual(headquarters, ['usa_headquarters', 'china_headquarters', 'soviet_headquarters', 'iraq_headquarters']);
+});
+
+test('shownBuildButtons: with nothing or the headquarters selected; none for units or another structure', () => {
+  const snapshot = makeSnapshot({
+    credits: [10_000, 0],
+    entities: [structure(0, 0, HQ, 2), structure(1, 0, BARRACKS, 10), unit(2, 0, RIFLE)],
+  });
+  const all = buildButtons(snapshot, 0, MATCH_UNIT_TYPES);
+  assert.equal(all.length, 7);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'none', -1), all);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 0), all);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 1), []);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', -1), []);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'units', -1), []);
 });
 
 test('buildButtons: one per buildable structure type, ascending, with cost, seconds and hotkeys', () => {

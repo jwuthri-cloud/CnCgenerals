@@ -11,6 +11,7 @@ import {
   NO_FIELD,
   NO_NODE,
   NO_POINT,
+  NO_RALLY,
   NEUTRAL,
   ORDER_NONE,
   QUEUE_LIMIT,
@@ -164,6 +165,8 @@ export type WorldState = World & {
   /** Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..]. */
   readonly queueType: Uint16Array;
   readonly queueLength: Uint8Array;
+  /** Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are). */
+  readonly queuePaid: Int32Array;
   /** Ticks left for the first queue entry; 0 while it waits for a free exit tile. */
   readonly queueTimer: Int32Array;
   readonly harvestState: Uint8Array; // HARVEST_*
@@ -297,6 +300,8 @@ export function createWorld(config: SimConfig): World {
     pointProgress: new Int32Array(points.length),
     pointCaptor: new Int32Array(points.length).fill(NO_ENTITY),
     capturePoint: new Int32Array(capacity).fill(NO_POINT),
+    rallyX: new Int32Array(capacity).fill(NO_RALLY),
+    rallyY: new Int32Array(capacity),
     map,
     ground,
     groundChanged: false,
@@ -325,6 +330,7 @@ export function createWorld(config: SimConfig): World {
     ignoredTarget: new Int32Array(capacity).fill(NO_ENTITY),
     queueType: new Uint16Array(capacity * QUEUE_LIMIT),
     queueLength: new Uint8Array(capacity),
+    queuePaid: new Int32Array(capacity * QUEUE_LIMIT),
     queueTimer: new Int32Array(capacity),
     harvestState: new Uint8Array(capacity),
     harvestTimer: new Int32Array(capacity),
@@ -675,6 +681,8 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.lastCombatTick[index] = state.tick;
   state.killer[index] = NO_ENTITY;
   state.capturePoint[index] = NO_POINT;
+  state.rallyX[index] = NO_RALLY;
+  state.rallyY[index] = 0;
   return index;
 }
 

@@ -105,6 +105,12 @@ namespace Rts.Sim
             h = MixWord(h, state.buildProgress[i]);
             h = MixWord(h, state.stillSince[i]);
             if (state.pointCount > 0) h = MixWord(h, state.capturePoint[i]);
+            // Only a set rally point is hashed, so a match without rally commands keeps its hashes.
+            if (state.rallyX[i] != NO_RALLY)
+            {
+                h = MixWord(h, state.rallyX[i]);
+                h = MixWord(h, state.rallyY[i]);
+            }
             return MixWord(h, state.lastCombatTick[i]);
         }
 
@@ -127,6 +133,17 @@ namespace Rts.Sim
                 {
                     h = MixWord(h, command.structure);
                     h = MixWord(h, command.typeIndex);
+                }
+                else if (command.type == "cancel")
+                {
+                    h = MixWord(h, command.structure);
+                    h = MixWord(h, command.slot);
+                }
+                else if (command.type == "rally")
+                {
+                    h = MixWord(h, command.structure);
+                    h = MixWord(h, command.x);
+                    h = MixWord(h, command.y);
                 }
                 else if (command.type == "capture")
                 {

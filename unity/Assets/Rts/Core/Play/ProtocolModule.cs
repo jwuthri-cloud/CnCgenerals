@@ -44,19 +44,20 @@ namespace Rts.Play
         public uint serial; // Uint32 of Snapshot.serial / Session.serial; >= 1 for a live entity
     }
 
-    /// TS: PlayerIntent = move | attackMove | stop | build | train | capture. `type` says which fields are used.
+    /// TS: PlayerIntent = move | attackMove | stop | build | train | cancel | capture | rally. `type` says which fields are used.
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally"
         public EntityRef[] units; // move, attackMove, stop, capture; null for build and train
-        public int x; // move, attackMove: fixed point in [0, width * 1024 - 1]; 0 otherwise
-        public int y; // move, attackMove: fixed point in [0, height * 1024 - 1]; 0 otherwise
+        public int x; // move, attackMove, rally: fixed point in [0, width * 1024 - 1]; 0 otherwise
+        public int y; // move, attackMove, rally: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY; // build
-        public EntityRef structure; // train: the producing structure; null otherwise
+        public EntityRef structure; // train, cancel, rally: the producing structure; null otherwise
         public int point; // capture: index into Snapshot.points
+        public int slot; // cancel: index into the structure's queue
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -99,6 +100,9 @@ namespace Rts.Play
         public int[] maxHp;
         /// Int32Array, optional: veterancy level of each row, 0 or 1 to 3. Null in hand-made snapshots; then 0.
         public int[] level;
+        /// Int32Array, optional: the rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1)
+        /// for a row without one. Null in hand-made snapshots; then no row has one.
+        public int[] rally;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array

@@ -180,6 +180,10 @@ export type Controller = {
   /** `onScreen`: rows of the viewer's units that are on screen now. */
   doubleClick(hit: Hit, onScreen: readonly number[]): void;
   boxSelect(rows: readonly number[], shift: boolean): void;
+  /**
+   * In a mode: leaves it. Units selected: move, attack or capture (never a rally). A production
+   * structure selected: a hit on the ground sets its rally point; a hit on an entity does nothing.
+   */
   rightClick(hit: Hit): void;
   pointerMove(hit: Hit): void;
   startAttackMove(): void;
@@ -187,6 +191,8 @@ export type Controller = {
   startPlacing(typeIndex: number): void;
   /** Queues one unit at the selected structure. */
   train(typeIndex: number): void;
+  /** Cancels entry `slot` of the selected structure's queue; its cost comes back in full. */
+  cancelEntry(slot: number): void;
   /** Leaves the mode; in idle mode clears the selection. */
   cancel(): void;
   assignGroup(group: number): void;
