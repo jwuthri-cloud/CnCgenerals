@@ -295,3 +295,18 @@ The newest entry is last. Write an entry for each round, as soon as you have rea
 |---|---|---|---|---|
 | Unity | 1 | elimination | 7501 | 2388238927 |
 | Oracle | 1 | elimination | 7501 | 2388238927 |
+
+### Slice 4 round, 2026-12-12 UTC (power grid and defences, in the worktree of the slice 4 session)
+
+- Branch `claude/slice-4-power-4fbfb1`, from `unity` at f3cd3fe (oracle b0c9bd7, port e2566c2, defence picture and this entry in the commit after it). Command: `node tools/unity/run.mjs`. Result: pass, every step; tests 22 of 24 (2 skipped), playtests 7 of 8 (1 skipped); models 51 of 51 (the 7 new types are plain boxes). Not committed: `unity/ProjectSettings/EditorBuildSettings.asset`.
+- **The oracle row changed on purpose.** Milestone 1, slice 4 (`docs/design/milestone-1.md`, sections 3.1, 3.8 rules 4 and 8, 2.2 to 2.5 and 4.2): supply and demand per player, the clamped penalty (production and construction at 100, 75 or 60 percent by a build progress counter), the switch-offs while short (powered defences; the minimap and the superweapon countdown are read from it), the USA grace timer, the China surplus bonus, no Soviet power layer, Iraq Generator Trucks that supply only when parked; a power structure and a defence per faction (the Soviet Gun Emplacement unpowered, the Iraq Gun Post a drop-off); defences see exactly their range. The computer player keeps its ready supply at its demand plus one consumer before it builds anything else, rebuilds a lost power source by the same rule, builds two defences once it has attacked, and walks to an unknown enemy start in groups of 4. Before: `1 | elimination | 7501 | 2388238927`. Now, both rows equal:
+
+| | Winner | Reason | Ticks | Final hash |
+|---|---|---|---|---|
+| Unity | 0 | elimination | 16130 | 2079118892 |
+| Oracle | 0 | elimination | 16130 | 2079118892 |
+
+- Oracle files: `node tools/port/write-raw-data.mjs`, `write-oracles.mjs`, `write-play-oracles.mjs` (the HUD sample has a power line), `write-run-oracles.mjs`. `engine-match-hashes.jsonl` SHA-256 now starts with `a6dd9af3f327` (was `063cf95d0227`); `engine-hashes.jsonl` is unchanged (`cda4701011d1`): the scenario has no power. Seed 1 of the match oracle: 7313 ticks, hash 4203687550 (was 6910, 1950229328). Pins updated with a comment: `tools/port/write-oracles.mjs`, `tools/unity/test/e2e.mjs`, `RunRunnerTest.cs` (53 interval hashes, was 25), `RunAppTest.cs`, `ShellTests.cs`, `docs/handoff.md`.
+- Port tests (local build with the editor's compiler and runtime): purity (the known "Math." in `Run/Hud.cs` only), json, unit, scenario, match (all 20 parity matches equal the oracle) and play pass; run 738 passed, 239 failed: the same stale checks as before this slice (240 at the base commit), plus 7 new power checks that pass (`RunHudTest.CheckPower`).
+- AI against AI (`test/pairings-*.test.ts`, spike-crossing): 16 pairings x 10 seeds, all by elimination; median 6.3 minutes (3.8 to 17.6). Wins outside the mirrors (60 matches per faction): Soviet 48, USA 31, China 27, Iraq 14 (first guesses; the balance pass is slice 11). A raid on power shows in the log of `test/ai-power.test.ts` (seed 1, USA against USA: player 0 loses a Fuel Cell Array and its Headquarters, and goes short 20 s later, when its grace runs out).
+- Pictures: `play/scripted-tick-000900.png` shows the power bar left of the credits ("POWER 30 / 10", mint) and the Fuel Cell Array and Missile Battery buttons (box icons). `play/defence.png` (8:10): the first defence of the watched match that turned its turret toward a target, at the closest zoom: China's Cannon Towers, red plain boxes (no turret node until their models come), under the USA's final attack. A second round with this picture passed the same way (11 pictures).
