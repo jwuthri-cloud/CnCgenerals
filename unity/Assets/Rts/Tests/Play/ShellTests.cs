@@ -2,7 +2,7 @@
 // pause menu stops the ticks and the match still ends as the oracle says; the end screen shows when a side is
 // eliminated, with its stats, and Play again starts the next seed. The scene loads of GameFlow are replaced by the
 // objects of each scene (GameFlow.MakeMenu, MakeMatch), so the tests need no build list.
-// Writes main-menu.png, settings.png, controls.png, pause-menu.png and end-screen.png to unity/Report/play/ (not
+// Writes main-menu.png, settings.png, sound.png, controls.png, pause-menu.png and end-screen.png to unity/Report/play/ (not
 // listed in a states file, so the round does not check them): the pictures of the shell for a person.
 using System;
 using System.Collections;
@@ -84,6 +84,12 @@ namespace Rts.Tests.Play
             Assert.IsTrue(menu.shell.Press("settings"), "no Settings button");
             yield return null;
             Picture(menu.menuCamera, "settings.png");
+            Assert.IsTrue(menu.shell.Press("sound"), "no Sound button");
+            yield return null;
+            Assert.IsTrue(menu.shell.Has("sound-effects-more"), "the sound page has no Effects volume");
+            Picture(menu.menuCamera, "sound.png");
+            Assert.IsTrue(menu.shell.Press("back"), "no Back button on the sound page");
+            yield return null;
             Assert.IsTrue(menu.shell.Press("controls"), "no Controls button");
             yield return null;
             Picture(menu.menuCamera, "controls.png");
