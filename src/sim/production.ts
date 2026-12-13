@@ -127,14 +127,26 @@ function unitsAndQueuedEntries(state: WorldState, player: number): number {
   return count;
 }
 
-/** Tick step 2: construction and production, by ascending entity index. */
+/**
+ * Tick step 3: construction and production, by ascending entity index. A busy structure gains its
+ * owner's production speed percent (section 3.1) and builds one tick per 100 gained; an idle one
+ * starts again from 0.
+ */
 export function advanceStructures(state: WorldState): void {
   if (!state.types.anyStructure) return;
-  const { alive, typeIndex, types, constructionLeft, queueLength } = state;
+  const { alive, typeIndex, types, constructionLeft, queueLength, buildProgress } = state;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1 || types.isStructure[typeIndex[i]] !== 1) continue;
-    if (constructionLeft[i] > 0) advanceConstruction(state, i);
-    else if (queueLength[i] > 0) advanceQueue(state, i);
+    if (constructionLeft[i] === 0 && queueLength[i] === 0) {
+      buildProgress[i] = 0;
+      continue;
+    }
+    const progress = buildProgress[i] + state.speedPercent[state.owner[i]];
+    buildProgress[i] = progress % 100;
+    for (let k = Math.trunc(progress / 100); k > 0; k--) {
+      if (constructionLeft[i] > 0) advanceConstruction(state, i);
+      else if (queueLength[i] > 0) advanceQueue(state, i);
+    }
   }
 }
 

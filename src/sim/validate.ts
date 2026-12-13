@@ -9,6 +9,7 @@ import {
   MAX_HARVEST_CAPACITY,
   MAX_MAP_SIDE,
   MAX_PLAYERS,
+  MAX_POWER,
   MAX_RADIUS,
   MAX_RESOURCE_AMOUNT,
   MAX_RESOURCE_NODES,
@@ -107,6 +108,8 @@ function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, a
     // Without factions in the config a type's faction restricts nothing, so it only needs to be a faction index.
     if (type.faction !== undefined) requireInt(type.faction, 0, factionCount > 0 ? factionCount - 1 : MAX_PLAYERS - 1, `${label}.faction`);
     if (type.vehicle !== undefined && typeof type.vehicle !== 'boolean') throw new Error(`${label}.vehicle must be a boolean`);
+    // A unit only supplies power (a parked generator); a structure supplies or demands it.
+    if (type.power !== undefined) requireInt(type.power, type.structure === undefined ? 0 : -MAX_POWER, MAX_POWER, `${label}.power`);
     if (type.repair !== undefined) validateRepair(type, type.repair, label);
     if (type.structure !== undefined) {
       validateStructure(type, type.structure, label);
@@ -141,6 +144,10 @@ function validateStructure(type: UnitTypeDef, structure: StructureDef, label: st
   if (structure.survival !== undefined && typeof structure.survival !== 'boolean') {
     throw new Error(`${label}.structure.survival must be a boolean`);
   }
+  if (structure.powered !== undefined && typeof structure.powered !== 'boolean') {
+    throw new Error(`${label}.structure.powered must be a boolean`);
+  }
+  if (structure.powered === true && type.weapon === null) throw new Error(`${label}.structure.powered needs a weapon`);
   requireInt(type.speed, 0, 0, `${label}.speed (a structure does not move)`);
   const radius = (footprint * FP_ONE) >> 1;
   requireInt(type.radius, radius, radius, `${label}.radius (footprint * 512 for a structure)`);
@@ -232,7 +239,18 @@ const FACTION_KEYS: readonly (keyof FactionDef)[] = [
   'refundPercent',
   'sharedXpPercent',
   'sharedXpRadius',
+  'powerGraceTicks',
+  'powerSurplusPercent',
+  'powerSurplusSpeed',
+  'powerParkTicks',
 ];
+
+/** Largest value of a faction mechanism: percents of power may pass 100 (a surplus of 150%, a speed of 115%). */
+function factionKeyMax(key: keyof FactionDef): number {
+  if (key === 'powerSurplusPercent' || key === 'powerSurplusSpeed') return 1000;
+  if (key.endsWith('Percent') || key.endsWith('PerSecond')) return 100;
+  return key === 'sharedXpRadius' ? MAX_MAP_SIDE << 10 : INT32_MAX;
+}
 
 /** Factions and player factions come together; every mechanism value is a non-negative integer, percents at most 100. Returns the count. */
 function validateFactions(config: SimConfig): number {
@@ -246,8 +264,7 @@ function validateFactions(config: SimConfig): number {
   config.factions.forEach((faction, f) => {
     requireObject(faction, `config.factions[${f}]`);
     for (const key of FACTION_KEYS) {
-      const max = key.endsWith('Percent') || key.endsWith('PerSecond') ? 100 : key === 'sharedXpRadius' ? MAX_MAP_SIDE << 10 : INT32_MAX;
-      requireInt(faction[key], 0, max, `config.factions[${f}].${key}`);
+      requireInt(faction[key], 0, factionKeyMax(key), `config.factions[${f}].${key}`);
     }
   });
   return config.factions.length;

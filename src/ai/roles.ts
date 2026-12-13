@@ -11,6 +11,11 @@ export type FactionPlan = {
   readonly buildOrder: readonly number[];
   /** Per type index: how often the army trains the type (0 = never). */
   readonly armyWeight: readonly number[];
+  /** A structure or unit with supply that the player adds for power (rule 4); -1 without a power layer. */
+  readonly powerSource: number;
+  /** The defence built once the build order is complete, and how many; -1 and 0 for none. */
+  readonly defence: number;
+  readonly defenceCount: number;
 };
 
 export type Roles = {
@@ -36,6 +41,15 @@ export type Roles = {
   readonly armyWeight: readonly number[];
   /** Per combat type: the position in buildOrder of its first producer; -1 for other types. */
   readonly category: Int32Array;
+  /** Supply (> 0) or demand (< 0) per type. */
+  readonly power: Int32Array;
+  readonly powerSource: number;
+  /** Per structure type: 1 when it produces the power source (a unit). */
+  readonly trainsPower: Uint8Array;
+  /** The largest demand of a structure the player builds: the margin of rule 4 ("one consumer"). */
+  readonly powerMargin: number;
+  readonly defence: number;
+  readonly defenceCount: number;
 };
 
 export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Roles {
@@ -80,6 +94,19 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
   for (const t of buildOrder) {
     if (types[t]?.structure === undefined || types[t].build === undefined) throw new Error(`computer player: build order type ${t} is not a buildable structure`);
   }
+  const power = Int32Array.from(types, (def) => def.power ?? 0);
+  if (plan.powerSource !== -1 && !(power[plan.powerSource] > 0 && types[plan.powerSource].build !== undefined)) {
+    throw new Error(`computer player: power source type ${plan.powerSource} does not supply power`);
+  }
+  if (plan.defence !== -1 && (types[plan.defence]?.structure === undefined || types[plan.defence].build === undefined)) {
+    throw new Error(`computer player: defence type ${plan.defence} is not a buildable structure`);
+  }
+  const trainsPower = new Uint8Array(typeCount);
+  for (let t = 0; t < typeCount; t++) {
+    if (plan.powerSource !== -1 && types[t].structure?.produces.includes(plan.powerSource) === true) trainsPower[t] = 1;
+  }
+  let powerMargin = 0;
+  for (const t of plan.defence === -1 ? buildOrder : [...buildOrder, plan.defence]) powerMargin = Math.max(powerMargin, -power[t]);
   const category = new Int32Array(typeCount).fill(-1);
   for (let k = buildOrder.length - 1; k >= 0; k--) {
     for (const t of trainsCombat[buildOrder[k]]) category[t] = k;
@@ -100,5 +127,11 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
     buildOrder,
     armyWeight: plan.armyWeight,
     category,
+    power,
+    powerSource: plan.powerSource,
+    trainsPower,
+    powerMargin,
+    defence: plan.defence,
+    defenceCount: plan.defenceCount,
   };
 }

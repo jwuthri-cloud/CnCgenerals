@@ -78,6 +78,7 @@ function snapshot(tick: number, rows: readonly Row[]): Snapshot {
     resourceAmount: new Int32Array(0),
     vision: new Uint8Array(0), // no sight of a viewer reads it here
     memory: new Int32Array(0),
+    power: new Int32Array(14),
   };
 }
 

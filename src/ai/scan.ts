@@ -1,7 +1,16 @@
 // One pass over the entity arrays per think. The result is reused by every rule of that think.
 // Enemies are read only through the player's own vision (milestone-1 section 3.8, rule 1):
 // units seen now, structures seen now or remembered.
-import { FP_ONE, STATE_IDLE, STATE_MOVING, TICKS_PER_SECOND, productionQueueLength, rememberedStructures, seesEntity } from '../sim/index.ts';
+import {
+  FP_ONE,
+  STATE_IDLE,
+  STATE_MOVING,
+  TICKS_PER_SECOND,
+  productionQueueEntry,
+  productionQueueLength,
+  rememberedStructures,
+  seesEntity,
+} from '../sim/index.ts';
 import type { StructureMemory, World } from '../sim/index.ts';
 import type { Roles } from './roles.ts';
 
@@ -35,6 +44,14 @@ export type WorldScan = {
   readonly queueLength: Int32Array; // per entity, valid for own structures
   readonly liveOfType: Int32Array; // per type
   readonly completeOfType: Int32Array; // per type
+  /**
+   * Power for rule 4: the supply of complete own structures and of own units with power (parked
+   * or not), the demand of every own live structure (complete or not), and the power sources on
+   * their way (structures with supply under construction, queued units with supply).
+   */
+  readySupply: number;
+  plannedDemand: number;
+  pendingPower: number;
   /** The first complete own headquarters, else the first complete own structure, else NONE. */
   anchor: number;
   /** The enemy structures the player knows of (seen now or remembered), and their last known hit points. */
@@ -79,6 +96,9 @@ export function createScan(capacity: number, typeCount: number): WorldScan {
     queueLength: new Int32Array(capacity),
     liveOfType: new Int32Array(typeCount),
     completeOfType: new Int32Array(typeCount),
+    readySupply: 0,
+    plannedDemand: 0,
+    pendingPower: 0,
     anchor: NONE,
     enemyStructures: [],
     enemyStructureHp: 0,
@@ -131,6 +151,9 @@ function resetScan(scan: WorldScan): void {
   scan.structureCount = 0;
   scan.liveOfType.fill(0);
   scan.completeOfType.fill(0);
+  scan.readySupply = 0;
+  scan.plannedDemand = 0;
+  scan.pendingPower = 0;
   scan.anchor = NONE;
   scan.enemyStructureHp = 0;
   scan.enemyCombatCount = 0;
@@ -145,6 +168,7 @@ function addOwn(world: World, roles: Roles, scan: WorldScan, i: number, type: nu
     return;
   }
   scan.units += 1;
+  if (roles.power[type] > 0) scan.readySupply += roles.power[type];
   if (type === roles.harvesterType) {
     scan.harvesters += 1;
     scan.cargo += world.cargo[i];
@@ -160,8 +184,17 @@ function addOwn(world: World, roles: Roles, scan: WorldScan, i: number, type: nu
 function addOwnStructure(world: World, roles: Roles, scan: WorldScan, i: number, type: number): void {
   scan.structures[scan.structureCount++] = i;
   scan.liveOfType[type] += 1;
+  const power = roles.power[type];
+  if (power < 0) scan.plannedDemand -= power;
+  else if (power > 0 && world.constructionLeft[i] !== 0) scan.pendingPower += 1;
+  else if (power > 0) scan.readySupply += power;
   const length = productionQueueLength(world, i);
   scan.queueLength[i] = length;
+  if (roles.trainsPower[type] === 1) {
+    for (let k = 0; k < length; k++) {
+      if (roles.power[productionQueueEntry(world, i, k)] > 0) scan.pendingPower += 1;
+    }
+  }
   scan.queued += length;
   if (roles.trainsHarvester[type] === 1) scan.queuedHarvesters += length;
   if (world.constructionLeft[i] !== 0) return;

@@ -2,6 +2,9 @@
 export {
   FP_ONE,
   FP_SHIFT,
+  POWER_BLACKOUT,
+  POWER_NORMAL,
+  POWER_SHORT,
   QUEUE_LIMIT,
   STATE_ATTACKING,
   STATE_IDLE,
@@ -42,4 +45,6 @@ export { productionQueueLength } from './production.ts';
 export { buildRefusal, entityTarget, productionQueueEntry, productionTicksLeft, trainRefusal, unitCost } from './inspect.ts';
 export { isMatchOver, winnerTeam } from './defeat.ts';
 export { isFarPoint } from './symmetry.ts';
+export { powerLevel, powerStatus, superweaponCountdownRuns } from './power.ts';
+export type { PowerStatus } from './power.ts';
 export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';

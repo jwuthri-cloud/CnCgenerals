@@ -94,14 +94,48 @@ function buildFactory(): StructureModel {
   };
 }
 
+/** Power structure: squat tanks on a pad, with a stack; `footprint` 2 or 3. */
+function buildPower(footprint: number): StructureModel {
+  const s = footprint / 2;
+  return {
+    footprint,
+    team: mergeShapes([box(1.5 * s, 0.5, 1.5 * s, TEAM_MID, { at: [0, 0.25, 0] })]),
+    neutral: mergeShapes([
+      cylinder(0.32 * s, 0.7, 12, 'y', STEEL, { at: [-0.4 * s, 0.85, -0.3 * s] }),
+      cylinder(0.32 * s, 0.7, 12, 'y', STEEL, { at: [0.4 * s, 0.85, -0.3 * s] }),
+      cylinder(0.12, 1.4, 8, 'y', CONCRETE, { at: [0.3 * s, 1.2, 0.45 * s] }),
+      box(0.5 * s, 0.06, 0.3 * s, HAZARD, { at: [-0.3 * s, 0.53, 0.5 * s] }),
+    ]),
+    height: 1.9,
+  };
+}
+
+/** Defence: a low round base with a turret and a barrel toward the front; `footprint` 2. */
+function buildDefence(footprint: number): StructureModel {
+  return {
+    footprint,
+    team: mergeShapes([cylinder(0.75, 0.5, 12, 'y', TEAM_MID, { at: [0, 0.25, 0] }), box(0.6, 0.35, 0.6, TEAM_LIGHT, { at: [0, 0.68, 0] })]),
+    neutral: mergeShapes([box(0.12, 0.12, 0.9, DARK, { at: [0, 0.7, -0.7] }), box(1.7, 0.08, 1.7, CONCRETE, { at: [0, 0.04, 0] })]),
+    height: 0.9,
+  };
+}
+
 /**
  * Model builder per structure type id, by role: every faction's headquarters, infantry building
- * (first of its build order) and vehicle building (second) share one built-in shape.
+ * (first of its build order) and vehicle building (second) share one built-in shape, and so do its
+ * power structure and its defence.
  */
 export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = Object.fromEntries(
-  MATCH_FACTIONS.flatMap((faction) => [
-    [MATCH_UNIT_TYPES[faction.startStructure].id, buildHeadquarters],
-    [MATCH_UNIT_TYPES[faction.buildOrder[0]].id, buildBarracks],
-    [MATCH_UNIT_TYPES[faction.buildOrder[1]].id, buildFactory],
-  ]),
+  MATCH_FACTIONS.flatMap((faction) => {
+    const entries: [string, () => StructureModel][] = [
+      [MATCH_UNIT_TYPES[faction.startStructure].id, buildHeadquarters],
+      [MATCH_UNIT_TYPES[faction.buildOrder[0]].id, buildBarracks],
+      [MATCH_UNIT_TYPES[faction.buildOrder[1]].id, buildFactory],
+    ];
+    const power = MATCH_UNIT_TYPES[faction.powerSource];
+    if (power?.structure !== undefined) entries.push([power.id, () => buildPower(power.structure?.footprint ?? 2)]);
+    const defence = MATCH_UNIT_TYPES[faction.defence];
+    if (defence?.structure !== undefined) entries.push([defence.id, () => buildDefence(defence.structure?.footprint ?? 2)]);
+    return entries;
+  }),
 );

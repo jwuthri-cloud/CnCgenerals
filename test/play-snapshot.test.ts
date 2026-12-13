@@ -166,7 +166,7 @@ test('each call makes new arrays, and snapshotBuffers lists each buffer once', (
   const first = takeSnapshot(session);
   const second = takeSnapshot(session);
   const buffers = snapshotBuffers(first);
-  assert.equal(buffers.length, 21);
+  assert.equal(buffers.length, 22);
   assert.equal(new Set(buffers).size, buffers.length, 'no buffer twice');
   for (const buffer of snapshotBuffers(second)) assert.ok(!buffers.includes(buffer), 'the second snapshot has its own buffers');
   // Changing one snapshot leaves the world and the other snapshot as they are.

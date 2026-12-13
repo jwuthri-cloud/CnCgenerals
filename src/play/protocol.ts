@@ -79,10 +79,17 @@ export type Snapshot = {
    * by player, then in the order of the simulation.
    */
   memory: Int32Array;
+  /**
+   * Power per player (src/sim/power.ts), POWER_FIELDS numbers each: supply, demand, level, effective
+   * level (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT), grace ticks left, speed percent, switched off (0 or 1).
+   */
+  power: Int32Array;
 };
 
 /** Numbers per entry of Snapshot.memory. */
 export const MEMORY_FIELDS = 9;
+/** Numbers per player of Snapshot.power. */
+export const POWER_FIELDS = 7;
 
 /** Page to worker. */
 export type PlayRequest =

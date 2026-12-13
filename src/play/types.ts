@@ -241,3 +241,21 @@ export type SelectionSummary = {
 };
 
 export type PlayerStats = { credits: number; units: number; unitCap: number; structures: number; defeated: boolean };
+
+/** The power bar of the top bar (milestone-1 section 3.1). */
+export type PowerView = {
+  /** The player has supply or demand: false for a faction without a power layer, and the bar is hidden. */
+  readonly shown: boolean;
+  readonly supply: number;
+  readonly demand: number;
+  /** 'normal', 'short' or 'blackout', from supply and demand alone (the bar's colour). */
+  readonly level: string;
+  /** Whole seconds of grace left (USA), rounded up; 0 when no grace timer runs. */
+  readonly graceSeconds: number;
+  /** Production speed percent. */
+  readonly speed: number;
+  /** What the power level switches off now, for the tooltip; empty when nothing is off. */
+  readonly switchedOff: readonly string[];
+  /** The minimap is drawn: false while the power is short or out. */
+  readonly minimap: boolean;
+};

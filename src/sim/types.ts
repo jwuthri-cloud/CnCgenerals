@@ -23,6 +23,7 @@ export type StructureDef = {
   dropOff: boolean; // harvesters unload here
   produces: readonly number[]; // type indices this structure can train
   survival?: boolean; // counts for survival (milestone-1 section 3.9); default true
+  powered?: boolean; // its weapon fires only while its owner's power is on (section 3.1); default false
 };
 
 /** Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew). */
@@ -46,6 +47,10 @@ export type FactionDef = {
   refundPercent: number; // a destroyed vehicle returns this percent of its cost
   sharedXpPercent: number; // kill XP: other own armed units near the victim gain this percent of it ...
   sharedXpRadius: number; // ... within this distance (fixed point) of the victim
+  powerGraceTicks: number; // power (section 3.1): a deficit has no effect for this many ticks
+  powerSurplusPercent: number; // supply at this percent of demand or more (supply > 0) ...
+  powerSurplusSpeed: number; // ... gives this production speed percent instead of 100; 0 = no surplus rule
+  powerParkTicks: number; // a unit with power supplies only after standing still this many ticks
 };
 
 /** Present on a type that gathers resources. */
@@ -70,6 +75,11 @@ export type UnitTypeDef = {
   sight: number; // fixed point, also the acquire range
   weapon: WeaponDef | null;
   faction?: number; // index into SimConfig.factions; only a player of that faction may build it
+  /**
+   * Power (section 3.1): a structure gives this supply (> 0) or demand (< 0) while complete; a unit
+   * gives this supply (> 0 only) after standing still for its faction's powerParkTicks. Default 0.
+   */
+  power?: number;
   vehicle?: boolean; // a vehicle: repaired by repair units, refunded by recovery
   repair?: RepairDef;
   structure?: StructureDef;
@@ -177,5 +187,9 @@ export type World = {
   readonly resourceTileY: Int32Array;
   readonly resourceAmount: Int32Array; // credits left; 0 = empty
   readonly xp: Int32Array; // per entity; experience from kills (milestone-1 section 3.4)
+  // Power (milestone-1 section 3.1, power.ts), per player, as of the last power step.
+  readonly powerSupply: Int32Array;
+  readonly powerDemand: Int32Array;
+  readonly powerDeficitTicks: Int32Array; // ticks in a row with supply below demand; 0 when normal
   // further fields are private to the simulation
 };

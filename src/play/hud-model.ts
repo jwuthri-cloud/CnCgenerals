@@ -3,8 +3,8 @@
 
 import { FP_ONE, QUEUE_LIMIT, TICKS_PER_SECOND, type BuildDef, type UnitTypeDef } from '../sim/index.ts';
 import { MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
-import type { EntityRef, Snapshot } from './protocol.ts';
-import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, QueueView, RingItem, SelectionSummary } from './types.ts';
+import { POWER_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
+import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, PowerView, QueueView, RingItem, SelectionSummary } from './types.ts';
 
 /** The shown name of every type of the match data, by type id (the faction files' `name`). */
 export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze(
@@ -229,6 +229,27 @@ export function playerStats(snapshot: Snapshot, player: number, unitTypes: reado
     else units++;
   }
   return { credits: snapshot.credits[player], units, unitCap: maxUnitsPerPlayer, structures, defeated: snapshot.defeated[player] === 1 };
+}
+
+/** The power levels by code (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT of src/sim/constants.ts). */
+const POWER_LEVELS = ['normal', 'short', 'blackout'] as const;
+/** What a power level other than normal switches off (section 3.1), in the tooltip's order. */
+export const POWER_SWITCH_OFFS: readonly string[] = ['Powered defences', 'Minimap', 'Superweapon countdown'];
+
+export function powerView(snapshot: Snapshot, player: number): PowerView {
+  checkPlayer(snapshot, player);
+  const at = player * POWER_FIELDS;
+  const [supply, demand, level, , graceTicks, speed, switchedOff] = snapshot.power.subarray(at, at + POWER_FIELDS);
+  return {
+    shown: supply > 0 || demand > 0,
+    supply,
+    demand,
+    level: POWER_LEVELS[level],
+    graceSeconds: Math.ceil(graceTicks / TICKS_PER_SECOND),
+    speed,
+    switchedOff: switchedOff === 1 ? POWER_SWITCH_OFFS : [],
+    minimap: switchedOff === 0,
+  };
 }
 
 /** Game time as "m:ss". */

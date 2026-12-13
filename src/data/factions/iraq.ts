@@ -1,6 +1,5 @@
 // Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
-// The Generator Truck waits for the power grid (slice 4).
 
 const T = 1024;
 
@@ -16,6 +15,8 @@ export const RAW_IRAQ = {
     recoveryRefundPercent: 25,
     // Kill XP: every other own armed unit within 4 tiles of the victim gains 25% of it (section 3.4).
     sharedLessons: { percent: 25, radius: 4 * T },
+    // Mobile power: Generator Trucks give +45 after standing still for 3 s, 0 while moving (section 3.1).
+    power: { model: 'mobile', unit: 'iraq_generator_truck', supply: 45, parkTicks: 3 * 30 },
   },
   start: { structure: 'iraq_headquarters', harvester: 'iraq_ore_runner' },
   types: [
@@ -28,7 +29,7 @@ export const RAW_IRAQ = {
       speed: 0,
       sight: 8 * T,
       weapon: null,
-      structure: { footprint: 4, dropOff: null, survival: true, produces: ['iraq_ore_runner'] },
+      structure: { footprint: 4, dropOff: null, survival: true, produces: ['iraq_ore_runner', 'iraq_generator_truck'], power: 20, powered: false },
       harvester: null,
       repair: null,
       build: { cost: 3000, ticks: 1800, requires: [] },
@@ -42,7 +43,7 @@ export const RAW_IRAQ = {
       speed: 0,
       sight: 6 * T,
       weapon: null,
-      structure: { footprint: 3, dropOff: null, survival: true, produces: ['iraq_patrol_soldier', 'iraq_launcher_crew', 'iraq_recovery_crew'] },
+      structure: { footprint: 3, dropOff: null, survival: true, produces: ['iraq_patrol_soldier', 'iraq_launcher_crew', 'iraq_recovery_crew'], power: -10, powered: false },
       harvester: null,
       repair: null,
       build: { cost: 450, ticks: 360, requires: ['iraq_headquarters'] },
@@ -60,11 +61,41 @@ export const RAW_IRAQ = {
         footprint: 3,
         dropOff: null,
         survival: true,
+        power: -20,
+        powered: false,
         produces: ['iraq_fast_attack_car', 'iraq_cavalry_tank', 'iraq_air_defence_truck', 'iraq_wheel_gun'],
       },
       harvester: null,
       repair: null,
       build: { cost: 1100, ticks: 660, requires: ['iraq_infantry_camp'] },
+    },
+    {
+      id: 'iraq_gun_post',
+      name: 'Gun Post',
+      armorClass: 'structure',
+      maxHp: 1000,
+      radius: 1024,
+      speed: 0,
+      sight: 7 * T,
+      weapon: { damage: 50, damageType: 'cannon', targets: 'ground', range: 7 * T, cooldownTicks: 35, minRange: 0, splash: 0, indirect: false },
+      structure: { footprint: 2, dropOff: null, survival: false, produces: [], power: -20, powered: true },
+      harvester: null,
+      repair: null,
+      build: { cost: 550, ticks: 360, requires: ['iraq_headquarters'] },
+    },
+    {
+      id: 'iraq_generator_truck',
+      name: 'Generator Truck',
+      armorClass: 'light',
+      maxHp: 300,
+      radius: 448,
+      speed: 90,
+      sight: 5 * T,
+      weapon: null,
+      structure: null,
+      harvester: null,
+      repair: null,
+      build: { cost: 450, ticks: 270, requires: [] },
     },
     {
       id: 'iraq_ore_runner',
@@ -181,6 +212,10 @@ export const RAW_IRAQ = {
   ],
   ai: {
     buildOrder: ['iraq_infantry_camp', 'iraq_motor_pool'],
+    // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
+    power: 'iraq_generator_truck',
+    defence: 'iraq_gun_post',
+    defenceCount: 2,
     // The Air Defence Truck hits only aircraft; there are none before slice 8.
     armyMix: {
       iraq_patrol_soldier: 3,

@@ -1,4 +1,5 @@
-// One simulation tick, in the order of match contract section 4.9 (repairs after the deaths; last: vision).
+// One simulation tick, in the order of match contract section 4.9 (power before construction,
+// milestone-1 section 3.1; repairs after the deaths; last: vision).
 import { runCommands } from './commands.ts';
 import { resolveCombat } from './combat.ts';
 import { removeDead } from './deaths.ts';
@@ -6,6 +7,7 @@ import { applyDefeat } from './defeat.ts';
 import { applyGroundChange } from './ground.ts';
 import { advanceHarvesters } from './harvesters.ts';
 import { moveUnits } from './movement.ts';
+import { updatePower } from './power.ts';
 import { advanceStructures } from './production.ts';
 import { applyRepairs } from './repair.ts';
 import { rebuildGrid } from './spatial.ts';
@@ -18,6 +20,7 @@ export function step(world: World): void {
   const state = toState(world);
   const { alive, typeIndex, owner, x, y } = state;
   runCommands(state);
+  updatePower(state);
   advanceStructures(state);
   applyGroundChange(state);
   advanceHarvesters(state);

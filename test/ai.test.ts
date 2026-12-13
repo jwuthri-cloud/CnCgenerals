@@ -190,9 +190,10 @@ function runToFirstAttack(run: Run, limit: number): Progress {
     commands: record.commands,
     issue(world, command) {
       const atHeadquarters = command.type === 'attackMove' && command.x === enemyHeadquarters.x && command.y === enemyHeadquarters.y;
-      if (progress.attackTick < 0 && atHeadquarters) {
+      // An attack on a start without a known structure goes out in small groups, all in one think.
+      if (atHeadquarters && (progress.attackTick < 0 || progress.attackTick === world.tick)) {
         progress.attackTick = world.tick;
-        progress.attackUnits = command.units.length;
+        progress.attackUnits += command.units.length;
       }
       record.issue(world, command);
     },

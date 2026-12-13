@@ -51,6 +51,7 @@ import {
   formatClock,
   labelOf,
   playerStats,
+  powerView,
   queueOf,
   selectionRings,
   summarize,
@@ -630,6 +631,10 @@ function sightCases(t) {
 
 const CAP = MATCH_START.maxUnitsPerPlayer;
 
+function powerText(v) {
+  return `shown=${bool(v.shown)} ${v.supply}/${v.demand} ${v.level} grace=${v.graceSeconds} speed=${v.speed} off=${v.switchedOff.length === 0 ? '-' : v.switchedOff.join('/')} minimap=${bool(v.minimap)}`;
+}
+
 function hudSample(t, view, snapshot, players, alphas) {
   const T = snapshot.tick;
   t.line(`h ${T} clock ${formatClock(T)}`);
@@ -637,6 +642,7 @@ function hudSample(t, view, snapshot, players, alphas) {
     const p = `h ${T} p${player}`;
     t.line(`${p} stats ${statsText(playerStats(snapshot, player, MATCH_UNIT_TYPES, CAP))}`);
     t.line(`${p} cap ${unitsTowardCap(snapshot, player, MATCH_UNIT_TYPES)}`);
+    t.line(`${p} power ${powerText(powerView(snapshot, player))}`);
     t.line(`${p} build ${buttonsText(buildButtons(snapshot, player, MATCH_UNIT_TYPES))}`);
     const units = [];
     let firstUnit = -1;
