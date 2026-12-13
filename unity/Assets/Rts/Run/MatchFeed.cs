@@ -187,6 +187,9 @@ namespace Rts.Run
         private readonly List<long> goneAirKeys = new List<long>();
         private int airFrame;
         private double frameSeconds;
+        // Game time of the last frame, in seconds (latest tick + alpha): AirPose moves in game time, so a jet lands as
+        // fast, in ticks, at every speed. Negative before the first frame.
+        private double lastGameSeconds = -1;
         private readonly FootprintGround footprintGround = new FootprintGround();
 
         /// Makes the feed. Throws SimException for a null argument and for a unit type that is not a structure and
@@ -229,7 +232,6 @@ namespace Rts.Run
             }
             if (!IsFinite(alpha) || alpha < 0 || alpha > 1) throw new SimException("match feed: the blend factor must lie in [0, 1], got " + alpha);
             animationSeconds += stepMs / 1000;
-            frameSeconds = stepMs / 1000;
             Snapshot latest = view.latest;
             if (latest == null)
             {
@@ -239,6 +241,9 @@ namespace Rts.Run
             }
             if (sight.drawn.Length != latest.count) throw new SimException("match feed: sight was not updated for the latest snapshot");
             airFrame += 1;
+            double gameSeconds = (latest.tick + alpha) / ConstantsModule.TICKS_PER_SECOND;
+            frameSeconds = lastGameSeconds < 0 ? 0 : Max(0, gameSeconds - lastGameSeconds);
+            lastGameSeconds = gameSeconds;
             BuildUnits(latest, alpha);
             DropGoneAirPoses();
             BuildStructures();

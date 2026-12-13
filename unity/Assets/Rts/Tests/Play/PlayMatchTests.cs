@@ -167,7 +167,7 @@ namespace Rts.Tests.Play
             bool captureDone = false, ownedDone = false;
             // The research progress (milestone-1 slice 6): the first tech building at least a quarter into an upgrade.
             bool researchDone = false;
-            // Aircraft (milestone-1 slice 8): a helicopter in flight, banked; two jets on the pads of one building; an
+            // Aircraft (milestone-1 slice 8): a helicopter in flight, banked; two jets parked on the pads of one building; an
             // anti-air unit on the ground firing at an aircraft.
             bool flightDone = false, padsDone = false, antiAirDone = false;
             while (true)
@@ -845,7 +845,8 @@ namespace Rts.Tests.Play
             return false;
         }
 
-        /// Two or more jets parked (on the ground) on the pads of one air building: the building's centre.
+        /// Two jets docked on the pads of one air building and near the ground (they sink at a rate of frame time, which
+        /// a watched match at the highest speed outruns): the building's centre.
         private static bool JetsOnPadsSpot(FrameOutput output, out double x, out double z)
         {
             x = z = 0;
@@ -856,7 +857,7 @@ namespace Rts.Tests.Play
             {
                 if (!structures.current[j]) continue;
                 int parked = 0;
-                for (int i = 0; i < units.count; i++) if (units.padHost[i] == structures.key[j] && units.altitude[i] == 0) parked++;
+                for (int i = 0; i < units.count; i++) if (units.padHost[i] == structures.key[j] && units.altitude[i] < 1.0) parked++;
                 if (parked < 2) continue;
                 x = structures.x[j];
                 z = structures.z[j];

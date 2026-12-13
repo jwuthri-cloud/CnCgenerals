@@ -139,6 +139,7 @@ function createModel(view, sight, ground, unitTypes, nodes) {
     airPoses: new Map(),
     airFrame: 0,
     frameSeconds: 0,
+    lastGameSeconds: -1,
     view,
     sight,
     ground,
@@ -337,7 +338,10 @@ function frameOf(m, nowMs, stepMs) {
   if (m.sight.drawn.length !== latest.count) throw new Error('match feed: sight was not updated for the latest snapshot');
   m.feed.update(nowMs);
   m.airFrame += 1;
-  m.frameSeconds = stepMs / 1000;
+  // AirPose moves in game time: the latest tick plus alpha, in seconds.
+  const gameSeconds = (latest.tick + alpha) / 30;
+  m.frameSeconds = m.lastGameSeconds < 0 ? 0 : Math.max(0, gameSeconds - m.lastGameSeconds);
+  m.lastGameSeconds = gameSeconds;
   for (let entry = 0; entry < m.feed.count; entry++) {
     lines.push(unitLine(m, latest, m.feed.row[entry], m.feed.kind[entry], m.feed.hp[entry], alpha));
   }

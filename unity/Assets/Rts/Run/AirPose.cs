@@ -14,7 +14,8 @@ namespace Rts.Run
         /// World units (tiles) above the ground: a helicopter hovers, a jet flies higher, a docked jet stands on its pad.
         public const double HELICOPTER_HEIGHT = 2.4;
         public const double JET_HEIGHT = 3.6;
-        /// How fast the drawn height follows its state, world units per second.
+        /// How fast the drawn height follows its state, world units per second. Every rate here is per second of game time
+        /// (MatchFeed: ticks and alpha), so the drawn flight keeps pace with the simulation at every speed.
         public const double CLIMB_RATE = 3.0;
         /// The fastest drawn turn, degrees per second.
         public const double JET_TURN_RATE = 220;
