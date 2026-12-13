@@ -194,6 +194,12 @@ export type Controller = {
   onProbe(request: number, refusal: BuildRefusal | null): void;
   /** An order to a world point without a hit test (minimap): attack-move in attackMove mode, else move. */
   orderTo(x: number, z: number): void;
+  /**
+   * The capture point a right-click on `hit` orders the selection to capture now (milestone-1
+   * section 3.7), or -1: idle mode, own infantry selected, the ground within 1 tile of the centre
+   * of a point the viewer does not own; the nearest such point, ties to the lower index.
+   */
+  capturePointAt(hit: Hit): number;
 };
 
 export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap';

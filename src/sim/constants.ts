@@ -111,3 +111,21 @@ export const SPEED_NORMAL = 100;
 export const SPEED_SHORT = 75;
 export const SPEED_BLACKOUT = 60;
 export const MAX_POWER = 100000;
+
+// Capture points (milestone-1 section 3.7): neutral map objects that infantry captures.
+export const POINT_PUMP = 0; // Pump Station: income while owned, a bonus to its first captor
+export const POINT_RADAR = 1; // Radar Mast: reveals a circle around it while owned
+export const POINT_KINDS = 2;
+export const NO_POINT = -1;
+export const NEUTRAL = -1; // owner of a point no player owns
+export const MAX_CAPTURE_POINTS = 64;
+export const CAPTURE_NEUTRAL_TICKS = 10 * TICKS_PER_SECOND;
+export const CAPTURE_ENEMY_TICKS = 20 * TICKS_PER_SECOND;
+// The captor stays within this distance of the point's centre (one tile, measured to the tile's edge).
+export const CAPTURE_RANGE = FP_ONE + (FP_ONE >> 1);
+// Progress pauses while an enemy infantry unit is within this distance of the point's centre.
+export const CAPTURE_PAUSE_RANGE = 3 * FP_ONE;
+export const PUMP_INCOME = 20; // credits per payment, before the owner's contracts bonus
+export const PUMP_INCOME_TICKS = 2 * TICKS_PER_SECOND;
+export const PUMP_FIRST_BONUS = 300; // once per point, to the first player who captures it
+export const RADAR_SIGHT = 14 * FP_ONE;

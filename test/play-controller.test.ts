@@ -50,7 +50,7 @@ function baseEntities(): EntitySpec[] {
   ];
 }
 
-type SnapshotChange = { entities?: EntitySpec[]; credits?: number[]; rejected?: number[] };
+type SnapshotChange = { entities?: EntitySpec[]; credits?: number[]; rejected?: number[]; points?: number[] };
 
 function harness(first: SnapshotChange = {}) {
   const view = createMatchView(1);
@@ -80,6 +80,7 @@ function harness(first: SnapshotChange = {}) {
       entities: change.entities ?? baseEntities(),
       credits: change.credits ?? [5000, 5000],
       rejected: change.rejected ?? [0, 0],
+      points: change.points,
     });
     view.push(snapshot, tick * 33);
     sight.update(snapshot);
@@ -605,4 +606,20 @@ test('a hit row outside the latest snapshot throws', () => {
   const h = harness();
   assert.throws(() => h.controller.leftClick(entity(8), false), /outside/);
   assert.throws(() => h.controller.boxSelect([-1], false), /outside/);
+});
+
+test('a right-click on a capture point with infantry selected orders a capture; vehicles alone move; own points move', () => {
+  // A neutral pump at tile (12, 12) and a pump of the viewer at (30, 12): kind, tileX, tileY, owner, progress, needed, captor.
+  const h = harness({ points: [0, 12, 12, -1, 0, 0, -1, 0, 30, 12, 0, 0, 0, -1] });
+  h.controller.boxSelect([RIFLE_A, OWN_TANK], false);
+  assert.equal(h.controller.capturePointAt(ground(12.9, 12.6)), 0);
+  assert.equal(h.controller.capturePointAt(ground(14, 12.5)), -1, 'more than 1 tile away');
+  assert.equal(h.controller.capturePointAt(ground(30.5, 12.5)), -1, 'its own point');
+  h.controller.rightClick(ground(12.9, 12.6));
+  assert.deepEqual(h.sent.at(-1), { type: 'capture', units: [{ id: 2, serial: 1 }, { id: 4, serial: 1 }], point: 0 });
+  assert.deepEqual(h.markers.at(-1), [12.5, 12.5, 'move']);
+  h.controller.boxSelect([OWN_TANK], false);
+  assert.equal(h.controller.capturePointAt(ground(12.5, 12.5)), -1, 'no infantry selected');
+  h.controller.rightClick(ground(12.5, 12.5));
+  assert.equal(h.sent.at(-1)?.type, 'move');
 });

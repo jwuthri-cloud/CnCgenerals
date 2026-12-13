@@ -2,13 +2,17 @@
 // Strict: unknown or missing keys, wrong types, wrong lengths and values out of range
 // are errors. Uses atob and no Node API, so it also runs in a browser.
 
-import type { MapData, ResourceNode } from '../sim/index.ts';
+import type { CapturePoint, MapData, ResourceNode } from '../sim/index.ts';
 
 export type MatchMap = {
   name: string;
   map: MapData;
   players: { tileX: number; tileY: number }[];
   resources: ResourceNode[];
+  /** Capture points (milestone-1 section 3.7); kind is the index of its name in POINT_KIND_NAMES. */
+  points: CapturePoint[];
+  /** Oil seeps: tiles where only a USA Oil Well may stand (slice 6). */
+  seeps: { tileX: number; tileY: number }[];
 };
 
 // Limits of a map file, shared with the map tools and the command-line runners.
@@ -18,11 +22,18 @@ export const MAP_MIN_PLAYERS = 2;
 export const MAP_MAX_PLAYERS = 8;
 export const MAP_MAX_RESOURCES = 4096;
 export const MAP_MAX_RESOURCE_AMOUNT = 1_000_000_000;
+export const MAP_MAX_POINTS = 64;
+export const MAP_MAX_SEEPS = 64;
+/** Point kinds in the file, by the simulation's kind index (POINT_PUMP = 0, POINT_RADAR = 1). */
+export const POINT_KIND_NAMES = ['pump', 'radar'] as const;
 export const MAP_SOURCE_FILES = ['height.png', 'blend.png', 'entities.json'] as const;
 /** Map names are folder names under maps/: lowercase letters, digits and hyphens. */
 export const MAP_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 const MAP_KEYS = ['format', 'name', 'width', 'height', 'passable', 'players', 'resources', 'sources'] as const;
+// Keys a map may leave out; a map without them has no capture points or oil seeps.
+const OPTIONAL_MAP_KEYS = ['points', 'seeps'] as const;
+const POINT_KEYS = ['kind', 'tileX', 'tileY'] as const;
 const PLAYER_KEYS = ['tileX', 'tileY'] as const;
 const RESOURCE_KEYS = ['tileX', 'tileY', 'amount'] as const;
 
@@ -43,13 +54,13 @@ function describe(value: unknown): string {
   return typeof value;
 }
 
-function expectRecord(value: unknown, path: string, keys: readonly string[]): RawRecord {
+function expectRecord(value: unknown, path: string, keys: readonly string[], optional: readonly string[] = []): RawRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     fail(path, `expected an object, got ${describe(value)}`);
   }
   const record = value as RawRecord;
   for (const key of Object.keys(record)) {
-    if (!keys.includes(key)) fail(path, `unknown key "${key}"`);
+    if (!keys.includes(key) && !optional.includes(key)) fail(path, `unknown key "${key}"`);
   }
   for (const key of keys) {
     if (!Object.hasOwn(record, key)) fail(path, `missing key "${key}"`);
@@ -129,6 +140,48 @@ function parseResources(value: unknown, map: MapData): ResourceNode[] {
   return resources;
 }
 
+/** A passable tile per entry, one entry per tile. */
+function parseTiles<T extends { tileX: number; tileY: number }>(
+  value: unknown,
+  name: string,
+  max: number,
+  map: MapData,
+  read: (record: RawRecord, path: string) => T,
+  keys: readonly string[],
+): T[] {
+  if (value === undefined) return [];
+  const seen = new Set<number>();
+  return expectArray(value, name, 0, max).map((entry, i) => {
+    const path = `${name}[${i}]`;
+    const record = expectRecord(entry, path, keys);
+    const item = read(record, path);
+    const tile = item.tileY * map.width + item.tileX;
+    if (map.passable[tile] !== 1) fail(path, `tile (${item.tileX}, ${item.tileY}) is not passable`);
+    if (seen.has(tile)) fail(path, `tile (${item.tileX}, ${item.tileY}) is used twice`);
+    seen.add(tile);
+    return item;
+  });
+}
+
+function parsePoints(value: unknown, map: MapData): CapturePoint[] {
+  return parseTiles(value, 'points', MAP_MAX_POINTS, map, (record, path) => {
+    const kind = POINT_KIND_NAMES.indexOf(record.kind as (typeof POINT_KIND_NAMES)[number]);
+    if (kind < 0) fail(`${path}.kind`, `expected one of ${POINT_KIND_NAMES.join(', ')}, got ${describe(record.kind)}`);
+    return {
+      kind,
+      tileX: expectInteger(record.tileX, `${path}.tileX`, 0, map.width - 1),
+      tileY: expectInteger(record.tileY, `${path}.tileY`, 0, map.height - 1),
+    };
+  }, POINT_KEYS);
+}
+
+function parseSeeps(value: unknown, map: MapData): MatchMap['seeps'] {
+  return parseTiles(value, 'seeps', MAP_MAX_SEEPS, map, (record, path) => ({
+    tileX: expectInteger(record.tileX, `${path}.tileX`, 0, map.width - 1),
+    tileY: expectInteger(record.tileY, `${path}.tileY`, 0, map.height - 1),
+  }), PLAYER_KEYS);
+}
+
 /** The SHA-256 of each source file, keyed by file name. */
 function parseSources(value: unknown): Record<string, string> {
   const sources = expectRecord(value, 'sources', MAP_SOURCE_FILES);
@@ -138,7 +191,7 @@ function parseSources(value: unknown): Record<string, string> {
 }
 
 export function parseMapFile(json: unknown): MatchMap {
-  const file = expectRecord(json, 'root', MAP_KEYS);
+  const file = expectRecord(json, 'root', MAP_KEYS, OPTIONAL_MAP_KEYS);
   if (file.format !== MAP_FORMAT) fail('format', `expected ${MAP_FORMAT}, got ${describe(file.format)}`);
   const name = expectString(file.name, 'name', MAP_NAME_PATTERN);
   const width = expectInteger(file.width, 'width', 1, MAP_MAX_SIDE);
@@ -146,8 +199,10 @@ export function parseMapFile(json: unknown): MatchMap {
   const map: MapData = { width, height, passable: decodePassable(file.passable, width, height) };
   const players = parsePlayers(file.players, width, height);
   const resources = parseResources(file.resources, map);
+  const points = parsePoints(file.points, map);
+  const seeps = parseSeeps(file.seeps, map);
   parseSources(file.sources);
-  return { name, map, players, resources };
+  return { name, map, players, resources, points, seeps };
 }
 
 /**

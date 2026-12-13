@@ -47,7 +47,7 @@ const MAX_DEFENCES = 20;
 const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'factions'] as const;
 const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
 const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'ai'] as const;
-const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'sharedLessons', 'power'] as const;
+const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'power'] as const;
 // The power model of a faction (section 2.1) and the keys of each.
 const POWER_MODELS = ['grace', 'surplus', 'none', 'mobile'] as const;
 const POWER_MODEL_KEYS: Record<(typeof POWER_MODELS)[number], readonly string[]> = {
@@ -179,6 +179,7 @@ function validateMechanisms(value: unknown, path: string): { def: FactionDef; an
     sharedXpPercent: lessons === null ? 0 : expectInteger(lessons.percent, `${path}.sharedLessons.percent`, 1, 100),
     sharedXpRadius: lessons === null ? 0 : expectInteger(lessons.radius, `${path}.sharedLessons.radius`, 1, MAX_DISTANCE),
     ...power.fields,
+    contractsPercent: expectInteger(raw.contractsPercent, `${path}.contractsPercent`, 0, 100),
   };
   return { def, anyStructureDropOff: DROP_OFF_RULES[dropOff] === 'any_structure', power: power.model };
 }

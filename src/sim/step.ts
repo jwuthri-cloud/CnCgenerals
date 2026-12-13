@@ -1,5 +1,7 @@
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
-// milestone-1 section 3.1; repairs after the deaths; last: vision).
+// milestone-1 section 3.1; repairs after the deaths; capture points after the repairs, section
+// 3.7; last: vision).
+import { advanceCapture } from './capture.ts';
 import { runCommands } from './commands.ts';
 import { resolveCombat } from './combat.ts';
 import { removeDead } from './deaths.ts';
@@ -31,6 +33,7 @@ export function step(world: World): void {
   moveUnits(state);
   removeDead(state);
   applyRepairs(state);
+  advanceCapture(state);
   applyDefeat(state);
   state.tick += 1;
   updateVision(state);

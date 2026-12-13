@@ -39,6 +39,8 @@ function smallMap(players: { tileX: number; tileY: number }[] = [{ tileX: 4, til
       { tileX: 10, tileY: 6, amount: 12_000 },
       { tileX: 29, tileY: 33, amount: 12_000 },
     ],
+    points: [],
+    seeps: [],
   };
 }
 

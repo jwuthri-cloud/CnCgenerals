@@ -61,6 +61,7 @@ export function setupMatchWorld(
     maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
     factions: MATCH_FACTIONS.map((faction) => faction.mechanisms),
     playerFactions,
+    capturePoints: matchMap.points,
   });
   // Every start structure is placed before any harvester, so no harvester can stand on
   // the footprint of a structure that is placed later.

@@ -2,7 +2,7 @@
 // snapshot through the view and sends intents; it never reads the DOM.
 
 import type { BuildRefusal, UnitTypeDef } from '../sim/index.ts';
-import type { EntityRef, Snapshot } from './protocol.ts';
+import { POINT_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
 import { toFixedPoint, toWorld } from './convert.ts';
 import { buildButtons, trainButtons } from './hud-model.ts';
@@ -12,6 +12,8 @@ const GROUP_COUNT = 9;
 const PROBE_REFRESH_TICKS = 6;
 const BUILD_REFUSALS: readonly BuildRefusal[] = ['defeated', 'not-buildable', 'requires', 'credits', 'placement'];
 const IDLE: Mode = Object.freeze({ kind: 'idle' });
+/** A right-click this close (world units, from the point's centre) to a capture point orders a capture. */
+const POINT_PICK_RADIUS = 1;
 
 type SelectionKind = Controller['selectionKind'];
 type PlaceMode = Extract<Mode, { kind: 'place' }>;
@@ -131,7 +133,38 @@ export function createController(deps: ControllerDeps): Controller {
     deps.marker(point.x, point.z, marker);
   }
 
+  function capturePointAt(hit: Hit): number {
+    if (mode.kind !== 'idle' || selectionKind !== 'units' || hit.kind !== 'ground') return -1;
+    const snapshot = requireLatest();
+    const infantry = selection.some((ref) => {
+      const row = view.rowOf(ref);
+      return row >= 0 && typeOf(snapshot, row).vehicle !== true;
+    });
+    if (!infantry) return -1;
+    let best = -1;
+    let bestDistSq = POINT_PICK_RADIUS * POINT_PICK_RADIUS;
+    for (let k = 0; k * POINT_FIELDS < snapshot.points.length; k++) {
+      const at = k * POINT_FIELDS;
+      if (snapshot.points[at + 3] === viewer) continue;
+      const dx = hit.x - (snapshot.points[at + 1] + 0.5);
+      const dz = hit.z - (snapshot.points[at + 2] + 0.5);
+      const distSq = dx * dx + dz * dz;
+      if (distSq <= bestDistSq && (best === -1 || distSq < bestDistSq)) {
+        best = k;
+        bestDistSq = distSq;
+      }
+    }
+    return best;
+  }
+
   function orderFromIdle(hit: Hit): void {
+    const capture = capturePointAt(hit);
+    if (capture >= 0) {
+      const snapshot = requireLatest();
+      deps.send({ type: 'capture', units: copyRefs(selection), point: capture });
+      deps.marker(snapshot.points[capture * POINT_FIELDS + 1] + 0.5, snapshot.points[capture * POINT_FIELDS + 2] + 0.5, 'move');
+      return;
+    }
     const point = pointOf(hit);
     if (point === null) return;
     if (hit.kind === 'entity' && requireLatest().owner[hit.row] !== viewer) sendUnitOrder('attackMove', point, 'attack');
@@ -372,6 +405,8 @@ export function createController(deps: ControllerDeps): Controller {
       if (place === null || request !== lastRequest || place.refusal === refusal) return;
       setMode({ ...place, refusal });
     },
+
+    capturePointAt,
 
     orderTo(x, z) {
       if (selectionKind !== 'units') return;

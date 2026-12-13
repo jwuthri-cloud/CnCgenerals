@@ -23,6 +23,8 @@ export type Roles = {
   readonly isStructure: Uint8Array;
   /** A unit (not a structure, not a harvester) of the army: with a weapon or a repair block. */
   readonly isCombat: Uint8Array;
+  /** A combat unit that is not a vehicle: it may capture points (milestone-1 section 3.7). */
+  readonly isInfantry: Uint8Array;
   readonly footprint: Int32Array; // tiles; 0 for a unit
   readonly speed: Int32Array; // fixed point per tick
   readonly isDropOff: Uint8Array;
@@ -56,6 +58,7 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
   const typeCount = types.length;
   const isStructure = new Uint8Array(typeCount);
   const isCombat = new Uint8Array(typeCount);
+  const isInfantry = new Uint8Array(typeCount);
   const footprint = new Int32Array(typeCount);
   const speed = Int32Array.from(types, (def) => def.speed);
   const isDropOff = new Uint8Array(typeCount);
@@ -68,6 +71,7 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
       isDropOff[t] = def.structure.dropOff ? 1 : 0;
     } else if (def.harvester === undefined && (def.weapon !== null || def.repair !== undefined)) {
       isCombat[t] = 1;
+      if (def.vehicle !== true) isInfantry[t] = 1;
     }
     cost[t] = def.build?.cost ?? 0;
   }
@@ -115,6 +119,7 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
     typeCount,
     isStructure,
     isCombat,
+    isInfantry,
     footprint,
     speed,
     isDropOff,

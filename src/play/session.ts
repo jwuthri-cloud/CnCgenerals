@@ -101,6 +101,10 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
       case 'train':
         if (!isCurrent(intent.structure)) return null;
         return { ...head, type: 'train', structure: intent.structure.id, typeIndex: intent.typeIndex };
+      case 'capture': {
+        const units = liveUnitsOf(intent.units, player);
+        return units.length === 0 ? null : { ...head, type: 'capture', units, point: intent.point };
+      }
     }
   }
 
@@ -206,8 +210,12 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       validateRef(world, intent.structure, 'intent.structure');
       requireInteger(intent.typeIndex, 0, world.config.unitTypes.length - 1, 'intent.typeIndex');
       return;
+    case 'capture':
+      validateUnitRefs(world, intent.units);
+      requireInteger(intent.point, 0, world.pointCount - 1, 'intent.point');
+      return;
     default:
-      throw new Error(`intent.type must be move, attackMove, stop, build or train, got ${String((intent as { type: unknown }).type)}`);
+      throw new Error(`intent.type must be move, attackMove, stop, build, train or capture, got ${String((intent as { type: unknown }).type)}`);
   }
 }
 

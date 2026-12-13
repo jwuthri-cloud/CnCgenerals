@@ -28,7 +28,9 @@ function mixWord(hash: number, value: number): number {
  * live entity the construction time left, cargo, harvester state, timer, node and drop-off,
  * the production queue with its timer, XP, build progress, still-since tick and last combat tick;
  * the power deficit ticks per player; and the units trained per player
- * and type (production learning). A world without match features hashes as before.
+ * and type (production learning). A world with capture points adds per point the owner, progress,
+ * captor, captor hit points and first-capture flag, and per live entity the point it is ordered to
+ * capture. A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -57,6 +59,13 @@ function mixMatchState(hash: number, state: WorldState): number {
   }
   for (let k = 0; k < state.trained.length; k++) h = mixWord(h, state.trained[k]);
   for (let n = 0; n < state.resourceCount; n++) h = mixWord(h, state.resourceAmount[n]);
+  for (let k = 0; k < state.pointCount; k++) {
+    h = mixWord(h, state.pointOwner[k]);
+    h = mixWord(h, state.pointProgress[k]);
+    h = mixWord(h, state.pointCaptor[k]);
+    h = mixWord(h, state.pointCaptorHp[k]);
+    h = mixWord(h, state.pointClaimed[k]);
+  }
   for (let i = 0; i < state.highWater; i++) {
     if (state.alive[i] === 1) h = mixEntityMatchState(h, state, i);
   }
@@ -78,6 +87,7 @@ function mixEntityMatchState(hash: number, state: WorldState, i: number): number
   h = mixWord(h, state.xp[i]);
   h = mixWord(h, state.buildProgress[i]);
   h = mixWord(h, state.stillSince[i]);
+  if (state.pointCount > 0) h = mixWord(h, state.capturePoint[i]);
   return mixWord(h, state.lastCombatTick[i]);
 }
 
@@ -95,6 +105,10 @@ function mixPending(hash: number, state: WorldState): number {
     } else if (command.type === 'train') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.typeIndex);
+    } else if (command.type === 'capture') {
+      h = mixWord(h, command.point);
+      h = mixWord(h, command.units.length);
+      for (const unit of command.units) h = mixWord(h, unit);
     } else {
       h = mixWord(h, command.x);
       h = mixWord(h, command.y);

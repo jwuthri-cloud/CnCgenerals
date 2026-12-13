@@ -6,13 +6,14 @@ import {
   entityTarget,
   productionQueueEntry,
   productionQueueLength,
+  pointStatus,
   powerStatus,
   productionTicksLeft,
   rememberedStructures,
   unitCost,
   writeVision,
 } from '../sim/index.ts';
-import { MEMORY_FIELDS, POWER_FIELDS, type Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, POINT_FIELDS, POWER_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -51,6 +52,7 @@ export function takeSnapshot(session: Session): Snapshot {
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
     power: powerOf(session),
+    points: pointsOf(session),
   };
   for (let i = 0; i < world.highWater; i++) {
     const row = rowOf[i];
@@ -69,6 +71,17 @@ function powerOf(session: Session): Int32Array {
     power.set([s.supply, s.demand, s.level, s.effective, s.graceLeft, s.speed, s.switchedOff], player * POWER_FIELDS);
   }
   return power;
+}
+
+/** Every capture point, POINT_FIELDS numbers each. */
+function pointsOf(session: Session): Int32Array {
+  const { world } = session;
+  const points = new Int32Array(world.pointCount * POINT_FIELDS);
+  for (let k = 0; k < world.pointCount; k++) {
+    const s = pointStatus(world, k);
+    points.set([s.kind, s.tileX, s.tileY, s.owner, s.progress, s.needed, s.captor], k * POINT_FIELDS);
+  }
+  return points;
 }
 
 /** What each type costs each player now, types numbers per player. */
@@ -153,6 +166,7 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     snapshot.vision,
     snapshot.memory,
     snapshot.power,
+    snapshot.points,
   ];
   return arrays.map((array) => {
     if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');

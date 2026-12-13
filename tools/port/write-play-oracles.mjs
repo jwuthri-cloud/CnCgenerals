@@ -158,6 +158,7 @@ class Text extends BaseText {
       map: spec.map,
       vision: spec.vision,
       memory: spec.memory,
+      points: spec.points,
     };
     // Built first: the line writes its vision and memory, the default vision included.
     const snapshot = makeSnapshot(full);
@@ -166,7 +167,7 @@ class Text extends BaseText {
     this.line(
       `snapshot ${name} tick=${full.tick} over=${bool(full.over)} credits=${list(full.credits)} rejected=${list(full.rejected)}` +
         ` defeated=${list(full.defeated)} resources=${list(full.resourceAmount)} entities=${entities.length === 0 ? '-' : entities.map(entityText).join(';')}` +
-        ` vision=${runs(snapshot.vision) || '-'} memory=${list(snapshot.memory)}`,
+        ` vision=${runs(snapshot.vision) || '-'} memory=${list(snapshot.memory)} points=${list(snapshot.points)}`,
     );
     this.snapshots.set(name, snapshot);
     return snapshot;
@@ -209,6 +210,7 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} defeated ${list(s.defeated)}`);
   t.line(`${prefix} resourceAmount ${list(s.resourceAmount)}`);
   t.line(`${prefix} unitCosts ${s.unitCosts === undefined ? '-' : list(s.unitCosts)}`);
+  t.line(`${prefix} points ${list(s.points)}`);
 }
 
 function resultText(result) {
@@ -221,6 +223,7 @@ function commandText(command) {
   const head = `tick=${command.tick} player=${command.player} seq=${command.seq} type=${command.type}`;
   if (command.type === 'build') return `${head} typeIndex=${command.typeIndex} tileX=${command.tileX} tileY=${command.tileY}`;
   if (command.type === 'train') return `${head} structure=${command.structure} typeIndex=${command.typeIndex}`;
+  if (command.type === 'capture') return `${head} units=${list(command.units)} point=${command.point}`;
   return `${head} units=${list(command.units)} x=${command.x} y=${command.y}`;
 }
 
@@ -245,6 +248,8 @@ function intentText(intent) {
       return `build typeIndex=${intent.typeIndex} tileX=${intent.tileX} tileY=${intent.tileY}`;
     case 'train':
       return `train structure=${refText(intent.structure)} typeIndex=${intent.typeIndex}`;
+    case 'capture':
+      return `capture units=${refsText(intent.units)} point=${intent.point}`;
   }
   throw new Error(`unknown intent ${intent.type}`);
 }
@@ -366,6 +371,7 @@ function scriptedHuman(session) {
       intents.push({ type: 'build', typeIndex: BARRACKS, tileX: 1, tileY: 128 });
       intents.push({ type: 'train', structure: null, typeIndex: HARVESTER });
       intents.push({ type: 'train', structure: { id: 8192, serial: 1 }, typeIndex: HARVESTER });
+      intents.push({ type: 'capture', units: refsOf(session, [harvesters[0]]), point: 6 });
       return intents;
     }
     if (world.tick === 40) {
@@ -398,6 +404,8 @@ function scriptedHuman(session) {
       const harvesters = entitiesOf(world, 0, HARVESTER);
       intents.push({ type: 'attackMove', units: refsOf(session, harvesters.slice(1)), x: 20 * FP_ONE, y: 18 * FP_ONE });
       intents.push({ type: 'train', structure: refsOf(session, [headquarters])[0], typeIndex: HARVESTER });
+      // The base pump of player 0 (point 0): the rifleman captures it, the harvester ignores the order.
+      intents.push({ type: 'capture', units: refsOf(session, [...riflemen.slice(2), harvesters[0]]), point: 0 });
       ordersGiven = 4;
     }
     return intents;
@@ -1117,6 +1125,8 @@ function controllerCases(t) {
         return `send stop ${refsText(intent.units)}`;
       case 'build':
         return `send build ${intent.typeIndex} ${intent.tileX} ${intent.tileY}`;
+      case 'capture':
+        return `send capture ${refsText(intent.units)} ${intent.point}`;
       default:
         return `send train ${refText(intent.structure)} ${intent.typeIndex}`;
     }
@@ -1167,6 +1177,7 @@ function controllerCases(t) {
       entities: change.entities ?? baseEntities(),
       credits: change.credits ?? [5000, 5000],
       rejected: change.rejected ?? [0, 0],
+      points: change.points,
     });
     call(`push ${name} ${h.tick * 33}`, () => {
       h.view.push(snapshot, h.tick * 33);
@@ -1189,6 +1200,7 @@ function controllerCases(t) {
     recallGroup: (group) => call(`recallGroup ${group}`, () => h.controller.recallGroup(group)),
     onProbe: (request, refusal) => call(`onProbe ${request} ${refusal ?? 'null'}`, () => h.controller.onProbe(request, refusal)),
     orderTo: (x, z) => call(`orderTo ${String(x)} ${String(z)}`, () => h.controller.orderTo(x, z)),
+    capturePointAt: (hit) => call(`capturePointAt ${hitInput(hit)}`, () => h.records.push(`point ${h.controller.capturePointAt(hit)}`)),
   };
   const placing = () => {
     c.startPlacing(BARRACKS);
@@ -1474,6 +1486,22 @@ function controllerCases(t) {
     }
     for (const record of h.records) if (record.startsWith('probe ')) lastRequest = Number(record.split(' ')[1]);
   }
+
+  // Capture points (slice 5): a neutral pump at (12, 12) and a pump of the viewer at (30, 12).
+  harness('capture', { points: [0, 12, 12, -1, 0, 0, -1, 0, 30, 12, 0, 0, 0, -1] });
+  c.capturePointAt(ground(12.9, 12.6));
+  c.boxSelect([RIFLE_A, OWN_TANK], false);
+  c.capturePointAt(ground(12.9, 12.6));
+  c.capturePointAt(ground(14, 12.5));
+  c.capturePointAt(ground(30.5, 12.5));
+  c.capturePointAt(entity(ENEMY_RIFLE));
+  c.rightClick(ground(12.9, 12.6));
+  c.startAttackMove();
+  c.capturePointAt(ground(12.5, 12.5));
+  c.cancel();
+  c.boxSelect([OWN_TANK], false);
+  c.capturePointAt(ground(12.5, 12.5));
+  c.rightClick(ground(12.5, 12.5));
 }
 
 // ---------------------------------------------------------------- small modules

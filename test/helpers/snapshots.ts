@@ -44,6 +44,7 @@ export type SnapshotSpec = {
   memory?: readonly MemorySpec[];
   /** Snapshot.power, POWER_FIELDS numbers per player; default all 0 (normal, no grid). */
   power?: readonly number[];
+  points?: readonly number[];
 };
 
 export type MemorySpec = { player: number; id: number; serial?: number; typeIndex: number; owner: number; x: number; y: number; hp?: number; constructionLeft?: number };
@@ -145,6 +146,7 @@ export function makeSnapshot(spec: SnapshotSpec = {}): Snapshot {
     vision: visionOf(spec, entities, players),
     memory: memoryOf(spec),
     power: Int32Array.from(spec.power ?? new Array<number>(players * POWER_FIELDS).fill(0)),
+    points: Int32Array.from(spec.points ?? []),
   };
 }
 

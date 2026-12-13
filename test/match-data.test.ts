@@ -175,11 +175,12 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
     powerSurplusPercent: 0,
     powerSurplusSpeed: 0,
     powerParkTicks: 0,
+    contractsPercent: 0,
   };
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.mechanisms),
     [
-      { ...off, powerGraceTicks: 600 },
+      { ...off, powerGraceTicks: 600, contractsPercent: 50 },
       { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
       { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2 },
       { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },

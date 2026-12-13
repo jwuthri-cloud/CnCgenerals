@@ -191,7 +191,7 @@ const SCENARIOS = [
       check(scope, 'watched match: Unity and the oracle agree', json.match.watch.ok === true && json.match.watch.result.finalHash === json.match.watch.expected.finalHash);
       // The oracle row of seed 4. Milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags;
       // it was 0 | elimination | 7183 | 1764136411), slice 3 (1 | elimination | 7501 | 2388238927) and slice 4 (power): docs/unity/round-log.md.
-      check(scope, 'report.md: the oracle row', /\| Oracle \| 0 \| elimination \| 16130 \| 2079118892 \|/.test(md));
+      check(scope, 'report.md: the oracle row', /\| Oracle \| 0 \| elimination \| 12830 \| 318444209 \|/.test(md));
       check(scope, 'scripted match: 3 pictures in its table', (md.match(/\| \d+ \| \d+ \| `play\/scripted-tick-/g) ?? []).length === 3);
       check(scope, 'no compiler error', json.compilerErrors.length === 0);
     },

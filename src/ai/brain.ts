@@ -49,6 +49,9 @@ const ARMY_STALL_TICKS = 1800;
 const ATTACK_STALL_TICKS = 1800;
 
 const NONE = -1;
+// Rule 6 of milestone-1 section 3.8: early, one infantry unit to each point within this distance
+// of its headquarters; later, one to each point it has owned and lost.
+const CAPTURE_REACH = 25 * FP_ONE;
 // Units sent to the enemy start without a known enemy structure go in groups of this size.
 const SEARCH_GROUP = 4;
 
@@ -124,6 +127,12 @@ type BoundWorld = {
   /** Centre of each player's start structure, by player index. */
   readonly startX: Int32Array;
   readonly startY: Int32Array;
+  /** Per capture point: its centre, 1 when it is within CAPTURE_REACH of home, 1 once owned, its captor or NONE. */
+  readonly pointX: Int32Array;
+  readonly pointY: Int32Array;
+  readonly nearPoint: Uint8Array;
+  readonly heldPoint: Uint8Array;
+  readonly captors: Int32Array;
 };
 
 /** Per-think working values. */
@@ -185,6 +194,7 @@ function think(state: BrainState, starts: StartTiles, faction: FactionPlan, worl
   trainHarvesters(state, turn);
   trainArmy(state, turn);
   scoutEnemyStart(state, turn);
+  capturePoints(state, turn);
   commandArmy(state, turn);
   freeStuckHarvesters(state, turn);
 }
@@ -209,6 +219,14 @@ function bindWorld(state: BrainState, starts: StartTiles, faction: FactionPlan, 
   const home = homeTile(world, state.player, roles);
   const centreX = (width * FP_ONE) >> 1;
   const centreY = (height * FP_ONE) >> 1;
+  const points = world.config.capturePoints ?? [];
+  const pointX = Int32Array.from(points, (point) => point.tileX * FP_ONE + (FP_ONE >> 1));
+  const pointY = Int32Array.from(points, (point) => point.tileY * FP_ONE + (FP_ONE >> 1));
+  const nearPoint = Uint8Array.from(points, (_, k) => {
+    const dx = pointX[k] - home.x;
+    const dy = pointY[k] - home.y;
+    return dx * dx + dy * dy <= CAPTURE_REACH * CAPTURE_REACH ? 1 : 0;
+  });
   state.bound = {
     world,
     roles,
@@ -219,6 +237,11 @@ function bindWorld(state: BrainState, starts: StartTiles, faction: FactionPlan, 
     stagingY: home.y + Math.trunc(((centreY - home.y) * STAGING_PERCENT) / 100),
     startX: Int32Array.from(starts, (start) => start.tileX * FP_ONE + half),
     startY: Int32Array.from(starts, (start) => start.tileY * FP_ONE + half),
+    pointX,
+    pointY,
+    nearPoint,
+    heldPoint: new Uint8Array(points.length),
+    captors: new Int32Array(points.length).fill(NONE),
   };
   return state.bound;
 }
@@ -585,6 +608,58 @@ function scoutEnemyStart(state: BrainState, turn: Turn): void {
     send(state, turn, { tick: world.tick, player: state.player, seq: state.seq, type: 'move', units: [state.scout], x, y });
   }
   leaveArmy(world, scan, state.scout);
+}
+
+// ---- Rule 6 of milestone-1 section 3.8: capture points ----
+
+/**
+ * Each point it does not own and that is near its home or was once its own gets one infantry
+ * unit, the nearest of the army (ties to the lower index), kept from think to think; the unit is
+ * ordered again when it no longer has the capture order, and leaves the army while it captures.
+ * It reads only its own units and which points it owns, so it obeys the fog (rule 1).
+ */
+function capturePoints(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { roles, scan, captors } = turn.bound;
+  for (let k = 0; k < captors.length; k++) {
+    if (world.pointOwner[k] === state.player) {
+      turn.bound.heldPoint[k] = 1;
+      captors[k] = NONE;
+      continue;
+    }
+    if (turn.bound.nearPoint[k] === 0 && turn.bound.heldPoint[k] === 0) continue;
+    const kept = captors[k] !== NONE && roles.isInfantry[world.typeIndex[captors[k]]] === 1 && inArmy(scan, captors[k]);
+    if (!kept) captors[k] = nearestInfantry(world, roles, scan, turn.bound.pointX[k], turn.bound.pointY[k]);
+    const captor = captors[k];
+    if (captor === NONE) continue;
+    if (!kept || world.capturePoint[captor] !== k) {
+      send(state, turn, { tick: world.tick, player: state.player, seq: state.seq, type: 'capture', units: [captor], point: k });
+    }
+    leaveArmy(world, scan, captor);
+  }
+}
+
+/** Unit `i` is in the army lists of this think: alive, own, and not the scout or another point's captor. */
+function inArmy(scan: WorldScan, i: number): boolean {
+  for (let k = 0; k < scan.combatCount; k++) {
+    if (scan.combat[k] === i) return true;
+  }
+  return false;
+}
+
+function nearestInfantry(world: World, roles: Roles, scan: WorldScan, x: number, y: number): number {
+  let best = NONE;
+  let bestDistSq = 0;
+  for (let k = 0; k < scan.combatCount; k++) {
+    const i = scan.combat[k];
+    if (roles.isInfantry[world.typeIndex[i]] !== 1) continue;
+    const d = distSq(world, i, x, y);
+    if (best === NONE || d < bestDistSq) {
+      best = i;
+      bestDistSq = d;
+    }
+  }
+  return best;
 }
 
 function fastestCombatUnit(world: World, roles: Roles, scan: WorldScan): number {

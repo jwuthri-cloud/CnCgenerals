@@ -12,6 +12,7 @@ export const RAW_CHINA = {
     productionLearning: { everyUnits: 5, percent: 4, maxPercent: 20 },
     fieldRepair: null,
     recoveryRefundPercent: 0,
+    contractsPercent: 0,
     sharedLessons: null,
     // Surplus bonus: supply at 150% of demand or more gives +15% production speed (section 3.1).
     power: { model: 'surplus', surplusPercent: 150, speedPercent: 115 },

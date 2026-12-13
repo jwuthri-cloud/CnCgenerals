@@ -29,6 +29,7 @@ const COMMAND_KEYS: Readonly<Record<AnyCommand['type'], readonly string[]>> = {
   stop: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
   build: [...COMMAND_HEAD_KEYS, 'typeIndex', 'tileX', 'tileY'],
   train: [...COMMAND_HEAD_KEYS, 'structure', 'typeIndex'],
+  capture: [...COMMAND_HEAD_KEYS, 'units', 'point'],
 };
 
 export function runReplay(
@@ -155,7 +156,7 @@ function readCommands(values: readonly unknown[], humanPlayer: number | null, en
     const path = `replay.commands[${k}]`;
     const type = expectRecord(value, path, null).type;
     if (typeof type !== 'string' || !Object.hasOwn(COMMAND_KEYS, type)) {
-      fail(`${path}.type`, `expected move, attackMove, stop, build or train, got ${describe(type)}`);
+      fail(`${path}.type`, `expected move, attackMove, stop, build, train or capture, got ${describe(type)}`);
     }
     const command = expectRecord(value, path, COMMAND_KEYS[type as AnyCommand['type']]);
     const tick = expectInteger(command.tick, `${path}.tick`, lastTick, endTick - 1);
@@ -188,6 +189,13 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
         type: 'train',
         structure: expectInteger(command.structure, `${path}.structure`, 0, world.capacity - 1),
         typeIndex: expectInteger(command.typeIndex, `${path}.typeIndex`, 0, lastType),
+      };
+    case 'capture':
+      return {
+        ...head,
+        type: 'capture',
+        units: readUnits(command.units, `${path}.units`, world.capacity),
+        point: expectInteger(command.point, `${path}.point`, 0, world.pointCount - 1),
       };
     case 'stop':
       return {

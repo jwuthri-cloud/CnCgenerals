@@ -51,6 +51,7 @@ export type FactionDef = {
   powerSurplusPercent: number; // supply at this percent of demand or more (supply > 0) ...
   powerSurplusSpeed: number; // ... gives this production speed percent instead of 100; 0 = no surplus rule
   powerParkTicks: number; // a unit with power supplies only after standing still this many ticks
+  contractsPercent: number; // capture point income pays this percent more (USA Contracts, section 3.7)
 };
 
 /** Present on a type that gathers resources. */
@@ -94,6 +95,13 @@ export type ResourceNode = {
   amount: number; // credits left
 };
 
+/** A capture point (milestone-1 section 3.7): a map object on one tile; it blocks nothing but structures. */
+export type CapturePoint = {
+  kind: number; // POINT_PUMP or POINT_RADAR
+  tileX: number;
+  tileY: number;
+};
+
 export type SimConfig = {
   seed: number; // unsigned 32-bit
   map: MapData;
@@ -106,6 +114,7 @@ export type SimConfig = {
   maxUnitsPerPlayer?: number; // cap on live plus queued non-structure entities per player; default: no cap
   factions?: readonly FactionDef[]; // with playerFactions; default: no faction mechanisms
   playerFactions?: readonly number[]; // faction index per player
+  capturePoints?: readonly CapturePoint[]; // default: none
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -142,7 +151,17 @@ export type TrainCommand = {
   typeIndex: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand;
+/** Orders infantry units to capture point `point` (an index into config.capturePoints); other units ignore it. */
+export type CaptureCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'capture';
+  units: readonly number[];
+  point: number;
+};
+
+export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand;
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {
@@ -191,5 +210,11 @@ export type World = {
   readonly powerSupply: Int32Array;
   readonly powerDemand: Int32Array;
   readonly powerDeficitTicks: Int32Array; // ticks in a row with supply below demand; 0 when normal
+  // Capture points (milestone-1 section 3.7, capture.ts), per point in config order.
+  readonly pointCount: number;
+  readonly pointOwner: Int32Array; // player, or NEUTRAL (-1)
+  readonly pointProgress: Int32Array; // capture ticks so far of the current captor
+  readonly pointCaptor: Int32Array; // entity index of the unit capturing it now, or NO_ENTITY
+  readonly capturePoint: Int32Array; // per entity: the point it is ordered to capture, or NO_POINT (-1)
   // further fields are private to the simulation
 };

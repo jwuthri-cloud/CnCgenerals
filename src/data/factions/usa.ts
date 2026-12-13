@@ -12,6 +12,8 @@ export const RAW_USA = {
     productionLearning: null,
     fieldRepair: null,
     recoveryRefundPercent: 0,
+    // Contracts: capture points (and, from slice 6, Oil Wells) pay 50% more (section 2.1).
+    contractsPercent: 50,
     sharedLessons: null,
     // Grace timer: a power deficit has no effect for its first 20 s (section 3.1).
     power: { model: 'grace', graceTicks: 20 * 30 },

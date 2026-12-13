@@ -4,7 +4,9 @@
 //
 // Layout: two bases in opposite corners on flattened ground, a river along the other
 // diagonal with three fords (a wide one in the middle, a narrow one on each flank), two
-// ridges per side that split the roads from each base, and gentle hills.
+// ridges per side that split the roads from each base, and gentle hills. Capture points
+// (milestone-1 section 3.7): per player a Pump Station near the base, and on each half a Pump
+// Station and a Radar Mast in the middle. Oil seeps: per player two in the base and one in the middle.
 // Every feature is built so that a half turn maps the map onto itself.
 //
 // Usage: node tools/make-map.mjs --name <name> --seed <n> --size <n> [--maps-dir <dir>]
@@ -56,6 +58,16 @@ const FAR_NODE_OFFSET = [27, -2];
 const BASE_NODE_AMOUNT = 12_000;
 const MIDDLE_NODE_AMOUNT = 20_000;
 const MIDDLE_NODE_SPREAD = 11; // the two middle nodes are this many tiles apart on each axis
+
+// Capture points and oil seeps of player 0. A base offset is from its headquarters' top-left
+// tile; a middle position is on a 128-tile map, scaled to the map size. Each lands on the first
+// free passable tile found ring by ring around it (placeTile), and is mirrored for player 1.
+const BASE_PUMP_OFFSET = [14, 14]; // about 17 tiles from the headquarters centre
+const MIDDLE_PUMP_128 = [54, 50];
+const MIDDLE_RADAR_128 = [38, 69];
+const BASE_SEEP_OFFSETS = [[8, 4], [4, 8]];
+const MIDDLE_SEEP_128 = [48, 58];
+const POINT_SEARCH_RINGS = 6;
 
 // Positions on a 128-tile map, scaled to the map size.
 const FLANK_FORD_T_128 = 54; // t of the flank fords; the middle ford is at t = 0
@@ -300,6 +312,62 @@ function buildResources(layout) {
   return [...playerZero, ...playerZero.map(mirror), middle, mirror(middle)];
 }
 
+/** The bake's passable rule (tools/bake-map.mjs): not below water, no 4-neighbour more than MAX_SLOPE away. */
+function isPassable(heights, size, x, y) {
+  return heights[y * size + x] >= WATER_LEVEL && slopeAt(heights, size, x, y) <= MAX_SLOPE;
+}
+
+/**
+ * The first tile, ring by ring (Chebyshev) around (x, y) and row by row in a ring, that is
+ * passable, not used and not its own mirror; it and its mirror become used. Mirrored tiles of a
+ * point-symmetric map are passable together, so the mirror needs no check.
+ */
+function placeTile(layout, heights, used, [x, y]) {
+  const { size, last } = layout;
+  for (let ring = 0; ring <= POINT_SEARCH_RINGS; ring++) {
+    for (let ty = y - ring; ty <= y + ring; ty++) {
+      for (let tx = x - ring; tx <= x + ring; tx++) {
+        if (Math.max(Math.abs(tx - x), Math.abs(ty - y)) !== ring || tx < 0 || ty < 0 || tx > last || ty > last) continue;
+        const tile = ty * size + tx;
+        const mirror = (last - ty) * size + (last - tx);
+        if (tile === mirror || used.has(tile) || !isPassable(heights, size, tx, ty)) continue;
+        used.add(tile);
+        used.add(mirror);
+        return { tileX: tx, tileY: ty };
+      }
+    }
+  }
+  throw new Error(`make-map: no free passable tile within ${POINT_SEARCH_RINGS} tiles of (${x}, ${y})`);
+}
+
+/** Tiles of the headquarters footprints with a ring of 2, and the resource nodes: no point or seep goes there. */
+function usedTiles(layout, resources) {
+  const used = new Set();
+  for (const start of layout.starts) {
+    for (let y = start.tileY - 2; y < start.tileY + layout.footprint + 2; y++) {
+      for (let x = start.tileX - 2; x < start.tileX + layout.footprint + 2; x++) used.add(y * layout.size + x);
+    }
+  }
+  for (const node of resources) used.add(node.tileY * layout.size + node.tileX);
+  return used;
+}
+
+/** Points and seeps of player 0 and their mirrors; points first, then seeps, each in a fixed order. */
+function buildPointsAndSeeps(layout, heights, resources) {
+  const base = layout.starts[0];
+  const fromBase = ([dx, dy]) => [base.tileX + dx, base.tileY + dy];
+  const scaled = ([x, y]) => [Math.floor((x * layout.size) / 128), Math.floor((y * layout.size) / 128)];
+  const mirror = ({ tileX, tileY, ...rest }) => ({ ...rest, tileX: layout.last - tileX, tileY: layout.last - tileY });
+  const used = usedTiles(layout, resources);
+  const point = (kind, at) => ({ kind, ...placeTile(layout, heights, used, at) });
+  const playerZeroPoints = [point('pump', fromBase(BASE_PUMP_OFFSET)), point('pump', scaled(MIDDLE_PUMP_128)), point('radar', scaled(MIDDLE_RADAR_128))];
+  const playerZeroSeeps = [...BASE_SEEP_OFFSETS.map(fromBase), scaled(MIDDLE_SEEP_128)].map((at) => placeTile(layout, heights, used, at));
+  return {
+    points: [...playerZeroPoints, ...playerZeroPoints.map(mirror)],
+    seeps: [...playerZeroSeeps, ...playerZeroSeeps.map(mirror)],
+  };
+}
+
 function checkPointSymmetry(heights, size) {
   for (let tile = 0; tile < size * size; tile++) {
     if (heights[tile] !== heights[size * size - 1 - tile]) {
@@ -313,12 +381,16 @@ function main() {
   const layout = createLayout(options.seed, options.size);
   const heights = buildHeights(layout);
   checkPointSymmetry(heights, options.size);
+  const resources = buildResources(layout);
+  const { points, seeps } = buildPointsAndSeeps(layout, heights, resources);
   const entities = {
     name: options.name,
     waterLevel: WATER_LEVEL,
     maxSlope: MAX_SLOPE,
     players: layout.starts,
-    resources: buildResources(layout),
+    resources,
+    points,
+    seeps,
   };
   const dir = join(options.mapsDir, options.name);
   mkdirSync(dir, { recursive: true });

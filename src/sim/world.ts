@@ -10,6 +10,8 @@ import {
   NEVER_SEEN,
   NO_FIELD,
   NO_NODE,
+  NO_POINT,
+  NEUTRAL,
   ORDER_NONE,
   QUEUE_LIMIT,
   SEPARATION_CELL_TILES_SHIFT,
@@ -25,6 +27,7 @@ import type { SpatialGrid } from './spatial.ts';
 import type {
   AnyCommand,
   BuildDef,
+  CapturePoint,
   FactionDef,
   HarvesterDef,
   MapData,
@@ -57,6 +60,7 @@ const NO_MECHANISMS: FactionDef = Object.freeze({
   powerSurplusPercent: 0,
   powerSurplusSpeed: 0,
   powerParkTicks: 0,
+  contractsPercent: 0,
 });
 
 /** Unit type properties unpacked into typed arrays, index = type index. */
@@ -180,6 +184,14 @@ export type WorldState = World & {
   readonly liveStructures: Int32Array;
   /** Per tile: the resource node on it, or NO_NODE. */
   readonly nodeAtTile: Int32Array;
+  // Private per-point fields (capture.ts).
+  readonly pointKind: Int32Array;
+  readonly pointTileX: Int32Array;
+  readonly pointTileY: Int32Array;
+  /** 1 once the point's first-capture bonus is paid. */
+  readonly pointClaimed: Uint8Array;
+  /** The captor's hit points at the end of the last capture step: a drop is damage. */
+  readonly pointCaptorHp: Int32Array;
   // Free entity indices; spawning pops the most recently freed one.
   readonly freeStack: Int32Array;
   freeCount: number;
@@ -221,6 +233,7 @@ export function createWorld(config: SimConfig): World {
   const players = own.playerTeams.length;
   const types = buildTypeTable(own.unitTypes);
   const resources = own.resources ?? [];
+  const points = own.capturePoints ?? [];
   const startCredits = own.startCredits ?? 0;
   const factions = own.factions ?? [];
   const playerFactionIndex = Int32Array.from(own.playerTeams, (_, p) => own.playerFactions?.[p] ?? NO_FACTION);
@@ -251,6 +264,11 @@ export function createWorld(config: SimConfig): World {
     powerSupply: new Int32Array(players),
     powerDemand: new Int32Array(players),
     powerDeficitTicks: new Int32Array(players),
+    pointCount: points.length,
+    pointOwner: new Int32Array(points.length).fill(NEUTRAL),
+    pointProgress: new Int32Array(points.length),
+    pointCaptor: new Int32Array(points.length).fill(NO_ENTITY),
+    capturePoint: new Int32Array(capacity).fill(NO_POINT),
     map,
     ground,
     groundChanged: false,
@@ -258,7 +276,7 @@ export function createWorld(config: SimConfig): World {
     armorPercent: Int32Array.from(own.armorTable.flat()),
     armorClasses: own.armorTable[0].length,
     playerCount: players,
-    matchRules: types.anyStructure || types.anyHarvester || types.anyPower || resources.length > 0 || startCredits > 0 || factions.length > 0,
+    matchRules: types.anyStructure || types.anyHarvester || types.anyPower || resources.length > 0 || points.length > 0 || startCredits > 0 || factions.length > 0,
     order: new Uint8Array(capacity),
     goalX: new Int32Array(capacity),
     goalY: new Int32Array(capacity),
@@ -288,6 +306,11 @@ export function createWorld(config: SimConfig): World {
     ownedStructure: new Uint8Array(players),
     liveStructures: new Int32Array(players),
     nodeAtTile: nodeTileIndex(map, resources),
+    pointKind: Int32Array.from(points, (point) => point.kind),
+    pointTileX: Int32Array.from(points, (point) => point.tileX),
+    pointTileY: Int32Array.from(points, (point) => point.tileY),
+    pointClaimed: new Uint8Array(points.length),
+    pointCaptorHp: new Int32Array(points.length),
     freeStack: new Int32Array(capacity),
     freeCount: 0,
     random: seedRandom(own.seed),
@@ -330,6 +353,7 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.maxUnitsPerPlayer !== undefined) copy.maxUnitsPerPlayer = config.maxUnitsPerPlayer;
   if (config.factions !== undefined) copy.factions = Object.freeze(config.factions.map((f) => Object.freeze({ ...f })));
   if (config.playerFactions !== undefined) copy.playerFactions = Object.freeze(config.playerFactions.slice());
+  if (config.capturePoints !== undefined) copy.capturePoints = Object.freeze(config.capturePoints.map(copyCapturePoint));
   return Object.freeze(copy);
 }
 
@@ -383,6 +407,10 @@ function copyBuild(def: BuildDef): BuildDef {
 
 function copyResourceNode(node: ResourceNode): ResourceNode {
   return Object.freeze({ tileX: node.tileX, tileY: node.tileY, amount: node.amount });
+}
+
+function copyCapturePoint(point: CapturePoint): CapturePoint {
+  return Object.freeze({ kind: point.kind, tileX: point.tileX, tileY: point.tileY });
 }
 
 function nodeTileIndex(map: MapData, resources: readonly ResourceNode[]): Int32Array {
@@ -568,6 +596,7 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.stillSince[index] = state.tick;
   state.lastCombatTick[index] = state.tick;
   state.killer[index] = NO_ENTITY;
+  state.capturePoint[index] = NO_POINT;
   return index;
 }
 

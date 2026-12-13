@@ -13,6 +13,7 @@ export const RAW_IRAQ = {
     fieldRepair: null,
     // A destroyed Iraq vehicle returns 25% of its cost (section 2.1).
     recoveryRefundPercent: 25,
+    contractsPercent: 0,
     // Kill XP: every other own armed unit within 4 tiles of the victim gains 25% of it (section 3.4).
     sharedLessons: { percent: 25, radius: 4 * T },
     // Mobile power: Generator Trucks give +45 after standing still for 3 s, 0 while moving (section 3.1).

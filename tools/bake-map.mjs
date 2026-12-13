@@ -13,11 +13,14 @@ import { MATCH_DATA } from '../src/data/match-data.ts';
 import {
   MAP_FORMAT,
   MAP_MAX_PLAYERS,
+  MAP_MAX_POINTS,
+  MAP_MAX_SEEPS,
   MAP_MAX_RESOURCE_AMOUNT,
   MAP_MAX_RESOURCES,
   MAP_MIN_PLAYERS,
   MAP_NAME_PATTERN,
   MAP_SOURCE_FILES,
+  POINT_KIND_NAMES,
   parseMapFile,
 } from '../src/match/map-file.ts';
 
@@ -27,6 +30,9 @@ const HEADQUARTERS_RING = 2; // tiles around a headquarters footprint that must 
 const ENTITY_KEYS = ['name', 'waterLevel', 'maxSlope', 'players', 'resources'];
 const PLAYER_KEYS = ['tileX', 'tileY'];
 const RESOURCE_KEYS = ['tileX', 'tileY', 'amount'];
+// Optional: a map without them has no capture points or oil seeps.
+const OPTIONAL_ENTITY_KEYS = ['points', 'seeps'];
+const POINT_KEYS = ['kind', 'tileX', 'tileY'];
 
 // 8 directions; a diagonal step needs both side tiles passable, as in the simulation.
 const STEPS = [
@@ -50,9 +56,9 @@ function fail(message) {
   throw new Error(`bake-map: ${message}`);
 }
 
-function expectRecord(value, path, keys) {
+function expectRecord(value, path, keys, optional = []) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) fail(`${path}: expected an object`);
-  for (const key of Object.keys(value)) if (!keys.includes(key)) fail(`${path}: unknown key "${key}"`);
+  for (const key of Object.keys(value)) if (!keys.includes(key) && !optional.includes(key)) fail(`${path}: unknown key "${key}"`);
   for (const key of keys) if (!Object.hasOwn(value, key)) fail(`${path}: missing key "${key}"`);
   return value;
 }
@@ -76,7 +82,7 @@ function parseEntities(text, name, size) {
   } catch (error) {
     fail(`entities.json is not valid JSON (${error.message})`);
   }
-  const raw = expectRecord(json, 'entities.json', ENTITY_KEYS);
+  const raw = expectRecord(json, 'entities.json', ENTITY_KEYS, OPTIONAL_ENTITY_KEYS);
   if (raw.name !== name) fail(`entities.json: name ${JSON.stringify(raw.name)} does not match --name ${name}`);
   const tile = (entry, path, keys) => {
     const record = expectRecord(entry, path, keys);
@@ -99,6 +105,22 @@ function parseEntities(text, name, size) {
       const { tileX, tileY, record } = tile(entry, path, RESOURCE_KEYS);
       return { tileX, tileY, amount: expectInteger(record.amount, `${path}.amount`, 1, MAP_MAX_RESOURCE_AMOUNT) };
     }),
+    points:
+      raw.points === undefined
+        ? undefined
+        : expectArray(raw.points, 'entities.json points', 0, MAP_MAX_POINTS).map((entry, i) => {
+            const path = `entities.json points[${i}]`;
+            const { tileX, tileY, record } = tile(entry, path, POINT_KEYS);
+            if (!POINT_KIND_NAMES.includes(record.kind)) fail(`${path}.kind: expected one of ${POINT_KIND_NAMES.join(', ')}`);
+            return { kind: record.kind, tileX, tileY };
+          }),
+    seeps:
+      raw.seeps === undefined
+        ? undefined
+        : expectArray(raw.seeps, 'entities.json seeps', 0, MAP_MAX_SEEPS).map((entry, i) => {
+            const { tileX, tileY } = tile(entry, `entities.json seeps[${i}]`, PLAYER_KEYS);
+            return { tileX, tileY };
+          }),
   };
 }
 
@@ -226,8 +248,11 @@ function main() {
     height: heightImage.height,
     passable: computePassable(heightImage, entities.waterLevel, entities.maxSlope),
   };
-  checkStarts(map, entities.players, entities.resources, headquartersFootprint());
+  // Points and seeps follow the rules of resource nodes: off the headquarters, passable, reachable.
+  const sites = [...entities.resources, ...(entities.points ?? []), ...(entities.seeps ?? [])];
+  checkStarts(map, entities.players, sites, headquartersFootprint());
   const startCost = checkReachability(map, entities.players, entities.resources);
+  checkReachability(map, entities.players, [...(entities.points ?? []), ...(entities.seeps ?? [])]);
 
   const mapFile = {
     format: MAP_FORMAT,
@@ -237,6 +262,8 @@ function main() {
     passable: Buffer.from(map.passable).toString('base64'),
     players: entities.players,
     resources: entities.resources,
+    ...(entities.points === undefined ? {} : { points: entities.points }),
+    ...(entities.seeps === undefined ? {} : { seeps: entities.seeps }),
     sources: Object.fromEntries(MAP_SOURCE_FILES.map((file) => [file, sha256(sources[file])])),
   };
   // The loader of the game must accept what the baker writes.

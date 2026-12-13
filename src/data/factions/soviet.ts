@@ -12,6 +12,7 @@ export const RAW_SOVIET = {
     // Units out of combat for 5 s regain 2% of max HP per second, up to 50% (section 2.1).
     fieldRepair: { capPercent: 50, delayTicks: 150, percentPerSecond: 2 },
     recoveryRefundPercent: 0,
+    contractsPercent: 0,
     sharedLessons: null,
     // No power layer: every structure has its own generator, so none supplies or demands power.
     power: { model: 'none' },

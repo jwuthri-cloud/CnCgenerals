@@ -1,17 +1,18 @@
 // Command validation, scheduling and execution (tick step 1).
-import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, ORDER_ATTACK_MOVE, ORDER_MOVE } from './constants.ts';
+import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, NO_POINT, ORDER_ATTACK_MOVE, ORDER_MOVE } from './constants.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { takeHarvesterCommand } from './harvesters.ts';
 import { isqrt } from './intmath.ts';
 import { executeBuild, executeTrain } from './production.ts';
-import type { AnyCommand, BuildCommand, Command, TrainCommand, World } from './types.ts';
+import { isInfantry, pointCentre } from './capture.ts';
+import type { AnyCommand, BuildCommand, CaptureCommand, Command, TrainCommand, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { clearOrder, setOrder, setTarget, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
 const UINT32_MAX = 4294967295;
-// The order of the first three fixes their hash codes; build and train came later.
-const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train'];
+// The order of the first three fixes their hash codes; build, train and capture came later.
+const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture'];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
   return COMMAND_TYPES.indexOf(type);
@@ -44,6 +45,7 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   }
   if (command.type === 'build') return validateBuild(state, command, tick, player, seq);
   if (command.type === 'train') return validateTrain(state, command, tick, player, seq);
+  if (command.type === 'capture') return validateCapture(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
 
@@ -68,6 +70,13 @@ function validateTrain(state: WorldState, command: TrainCommand, tick: number, p
   const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
   const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length - 1, 'command.typeIndex');
   return { tick, player, seq, type: 'train', structure, typeIndex };
+}
+
+function validateCapture(state: WorldState, command: CaptureCommand, tick: number, player: number, seq: number): CaptureCommand {
+  const units = validateUnitList(state, command.units);
+  if (state.pointCount === 0) throw new Error('command.point: the world has no capture points');
+  const point = requireInt(command.point, 0, state.pointCount - 1, 'command.point');
+  return { tick, player, seq, type: 'capture', units, point };
 }
 
 function validateUnitList(state: WorldState, units: readonly number[]): number[] {
@@ -124,7 +133,9 @@ function executeCommand(state: WorldState, command: AnyCommand): void {
   if (command.type === 'build') executeBuild(state, command);
   else if (command.type === 'train') executeTrain(state, command);
   // The units of a defeated player were removed; its unit commands are ignored.
-  else if (state.defeated[command.player] === 0) executeUnitCommand(state, command);
+  else if (state.defeated[command.player] === 1) return;
+  else if (command.type === 'capture') executeCapture(state, command);
+  else executeUnitCommand(state, command);
 }
 
 function executeUnitCommand(state: WorldState, command: Command): void {
@@ -135,6 +146,7 @@ function executeUnitCommand(state: WorldState, command: Command): void {
       if (!isCommandable(state, i, command.player)) continue;
       takeCommandIfHarvester(state, i);
       clearOrder(state, i);
+      state.capturePoint[i] = NO_POINT;
       setTarget(state, i, NO_ENTITY);
       state.ignoredTarget[i] = NO_ENTITY;
     }
@@ -158,10 +170,39 @@ function executeUnitCommand(state: WorldState, command: Command): void {
     if (!isCommandable(state, i, command.player)) continue;
     takeCommandIfHarvester(state, i);
     setOrder(state, i, order, slot, goalX, goalY, arrivalRadius(state, i, groupSize));
+    state.capturePoint[i] = NO_POINT;
     // A new command may lead the unit to where a target it gave up on can be reached.
     state.ignoredTarget[i] = NO_ENTITY;
     if (order === ORDER_MOVE) setTarget(state, i, NO_ENTITY);
   }
+}
+
+/**
+ * Each infantry unit of the list moves to the point's centre, without fighting on the way, and
+ * captures it once there (capture.ts); other units ignore the command.
+ */
+function executeCapture(state: WorldState, command: CaptureCommand): void {
+  const units = command.units;
+  let groupSize = 0;
+  for (let k = 0; k < units.length; k++) {
+    if (isCapturer(state, units[k], command.player)) groupSize += 1;
+  }
+  if (groupSize === 0) return;
+  const x = pointCentre(state.pointTileX[command.point]);
+  const y = pointCentre(state.pointTileY[command.point]);
+  const slot = acquireField(state.flow, resolveGoalTile(state.ground, tileOf(state, x, y)));
+  for (let k = 0; k < units.length; k++) {
+    const i = units[k];
+    if (!isCapturer(state, i, command.player)) continue;
+    setOrder(state, i, ORDER_MOVE, slot, x, y, arrivalRadius(state, i, groupSize));
+    state.capturePoint[i] = command.point;
+    state.ignoredTarget[i] = NO_ENTITY;
+    setTarget(state, i, NO_ENTITY);
+  }
+}
+
+function isCapturer(state: WorldState, i: number, player: number): boolean {
+  return isCommandable(state, i, player) && isInfantry(state, i);
 }
 
 /** A live unit of the player; structures never move, so unit commands ignore them. */

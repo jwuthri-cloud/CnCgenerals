@@ -140,8 +140,8 @@ function requireStructureType(state: WorldState, typeIndex: number, label: strin
 }
 
 /**
- * The footprint is inside the map, has no blocked tile, no resource node and no live unit
- * whose centre is on it.
+ * The footprint is inside the map, has no blocked tile, no resource node, no capture point and
+ * no live unit whose centre is on it.
  */
 function isFootprintFree(state: WorldState, typeIndex: number, tileX: number, tileY: number): boolean {
   const { width, height, passable } = state.ground;
@@ -152,6 +152,11 @@ function isFootprintFree(state: WorldState, typeIndex: number, tileX: number, ti
       const tile = ty * width + tx;
       if (passable[tile] !== 1 || state.nodeAtTile[tile] !== NO_NODE) return false;
     }
+  }
+  for (let k = 0; k < state.pointCount; k++) {
+    const px = state.pointTileX[k];
+    const py = state.pointTileY[k];
+    if (px >= tileX && px < tileX + side && py >= tileY && py < tileY + side) return false;
   }
   return !hasUnitCentreIn(state, tileX, tileY, side);
 }

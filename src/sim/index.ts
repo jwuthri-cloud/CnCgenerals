@@ -2,6 +2,10 @@
 export {
   FP_ONE,
   FP_SHIFT,
+  NEUTRAL,
+  NO_POINT,
+  POINT_PUMP,
+  POINT_RADAR,
   POWER_BLACKOUT,
   POWER_NORMAL,
   POWER_SHORT,
@@ -20,6 +24,8 @@ export type {
   BuildCommand,
   BuildDef,
   BuildRefusal,
+  CaptureCommand,
+  CapturePoint,
   Command,
   CommandType,
   FactionDef,
@@ -47,4 +53,6 @@ export { isMatchOver, winnerTeam } from './defeat.ts';
 export { isFarPoint } from './symmetry.ts';
 export { powerLevel, powerStatus, superweaponCountdownRuns } from './power.ts';
 export type { PowerStatus } from './power.ts';
+export { pointStatus } from './capture.ts';
+export type { PointStatus } from './capture.ts';
 export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';

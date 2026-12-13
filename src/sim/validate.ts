@@ -6,6 +6,7 @@ import {
   MAX_ENTITIES_LIMIT,
   MAX_FOOTPRINT,
   MAX_GATHER_TICKS,
+  MAX_CAPTURE_POINTS,
   MAX_HARVEST_CAPACITY,
   MAX_MAP_SIDE,
   MAX_PLAYERS,
@@ -15,8 +16,9 @@ import {
   MAX_RESOURCE_NODES,
   MAX_SPEED,
   MAX_START_CREDITS,
+  POINT_KINDS,
 } from './constants.ts';
-import type { BuildDef, FactionDef, HarvesterDef, MapData, RepairDef, ResourceNode, SimConfig, StructureDef, UnitTypeDef, WeaponDef } from './types.ts';
+import type { BuildDef, CapturePoint, FactionDef, HarvesterDef, MapData, RepairDef, ResourceNode, SimConfig, StructureDef, UnitTypeDef, WeaponDef } from './types.ts';
 
 const INT32_MAX = 2147483647;
 const UINT32_MAX = 4294967295;
@@ -41,6 +43,7 @@ export function validateConfig(config: SimConfig): void {
     requireInt(config.maxEntities, 1, MAX_ENTITIES_LIMIT, 'config.maxEntities');
   }
   if (config.resources !== undefined) validateResources(config.resources, config.map);
+  if (config.capturePoints !== undefined) validateCapturePoints(config.capturePoints, config.map);
   if (config.startCredits !== undefined) requireInt(config.startCredits, 0, MAX_START_CREDITS, 'config.startCredits');
   if (config.maxUnitsPerPlayer !== undefined) {
     requireInt(config.maxUnitsPerPlayer, 1, MAX_ENTITIES_LIMIT, 'config.maxUnitsPerPlayer');
@@ -208,6 +211,25 @@ function validateResources(resources: readonly ResourceNode[], map: MapData): vo
   });
 }
 
+/** At most MAX_CAPTURE_POINTS points of a known kind, on passable tiles of the map, one per tile. */
+function validateCapturePoints(points: readonly CapturePoint[], map: MapData): void {
+  if (!Array.isArray(points) || points.length > MAX_CAPTURE_POINTS) {
+    throw new Error(`config.capturePoints must be an array of at most ${MAX_CAPTURE_POINTS} points`);
+  }
+  const used = new Uint8Array(map.width * map.height);
+  points.forEach((point, k) => {
+    const label = `config.capturePoints[${k}]`;
+    requireObject(point, label);
+    requireInt(point.kind, 0, POINT_KINDS - 1, `${label}.kind`);
+    const tileX = requireInt(point.tileX, 0, map.width - 1, `${label}.tileX`);
+    const tileY = requireInt(point.tileY, 0, map.height - 1, `${label}.tileY`);
+    const tile = tileY * map.width + tileX;
+    if (map.passable[tile] !== 1) throw new Error(`${label} is on the impassable tile (${tileX}, ${tileY})`);
+    if (used[tile] === 1) throw new Error(`${label} shares the tile (${tileX}, ${tileY}) with another point`);
+    used[tile] = 1;
+  });
+}
+
 function validateWeapon(weapon: WeaponDef, damageTypes: number, armorClasses: number, label: string): void {
   if (typeof weapon !== 'object' || weapon === null) throw new Error(`${label} must be an object or null`);
   requireInt(weapon.damage, 0, 1000000, `${label}.damage`);
@@ -243,6 +265,7 @@ const FACTION_KEYS: readonly (keyof FactionDef)[] = [
   'powerSurplusPercent',
   'powerSurplusSpeed',
   'powerParkTicks',
+  'contractsPercent',
 ];
 
 /** Largest value of a faction mechanism: percents of power may pass 100 (a surplus of 150%, a speed of 115%). */

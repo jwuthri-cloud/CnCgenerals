@@ -31,10 +31,11 @@ namespace Rts.Port.Tests
         // The watched match of seed 4 (dotnet/oracle/play/session-watch.txt, its last "replay result" line);
         // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411),
         // and slice 3 again (four factions; a watched match plays the oracle pairing, USA against China; it was 1, 12006,
-        // 1639972452), and slice 4 again (power grid and defences; it was 1, 7501, 2388238927): docs/unity/round-log.md.
+        // 1639972452), and slice 4 again (power grid and defences; it was 1, 7501, 2388238927), and slice 5 again (capture
+        // points; it was 0, 16130, 2079118892): docs/unity/round-log.md.
         private const int WATCH_WINNER = 0;
-        private const int WATCH_TICKS = 16130;
-        private const uint WATCH_FINAL_HASH = 2079118892;
+        private const int WATCH_TICKS = 12830;
+        private const uint WATCH_FINAL_HASH = 318444209;
 
         public static void Run(string root, Report report)
         {
@@ -511,8 +512,8 @@ namespace Rts.Port.Tests
             report.Check(last.Count == 3 && ReferenceEquals(last[1].result, result) && ReferenceEquals(last[2].replay, runner.finalReplay),
                 "runner: watched: the events hold the kept objects", EventsText(last));
             ReplayFile replay = runner.finalReplay;
-            // 16130 / 300 = 53 interval hashes; no person, so no command.
-            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 53,
+            // 12830 / 300 = 42 interval hashes; no person, so no command.
+            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 42,
                 "runner: watched: final replay", replay == null ? "null" : ReplayFields(replay));
             Expect(report, "runner: watched: no event after the end", EventsText(runner.Pump(ms)), "-");
             // An intent after the end is ignored before anything else, even in a watched match.

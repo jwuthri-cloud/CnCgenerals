@@ -41,8 +41,9 @@ const MATCH_HASH_INTERVAL_TICKS = 300;
 // purpose with milestone-1 slice 2 (the 5 x 5 damage table and target flags; they were 6c4ba2a8afb6
 // and ec54a2639667): docs/unity/round-log.md, "Slice 2". The match hashes changed again on purpose with
 // slice 3 (four factions; each seed plays the pairing of oraclePairing; was 96dc69fff34f): "Slice 3".
-// And with slice 4 (power grid and defences; was 063cf95d0227): "Slice 4".
-const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': 'a6dd9af3f327' };
+// And with slice 4 (power grid and defences; was 063cf95d0227): "Slice 4". And with slice 5 (capture
+// points; was a6dd9af3f327): "Slice 5".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': 'fb52e32e9d53' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 

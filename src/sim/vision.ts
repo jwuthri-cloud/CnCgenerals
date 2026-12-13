@@ -3,8 +3,9 @@
 // 12). Only indirect fire reads it (targeting.ts); it is a pure function of the hashed state of
 // earlier ticks, so it is not hashed; the computer player and the
 // play layer read it through the query functions below, so the picture and the rules agree.
-import { FP_SHIFT, NEVER_SEEN, VISION_LINGER_TICKS, VISION_REMEMBERED, VISION_SEEN, VISION_UNSEEN } from './constants.ts';
+import { FP_SHIFT, NEUTRAL, NEVER_SEEN, POINT_RADAR, RADAR_SIGHT, VISION_LINGER_TICKS, VISION_REMEMBERED, VISION_SEEN, VISION_UNSEEN } from './constants.ts';
 import type { StructureMemory, World } from './types.ts';
+import { pointCentre } from './capture.ts';
 import { requireInt } from './validate.ts';
 import { isStructure, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
@@ -13,7 +14,7 @@ const HALF_TILE = 1 << (FP_SHIFT - 1);
 
 /**
  * Stamps the tiles that each player sees now with the current tick, then refreshes the enemy
- * structures each player remembers. Units and complete structures reveal the tiles whose centre
+ * structures each player remembers. Units, complete structures and owned Radar Masts reveal the tiles whose centre
  * is within their sight; a structure's sight counts from its edge. Calling it twice in one tick
  * gives the same state as calling it once.
  */
@@ -25,6 +26,12 @@ export function updateVision(world: World): void {
     const type = state.typeIndex[i];
     if (state.types.isStructure[type] === 1 && state.constructionLeft[i] !== 0) continue;
     reveal(state, state.owner[i] * area, state.x[i], state.y[i], state.types.sight[type] + state.types.edgeRadius[type]);
+  }
+  // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
+  for (let k = 0; k < state.pointCount; k++) {
+    const owner = state.pointOwner[k];
+    if (owner === NEUTRAL || state.pointKind[k] !== POINT_RADAR) continue;
+    reveal(state, owner * area, pointCentre(state.pointTileX[k]), pointCentre(state.pointTileY[k]), RADAR_SIGHT);
   }
   for (let p = 0; p < state.playerCount; p++) refreshMemory(state, p);
 }

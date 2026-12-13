@@ -26,7 +26,8 @@ export type PlayerIntent =
   | { type: 'move' | 'attackMove'; units: readonly EntityRef[]; x: number; y: number } // x, y: fixed point
   | { type: 'stop'; units: readonly EntityRef[] }
   | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
-  | { type: 'train'; structure: EntityRef; typeIndex: number };
+  | { type: 'train'; structure: EntityRef; typeIndex: number }
+  | { type: 'capture'; units: readonly EntityRef[]; point: number }; // point: index into Snapshot.points
 
 /**
  * The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -89,12 +90,20 @@ export type Snapshot = {
    * level (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT), grace ticks left, speed percent, switched off (0 or 1).
    */
   power: Int32Array;
+  /**
+   * Capture points (src/sim/capture.ts), POINT_FIELDS numbers each, in the order of the map file:
+   * kind (POINT_PUMP, POINT_RADAR), tileX, tileY, owner (-1 = neutral), capture ticks so far,
+   * ticks the capture needs (0 while nobody captures), captor player (-1 = none).
+   */
+  points: Int32Array;
 };
 
 /** Numbers per entry of Snapshot.memory. */
 export const MEMORY_FIELDS = 9;
 /** Numbers per player of Snapshot.power. */
 export const POWER_FIELDS = 7;
+/** Numbers per point of Snapshot.points. */
+export const POINT_FIELDS = 7;
 
 /** Page to worker. */
 export type PlayRequest =
