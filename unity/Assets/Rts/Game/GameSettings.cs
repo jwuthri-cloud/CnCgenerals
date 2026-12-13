@@ -1,5 +1,5 @@
 // The player's settings, kept between runs in PlayerPrefs: quality preset, resolution and display mode, camera scroll
-// speed and master volume. A setting that was never saved is not applied, so a fresh install (and every test) keeps
+// speed and the sound volumes. A setting that was never saved is not applied, so a fresh install (and every test) keeps
 // the project's own values.
 using System;
 using UnityEngine;
@@ -20,8 +20,20 @@ namespace Rts.Game
         public static bool edgeScroll => PlayerPrefs.GetInt(EDGE, 1) == 1;
         /// Percent of the camera's pan speed (arrow keys and the screen edge).
         public static int scrollPercent => PlayerPrefs.GetInt(SCROLL, 100);
-        /// Percent. Stored only: the project has no audio module yet; the sound task applies it.
+        /// Percent: the master volume (SoundBus.Master).
         public static int volumePercent => PlayerPrefs.GetInt(VOLUME, 80);
+
+        /// Percent of a sound bus; Master is volumePercent. Unsaved buses play at 100.
+        public static int SoundPercent(SoundBus bus)
+        {
+            return bus == SoundBus.Master ? volumePercent : PlayerPrefs.GetInt("rts.sound." + bus, 100);
+        }
+
+        public static void StepSound(SoundBus bus, int by)
+        {
+            if (bus == SoundBus.Master) StepVolume(by);
+            else Save("rts.sound." + bus, Clamp(SoundPercent(bus) + by * VOLUME_STEP, 0, VOLUME_MAX));
+        }
 
         /// Applies every saved setting. MainMenu calls it at start; each setter applies its own value.
         public static void Apply()

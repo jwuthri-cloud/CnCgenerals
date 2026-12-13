@@ -525,7 +525,9 @@ Why this order: slice 1 removes the worst pitfall (a cheating AI) while there is
 
 ## 7. Not in milestone 1
 
-Builder units (the build range stays), stealth and detection, transports and garrisons, capturing structures, auras, units that own drones, wrecks and salvage, mines and timed charges (these six carry the phase 2 units of 2.6), hero units, area denial (gas, fire, mines), walls, selling structures, multiple maps and player counts, more than one AI level, campaign, multiplayer, sound. Each is a later decision.
+Builder units (the build range stays), stealth and detection, transports and garrisons, capturing structures, auras, units that own drones, wrecks and salvage, mines and timed charges (these six carry the phase 2 units of 2.6), hero units, area denial (gas, fire, mines), walls, selling structures, multiple maps and player counts, more than one AI level, campaign, multiplayer. Each is a later decision.
+
+Sound is in: the developer decided it after playing the build. The first pass is weapon fire and impacts per damage type, explosions, construction and production cues, short wordless acknowledgements, interface sounds, alerts, an end-of-match sting and desert wind (docs/audio/sound-shortlist.md).
 
 ## 8. Questions for the developer
 

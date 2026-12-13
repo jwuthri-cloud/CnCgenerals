@@ -20,6 +20,7 @@ namespace Rts.Run
         public const string OVERLAY = "overlay"; // Overlay: rings, ghost, markers, bars, effects
         public const string HUD = "hud";         // Hud: layout, notices, end screen
         public const string FRAMES = "frames";   // FrameTimes.Add and FrameRate
+        public const string SOUND = "sound";     // SoundCues: the cues of the play layer
     }
 
     /// One error of one part. The part is switched off after its first error.
@@ -59,6 +60,7 @@ namespace Rts.Run
         public QuadBatch overlay;        // Overlay.batch
         public List<DeathEvent> deaths;  // Overlay.deaths: grows during a match; null when the overlay is off
         public HudFrame hud;
+        public List<SoundCue> sounds;    // SoundCues.cues of this frame; null when the sound part is off
         public bool toggleFullScreen;    // the full-screen key was pressed in this frame
         /// The errors of this frame; in frame 0 also those of the parts that failed in the constructor.
         public readonly List<PartError> newErrors = new List<PartError>();
