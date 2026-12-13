@@ -118,22 +118,40 @@ namespace Rts.Tests.Play
             pointerX = -1;
             match.controller.Cancel();
             Assert.AreEqual("idle", match.controller.mode.kind, "cancel leaves the placing");
+            // A few units from the headquarters, so the fight brings "ready" and "lost" alerts too.
+            match.controller.LeftClick(new Hit { kind = "entity", row = hq }, false);
+            foreach (ButtonState button in HudModelModule.TrainButtons(snapshot, MatchConfig.HUMAN_PLAYER, match.unitTypes, 80, hq))
+            {
+                if (!button.enabled) continue;
+                for (int k = 0; k < 3; k++) match.controller.Train(button.typeIndex);
+                break;
+            }
 
             // 2. Fast forward until the attack has made alerts and hurt an own structure below half its health.
             step = 1000;
             int hurt = -1;
+            bool feedTaken = false;
             for (int i = 0; i < MAX_FRAMES && hurt < 0; i++)
             {
                 yield return null;
                 if (boot.lastOutput.result != null) Assert.Fail("the match ended before a structure was hurt below half");
                 hurt = HurtStructure(match);
+                int recent = 0;
+                foreach (double t in alertTimes) if (clock - t < 5500) recent++;
+                if (feedTaken || recent < 3) continue;
+                // Three alerts show (each shows for 6 s of the clock): slow down and take the feed.
+                step = 33;
+                for (int k = 0; k < 10; k++) yield return null;
+                Picture(boot.matchCamera, "alert-feed.png");
+                feedTaken = true;
+                step = 1000;
             }
             Assert.GreaterOrEqual(hurt, 0, "no own structure under half health");
 
-            // 3. Slow down and take the pictures: the feed first, then a close look at the smoke.
+            // 3. Slow down and take a close look at the smoke (and the feed, if three alerts never showed at once).
             step = 33;
-            for (int i = 0; i < 30; i++) yield return null;
-            Picture(boot.matchCamera, "alert-feed.png");
+            for (int i = 0; i < 10; i++) yield return null;
+            if (!feedTaken) Picture(boot.matchCamera, "alert-feed.png");
             snapshot = match.view.latest;
             hurt = HurtStructure(match);
             if (hurt >= 0)
@@ -144,6 +162,9 @@ namespace Rts.Tests.Play
             for (int i = 0; i < 60; i++) yield return null;
             Picture(boot.matchCamera, "damaged-structure.png");
 
+            System.Text.StringBuilder log = new System.Text.StringBuilder("[playfeel] feed picture " + (feedTaken ? "in the fight" : "at the end") + "; alerts:");
+            for (int i = 0; i < alerts.Count; i++) log.Append(' ').Append(alerts[i]).Append('@').Append(alertTimes[i]);
+            Debug.Log(log.ToString());
             Assert.IsTrue(alerts.Contains(Hud.ALERT_BASE_UNDER_ATTACK) || alerts.Contains(Hud.ALERT_UNITS_UNDER_ATTACK), "no under-attack alert: " + string.Join(",", alerts));
             // The rate limit: never two unit-lost alerts within its gap.
             double gap = Hud.AlertGapMs(Hud.ALERT_UNIT_LOST), lastLost = double.NegativeInfinity;
