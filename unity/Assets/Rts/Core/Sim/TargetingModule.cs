@@ -11,6 +11,7 @@ using static Rts.Sim.PowerModule;
 using static Rts.Sim.VisionModule;
 using static Rts.Sim.WorldModule;
 using static Rts.Sim.CombatModule;
+using static Rts.Sim.OrdersModule;
 
 namespace Rts.Sim
 {
@@ -32,6 +33,9 @@ namespace Rts.Sim
         /// construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
         /// as its range, at what its owner sees now; it drops a target its owner no longer sees, and
         /// a target inside its minimum range. A powered structure without power (section 3.1) drops its target.
+        /// Orders: an attack order keeps its own target (OrdersModule.UpdateAttack); an attack-ground order has
+        /// none; hold position reaches only as far as its weapon range; a guard takes and keeps only enemies
+        /// within GUARD_RADIUS of its point.
         public static void AcquireTargets(WorldState state)
         {
             byte[] alive = state.alive;
@@ -46,7 +50,12 @@ namespace Rts.Sim
             int tick = state.tick;
             for (int i = 0; i < state.highWater; i++)
             {
-                if (alive[i] != 1 || order[i] == ORDER_MOVE || constructionLeft[i] > 0) continue;
+                if (alive[i] != 1 || order[i] == ORDER_MOVE || order[i] == ORDER_GROUND || constructionLeft[i] > 0) continue;
+                if (order[i] == ORDER_ATTACK)
+                {
+                    UpdateAttack(state, i);
+                    continue;
+                }
                 int type = typeIndex[i];
                 if (types.hasWeapon[type] != 1) continue;
                 if (IsPoweredDown(state, i))
@@ -71,17 +80,23 @@ namespace Rts.Sim
             }
         }
 
-        /// How far the type looks for targets: its weapon range when indirect, else its sight.
+        /// How far entity i looks for targets: its weapon range when indirect or holding position, else its sight (both with upgrades).
         private static int AcquireReach(WorldState state, int i)
         {
-            return state.types.indirect[state.typeIndex[i]] == 1 ? RangeOf(state, i) : SightOf(state, i);
+            return state.types.indirect[state.typeIndex[i]] == 1 || state.order[i] == ORDER_HOLD ? RangeOf(state, i) : SightOf(state, i);
         }
 
-        /// A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now.
+        /// Entity j is outside the guard radius of unit i's guard order (false without one).
+        private static bool OutsideGuard(WorldState state, int i, int j)
+        {
+            return state.order[i] == ORDER_GUARD && DistSq(state.goalX[i], state.goalY[i], state.x[j], state.y[j]) > (long)GUARD_RADIUS * GUARD_RADIUS;
+        }
+
+        /// A target stays while within reach, outside the minimum range, within a guard's radius and, for an indirect weapon, seen by the owner now.
         private static bool CanKeep(WorldState state, int i, int type, int j, int reach)
         {
             long d = DistSq(state.x[i], state.y[i], state.x[j], state.y[j]);
-            if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d)) return false;
+            if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d) || OutsideGuard(state, i, j)) return false;
             return state.types.indirect[type] != 1 || SeesUnitNow(state, state.owner[i], j);
         }
 
@@ -140,6 +155,7 @@ namespace Rts.Sim
                             if (j == ignored && d > ReachSq(state, range, j)) continue;
                             if (TooClose(state, type, j, d)) continue;
                             if (indirect && !SeesUnitNow(state, owner[i], j)) continue;
+                            if (OutsideGuard(state, i, j)) continue;
                             best = j;
                             bestDistSq = d;
                         }

@@ -43,6 +43,12 @@ namespace Rts.Play
             { "cancel", new[] { "tick", "player", "seq", "type", "structure", "slot" } },
             { "rally", new[] { "tick", "player", "seq", "type", "structure", "x", "y" } },
             { "fire", new[] { "tick", "player", "seq", "type", "structure", "x", "y" } },
+            { "attack", new[] { "tick", "player", "seq", "type", "units", "target" } },
+            { "hold", new[] { "tick", "player", "seq", "type", "units" } },
+            { "guard", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
+            { "patrol", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
+            { "attackGround", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
+            { "waypoint", new[] { "tick", "player", "seq", "type", "units", "order", "x", "y", "target" } },
         };
 
         public static ReplayCheck RunReplay(JsonValue replay, MatchMap map, Dictionary<string, string> mapSources, AiFactory createAi)
@@ -256,7 +262,10 @@ namespace Rts.Play
                 JsonValue type = ExpectRecord(values[k], path, null).Get("type");
                 if (type == null || type.kind != JsonKind.String || !COMMAND_KEYS.ContainsKey(type.stringValue))
                 {
-                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train, cancel, capture, rally or fire, got " + Describe(type));
+                    throw Fail(
+                        path + ".type",
+                        "expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got "
+                        + Describe(type));
                 }
                 JsonValue command = ExpectRecord(values[k], path, COMMAND_KEYS[type.stringValue]);
                 // endTick 0 gives the range [0, -1]: every tick fails, as in the TS.
@@ -350,6 +359,33 @@ namespace Rts.Play
                         x = (int)ExpectInteger(command.Get("x"), path + ".x", 0, (width << FP_SHIFT) - 1),
                         y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, (height << FP_SHIFT) - 1),
                     };
+                case "attack":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "attack",
+                        units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
+                        target = (int)ExpectInteger(command.Get("target"), path + ".target", 0, world.capacity - 1),
+                    };
+                case "hold":
+                    return new Command { tick = head.tick, player = head.player, seq = head.seq, type = "hold", units = ReadUnits(command.Get("units"), path + ".units", world.capacity) };
+                case "guard":
+                case "patrol":
+                case "attackGround":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = commandType,
+                        units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
+                        x = (int)ExpectInteger(command.Get("x"), path + ".x", 0, (width << FP_SHIFT) - 1),
+                        y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, (height << FP_SHIFT) - 1),
+                    };
+                case "waypoint":
+                    return ReadWaypoint(command, path, head, world);
                 case "stop":
                     return new Command
                     {
@@ -374,6 +410,28 @@ namespace Rts.Play
                         y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, (height << FP_SHIFT) - 1),
                     };
             }
+        }
+
+        /// As the simulation checks it: a point for a move or attack-move, an entity for an attack, a capture point for a capture.
+        private static Command ReadWaypoint(JsonValue command, string path, CommandHead head, WorldState world)
+        {
+            int width = world.config.map.width;
+            int height = world.config.map.height;
+            int order = (int)ExpectInteger(command.Get("order"), path + ".order", WAYPOINT_MOVE, WAYPOINT_CAPTURE);
+            bool pointOrder = order == WAYPOINT_MOVE || order == WAYPOINT_ATTACK_MOVE;
+            int lastTarget = pointOrder ? 0 : order == WAYPOINT_ATTACK ? world.capacity - 1 : world.pointCount - 1;
+            return new Command
+            {
+                tick = head.tick,
+                player = head.player,
+                seq = head.seq,
+                type = "waypoint",
+                units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
+                order = order,
+                x = (int)ExpectInteger(command.Get("x"), path + ".x", 0, pointOrder ? (width << FP_SHIFT) - 1 : 0),
+                y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, pointOrder ? (height << FP_SHIFT) - 1 : 0),
+                target = (int)ExpectInteger(command.Get("target"), path + ".target", 0, lastTarget),
+            };
         }
 
         /// A non-empty list of distinct entity indices. The order is kept (IssueCommand sorts its own copy).

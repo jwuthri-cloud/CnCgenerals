@@ -253,7 +253,7 @@ namespace Rts.Game
                 try
                 {
                     // The cursor is drawn at the frame's own pointer point: the one that the click and the hover ring pick at.
-                    if (input.pointerInside && input.focused) MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY), input.pointerX, input.pointerY);
+                    if (input.pointerInside && input.focused) MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY, input.ctrl || input.meta), input.pointerX, input.pointerY);
                     else MatchCursors.Hide();
                 }
                 catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }

@@ -38,15 +38,20 @@ namespace Rts.Run
 
         /// The pointer's cursor at client point (x, y): "select", "move", "attack", "capture", "build" or "blocked". Over the HUD,
         /// in watch mode or with nothing to order: "select".
-        public string CursorKind(double x, double y)
+        public string CursorKind(double x, double y, bool ctrl = false)
         {
             if (controller == null || hud == null || hud.TakesPointer(x, y)) return CURSOR_SELECT;
             Mode mode = controller.mode;
             if (mode.kind == "attackMove") return CURSOR_ATTACK;
+            if (mode.kind == "patrol") return CURSOR_PATROL;
+            if (mode.kind == "guard") return CURSOR_GUARD;
+            if (mode.kind == "forceFire") return CURSOR_FORCE;
             if (mode.kind == "target") return CURSOR_TARGET;
             if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
             if (controller.selectionKind != "units" || picker == null || view.latest == null) return CURSOR_SELECT;
             Hit hit = picker.HitAt(x, y);
+            // Ctrl + right click force-fires at whatever is under the pointer.
+            if (ctrl && (hit.kind == "ground" || hit.kind == "entity")) return CURSOR_FORCE;
             if (controller.CapturePointAt(hit) >= 0) return CURSOR_CAPTURE;
             if (hit.kind == "ground") return CURSOR_MOVE;
             if (hit.kind == "entity" && hit.row < view.latest.count && view.latest.owner[hit.row] != viewer) return CURSOR_ATTACK;
@@ -67,6 +72,8 @@ namespace Rts.Run
         }
 
         public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture", CURSOR_TARGET = "target";
+        /// The unit order modes (patrol, guard) and force-fire (its mode, or Ctrl held with units selected).
+        public const string CURSOR_PATROL = "patrol", CURSOR_GUARD = "guard", CURSOR_FORCE = "force";
 
         /// The drawn top of each structure type's model (0 = not known yet): the bars sit above it, not above the
         /// height table of the old built-in models.

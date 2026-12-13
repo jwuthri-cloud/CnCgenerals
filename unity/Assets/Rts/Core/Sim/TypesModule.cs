@@ -226,8 +226,9 @@ namespace Rts.Sim
         public int tick; // tick at which the command runs; must be >= world.tick
         public int player;
         public int seq; // per-player sequence number, for a total order
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire"
-        public int[] units; // move, attackMove, stop, capture: entity indices; dead or foreign units are ignored; null for build and train
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire",
+                            // "attack", "hold", "guard", "patrol", "attackGround", "waypoint"
+        public int[] units; // unit orders: entity indices; dead or foreign units are ignored; null for build and train
         public int x; // move, attackMove, rally, fire: fixed point goal (ignored for "stop"); 0 for stop
         public int y;
         public int typeIndex; // build, train
@@ -236,6 +237,8 @@ namespace Rts.Sim
         public int structure; // train, cancel, rally: entity index of the producing structure; fire: the superweapon
         public int point; // capture: index into config.capturePoints
         public int slot; // cancel: index into the queue of `structure`, 0 = the entry in production
+        public int target; // attack: entity index (an own one is a force-fire); waypoint: entity (attack), point (capture), else 0
+        public int order; // waypoint: WAYPOINT_MOVE, WAYPOINT_ATTACK_MOVE, WAYPOINT_ATTACK or WAYPOINT_CAPTURE
     }
 
     /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;

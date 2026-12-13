@@ -170,12 +170,62 @@ namespace Rts.Sim
                     h = MixWord(h, command.units.Length);
                     foreach (int unit in command.units) h = MixWord(h, unit);
                 }
+                else if (command.type == "attack")
+                {
+                    h = MixWord(h, command.target);
+                    h = MixUnits(h, command.units);
+                }
+                else if (command.type == "hold")
+                {
+                    h = MixUnits(h, command.units);
+                }
+                else if (command.type == "waypoint")
+                {
+                    h = MixWord(h, command.order);
+                    h = MixWord(h, command.x);
+                    h = MixWord(h, command.y);
+                    h = MixWord(h, command.target);
+                    h = MixUnits(h, command.units);
+                }
                 else
                 {
                     h = MixWord(h, command.x);
                     h = MixWord(h, command.y);
                     h = MixWord(h, command.units.Length);
                     foreach (int unit in command.units) h = MixWord(h, unit);
+                }
+            }
+            return h;
+        }
+
+        private static uint MixUnits(uint hash, int[] units)
+        {
+            uint h = MixWord(hash, units.Length);
+            foreach (int unit in units) h = MixWord(h, unit);
+            return h;
+        }
+
+        /// Only set order state is hashed (an attack target, a patrol's other end, queued orders), so that a
+        /// world without those orders hashes as before.
+        private static uint MixOrderState(uint hash, WorldState state, int i)
+        {
+            uint h = hash;
+            if (state.attackTarget[i] != NO_ENTITY) h = MixWord(h, state.attackTarget[i]);
+            if (state.order[i] == ORDER_PATROL)
+            {
+                h = MixWord(h, state.patrolX[i]);
+                h = MixWord(h, state.patrolY[i]);
+            }
+            int count = state.wpCount[i];
+            if (count > 0)
+            {
+                h = MixWord(h, count);
+                for (int k = i * WAYPOINT_LIMIT; k < i * WAYPOINT_LIMIT + count; k++)
+                {
+                    h = MixWord(h, state.wpOrder[k]);
+                    h = MixWord(h, state.wpX[k]);
+                    h = MixWord(h, state.wpY[k]);
+                    h = MixWord(h, state.wpRef[k]);
                 }
             }
             return h;
@@ -201,7 +251,8 @@ namespace Rts.Sim
             h = MixWord(h, state.cooldown[i]);
             h = MixWord(h, state.chaseBest[i]);
             h = MixWord(h, state.chaseStall[i]);
-            return MixWord(h, state.ignoredTarget[i]);
+            h = MixWord(h, state.ignoredTarget[i]);
+            return MixOrderState(h, state, i);
         }
     }
 }

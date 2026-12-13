@@ -110,6 +110,14 @@ namespace Rts.Sim
                 capturePoint = Js.Filled(capacity, NO_POINT),
                 rallyX = Js.Filled(capacity, NO_RALLY),
                 rallyY = new int[capacity],
+                attackTarget = Js.Filled(capacity, NO_ENTITY),
+                patrolX = new int[capacity],
+                patrolY = new int[capacity],
+                wpCount = new byte[capacity],
+                wpOrder = new byte[capacity * WAYPOINT_LIMIT],
+                wpX = new int[capacity * WAYPOINT_LIMIT],
+                wpY = new int[capacity * WAYPOINT_LIMIT],
+                wpRef = new int[capacity * WAYPOINT_LIMIT],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -664,6 +672,10 @@ namespace Rts.Sim
             state.swCharge[index] = 0;
             state.rallyX[index] = NO_RALLY;
             state.rallyY[index] = 0;
+            state.attackTarget[index] = NO_ENTITY;
+            state.patrolX[index] = 0;
+            state.patrolY[index] = 0;
+            state.wpCount[index] = 0;
             return index;
         }
 
@@ -708,7 +720,7 @@ namespace Rts.Sim
         {
             ClearOrder(state, i);
             AddFieldRef(state.flow, slot);
-            // order is ORDER_MOVE or ORDER_ATTACK_MOVE: no wrap.
+            // order is an ORDER_* code (at most 7): no wrap.
             state.order[i] = (byte)order;
             state.fieldSlot[i] = slot;
             state.goalX[i] = goalX;
@@ -720,6 +732,7 @@ namespace Rts.Sim
         {
             if (state.fieldSlot[i] != NO_FIELD) ReleaseFieldRef(state.flow, state.fieldSlot[i]);
             state.order[i] = (byte)ORDER_NONE;
+            state.attackTarget[i] = NO_ENTITY;
             state.fieldSlot[i] = NO_FIELD;
             state.goalX[i] = 0;
             state.goalY[i] = 0;
@@ -852,6 +865,20 @@ namespace Rts.Sim
         // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
         public int[] rallyX;
         public int[] rallyY;
+        // Unit orders (read by the play layer to draw them): order (ORDER_*), goalX and goalY are below.
+        /// The entity an attack order chases, or NO_ENTITY (-1).
+        public int[] attackTarget;
+        /// A patrol's other end, fixed point.
+        public int[] patrolX;
+        public int[] patrolY;
+        /// Queued orders after the current one: wpCount per entity; entry k of entity i at i * WAYPOINT_LIMIT + k:
+        /// wpOrder (WAYPOINT_*), wpX, wpY (the point; for an attack wpX is the target's serial), wpRef (move:
+        /// arrival radius; attack: target entity; capture: point).
+        public byte[] wpCount;
+        public byte[] wpOrder;
+        public int[] wpX;
+        public int[] wpY;
+        public int[] wpRef;
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the

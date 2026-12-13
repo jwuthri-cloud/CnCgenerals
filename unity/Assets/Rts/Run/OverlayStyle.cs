@@ -44,6 +44,8 @@ namespace Rts.Run
         public const double MARKER_THICKNESS = 0.06; // new: thinner (markers.ts:37 has 0.09; share of the diameter)
         public static readonly double[] MARKER_MOVE = { 0.97, 0.80, 0.45 }; // new: the HUD amber, lighter (markers.ts:24 is green)
         public static readonly double[] MARKER_ATTACK = { 1, 0.3, 0.22 }; // markers.ts:25
+        public static readonly double[] MARKER_PATROL = { 0.4, 0.7, 1 }; // markers.ts: patrol
+        public static readonly double[] MARKER_GUARD = { 0.36, 0.84, 0.88 }; // markers.ts: guard
         // health-bars.ts, feed.ts. The width and lift tables are Float32Array in the TypeScript: float constants,
         // read as double.
         public const int FULL_HP = 255; // health-bars.ts:21, feed.ts:29

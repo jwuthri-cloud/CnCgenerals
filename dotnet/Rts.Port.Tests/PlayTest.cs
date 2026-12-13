@@ -560,6 +560,21 @@ namespace Rts.Port.Tests
                 + " finalHash=" + N(result.finalHash) + " players=" + string.Join(";", players);
         }
 
+        /// The rows of Snapshot.path with orders: row=kind/x/y,... joined by ";"; "-" when none or left out.
+        public static string PathText(Snapshot s)
+        {
+            if (s.path == null) return "-";
+            List<string> rows = new List<string>();
+            for (int row = 0; row < s.count; row++)
+            {
+                int at = row * ProtocolModule.PATH_FIELDS;
+                List<string> steps = new List<string>();
+                for (int k = 0; k < s.path[at]; k++) steps.Add(N(s.path[at + 1 + 3 * k]) + "/" + N(s.path[at + 2 + 3 * k]) + "/" + N(s.path[at + 3 + 3 * k]));
+                if (steps.Count > 0) rows.Add(N(row) + "=" + string.Join(",", steps));
+            }
+            return rows.Count == 0 ? "-" : string.Join(";", rows);
+        }
+
         public static string CommandText(Command command)
         {
             string head = "tick=" + N(command.tick) + " player=" + N(command.player) + " seq=" + N(command.seq) + " type=" + command.type;
@@ -568,6 +583,12 @@ namespace Rts.Port.Tests
             if (command.type == "capture") return head + " units=" + NumberList(command.units) + " point=" + N(command.point);
             if (command.type == "rally") return head + " structure=" + N(command.structure) + " x=" + N(command.x) + " y=" + N(command.y);
             if (command.type == "fire") return head + " structure=" + N(command.structure) + " x=" + N(command.x) + " y=" + N(command.y);
+            if (command.type == "attack") return head + " units=" + NumberList(command.units) + " target=" + N(command.target);
+            if (command.type == "hold") return head + " units=" + NumberList(command.units);
+            if (command.type == "waypoint")
+            {
+                return head + " units=" + NumberList(command.units) + " order=" + N(command.order) + " x=" + N(command.x) + " y=" + N(command.y) + " target=" + N(command.target);
+            }
             return head + " units=" + NumberList(command.units) + " x=" + N(command.x) + " y=" + N(command.y);
         }
 
@@ -676,6 +697,7 @@ namespace Rts.Port.Tests
             t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
             t.Line(prefix + " level " + (s.level == null ? "-" : NumberList(s.level)));
             t.Line(prefix + " rally " + (s.rally == null ? "-" : NumberList(s.rally)));
+            t.Line(prefix + " path " + PathText(s));
             t.Line(prefix + " points " + NumberList(s.points));
             t.Line(prefix + " superweapons " + (s.superweapons == null ? "-" : NumberList(s.superweapons)));
             t.Line(prefix + " strikes " + (s.strikes == null ? "-" : NumberList(s.strikes)));
@@ -818,6 +840,28 @@ namespace Rts.Port.Tests
                     intent.structure = ParseRef(keys["structure"]);
                     intent.x = Int(keys["x"]);
                     intent.y = Int(keys["y"]);
+                    break;
+                case "attack":
+                    intent.units = ParseRefs(keys["units"]);
+                    intent.target = ParseRef(keys["target"]);
+                    break;
+                case "hold":
+                    intent.units = ParseRefs(keys["units"]);
+                    break;
+                case "guard":
+                case "patrol":
+                case "attackGround":
+                    intent.units = ParseRefs(keys["units"]);
+                    intent.x = Int(keys["x"]);
+                    intent.y = Int(keys["y"]);
+                    break;
+                case "waypoint":
+                    intent.units = ParseRefs(keys["units"]);
+                    intent.order = Int(keys["order"]);
+                    intent.x = Int(keys["x"]);
+                    intent.y = Int(keys["y"]);
+                    intent.target = ParseRef(keys["target"]);
+                    intent.point = Int(keys["point"]);
                     break;
                 default:
                     throw new FormatException("unknown intent " + intent.type);
@@ -1690,6 +1734,17 @@ namespace Rts.Port.Tests
                     return "send capture " + Lines.Refs(intent.units) + " " + Lines.N(intent.point);
                 case "rally":
                     return "send rally " + Lines.Ref(intent.structure) + " " + Lines.N(intent.x) + " " + Lines.N(intent.y);
+                case "attack":
+                    return "send attack " + Lines.Refs(intent.units) + " " + Lines.Ref(intent.target);
+                case "hold":
+                    return "send hold " + Lines.Refs(intent.units);
+                case "guard":
+                case "patrol":
+                case "attackGround":
+                    return "send " + intent.type + " " + Lines.Refs(intent.units) + " " + Lines.N(intent.x) + " " + Lines.N(intent.y);
+                case "waypoint":
+                    return "send waypoint " + Lines.Refs(intent.units) + " " + Lines.N(intent.order) + " " + Lines.N(intent.x) + " " + Lines.N(intent.y)
+                        + " " + Lines.Ref(intent.target) + " " + Lines.N(intent.point);
                 default:
                     return "send train " + Lines.Ref(intent.structure) + " " + Lines.N(intent.typeIndex);
             }
@@ -1740,10 +1795,14 @@ namespace Rts.Port.Tests
                 case "leftClick": return () => c.LeftClick(Lines.ParseHit(w[1]), Lines.Bool(w[2]));
                 case "doubleClick": return () => c.DoubleClick(Lines.ParseHit(w[1]), Lines.Ints(w[2]));
                 case "boxSelect": return () => c.BoxSelect(Lines.Ints(w[1]), Lines.Bool(w[2]));
-                case "rightClick": return () => c.RightClick(Lines.ParseHit(w[1]));
+                case "rightClick": return () => c.RightClick(Lines.ParseHit(w[1]), Lines.Bool(w[2]), Lines.Bool(w[3]));
                 case "pointerMove": return () => c.PointerMove(Lines.ParseHit(w[1]));
                 case "startAttackMove": return () => c.StartAttackMove();
                 case "stop": return () => c.Stop();
+                case "hold": return () => c.Hold();
+                case "startPatrol": return () => c.StartPatrol();
+                case "startGuard": return () => c.StartGuard();
+                case "startForceFire": return () => c.StartForceFire();
                 case "startPlacing": return () => c.StartPlacing(Lines.Int(w[1]));
                 case "train": return () => c.Train(Lines.Int(w[1]));
                 case "cancel": return () => c.Cancel();

@@ -7,7 +7,7 @@ using static Rts.Sim.CaptureModule;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.FlowfieldModule;
 using static Rts.Sim.HarvestersModule;
-using static Rts.Sim.IntmathModule;
+using static Rts.Sim.OrdersModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
@@ -20,7 +20,11 @@ namespace Rts.Sim
         // uses INT32_MAX instead, because Command.seq is an int (conventions 10.3).
         private const long UINT32_MAX = 4294967295L;
         // The order fixes the hash codes: new types go at the end.
-        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire" };
+        private static readonly string[] COMMAND_TYPES =
+        {
+            "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire",
+            "attack", "hold", "guard", "patrol", "attackGround", "waypoint",
+        };
 
         public static int CommandTypeCode(string type)
         {
@@ -70,7 +74,53 @@ namespace Rts.Sim
             if (command.type == "cancel") return ValidateCancel(state, command, tick, player, seq);
             if (command.type == "rally") return ValidateRally(state, command, tick, player, seq);
             if (command.type == "fire") return ValidateFire(state, command, tick, player, seq);
+            if (command.type == "attack") return ValidateAttack(state, command, tick, player, seq);
+            if (command.type == "hold") return new Command { tick = tick, player = player, seq = seq, type = "hold", units = ValidateUnitList(state, command.units) };
+            if (IsPointOrder(command)) return ValidatePointOrder(state, command, tick, player, seq);
+            if (command.type == "waypoint") return ValidateWaypoint(state, command, tick, player, seq);
             return ValidateUnitCommand(state, command, tick, player, seq);
+        }
+
+        private static bool IsPointOrder(Command command)
+        {
+            return command.type == "guard" || command.type == "patrol" || command.type == "attackGround";
+        }
+
+        private static Command ValidateAttack(WorldState state, Command command, int tick, int player, int seq)
+        {
+            int[] units = ValidateUnitList(state, command.units);
+            int target = RequireInt(command.target, 0, state.capacity - 1, "command.target");
+            return new Command { tick = tick, player = player, seq = seq, type = "attack", units = units, target = target };
+        }
+
+        private static Command ValidatePointOrder(WorldState state, Command command, int tick, int player, int seq)
+        {
+            MapData map = state.map;
+            int[] units = ValidateUnitList(state, command.units);
+            int x = RequireInt(command.x, 0, (map.width << FP_SHIFT) - 1, "command.x");
+            int y = RequireInt(command.y, 0, (map.height << FP_SHIFT) - 1, "command.y");
+            return new Command { tick = tick, player = player, seq = seq, type = command.type, units = units, x = x, y = y };
+        }
+
+        /// A move or attack-move waypoint names a point (target 0); an attack names an entity, a capture a point index (x = y = 0).
+        private static Command ValidateWaypoint(WorldState state, Command command, int tick, int player, int seq)
+        {
+            MapData map = state.map;
+            int[] units = ValidateUnitList(state, command.units);
+            int order = RequireInt(command.order, WAYPOINT_MOVE, WAYPOINT_CAPTURE, "command.order");
+            if (order == WAYPOINT_ATTACK || order == WAYPOINT_CAPTURE)
+            {
+                RequireInt(command.x, 0, 0, "command.x");
+                RequireInt(command.y, 0, 0, "command.y");
+                int last = order == WAYPOINT_ATTACK ? state.capacity - 1 : state.pointCount - 1;
+                if (last < 0) throw new SimException("command.target: the world has no capture points");
+                int target = RequireInt(command.target, 0, last, "command.target");
+                return new Command { tick = tick, player = player, seq = seq, type = "waypoint", units = units, order = order, x = 0, y = 0, target = target };
+            }
+            int x = RequireInt(command.x, 0, (map.width << FP_SHIFT) - 1, "command.x");
+            int y = RequireInt(command.y, 0, (map.height << FP_SHIFT) - 1, "command.y");
+            RequireInt(command.target, 0, 0, "command.target");
+            return new Command { tick = tick, player = player, seq = seq, type = "waypoint", units = units, order = order, x = x, y = y, target = 0 };
         }
 
         private static Command ValidateUnitCommand(WorldState state, Command command, int tick, int player, int seq)
@@ -213,6 +263,10 @@ namespace Rts.Sim
             // The units of a defeated player were removed; its unit commands are ignored.
             else if (state.defeated[command.player] == 1) return;
             else if (command.type == "capture") ExecuteCapture(state, command);
+            else if (command.type == "attack") ExecuteAttack(state, command);
+            else if (command.type == "hold") ExecuteHold(state, command);
+            else if (IsPointOrder(command)) ExecutePointOrder(state, command);
+            else if (command.type == "waypoint") ExecuteWaypoint(state, command);
             else ExecuteUnitCommand(state, command);
         }
 
@@ -228,6 +282,7 @@ namespace Rts.Sim
                     TakeCommandIfHarvester(state, i);
                     ClearOrder(state, i);
                     state.capturePoint[i] = NO_POINT;
+                    state.wpCount[i] = 0;
                     SetTarget(state, i, NO_ENTITY);
                     state.ignoredTarget[i] = NO_ENTITY;
                 }
@@ -255,6 +310,7 @@ namespace Rts.Sim
                 TakeCommandIfHarvester(state, i);
                 SetOrder(state, i, order, slot, goalX, goalY, ArrivalRadius(state, i, groupSize));
                 state.capturePoint[i] = NO_POINT;
+                state.wpCount[i] = 0;
                 // A new command may lead the unit to where a target it gave up on can be reached.
                 state.ignoredTarget[i] = NO_ENTITY;
                 if (order == ORDER_MOVE) SetTarget(state, i, NO_ENTITY);
@@ -302,6 +358,7 @@ namespace Rts.Sim
                 if (!IsCapturer(state, i, command.player)) continue;
                 SetOrder(state, i, ORDER_MOVE, slot, x, y, ArrivalRadius(state, i, groupSize));
                 state.capturePoint[i] = command.point;
+                state.wpCount[i] = 0;
                 state.ignoredTarget[i] = NO_ENTITY;
                 SetTarget(state, i, NO_ENTITY);
             }
@@ -310,12 +367,6 @@ namespace Rts.Sim
         private static bool IsCapturer(WorldState state, int i, int player)
         {
             return IsCommandable(state, i, player) && IsInfantry(state, i);
-        }
-
-        /// A live unit of the player; structures never move, so unit commands ignore them.
-        private static bool IsCommandable(WorldState state, int i, int player)
-        {
-            return state.alive[i] == 1 && state.owner[i] == player && state.types.isStructure[state.typeIndex[i]] != 1;
         }
 
         private static void TakeCommandIfHarvester(WorldState state, int i)
@@ -327,15 +378,6 @@ namespace Rts.Sim
         {
             // At most 4095 * 1024 + 512 < 2^22.
             return (tileCoordinate << FP_SHIFT) + (FP_ONE >> 1);
-        }
-
-        /// A group of n bodies of radius r packs into a disc whose radius is a little more than r
-        /// times the root of n; the root of 2 n r^2 leaves slack for the gaps. Never less than one tile.
-        private static int ArrivalRadius(WorldState state, int i, int groupSize)
-        {
-            int radius = state.types.radius[state.typeIndex[i]];
-            // long: 2 * groupSize * radius^2 reaches about 2^45 (groupSize <= 65535, radius <= MAX_RADIUS = 2^14).
-            return Js.Max(FP_ONE, Isqrt(2L * groupSize * radius * radius));
         }
     }
 }

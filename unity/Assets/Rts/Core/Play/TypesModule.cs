@@ -142,7 +142,7 @@ namespace Rts.Play
     ///            built there, "pending" = the worker has not answered yet for this tile, else a BuildRefusal text.
     public sealed class Mode
     {
-        public string kind; // "idle", "attackMove", "place", "target"
+        public string kind; // "idle", "attackMove", "patrol", "guard", "forceFire", "place", "target"
         public int typeIndex; // place
         public int footprint; // place: tiles
         public TilePoint tile; // place: null before the pointer has met the ground

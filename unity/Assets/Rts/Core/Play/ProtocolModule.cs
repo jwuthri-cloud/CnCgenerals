@@ -16,6 +16,12 @@ namespace Rts.Play
         public const int HASH_INTERVAL_TICKS = 300;
         /// Numbers per entry of Snapshot.memory.
         public const int MEMORY_FIELDS = 9;
+        /// Steps per row of Snapshot.path: the current order and WAYPOINT_LIMIT queued ones.
+        public const int PATH_STEPS = 9;
+        /// Numbers per row of Snapshot.path.
+        public const int PATH_FIELDS = 1 + 3 * PATH_STEPS;
+        /// A path step to capture a point (after the ORDER_* kinds).
+        public const int PATH_CAPTURE = 8;
         /// Numbers per player of Snapshot.power.
         public const int POWER_FIELDS = 7;
         /// Numbers per point of Snapshot.points.
@@ -52,8 +58,9 @@ namespace Rts.Play
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire"
-        public EntityRef[] units; // move, attackMove, stop, capture; null for build, train and fire
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire",
+                            // "attack", "hold", "guard", "patrol", "attackGround", "waypoint"
+        public EntityRef[] units; // the unit orders; null for build, train, cancel, rally and fire
         public int x; // move, attackMove, rally, fire: fixed point in [0, width * 1024 - 1]; 0 otherwise
         public int y; // move, attackMove, rally, fire: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
@@ -62,6 +69,11 @@ namespace Rts.Play
         public EntityRef structure; // train, cancel, rally: the producing structure; fire: the superweapon; null otherwise
         public int point; // capture: index into Snapshot.points
         public int slot; // cancel: index into the structure's queue
+        /// attack: the target (an own one is a force-fire); waypoint: the target of an attack, null for the other orders.
+        public EntityRef target;
+        /// waypoint: WAYPOINT_MOVE or WAYPOINT_ATTACK_MOVE to (x, y) (target null, point -1); WAYPOINT_ATTACK of
+        /// `target` (x = y = 0, point -1); WAYPOINT_CAPTURE of `point` (x = y = 0, target null).
+        public int order;
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -107,6 +119,11 @@ namespace Rts.Play
         /// Int32Array, optional: the rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1)
         /// for a row without one. Null in hand-made snapshots; then no row has one.
         public int[] rally;
+        /// Int32Array, optional: the orders of each row, PATH_FIELDS numbers each: the number of steps n (0 to
+        /// PATH_STEPS), then n steps of kind, x, y (fixed point): the current order first, then the queued ones.
+        /// Kinds: the ORDER_* codes (1 move, 2 attack-move, 3 attack: at the target's position, 4 hold: at the unit,
+        /// 5 guard, 6 patrol: its goal, then its other end, 7 attack ground) and PATH_CAPTURE. null in hand-made snapshots.
+        public int[] path;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array

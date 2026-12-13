@@ -58,6 +58,12 @@ namespace Rts.Play
             return copy;
         }
 
+        /// A unit order mode: attack-move, patrol, guard or force-fire.
+        public static bool IsUnitMode(Mode mode)
+        {
+            return mode.kind == "attackMove" || mode.kind == "patrol" || mode.kind == "guard" || mode.kind == "forceFire";
+        }
+
         /// Returns group - 1. JS: Number.isInteger is always true for an int; only the range check is left.
         internal static int CheckGroup(int group)
         {
@@ -190,8 +196,8 @@ namespace Rts.Play
             selection = ControllerModule.CopyRefs(refs);
             selectionKind = nextKind;
             revision++;
-            // An attack-move needs units to give the order to.
-            if (mode.kind == "attackMove" && selectionKind != "units") SetMode(ControllerModule.IDLE);
+            // A unit order mode needs units to give the order to.
+            if (ControllerModule.IsUnitMode(mode) && selectionKind != "units") SetMode(ControllerModule.IDLE);
             // Targeting needs its superweapon to stay the selection.
             if (mode.kind == "target" && (selectionKind != "structure" || selection[0].id != mode.structure.id || selection[0].serial != mode.structure.serial)) SetMode(ControllerModule.IDLE);
         }
@@ -217,7 +223,7 @@ namespace Rts.Play
 
         // --- Orders ----------------------------------------------------------------------------------
 
-        /// `type`: "move" or "attackMove"; `marker`: MarkerKind text.
+        /// `type`: "move", "attackMove", "guard", "patrol" or "attackGround"; `marker`: MarkerKind text.
         private void SendUnitOrder(string type, GroundPoint point, string marker)
         {
             // Initializer order as the TS literal: units, x, y. ToFixedPoint throws before anything is sent.
@@ -229,6 +235,74 @@ namespace Rts.Play
                 y = ToFixedPoint(point.z, map.height),
             });
             deps.marker(point.x, point.z, marker);
+        }
+
+        /// A shift-queued move or attack-move to the point.
+        private void SendWaypoint(int order, GroundPoint point, string marker)
+        {
+            deps.send(new PlayerIntent
+            {
+                type = "waypoint",
+                units = ControllerModule.CopyRefs(selection),
+                order = order,
+                x = ToFixedPoint(point.x, map.width),
+                y = ToFixedPoint(point.z, map.height),
+                target = null,
+                point = -1,
+            });
+            deps.marker(point.x, point.z, marker);
+        }
+
+        /// Attack the entity of row `row` (with shift: queued), with an attack marker at it.
+        private void SendAttack(int row, bool shift)
+        {
+            Snapshot snapshot = RequireLatest();
+            EntityRef target = RefAt(snapshot, row);
+            if (shift)
+            {
+                deps.send(new PlayerIntent { type = "waypoint", units = ControllerModule.CopyRefs(selection), order = ConstantsModule.WAYPOINT_ATTACK, x = 0, y = 0, target = target, point = -1 });
+            }
+            else
+            {
+                deps.send(new PlayerIntent { type = "attack", units = ControllerModule.CopyRefs(selection), target = target });
+            }
+            deps.marker(ToWorld(snapshot.x[row]), ToWorld(snapshot.y[row]), "attack");
+        }
+
+        /// Force-fire: an entity hit (own ones too) is attacked, a ground hit is fired at.
+        private void ForceFire(Hit hit)
+        {
+            if (hit.kind == "entity")
+            {
+                CheckRow(RequireLatest(), hit.row);
+                SendAttack(hit.row, false);
+            }
+            else if (hit.kind == "ground")
+            {
+                SendUnitOrder("attackGround", new GroundPoint { x = hit.x, z = hit.z }, "attack");
+            }
+        }
+
+        /// A left click in a unit order mode.
+        private void UnitModeClick(Hit hit, bool shift)
+        {
+            if (mode.kind == "forceFire")
+            {
+                ForceFire(hit);
+                ToIdle();
+                return;
+            }
+            GroundPoint point = PointOf(hit);
+            if (point == null) return;
+            if (mode.kind == "attackMove" && shift)
+            {
+                SendWaypoint(ConstantsModule.WAYPOINT_ATTACK_MOVE, point, "attack");
+                return;
+            }
+            if (mode.kind == "attackMove") SendUnitOrder("attackMove", point, "attack");
+            else if (mode.kind == "patrol") SendUnitOrder("patrol", point, "patrol");
+            else SendUnitOrder("guard", point, "guard");
+            ToIdle();
         }
 
         /// The capture point a right-click on `hit` orders the selection to capture now (milestone-1
@@ -267,19 +341,32 @@ namespace Rts.Play
             return best;
         }
 
-        private void OrderFromIdle(Hit hit)
+        private void OrderFromIdle(Hit hit, bool shift, bool ctrl)
         {
+            if (ctrl)
+            {
+                ForceFire(hit);
+                return;
+            }
             int capture = CapturePointAt(hit);
             if (capture >= 0)
             {
                 Snapshot snapshot = RequireLatest();
-                deps.send(new PlayerIntent { type = "capture", units = ControllerModule.CopyRefs(selection), point = capture });
+                if (shift)
+                {
+                    deps.send(new PlayerIntent { type = "waypoint", units = ControllerModule.CopyRefs(selection), order = ConstantsModule.WAYPOINT_CAPTURE, x = 0, y = 0, target = null, point = capture });
+                }
+                else
+                {
+                    deps.send(new PlayerIntent { type = "capture", units = ControllerModule.CopyRefs(selection), point = capture });
+                }
                 deps.marker(snapshot.points[capture * ProtocolModule.POINT_FIELDS + 1] + 0.5, snapshot.points[capture * ProtocolModule.POINT_FIELDS + 2] + 0.5, "move");
                 return;
             }
             GroundPoint point = PointOf(hit);
             if (point == null) return;
-            if (hit.kind == "entity" && RequireLatest().owner[hit.row] != viewer) SendUnitOrder("attackMove", point, "attack");
+            if (hit.kind == "entity" && RequireLatest().owner[hit.row] != viewer) SendAttack(hit.row, shift);
+            else if (shift) SendWaypoint(ConstantsModule.WAYPOINT_MOVE, point, "move");
             else SendUnitOrder("move", point, "move");
         }
 
@@ -518,12 +605,9 @@ namespace Rts.Play
                 TargetClick(mode, hit);
                 return;
             }
-            if (mode.kind == "attackMove")
+            if (ControllerModule.IsUnitMode(mode))
             {
-                GroundPoint point = PointOf(hit);
-                if (point == null) return;
-                SendUnitOrder("attackMove", point, "attack");
-                ToIdle();
+                UnitModeClick(hit, shift);
                 return;
             }
             SelectClick(hit, shift);
@@ -570,14 +654,18 @@ namespace Rts.Play
             else SetSelection(refs, "units");
         }
 
-        public void RightClick(Hit hit)
+        /// In a mode: leaves it. Units selected: move, attack an enemy entity, or capture (never a rally); with
+        /// shift the order is queued after the current ones (a waypoint); with ctrl a force-fire: an entity hit,
+        /// own ones too, is attacked, a ground hit is fired at. A production structure selected: a hit on the
+        /// ground sets its rally point; a hit on an entity does nothing.
+        public void RightClick(Hit hit, bool shift = false, bool ctrl = false)
         {
             if (mode.kind != "idle")
             {
                 ToIdle();
                 return;
             }
-            if (selectionKind == "units") OrderFromIdle(hit);
+            if (selectionKind == "units") OrderFromIdle(hit, shift, ctrl);
             else if (selectionKind == "structure") RallyFromIdle(hit);
         }
 
@@ -596,9 +684,31 @@ namespace Rts.Play
             if (selectionKind == "units" && mode.kind != "attackMove") SetMode(new Mode { kind = "attackMove" });
         }
 
+        public void StartPatrol()
+        {
+            if (selectionKind == "units" && mode.kind != "patrol") SetMode(new Mode { kind = "patrol" });
+        }
+
+        public void StartGuard()
+        {
+            if (selectionKind == "units" && mode.kind != "guard") SetMode(new Mode { kind = "guard" });
+        }
+
+        public void StartForceFire()
+        {
+            if (selectionKind == "units" && mode.kind != "forceFire") SetMode(new Mode { kind = "forceFire" });
+        }
+
+        /// Drops the orders and targets of the selected units; they still fight what comes in sight.
         public void Stop()
         {
             if (selectionKind == "units") deps.send(new PlayerIntent { type = "stop", units = ControllerModule.CopyRefs(selection) });
+        }
+
+        /// Hold position: the selected units fire at what comes in range and never move.
+        public void Hold()
+        {
+            if (selectionKind == "units") deps.send(new PlayerIntent { type = "hold", units = ControllerModule.CopyRefs(selection) });
         }
 
         public void StartPlacing(int typeIndex)

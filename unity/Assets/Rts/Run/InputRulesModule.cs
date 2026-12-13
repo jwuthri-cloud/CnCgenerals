@@ -27,8 +27,8 @@ namespace Rts.Run
         private const double WHEEL_LINE_PIXELS = 16;
         private const double WHEEL_PAGE_PIXELS = 800;
 
-        /// Letters of the command buttons: A and S for units, then the build and train buttons by position.
-        public static readonly string[] COMMAND_HOTKEYS = { "A", "S", "Z", "X", "C", "V", "B", "N", "M", "Q", "W", "E", "R", "T", "Y" };
+        /// Letters of the command buttons: A, S, D, G, L and K for unit orders, then the build and train buttons by position.
+        public static readonly string[] COMMAND_HOTKEYS = { "A", "S", "D", "G", "L", "K", "Z", "X", "C", "V", "B", "N", "M", "Q", "W", "E", "R", "T", "Y" };
 
         public static bool IsClick(double startX, double startY, double endX, double endY)
         {

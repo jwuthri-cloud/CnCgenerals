@@ -310,12 +310,13 @@ namespace Rts.Run
             if (button == RIGHT_BUTTON)
             {
                 lastClick = null;
-                controller.RightClick(HitAt(x, y));
+                // Shift queues the order; Ctrl (Cmd on a Mac) force-fires (input.ts onPointerDown).
+                controller.RightClick(HitAt(x, y), frame.shift, frame.ctrl || frame.meta);
                 return;
             }
             if (button != LEFT_BUTTON) return;
             string modeKind = controller.mode.kind;
-            if (modeKind == "place" || modeKind == "attackMove")
+            if (modeKind == "place" || ControllerModule.IsUnitMode(controller.mode))
             {
                 lastClick = null;
                 controller.LeftClick(HitAt(x, y), frame.shift);

@@ -216,7 +216,7 @@ namespace Rts.Tests.Play
         }
 
         /// Draws the cursor of `kind` into the picture with its hotspot at (x, y) pixels from the top left.
-        private static void DrawCursor(string path, string kind, float x, float y, float size)
+        internal static void DrawCursor(string path, string kind, float x, float y, float size)
         {
             Texture2D picture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             picture.LoadImage(File.ReadAllBytes(path));

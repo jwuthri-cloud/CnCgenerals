@@ -102,6 +102,10 @@ namespace Rts.Run
         private const string ACTION_NEW_MATCH = "new-match";
         private const string ACTION_ATTACK_MOVE = "attack-move";
         private const string ACTION_STOP = "stop";
+        private const string ACTION_HOLD = "hold";
+        private const string ACTION_GUARD = "guard";
+        private const string ACTION_PATROL = "patrol";
+        private const string ACTION_FORCE_FIRE = "force-fire";
         private const string ACTION_BUILD = "build";
         private const string ACTION_TRAIN = "train";
         /// A cell of the production queue strip; `group` is its slot. A click cancels it with a full refund.
@@ -891,7 +895,10 @@ namespace Rts.Run
             switch (mode.kind)
             {
                 case "idle": return "";
-                case "attackMove": return "Attack move: left click a target point. Right click or Esc cancels.";
+                case "attackMove": return "Attack move: left click a target point; Shift + click queues more. Right click or Esc cancels.";
+                case "patrol": return "Patrol: left click the far end. Right click or Esc cancels.";
+                case "guard": return "Guard: left click a point or a unit. Right click or Esc cancels.";
+                case "forceFire": return "Force fire: left click the ground or any unit. Right click or Esc cancels.";
                 case "place": return "Place the " + TypeLabel(mode.typeIndex) + ": left click to build, hold Shift to build more. Right click or Esc cancels.";
                 case "target": return mode.reinforce ? "Call reserves: left click an own Headquarters or Forward Post. Right click or Esc cancels." : "Fire: left click a target point. Right click or Esc cancels.";
                 default: throw new SimException("match HUD: unknown mode " + mode.kind);
@@ -926,6 +933,10 @@ namespace Rts.Run
                 case ACTION_NEW_MATCH: deps.newMatch(); return;
                 case ACTION_ATTACK_MOVE: RequireController().StartAttackMove(); return;
                 case ACTION_STOP: RequireController().Stop(); return;
+                case ACTION_HOLD: RequireController().Hold(); return;
+                case ACTION_GUARD: RequireController().StartGuard(); return;
+                case ACTION_PATROL: RequireController().StartPatrol(); return;
+                case ACTION_FORCE_FIRE: RequireController().StartForceFire(); return;
                 case ACTION_BUILD: RequireController().StartPlacing(TypeIndexOf(typeId)); return;
                 case ACTION_TRAIN: RequireController().Train(TypeIndexOf(typeId)); return;
                 case ACTION_FIRE: RequireController().StartTargeting(); return;

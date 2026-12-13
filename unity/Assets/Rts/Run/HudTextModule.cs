@@ -70,7 +70,8 @@ namespace Rts.Run
             return (double.IsNaN(value) ? "NaN" : ((int)value).ToString(CultureInfo.InvariantCulture)) + "%";
         }
 
-        /// The grid, in this order: "Attack move" (A) and "Stop" (S) when units are selected; the train
+        /// The grid, in this order: the unit orders when units are selected (Attack move A, Stop S, Hold
+        /// position D, Guard G, Patrol L, Force fire K: letters no product button uses); the train
         /// buttons of the selected structure (empty unless it is a complete production structure); then
         /// always the build buttons, so that a player can build without dropping the selection. Train and
         /// build buttons take their hotkeys from their position among those buttons, so that no letter
@@ -84,8 +85,12 @@ namespace Rts.Run
             List<GridEntry> orders = selectionKind == "units"
                 ? new List<GridEntry>
                 {
-                    OrderEntry("attack-move", "Attack move", "A", "Move and fight every enemy on the way", mode.kind == "attackMove"),
-                    OrderEntry("stop", "Stop", "S", "Stop and hold the current position", false),
+                    OrderEntry("attack-move", "Attack move", "A", "Move and fight every enemy on the way; Shift + click queues more", mode.kind == "attackMove"),
+                    OrderEntry("stop", "Stop", "S", "Drop every order; the units still fight enemies that come in sight", false),
+                    OrderEntry("hold", "Hold position", "D", "Stay put: fire at enemies in range, never move to chase", false),
+                    OrderEntry("guard", "Guard", "G", "Guard a point: fight enemies that come near it, then return", mode.kind == "guard"),
+                    OrderEntry("patrol", "Patrol", "L", "Patrol between here and a point, fighting on the way", mode.kind == "patrol"),
+                    OrderEntry("force-fire", "Force fire", "K", "Fire at the ground or at any unit, own ones too (also Ctrl + right click)", mode.kind == "forceFire"),
                 }
                 : new List<GridEntry>();
             // TS: shown = [...train as 'train', ...build as 'build']: two parallel lists in C#.
@@ -117,7 +122,7 @@ namespace Rts.Run
             return entries;
         }
 
-        /// action: "attack-move" or "stop".
+        /// action: "attack-move", "stop", "hold", "guard", "patrol" or "force-fire".
         private static GridEntry OrderEntry(string action, string label, string hotkey, string description, bool active)
         {
             return new GridEntry
@@ -325,9 +330,9 @@ namespace Rts.Run
     /// TS: GridEntry. One button of the command grid, ready to show.
     public sealed class GridEntry
     {
-        /// Stable identity of the button across rebuilds: "attack-move", "stop", "build:<typeId>", "train:<typeId>".
+        /// Stable identity of the button across rebuilds: "attack-move", "stop", "hold", "guard", "patrol", "force-fire", "build:<typeId>", "train:<typeId>".
         public string key;
-        public string action; // TS GridAction: "build", "train", "attack-move" or "stop"
+        public string action; // TS GridAction: "build", "train", "attack-move", "stop", "hold", "guard", "patrol" or "force-fire"
         public string typeId; // type id for build and train buttons; null otherwise
         public string label;
         public string detail; // "<cost> <U+00B7> <seconds> s" for build and train buttons; null otherwise

@@ -164,10 +164,10 @@ namespace Rts.Port.Tests
             return buttons;
         }
 
-        /// "idle", "attackMove" or "place:<typeIndex>" (the oracle's place mode has footprint 2, no tile, no refusal).
+        /// "idle", "attackMove", "patrol", "guard", "forceFire" or "place:<typeIndex>" (the oracle's place mode has footprint 2, no tile, no refusal).
         private static Mode ParseMode(string text)
         {
-            if (text == "idle" || text == "attackMove") return new Mode { kind = text };
+            if (text == "idle" || text == "attackMove" || text == "patrol" || text == "guard" || text == "forceFire") return new Mode { kind = text };
             const string place = "place:";
             if (text.StartsWith(place, StringComparison.Ordinal))
             {

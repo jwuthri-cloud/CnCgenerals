@@ -94,6 +94,8 @@ namespace Rts.Play
                 structure = command.structure,
                 point = command.point,
                 slot = command.slot,
+                target = command.target,
+                order = command.order,
             };
             if (command.type == "build" || command.type == "train" || command.type == "cancel" || command.type == "rally" || command.type == "fire") return copy;
             copy.units = Js.Copy(command.units);
@@ -145,10 +147,46 @@ namespace Rts.Play
                     RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
                     RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
                     return;
+                case "attack":
+                    ValidateUnitRefs(world, intent.units);
+                    ValidateRef(world, intent.target, "intent.target");
+                    return;
+                case "hold":
+                    ValidateUnitRefs(world, intent.units);
+                    return;
+                case "guard":
+                case "patrol":
+                case "attackGround":
+                    ValidateUnitRefs(world, intent.units);
+                    RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
+                    RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
+                    return;
+                case "waypoint":
+                    ValidateWaypoint(world, intent);
+                    return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build, train, cancel, capture, rally or fire, got " + (intent.type ?? "undefined"));
+                    throw new SimException(
+                        "intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got "
+                        + (intent.type ?? "undefined"));
             }
+        }
+
+        /// A move or attack-move names a point (no target, point -1); an attack a ref (x = y = 0, point -1); a capture a point (x = y = 0, no target).
+        private static void ValidateWaypoint(WorldState world, PlayerIntent intent)
+        {
+            int width = world.config.map.width;
+            int height = world.config.map.height;
+            ValidateUnitRefs(world, intent.units);
+            RequireInteger(intent.order, WAYPOINT_MOVE, WAYPOINT_CAPTURE, "intent.order");
+            int order = intent.order;
+            bool pointOrder = order == WAYPOINT_MOVE || order == WAYPOINT_ATTACK_MOVE;
+            RequireInteger(intent.x, 0, pointOrder ? (width << FP_SHIFT) - 1 : 0, "intent.x");
+            RequireInteger(intent.y, 0, pointOrder ? (height << FP_SHIFT) - 1 : 0, "intent.y");
+            if (order == WAYPOINT_ATTACK) ValidateRef(world, intent.target, "intent.target");
+            else if (intent.target != null) throw new SimException("intent.target must be null unless the order is an attack");
+            if (order == WAYPOINT_CAPTURE) RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
+            else RequireInteger(intent.point, -1, -1, "intent.point");
         }
 
         private static void ValidateUnitRefs(WorldState world, EntityRef[] units)
@@ -290,6 +328,35 @@ namespace Rts.Play
                 case "fire":
                     if (!IsCurrent(intent.structure)) return null;
                     return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = intent.structure.id, x = intent.x, y = intent.y };
+                case "attack":
+                {
+                    int[] units = LiveUnitsOf(intent.units, player);
+                    return units.Length == 0 || !IsCurrent(intent.target) ? null : new Command { tick = tick, player = player, seq = seq, type = "attack", units = units, target = intent.target.id };
+                }
+                case "hold":
+                {
+                    int[] units = LiveUnitsOf(intent.units, player);
+                    return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = "hold", units = units };
+                }
+                case "guard":
+                case "patrol":
+                case "attackGround":
+                {
+                    int[] units = LiveUnitsOf(intent.units, player);
+                    return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = intent.type, units = units, x = intent.x, y = intent.y };
+                }
+                case "waypoint":
+                {
+                    int[] units = LiveUnitsOf(intent.units, player);
+                    if (units.Length == 0) return null;
+                    if (intent.order == WAYPOINT_ATTACK)
+                    {
+                        if (intent.target == null || !IsCurrent(intent.target)) return null;
+                        return new Command { tick = tick, player = player, seq = seq, type = "waypoint", units = units, order = intent.order, x = 0, y = 0, target = intent.target.id };
+                    }
+                    int target = intent.order == WAYPOINT_CAPTURE ? intent.point : 0;
+                    return new Command { tick = tick, player = player, seq = seq, type = "waypoint", units = units, order = intent.order, x = intent.x, y = intent.y, target = target };
+                }
                 default:
                     // Unreachable after ValidateIntent; the TS switch has no default.
                     throw new SimException("session: intent.type " + (intent.type ?? "undefined") + " has no command");

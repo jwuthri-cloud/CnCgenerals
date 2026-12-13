@@ -1,5 +1,6 @@
-// The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack, capture,
-// build, blocked and target (a superweapon's aim). MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
+// The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack (an enemy under
+// the pointer: attack that one; also attack-move), capture, build, blocked, target (a superweapon's aim), patrol,
+// guard and force (force-fire). MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
 //
 // The game draws the cursor itself, on a canvas over everything, at the very client point that the frame picks at;
 // the system cursor is hidden while the pointer is over the match. A hardware cursor (Cursor.SetCursor) is drawn
@@ -25,6 +26,7 @@ namespace Rts.Game
         private static readonly Color Ink = new Color(0.97f, 0.95f, 0.90f), Rim = new Color(0.06f, 0.06f, 0.07f);
         private static readonly Color Amber = new Color(0.94f, 0.65f, 0.23f), Green = new Color(0.45f, 0.86f, 0.45f), Red = new Color(0.94f, 0.33f, 0.27f);
         private static readonly Color Teal = new Color(0.36f, 0.84f, 0.88f);
+        private static readonly Color Blue = new Color(0.40f, 0.70f, 1.00f), Orange = new Color(1.00f, 0.52f, 0.16f);
         private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         private static GameObject canvasObject;
         private static RawImage image;
@@ -101,7 +103,8 @@ namespace Rts.Game
 
         private static bool IsKnown(string kind)
         {
-            return kind == "select" || kind == "move" || kind == "attack" || kind == "capture" || kind == "build" || kind == "blocked";
+            return kind == "select" || kind == "move" || kind == "attack" || kind == "capture" || kind == "build" || kind == "blocked"
+                || kind == "target" || kind == "patrol" || kind == "guard" || kind == "force";
         }
 
         /// A screen-space canvas over everything, laid out in client units like the HUD (CanvasScaler on the height).
@@ -216,6 +219,38 @@ namespace Rts.Game
                     float tickH = Mathf.Max(ay - 0.9f, Mathf.Abs(ax - 10f) - 5.5f);
                     float tickV = Mathf.Max(ax - 0.9f, Mathf.Abs(ay - 10f) - 5.5f);
                     return Mathf.Min(Mathf.Min(outer, inner), Mathf.Min(tickH, tickV));
+                }
+                case "patrol":
+                {
+                    core = Blue;
+                    // Two arrows on a line, one each way: back and forth.
+                    float ax = Mathf.Abs(x - cx);
+                    float shaft = Mathf.Max(Mathf.Abs(y - cy) - 1.1f, ax - 11f);
+                    float left = Mathf.Abs((x - (cx - 13f)) - Mathf.Abs(y - cy)) - 1.2f;
+                    float headL = Mathf.Max(left, Mathf.Max(x - (cx - 6f), (cx - 13.5f) - x));
+                    float right = Mathf.Abs(((cx + 13f) - x) - Mathf.Abs(y - cy)) - 1.2f;
+                    float headR = Mathf.Max(right, Mathf.Max((cx + 6f) - x, x - (cx + 13.5f)));
+                    return Mathf.Min(shaft, Mathf.Min(headL, headR));
+                }
+                case "guard":
+                {
+                    core = Teal;
+                    // A shield: a rounded top and a point at the bottom, outlined, with a dot.
+                    float ax = Mathf.Abs(x - cx);
+                    float top = y < cy ? Mathf.Max(ax - 10f, (cy - 11f) - y) : 99f;
+                    float bottom = y >= cy ? (ax + (y - cy) * 0.8f) - 10f : 99f;
+                    float shield = Mathf.Abs(Mathf.Min(top, bottom)) - 1.3f;
+                    return Mathf.Min(shield, r - 2.2f);
+                }
+                case "force":
+                {
+                    core = Orange;
+                    // A reticle with a cross through the centre and a square frame: fire at anything.
+                    float ax = Mathf.Abs(x - cx), ay = Mathf.Abs(y - cy);
+                    float frame = Mathf.Abs(Mathf.Max(ax, ay) - 10f) - 1.2f;
+                    float crossA = Mathf.Max(Mathf.Abs((x - cx) - (y - cy)) / 1.4142f - 1.1f, Mathf.Max(ax, ay) - 7f);
+                    float crossB = Mathf.Max(Mathf.Abs((x - cx) + (y - cy)) / 1.4142f - 1.1f, Mathf.Max(ax, ay) - 7f);
+                    return Mathf.Min(frame, Mathf.Min(crossA, crossB));
                 }
                 case "blocked":
                 {

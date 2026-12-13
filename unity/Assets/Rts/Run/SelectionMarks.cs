@@ -106,6 +106,72 @@ namespace Rts.Run
             cloth.shift = (RALLY_CLOTH_WIDTH + RALLY_POLE_WIDTH) / 2;
         }
 
+        // The order paths (new): what each selected unit will do, from Snapshot.path.
+        private const double PATH_DOT = 0.12;
+        private const double PATH_DOT_STEP = 0.45;
+        private const double PATH_RING = 0.7;
+
+        /// The colour of a path step: amber for a move or a capture, red for an attack, an attack-move or attack
+        /// ground, blue for a patrol, teal for a guard, the selection colour for hold.
+        private static double[] PathColor(int kind)
+        {
+            switch (kind)
+            {
+                case ConstantsModule.ORDER_ATTACK_MOVE:
+                case ConstantsModule.ORDER_ATTACK:
+                case ConstantsModule.ORDER_GROUND: return OverlayStyle.MARKER_ATTACK;
+                case ConstantsModule.ORDER_PATROL: return OverlayStyle.MARKER_PATROL;
+                case ConstantsModule.ORDER_GUARD: return OverlayStyle.MARKER_GUARD;
+                case ConstantsModule.ORDER_HOLD: return OverlayStyle.SELECTION_COLOR;
+                default: return OverlayStyle.MARKER_MOVE;
+            }
+        }
+
+        /// The orders of the selected units (Snapshot.path): from each unit a dotted line through its current and
+        /// queued steps, each step's colour, and a ring at each step. A patrol's line goes back to its start.
+        /// Nothing without a unit selection or path data.
+        public static void Paths(Controller controller, MatchView view, Heightfield ground, MarkList out_)
+        {
+            Snapshot snapshot = view.latest;
+            if (snapshot == null || snapshot.path == null || controller.selectionKind != "units") return;
+            foreach (EntityRef selected in controller.selection)
+            {
+                int row = view.RowOf(selected);
+                if (row < 0) continue;
+                int at = row * ProtocolModule.PATH_FIELDS;
+                double fromX = ConvertModule.ToWorld(snapshot.x[row]);
+                double fromZ = ConvertModule.ToWorld(snapshot.y[row]);
+                for (int k = 0; k < snapshot.path[at]; k++)
+                {
+                    int kind = snapshot.path[at + 1 + 3 * k];
+                    double x = ConvertModule.ToWorld(snapshot.path[at + 2 + 3 * k]);
+                    double z = ConvertModule.ToWorld(snapshot.path[at + 3 + 3 * k]);
+                    double[] color = PathColor(kind);
+                    DottedLine(fromX, fromZ, x, z, color, ground, out_);
+                    Mark ring = out_.Add(MarkShape.Band);
+                    SetMark(ring, x, ground.HeightAt(x, z) + OverlayStyle.RING_LIFT, z, PATH_RING, color, 0.9);
+                    ring.line = OverlayStyle.RING_THICKNESS * PATH_RING * 1.5;
+                    ring.lift = OverlayStyle.RING_LIFT;
+                    fromX = x;
+                    fromZ = z;
+                }
+            }
+        }
+
+        private static void DottedLine(double fromX, double fromZ, double x, double z, double[] color, Heightfield ground, MarkList out_)
+        {
+            double length = Sqrt((x - fromX) * (x - fromX) + (z - fromZ) * (z - fromZ));
+            int dots = (int)(length / PATH_DOT_STEP);
+            for (int k = 1; k < dots; k++)
+            {
+                double t = k * PATH_DOT_STEP / length;
+                double dotX = fromX + (x - fromX) * t;
+                double dotZ = fromZ + (z - fromZ) * t;
+                Mark dot = out_.Add(MarkShape.Plate);
+                SetMark(dot, dotX, ground.HeightAt(dotX, dotZ) + RALLY_LIFT, dotZ, PATH_DOT, color, 0.8);
+            }
+        }
+
         private static void SetMark(Mark mark, double x, double y, double z, double size, double[] color, double a)
         {
             mark.x = x;

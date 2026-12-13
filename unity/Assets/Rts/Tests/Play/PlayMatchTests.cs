@@ -516,6 +516,7 @@ namespace Rts.Tests.Play
             }
 
             if (boot.app != null && run.fault == null) yield return CommandBarAndRally(run);
+            if (boot.app != null && run.fault == null) yield return OrdersPictures(run);
 
             if (boot.app != null && run.fault == null)
             {
@@ -1168,6 +1169,111 @@ namespace Rts.Tests.Play
                 return true;
             }
             return false;
+        }
+
+        /// The unit orders: up to three of the person's armed ground units get a move and two shift-queued moves, and an
+        /// enemy rifleman put in by the test near them gets a shift-queued attack; the selection shows the queued path
+        /// (orders-path.png). The pointer on the enemy shows the attack cursor, drawn into orders-attack-cursor.png, and
+        /// the force-fire cursor with Ctrl held; a plain right click then orders the attack of that one.
+        private IEnumerator OrdersPictures(PlayRun run)
+        {
+            MatchApp app = boot.app;
+            WorldState world = WorldOf(app);
+            Snapshot latest = app.view.latest;
+            List<int> rows = new List<int>();
+            for (int row = 0; row < latest.count && rows.Count < 3; row++)
+            {
+                if (latest.owner[row] != app.viewer) continue;
+                int type = latest.typeIndex[row];
+                if (world.types.isStructure[type] == 1 || world.types.hasWeapon[type] != 1 || world.types.isAir[type] == 1) continue;
+                rows.Add(row);
+            }
+            if (rows.Count == 0)
+            {
+                run.Fail("the person has no armed ground unit for the order pictures");
+                yield break;
+            }
+            int unit = latest.id[rows[0]];
+            app.controller.BoxSelect(rows.ToArray(), false);
+            double px = latest.x[rows[0]] / (double)ConstantsModule.FP_ONE, pz = latest.y[rows[0]] / (double)ConstantsModule.FP_ONE;
+            MapData map = world.config.map;
+            double dx = map.width / 2.0 - px, dz = map.height / 2.0 - pz;
+            double length = Math.Max(1, Math.Sqrt(dx * dx + dz * dz));
+            dx /= length;
+            dz /= length;
+            double ax = px + 6 * dx, az = pz + 6 * dz;
+            double bx = ax - 5 * dz, bz = az + 5 * dx;
+            double cx = bx + 6 * dx, cz = bz + 6 * dz;
+            app.controller.RightClick(new Hit { kind = "ground", x = ax, z = az });
+            app.controller.RightClick(new Hit { kind = "ground", x = bx, z = bz }, true);
+            app.controller.RightClick(new Hit { kind = "ground", x = cx, z = cz }, true);
+            // An enemy rifleman in sight of the units, beside the start of the path.
+            double ex = px + 4 * dz, ez = pz - 4 * dx;
+            int enemy = -1;
+            try
+            {
+                enemy = WorldModule.SpawnUnit(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_rifleman"), 1, (int)(ex * ConstantsModule.FP_ONE), (int)(ez * ConstantsModule.FP_ONE));
+            }
+            catch (SimException)
+            {
+                run.Fail("no free tile for the enemy rifleman of the order pictures");
+                yield break;
+            }
+            for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            latest = app.view.latest;
+            int enemyRow = RowOfEntity(latest, enemy);
+            if (enemyRow < 0)
+            {
+                run.Fail("the enemy rifleman of the order pictures is not in the snapshot");
+                yield break;
+            }
+            app.controller.RightClick(new Hit { kind = "entity", row = enemyRow }, true);
+            for (int i = 0; i < 6 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            latest = app.view.latest;
+            int unitRow = RowOfEntity(latest, unit);
+            if (unitRow < 0 || latest.path == null || latest.path[unitRow * ProtocolModule.PATH_FIELDS] < 3)
+            {
+                run.Fail("the shift-queued orders are not in the unit's path");
+            }
+            CloseupPicture(run, "orders-path.png", (px + cx) / 2, (pz + cz) / 2, 30);
+
+            // The cursor on the enemy: attack that one; with Ctrl: force-fire.
+            MatchCamera camera = app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt(ex, ez);
+            camera.SetRadius(18);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            latest = app.view.latest;
+            enemyRow = RowOfEntity(latest, enemy);
+            if (enemyRow >= 0 && app.picker.UnitScreen(latest, enemyRow, out double sx, out double sy, out double _))
+            {
+                string kind = app.CursorKind(sx, sy);
+                if (kind != MatchApp.CURSOR_ATTACK) run.Fail("the cursor on an enemy is " + kind + ", not the attack cursor");
+                if (app.CursorKind(sx, sy, true) != MatchApp.CURSOR_FORCE) run.Fail("the cursor on an enemy with Ctrl held is not the force-fire cursor");
+                string path = Path.Combine(PlayFolder(), "orders-attack-cursor.png");
+                FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, path);
+                float toPixels = HEIGHT / (float)InputFrame.CLIENT_HEIGHT;
+                PickingTests.DrawCursor(path, kind, (float)sx * toPixels, (float)sy * toPixels, MatchCursors.SIZE * toPixels);
+                run.pictures.Add("play/orders-attack-cursor.png");
+                app.controller.RightClick(app.picker.HitAt(sx, sy));
+            }
+            else run.Fail("the enemy rifleman is not on the screen for the cursor picture");
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            for (int i = 0; i < 4 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (world.alive[enemy] == 1 && world.alive[unit] == 1 && world.order[unit] != ConstantsModule.ORDER_ATTACK)
+            {
+                run.Fail("a right click on the enemy did not order the attack of that one");
+            }
         }
 
         /// The command bar follows the selection: the person's Training Ground shows only what it trains, the

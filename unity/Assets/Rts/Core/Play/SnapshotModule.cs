@@ -58,6 +58,7 @@ namespace Rts.Play
                 maxHp = new int[count],
                 level = new int[count],
                 rally = new int[count * 2],
+                path = new int[count * PATH_FIELDS],
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
                 power = PowerOf(session),
@@ -214,6 +215,44 @@ namespace Rts.Play
             return memory;
         }
 
+        /// Snapshot.path of entity i at row `row` (snapshot.ts writePath).
+        private static void WritePath(int[] path, WorldState world, uint[] serial, int i, int row)
+        {
+            int at = row * PATH_FIELDS;
+            int n = 0;
+            void Add(int kind, int x, int y)
+            {
+                path[at + 1 + 3 * n] = kind;
+                path[at + 2 + 3 * n] = x;
+                path[at + 3 + 3 * n] = y;
+                n += 1;
+            }
+            int order = world.order[i];
+            if (order == ORDER_ATTACK)
+            {
+                int j = world.attackTarget[i];
+                Add(order, world.x[j], world.y[j]);
+            }
+            else if (order == ORDER_HOLD)
+            {
+                Add(order, world.x[i], world.y[i]);
+            }
+            else if (order != ORDER_NONE)
+            {
+                Add(order == ORDER_MOVE && world.capturePoint[i] != NO_POINT ? PATH_CAPTURE : order, world.goalX[i], world.goalY[i]);
+                if (order == ORDER_PATROL) Add(order, world.patrolX[i], world.patrolY[i]);
+            }
+            for (int k = i * WAYPOINT_LIMIT; k < i * WAYPOINT_LIMIT + world.wpCount[i]; k++)
+            {
+                int kind = world.wpOrder[k];
+                int target = world.wpRef[k];
+                if (kind != WAYPOINT_ATTACK) Add(kind == WAYPOINT_CAPTURE ? PATH_CAPTURE : kind, world.wpX[k], world.wpY[k]);
+                // TS compares the serial with the Int32Array entry; serials stay far below 2^31.
+                else if (world.alive[target] == 1 && unchecked((int)serial[target]) == world.wpX[k]) Add(ORDER_ATTACK, world.x[target], world.y[target]);
+            }
+            path[at] = n;
+        }
+
         /// The narrowing stores are plain checked casts (play decision 26): the session refuses a world
         /// with more than 65535 entity indices and match data with more than 255 types; a queue holds at
         /// most QUEUE_LIMIT entries of a type index.
@@ -233,6 +272,7 @@ namespace Rts.Play
             snapshot.level[row] = UpgradesModule.EntityLevel(world, i);
             snapshot.rally[row * 2] = world.rallyX[i];
             snapshot.rally[row * 2 + 1] = world.rallyY[i];
+            WritePath(snapshot.path, world, session.serial, i, row);
             snapshot.targetRow[row] = TargetRowOf(world.tick, i, EntityTarget(world, i), rowOf);
             snapshot.constructionLeft[row] = world.constructionLeft[i];
             snapshot.cargo[row] = world.cargo[i];

@@ -117,6 +117,7 @@ namespace Rts.Run
                 List<RingItem> rings = HudModelModule.SelectionRings(input.view, controller.selection, unitTypes, input.alpha);
                 SelectionMarks.Rings(rings, ground, marks);
                 SelectionMarks.Rally(controller, input.view, ground, marks);
+                SelectionMarks.Paths(controller, input.view, ground, marks);
                 HoverRing(input);
             }
             orderMarkers.Update(input.stepMs, ground, marks);

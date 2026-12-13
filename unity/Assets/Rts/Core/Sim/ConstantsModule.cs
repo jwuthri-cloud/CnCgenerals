@@ -21,6 +21,25 @@ namespace Rts.Sim
         public const int ORDER_NONE = 0;
         public const int ORDER_MOVE = 1;
         public const int ORDER_ATTACK_MOVE = 2;
+        /// Attack one entity (attackTarget): chase it while it lives and its owner sees it, never switch.
+        public const int ORDER_ATTACK = 3;
+        /// Hold position: fire at what comes in weapon range, never move.
+        public const int ORDER_HOLD = 4;
+        /// Guard the goal point: fight enemies within GUARD_RADIUS of it, then come back.
+        public const int ORDER_GUARD = 5;
+        /// Patrol: attack-move to the goal, then back to patrolX/patrolY, and again.
+        public const int ORDER_PATROL = 6;
+        /// Force-fire at the ground: move into weapon range of the goal point and fire at it.
+        public const int ORDER_GROUND = 7;
+
+        // Queued orders (shift): per unit, at most WAYPOINT_LIMIT entries after the current order.
+        public const int WAYPOINT_LIMIT = 8;
+        public const int WAYPOINT_MOVE = 1;
+        public const int WAYPOINT_ATTACK_MOVE = 2;
+        public const int WAYPOINT_ATTACK = 3;
+        public const int WAYPOINT_CAPTURE = 4;
+        /// A guard order engages enemies within this distance of its point.
+        public const int GUARD_RADIUS = 8 * FP_ONE;
 
         public const int NO_ENTITY = -1;
         public const int NO_FIELD = -1;

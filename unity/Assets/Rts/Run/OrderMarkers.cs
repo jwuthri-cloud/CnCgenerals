@@ -1,5 +1,5 @@
-// Order markers as marks: a ring on the ground that shrinks and fades out in 600 ms, green for a move, red for an
-// attack-move. Hand-written from the rules of src/render/match/markers.ts (add, update); the Babylon.js calls of that
+// Order markers as marks: a ring on the ground that shrinks and fades out in 600 ms, amber for a move, red for an
+// attack, blue for a patrol, teal for a guard. Hand-written from the rules of src/render/match/markers.ts (add, update); the Babylon.js calls of that
 // file have no twin here. A fixed pool of 16 markers; the oldest marker gives way when the pool is full.
 using System;
 using System.Collections.Generic;
@@ -30,13 +30,13 @@ namespace Rts.Run
             }
         }
 
-        /// markers.ts add (markers.ts:58-65), the target of ControllerDeps.marker. x, z: world units; kind "move" or
-        /// "attack". Throws for a non-finite x or z, and for another kind (the browser fails later, in update).
+        /// markers.ts add (markers.ts:58-65), the target of ControllerDeps.marker. x, z: world units; kind "move",
+        /// "attack", "patrol" or "guard". Throws for a non-finite x or z, and for another kind (the browser fails later, in update).
         /// Stores (float)x, (float)z and age 0 in slot next; then next = (next + 1) % MARKER_POOL.
         public void Add(double x, double z, string kind)
         {
             if (!IsFinite(x) || !IsFinite(z)) throw new SimException("markers: invalid position (" + x + ", " + z + ")");
-            if (kind != "move" && kind != "attack") throw new SimException("markers: unknown kind \"" + kind + "\"");
+            if (kind != "move" && kind != "attack" && kind != "patrol" && kind != "guard") throw new SimException("markers: unknown kind \"" + kind + "\"");
             markerX[next] = (float)x;
             markerZ[next] = (float)z;
             markerKind[next] = kind;
@@ -62,7 +62,8 @@ namespace Rts.Run
                 double x = markerX[i];
                 double z = markerZ[i];
                 double y = ground.HeightAt(x, z) + OverlayStyle.MARKER_LIFT;
-                double[] color = markerKind[i] == "attack" ? OverlayStyle.MARKER_ATTACK : OverlayStyle.MARKER_MOVE;
+                string kind = markerKind[i];
+                double[] color = kind == "attack" ? OverlayStyle.MARKER_ATTACK : kind == "patrol" ? OverlayStyle.MARKER_PATROL : kind == "guard" ? OverlayStyle.MARKER_GUARD : OverlayStyle.MARKER_MOVE;
                 Mark mark = out_.Add(MarkShape.Band);
                 mark.x = x;
                 mark.y = y;

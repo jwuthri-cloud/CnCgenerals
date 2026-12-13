@@ -9,6 +9,7 @@ using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.DirectionsModule;
 using static Rts.Sim.IntmathModule;
+using static Rts.Sim.OrdersModule;
 using static Rts.Sim.SpatialModule;
 using static Rts.Sim.SymmetryModule;
 using static Rts.Sim.WorldModule;
@@ -31,6 +32,9 @@ namespace Rts.Sim
         }
 
         /// Writes each unit's intended move into deltaX/deltaY, updates facing and state, handles arrival.
+        /// A move or attack-move ends at its goal and a patrol turns back; a unit without an order then
+        /// starts its next queued order. Hold position never moves; a guard at its point stands; an
+        /// attack order chases its target without giving up.
         private static void PlanMoves(WorldState state)
         {
             // The same array references as the TypeScript destructuring: ClearOrder and SetTarget
@@ -59,12 +63,18 @@ namespace Rts.Sim
                     PlanStructure(state, i);
                     continue;
                 }
-                if (order[i] != ORDER_NONE)
+                int kind = order[i];
+                if (kind == ORDER_MOVE || kind == ORDER_ATTACK_MOVE || kind == ORDER_PATROL)
                 {
                     int radius = arriveRadius[i];
                     // long: a squared distance reaches about 2^45; radius reaches about 2^22.5.
-                    if (DistSq(x[i], y[i], goalX[i], goalY[i]) <= (long)radius * radius) ClearOrder(state, i);
+                    if (DistSq(x[i], y[i], goalX[i], goalY[i]) <= (long)radius * radius)
+                    {
+                        if (kind == ORDER_PATROL) TurnPatrol(state, i);
+                        else ClearOrder(state, i);
+                    }
                 }
+                if (order[i] == ORDER_NONE && state.wpCount[i] > 0 && state.capturePoint[i] == NO_POINT) StartNextWaypoint(state, i);
                 int engagementKind = engagement[i];
                 if (engagementKind != ENGAGE_CHASE)
                 {
@@ -76,9 +86,19 @@ namespace Rts.Sim
                     state.state[i] = (byte)STATE_ATTACKING;
                     continue;
                 }
+                if (order[i] == ORDER_HOLD)
+                {
+                    state.state[i] = (byte)STATE_IDLE;
+                    continue;
+                }
                 if (engagementKind == ENGAGE_CHASE && PlanChase(state, i))
                 {
                     state.state[i] = (byte)STATE_MOVING;
+                    continue;
+                }
+                if (order[i] == ORDER_GUARD && DistSq(x[i], y[i], goalX[i], goalY[i]) <= (long)arriveRadius[i] * arriveRadius[i])
+                {
+                    state.state[i] = (byte)STATE_IDLE;
                     continue;
                 }
                 if (order[i] != ORDER_NONE) PlanFlowMove(state, i);
@@ -100,7 +120,8 @@ namespace Rts.Sim
             // The target is out of weapon range (at least 1), so the distance is not 0.
             // long: the sum of squares reaches about 2^45.
             int distance = Isqrt((long)dx * dx + (long)dy * dy);
-            if (!KeepChasing(state, i, distance)) return false;
+            // An attack order never gives its target up: when blocked it follows its flow field to it.
+            if (state.order[i] != ORDER_ATTACK && !KeepChasing(state, i, distance)) return false;
             SteerAlong(state, i, dx, dy, distance);
             if (state.order[i] == ORDER_NONE || IsClear(state, i)) return true;
             state.deltaX[i] = 0;
@@ -271,7 +292,8 @@ namespace Rts.Sim
             }
             for (int i = 0; i < highWater; i++)
             {
-                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1) continue;
+                // A unit holding position is not pushed; its neighbours still move away from it.
+                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1 || state.order[i] == ORDER_HOLD) continue;
                 deltaX[i] += ClampPush(pushX[i]);
                 deltaY[i] += ClampPush(pushY[i]);
             }
