@@ -167,8 +167,14 @@ namespace Rts.Run
             Buttons(MIDDLE_BUTTON, frame.middle, frame, nowMs);
 
             // The wheel zooms anywhere over the overlay, HUD panels included, also in watch mode (input.ts:128-131).
-            // One call per frame: the camera clamps one call to one notch.
-            if (frame.pointerInside && frame.wheelPixels != 0) camera.Zoom(frame.wheelPixels);
+            // One call per frame: the camera clamps one call to one notch. new: with the match camera, the zoom is
+            // smooth, takes a trackpad's fractions in proportion, and goes towards the pointer (over a HUD panel:
+            // about the middle of the view).
+            if (frame.pointerInside && frame.wheelPixels != 0)
+            {
+                if (turner != null) turner.ZoomSmooth(frame.wheelPixels, !hud.TakesPointer(x, y), x, y);
+                else camera.Zoom(frame.wheelPixels);
+            }
 
             for (int i = 0; i < frame.keysPressedCount; i++) KeyDown(frame.keysPressed[i], frame);
 
@@ -225,6 +231,7 @@ namespace Rts.Run
             if (frame.IsHeld(TURN_RIGHT_CODES[0]) || frame.IsHeld(TURN_RIGHT_CODES[1]) || (frame.alt && frame.IsHeld("ArrowRight"))) spin += 1;
             if (frame.IsHeld(TURN_LEFT_CODES[0]) || frame.IsHeld(TURN_LEFT_CODES[1]) || (frame.alt && frame.IsHeld("ArrowLeft"))) spin -= 1;
             turner.SetSpin(spin);
+            turner.SetZoomHold(PlayFeel.ZoomKeys(frame));
         }
 
         /// Ends everything that is under way, with no action: the drag (no selection), the HUD gesture
@@ -243,7 +250,7 @@ namespace Rts.Run
             }
             hud.ShowDragBox(false, 0, 0, 0, 0);
             camera.SetPan(0, 0);
-            if (turner != null) turner.SetSpin(0);
+            if (turner != null) { turner.SetSpin(0); turner.SetZoomHold(0); }
         }
 
         /// The pointer events of one button in one frame, in time order, from the state `down` (the button was down
@@ -440,6 +447,7 @@ namespace Rts.Run
             if (snapshot == null) return;
             GroundPoint centre = FirstStructureCentre(snapshot, MatchConfig.HUMAN_PLAYER, unitTypes);
             if (centre != null) camera.LookAt(centre.x, centre.z);
+            if (turner != null) turner.ZoomHome(); // new: H and Space also bring back the start zoom
             SelectHeadquarters(snapshot);
         }
 

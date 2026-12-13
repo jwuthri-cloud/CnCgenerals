@@ -10,6 +10,8 @@ namespace Rts.Game
 {
     public sealed class InputReader
     {
+        private int scrollsLogged;
+
         /// The keys that the reader copies, with the browser's KeyboardEvent.code of each, in the order of the frame's lists.
         /// Only canonical Key names: the aliases (AltGr, LeftApple, LeftCommand, LeftWindows, RightApple,
         /// RightCommand, RightWindows) share a value with another name. Left out on purpose: None (the indexer
@@ -73,7 +75,15 @@ namespace Rts.Game
                 Copy(mouse.leftButton, frame.left);
                 Copy(mouse.rightButton, frame.right);
                 Copy(mouse.middleButton, frame.middle);
-                frame.SetWheelFromScroll(mouse.scroll.ReadValue().y);
+                float scrollY = mouse.scroll.ReadValue().y;
+                // The first scroll values of a run go to the log: their size on a Mac trackpad or Magic Mouse is not
+                // documented (open-risks.md item 22), and the log lets a person report it.
+                if (scrollY != 0 && scrollsLogged < 5)
+                {
+                    scrollsLogged++;
+                    Debug.Log("InputReader: scroll y " + scrollY.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " (frame " + Time.frameCount + ")");
+                }
+                frame.SetWheelFromScroll(scrollY);
             }
 
             Keyboard keyboard = Keyboard.current;
