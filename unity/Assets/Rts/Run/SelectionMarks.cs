@@ -56,6 +56,68 @@ namespace Rts.Run
             }
         }
 
+        // The rally marks (new; the browser build draws none): a dotted line on the ground, a ring and a flag.
+        private const double RALLY_DOT = 0.16;        // side of a dot of the line
+        private const double RALLY_DOT_STEP = 0.55;   // distance between dots
+        private const double RALLY_LIFT = 0.1;        // dots above the ground
+        private const double RALLY_RING = 0.9;        // ring diameter at the point
+        private const double RALLY_POLE_WIDTH = 0.07;
+        private const double RALLY_POLE_HEIGHT = 1.5;
+        private const double RALLY_CLOTH_WIDTH = 0.55;
+        private const double RALLY_CLOTH_HEIGHT = 0.34;
+
+        /// The rally point of the selected structure: a dotted line on the ground from the structure's centre to the
+        /// point, a ring at the point and a flag (pole and cloth) on it, in the order-marker colour. Nothing unless the
+        /// selection is one structure whose snapshot row has a rally point (Snapshot.rally).
+        public static void Rally(Controller controller, MatchView view, Heightfield ground, MarkList out_)
+        {
+            Snapshot snapshot = view.latest;
+            if (snapshot == null || snapshot.rally == null) return;
+            if (controller.selectionKind != "structure" || controller.selection.Length != 1) return;
+            int row = view.RowOf(controller.selection[0]);
+            if (row < 0 || snapshot.rally[row * 2] == ConstantsModule.NO_RALLY) return;
+            double fromX = ConvertModule.ToWorld(snapshot.x[row]);
+            double fromZ = ConvertModule.ToWorld(snapshot.y[row]);
+            double x = ConvertModule.ToWorld(snapshot.rally[row * 2]);
+            double z = ConvertModule.ToWorld(snapshot.rally[row * 2 + 1]);
+            double[] color = OverlayStyle.MARKER_MOVE;
+            double length = Sqrt((x - fromX) * (x - fromX) + (z - fromZ) * (z - fromZ));
+            // ponytail: flat dots, not a ribbon; fine on the gentle slopes of the maps.
+            int dots = (int)(length / RALLY_DOT_STEP);
+            for (int k = 1; k < dots; k++)
+            {
+                double t = k * RALLY_DOT_STEP / length;
+                double dotX = fromX + (x - fromX) * t;
+                double dotZ = fromZ + (z - fromZ) * t;
+                Mark dot = out_.Add(MarkShape.Plate);
+                SetMark(dot, dotX, ground.HeightAt(dotX, dotZ) + RALLY_LIFT, dotZ, RALLY_DOT, color, 0.85);
+            }
+            double groundY = ground.HeightAt(x, z);
+            Mark ring = out_.Add(MarkShape.Band);
+            SetMark(ring, x, groundY + OverlayStyle.RING_LIFT, z, RALLY_RING, color, 1);
+            ring.line = OverlayStyle.RING_THICKNESS * RALLY_RING;
+            ring.lift = OverlayStyle.RING_LIFT;
+            Mark pole = out_.Add(MarkShape.Billboard);
+            SetMark(pole, x, groundY + RALLY_POLE_HEIGHT / 2, z, RALLY_POLE_WIDTH, OverlayStyle.SELECTION_COLOR, 1);
+            pole.height = RALLY_POLE_HEIGHT;
+            Mark cloth = out_.Add(MarkShape.Billboard);
+            SetMark(cloth, x, groundY + RALLY_POLE_HEIGHT - RALLY_CLOTH_HEIGHT / 2, z, RALLY_CLOTH_WIDTH, color, 1);
+            cloth.height = RALLY_CLOTH_HEIGHT;
+            cloth.shift = (RALLY_CLOTH_WIDTH + RALLY_POLE_WIDTH) / 2;
+        }
+
+        private static void SetMark(Mark mark, double x, double y, double z, double size, double[] color, double a)
+        {
+            mark.x = x;
+            mark.y = y;
+            mark.z = z;
+            mark.size = size;
+            mark.r = color[0];
+            mark.g = color[1];
+            mark.b = color[2];
+            mark.a = a;
+        }
+
         /// play-page.ts ghostOf (play-page.ts:134-138): null unless mode.kind is "place" and mode.tile is not null.
         /// The state is "ok" when the refusal is null, "pending" when it is "pending", else "blocked".
         /// The only ghostOf of the Unity build.

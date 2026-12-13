@@ -52,7 +52,7 @@ namespace Rts.Matches
         /// Creates the world of a match: player p plays on team p with faction factions[p], gets a
         /// complete start structure of its faction at its start tile and MATCH_START.harvesterCount
         /// harvesters of its faction next to it. factions: null = DefaultFactions().
-        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap, int resourcePercent = RESOURCE_PERCENT_DEFAULT, string[] factions = null)
+        public static WorldState SetupMatchWorld(uint seed, MatchMap matchMap, int resourcePercent = RESOURCE_PERCENT_DEFAULT, string[] factions = null, bool superweapons = true)
         {
             if (factions == null) factions = DefaultFactions();
             if (matchMap.players.Length != MATCH_PLAYER_COUNT)
@@ -81,6 +81,8 @@ namespace Rts.Matches
                 capturePoints = matchMap.points,
                 upgrades = MATCH_UPGRADES,
                 oilSeeps = SeepTiles(matchMap.seeps),
+                // Match option `superweapons` (section 3.6): off = no superweapon can be built.
+                superweapons = superweapons,
             });
             // Every start structure is placed before any harvester, so no harvester can stand on
             // the footprint of a structure that is placed later.

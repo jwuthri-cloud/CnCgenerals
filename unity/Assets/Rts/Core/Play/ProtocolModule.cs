@@ -20,6 +20,10 @@ namespace Rts.Play
         public const int POWER_FIELDS = 7;
         /// Numbers per point of Snapshot.points.
         public const int POINT_FIELDS = 7;
+        /// Numbers per superweapon of Snapshot.superweapons.
+        public const int SUPERWEAPON_FIELDS = 6;
+        /// Numbers per use of Snapshot.strikes.
+        public const int STRIKE_FIELDS = 6;
         /// Tick limit of a match on the page: 2 hours of game time.
         public const int PLAY_MAX_TICKS = 216000;
         public const int REPLAY_FORMAT = 1;
@@ -44,19 +48,20 @@ namespace Rts.Play
         public uint serial; // Uint32 of Snapshot.serial / Session.serial; >= 1 for a live entity
     }
 
-    /// TS: PlayerIntent = move | attackMove | stop | build | train | capture. `type` says which fields are used.
+    /// TS: PlayerIntent = move | attackMove | stop | build | train | cancel | capture | rally. `type` says which fields are used.
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
-        public EntityRef[] units; // move, attackMove, stop, capture; null for build and train
-        public int x; // move, attackMove: fixed point in [0, width * 1024 - 1]; 0 otherwise
-        public int y; // move, attackMove: fixed point in [0, height * 1024 - 1]; 0 otherwise
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire"
+        public EntityRef[] units; // move, attackMove, stop, capture; null for build, train and fire
+        public int x; // move, attackMove, rally, fire: fixed point in [0, width * 1024 - 1]; 0 otherwise
+        public int y; // move, attackMove, rally, fire: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY; // build
-        public EntityRef structure; // train: the producing structure; null otherwise
+        public EntityRef structure; // train, cancel, rally: the producing structure; fire: the superweapon; null otherwise
         public int point; // capture: index into Snapshot.points
+        public int slot; // cancel: index into the structure's queue
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -102,6 +107,11 @@ namespace Rts.Play
         public byte[] air;
         /// Uint8Array, optional: per row, an air building's free pads (0 for other rows). Null in hand-made snapshots.
         public byte[] freePads;
+        /// Int32Array, optional: veterancy level of each row, 0 or 1 to 3. Null in hand-made snapshots; then 0.
+        public int[] level;
+        /// Int32Array, optional: the rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1)
+        /// for a row without one. Null in hand-made snapshots; then no row has one.
+        public int[] rally;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array
@@ -116,6 +126,17 @@ namespace Rts.Play
         /// kind (POINT_PUMP, POINT_RADAR), tileX, tileY, owner (-1 = neutral), capture ticks so far,
         /// ticks the capture needs (0 while nobody captures), captor player (-1 = none).
         public int[] points; // Int32Array
+        /// Superweapons (SuperweaponsModule), public to every player: SUPERWEAPON_FIELDS numbers per
+        /// live superweapon structure, by entity index: entity id, owner, type index, charge ticks left
+        /// (0 = ready), paused (1 while complete, charging and its owner's power is off), construction
+        /// ticks left. Null in hand-made snapshots; then there are none.
+        public int[] superweapons; // Int32Array, optional
+        /// The superweapon uses under way, in firing order, STRIKE_FIELDS numbers each: owner, type index
+        /// of the superweapon, target x, y (fixed point), ticks to the next shot (the first ends the
+        /// warning), shots left. Null in hand-made snapshots; then there are none.
+        public int[] strikes; // Int32Array, optional
+        /// The match option `superweapons` is off: no superweapon can be built. TS optional: false = left out (on).
+        public bool superweaponsOff;
     }
 
     /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:

@@ -57,6 +57,7 @@ namespace Rts.Run
             {
                 case "rejected": return "Order rejected";
                 case "cannot-place": return "Cannot build here";
+                case "cannot-target": return "Target an own Headquarters or Forward Post";
                 default: throw new SimException("hud: unknown notice \"" + notice + "\"");
             }
         }
@@ -181,6 +182,7 @@ namespace Rts.Run
                 case "unit-cap": return "Unit limit reached";
                 case "researched": return "Researched";
                 case "researching": return "Researching";
+                case "limit": return "One superweapon per player";
                 case null: throw new SimException("button " + button.id + " is disabled without a reason");
                 default: throw new SimException("button " + button.id + " has an unknown reason \"" + button.reason + "\"");
             }
@@ -190,7 +192,7 @@ namespace Rts.Run
         public static readonly PanelContent EMPTY_PANEL = new PanelContent { title = "Nothing selected", lines = new List<PanelLine>() };
 
         /// TS: panelContent (the type PanelContent takes the name). Lines of the selection panel: one per type for
-        /// several entities; hit points, cargo and construction for one entity; then the production queue when
+        /// several entities; hit points, veterancy level (from Seasoned up), cargo and construction for one entity; then the production queue when
         /// `queue` is given (null otherwise).
         public static PanelContent PanelContent_(SelectionSummary summary, QueueView queue)
         {
@@ -221,6 +223,7 @@ namespace Rts.Run
                     bar = Fraction(single.hp, single.maxHp),
                     barKind = "health",
                 });
+                if (single.level > 0) lines.Add(new PanelLine { key = "level", label = "Veterancy", value = single.levelName, bar = null, barKind = null });
                 if (single.cargo != null)
                 {
                     lines.Add(new PanelLine

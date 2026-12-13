@@ -1,7 +1,8 @@
 // Port of src/sim/step.ts (docs/unity/port-conventions.md).
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
 // milestone-1 section 3.1; repairs after the deaths; capture points after the repairs, section
-// 3.7; income buildings after the capture points, section 3.10; last: vision).
+// 3.7; income buildings after the capture points, section 3.10; superweapons after combat,
+// section 3.6; last: vision).
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -45,6 +46,7 @@ namespace Rts.Sim
             AcquireTargets(state);
             ResolveCombat(state);
             AdvanceAir(state);
+            SuperweaponsModule.AdvanceSuperweapons(state);
             MoveUnits(state);
             RemoveDead(state);
             ApplyRepairs(state);

@@ -7,13 +7,27 @@ import {
   RESEARCH_DONE,
   RESEARCH_NONE,
   RESEARCH_QUEUED,
+  SW_AIM_REINFORCE,
   TICKS_PER_SECOND,
   type BuildDef,
   type UnitTypeDef,
 } from '../sim/index.ts';
 import { MATCH_DATA, MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
-import { POWER_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
-import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, PowerView, QueueView, RingItem, SelectionSummary } from './types.ts';
+import { POWER_FIELDS, STRIKE_FIELDS, SUPERWEAPON_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
+import type {
+  ButtonReason,
+  ButtonState,
+  FireButton,
+  GroundPoint,
+  MatchView,
+  PlayerStats,
+  PowerView,
+  QueueView,
+  RingItem,
+  SelectionSummary,
+  StrikeMarker,
+  SuperweaponCountdown,
+} from './types.ts';
 
 /** The shown name of every type of the match data, by type id (the faction files' `name`). */
 export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze(
@@ -126,10 +140,14 @@ function missingLabels(build: BuildDef, owned: ReadonlySet<number>, unitTypes: r
   return build.requires.filter((required) => !owned.has(required)).map((required) => labelOf(typeAt(unitTypes, required)));
 }
 
-/** Checks 3 and 4 of match-spec 4.4, in that order. */
+/**
+ * Checks 3 and 4 of match-spec 4.4, in that order, after the superweapon limit (section 3.6: one per
+ * player). With the match option `superweapons` off, superweapons have no button.
+ */
 export function buildButtons(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[]): ButtonState[] {
   checkPlayer(snapshot, player);
   const owned = completeStructureTypes(snapshot, player, unitTypes);
+  const ownsSuperweapon = superweaponRows(snapshot).some((k) => snapshot.superweapons![k + 1] === player);
   const credits = snapshot.credits[player];
   const faction = factionOf(snapshot, player, unitTypes);
   if (faction === null) return [];
@@ -137,12 +155,42 @@ export function buildButtons(snapshot: Snapshot, player: number, unitTypes: read
   unitTypes.forEach((unitType, typeIndex) => {
     if (unitType.structure === undefined || unitType.build === undefined) return;
     if (faction !== undefined && unitType.faction !== undefined && unitType.faction !== faction) return;
+    const superweapon = unitType.structure.superweapon !== undefined;
+    if (superweapon && snapshot.superweaponsOff === true) return;
     const missing = missingLabels(unitType.build, owned, unitTypes);
     const cost = costOf(snapshot, player, unitTypes, typeIndex);
-    const reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < cost ? 'credits' : null;
+    let reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < cost ? 'credits' : null;
+    if (superweapon && ownsSuperweapon) reason = 'limit';
     buttons.push(button(unitTypes, typeIndex, buttons.length, cost, reason, missing));
   });
   return buttons;
+}
+
+/** The headquarters: a structure that trains a harvester (each faction's start structure). */
+export function isHeadquarters(unitType: UnitTypeDef, unitTypes: readonly UnitTypeDef[]): boolean {
+  return unitType.structure?.produces.some((typeIndex) => typeAt(unitTypes, typeIndex).harvester !== undefined) ?? false;
+}
+
+/**
+ * The build buttons the command bar shows for a selection: all of them with nothing selected or
+ * the headquarters selected, none for units or another structure. Milestone 1 has no builder
+ * units: structures go up within the build range, so they belong on the headquarters.
+ * `structureRow` is the selected structure's row when the selection is a structure, else -1.
+ */
+export function shownBuildButtons(
+  snapshot: Snapshot,
+  player: number,
+  unitTypes: readonly UnitTypeDef[],
+  selectionKind: 'none' | 'units' | 'structure',
+  structureRow: number,
+): ButtonState[] {
+  if (selectionKind === 'units') return [];
+  if (selectionKind === 'structure') {
+    if (structureRow < 0) return [];
+    checkRow(snapshot, structureRow);
+    if (!isHeadquarters(typeAt(unitTypes, snapshot.typeIndex[structureRow]), unitTypes)) return [];
+  }
+  return buildButtons(snapshot, player, unitTypes);
 }
 
 /**
@@ -250,6 +298,9 @@ export function queueOf(snapshot: Snapshot, structureRow: number, unitTypes: rea
   };
 }
 
+/** Names of the veterancy levels 0 to 3 (section 3.4); level 0 has none. */
+export const LEVEL_NAMES: readonly string[] = ['', 'Seasoned', 'Proven', 'Ace'];
+
 /** Max hit points of a row: the snapshot's (with upgrades), else the type's. */
 function maxHpOf(snapshot: Snapshot, row: number, unitType: UnitTypeDef): number {
   return snapshot.maxHp?.[row] ?? unitType.maxHp;
@@ -268,6 +319,8 @@ function singleDetails(snapshot: Snapshot, row: number, unitTypes: readonly Unit
   return {
     hp: snapshot.hp[row],
     maxHp: maxHpOf(snapshot, row, unitType),
+    level: snapshot.level?.[row] ?? 0,
+    levelName: LEVEL_NAMES[snapshot.level?.[row] ?? 0],
     cargo: unitType.harvester === undefined ? null : { carried: snapshot.cargo[row], capacity: unitType.harvester.capacity },
     construction: constructionLeft > 0 ? 1 - constructionLeft / buildOf(unitTypes, snapshot.typeIndex[row]).ticks : null,
   };
@@ -327,6 +380,108 @@ export function powerView(snapshot: Snapshot, player: number): PowerView {
     speed,
     switchedOff: switchedOff === 1 ? POWER_SWITCH_OFFS : [],
     minimap: switchedOff === 0,
+  };
+}
+
+// ---- Superweapons (section 3.6) ----
+
+/** Offsets into snapshot.superweapons of each entry. */
+function superweaponRows(snapshot: Snapshot): number[] {
+  const list = snapshot.superweapons;
+  const offsets: number[] = [];
+  if (list !== undefined) for (let k = 0; k < list.length; k += SUPERWEAPON_FIELDS) offsets.push(k);
+  return offsets;
+}
+
+function countdownState(charge: number, paused: number, building: number): SuperweaponCountdown['state'] {
+  if (building > 0) return 'building';
+  if (charge === 0) return 'ready';
+  return paused === 1 ? 'paused' : 'charging';
+}
+
+/** Every superweapon of every player, for the top bar: public (section 3.6). In the snapshot's order. */
+export function superweaponCountdowns(snapshot: Snapshot): SuperweaponCountdown[] {
+  return superweaponRows(snapshot).map((k) => {
+    const [, owner, typeIndex, charge, paused, building] = snapshot.superweapons!.subarray(k, k + SUPERWEAPON_FIELDS);
+    return {
+      owner,
+      typeIndex,
+      label: labelOf(typeAt(MATCH_UNIT_TYPES, typeIndex)),
+      seconds: Math.ceil(charge / TICKS_PER_SECOND),
+      state: countdownState(charge, paused, building),
+    };
+  });
+}
+
+/** The countdown warnings of section 3.6, in seconds of charge left. */
+export const SUPERWEAPON_WARNING_SECONDS: readonly number[] = [60, 10];
+
+/**
+ * The warnings every player hears when a charging superweapon passes 60 s and 10 s left between two
+ * snapshots, and when one is fired: "Enemy Glide Strike Silo: 60 seconds", "Our Siege Cannon: 10
+ * seconds", "Enemy Swarm Launcher fired". In the snapshot's order.
+ */
+export function superweaponWarnings(previous: Snapshot | null, latest: Snapshot, viewer: number): string[] {
+  if (previous === null) return [];
+  const before = new Map<number, number>();
+  for (const k of superweaponRows(previous)) before.set(previous.superweapons![k], previous.superweapons![k + 3]);
+  const texts: string[] = [];
+  for (const k of superweaponRows(latest)) {
+    const [id, owner, typeIndex, charge, , building] = latest.superweapons!.subarray(k, k + SUPERWEAPON_FIELDS);
+    const was = before.get(id);
+    if (was === undefined || building > 0) continue;
+    const who = owner === viewer ? 'Our' : 'Enemy';
+    const label = labelOf(typeAt(MATCH_UNIT_TYPES, typeIndex));
+    if (charge > was) texts.push(`${who} ${label} fired`);
+    for (const seconds of SUPERWEAPON_WARNING_SECONDS) {
+      const at = seconds * TICKS_PER_SECOND;
+      if (was > at && charge <= at) texts.push(`${who} ${label}: ${seconds} seconds`);
+    }
+  }
+  return texts;
+}
+
+/** The public marker of every superweapon use under way, in world units. */
+export function strikeMarkers(snapshot: Snapshot): StrikeMarker[] {
+  const list = snapshot.strikes;
+  const markers: StrikeMarker[] = [];
+  if (list === undefined) return markers;
+  for (let k = 0; k < list.length; k += STRIKE_FIELDS) {
+    const [owner, typeIndex, x, y, ticks, shotsLeft] = list.subarray(k, k + STRIKE_FIELDS);
+    const sw = typeAt(MATCH_UNIT_TYPES, typeIndex).structure?.superweapon;
+    if (sw === undefined) throw new Error(`hud: type ${typeIndex} is not a superweapon`);
+    // A reinforce shows the footprint of the structure it targets; a strike, what it can reach.
+    const reach = sw.aim === SW_AIM_REINFORCE ? 2 * FP_ONE : sw.radius + sw.spread;
+    markers.push({
+      owner,
+      typeIndex,
+      x: x / FP_ONE,
+      z: y / FP_ONE,
+      radius: reach / FP_ONE,
+      seconds: Math.ceil(ticks / TICKS_PER_SECOND),
+      shotsLeft,
+      started: sw.aim !== SW_AIM_REINFORCE && shotsLeft < sw.shots,
+    });
+  }
+  return markers;
+}
+
+/** The fire button of a selected own superweapon structure; null for any other row. */
+export function fireButton(snapshot: Snapshot, player: number, row: number): FireButton | null {
+  checkPlayer(snapshot, player);
+  checkRow(snapshot, row);
+  if (snapshot.owner[row] !== player) return null;
+  const k = superweaponRows(snapshot).find((at) => snapshot.superweapons![at] === snapshot.id[row]);
+  if (k === undefined) return null;
+  const [, , typeIndex, charge, paused, building] = snapshot.superweapons!.subarray(k, k + SUPERWEAPON_FIELDS);
+  const state = countdownState(charge, paused, building);
+  const sw = typeAt(MATCH_UNIT_TYPES, typeIndex).structure!.superweapon!;
+  return {
+    label: sw.aim === SW_AIM_REINFORCE ? 'Call reserves' : 'Fire',
+    enabled: state === 'ready',
+    seconds: Math.ceil(charge / TICKS_PER_SECOND),
+    reason: state === 'ready' ? null : state,
+    reinforce: sw.aim === SW_AIM_REINFORCE,
   };
 }
 

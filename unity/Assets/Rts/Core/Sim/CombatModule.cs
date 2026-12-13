@@ -108,9 +108,11 @@ namespace Rts.Sim
         private static void Hit(WorldState state, int shooter, int victim)
         {
             // hp > 0 and damage <= 1e9: the difference stays above -1e9.
-            state.hp[victim] -= ShotDamage(state, shooter, state.typeIndex[victim]);
+            int damage = ShotDamage(state, shooter, state.typeIndex[victim]);
+            state.hp[victim] -= damage;
             state.lastCombatTick[victim] = state.tick;
             if (state.hp[victim] <= 0) state.killer[victim] = shooter;
+            else VeterancyModule.Harden(state, victim, damage);
         }
 
         /// damage times armorTable[damageType][armorClass] percent, truncated, at least 1.

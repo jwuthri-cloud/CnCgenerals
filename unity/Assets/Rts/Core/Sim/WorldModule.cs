@@ -112,6 +112,8 @@ namespace Rts.Sim
                 ammo = new int[capacity],
                 home = Js.Filled(capacity, NO_ENTITY),
                 pad = Js.Filled(capacity, NO_PAD),
+                rallyX = Js.Filled(capacity, NO_RALLY),
+                rallyY = new int[capacity],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -142,6 +144,7 @@ namespace Rts.Sim
                 // capacity <= 65535, so capacity * QUEUE_LIMIT <= 327,675: int.
                 queueType = new ushort[capacity * QUEUE_LIMIT],
                 queueLength = new byte[capacity],
+                queuePaid = new int[capacity * QUEUE_LIMIT],
                 queueTimer = new int[capacity],
                 harvestState = new byte[capacity],
                 harvestTimer = new int[capacity],
@@ -175,6 +178,8 @@ namespace Rts.Sim
                 bonusHarvest = new int[players],
                 bonusRepairCap = new int[players],
                 seepAtTile = SeepTileIndex(map, seeps),
+                swCharge = new int[capacity],
+                strikes = new List<Strike>(),
                 pointKind = pointKind,
                 pointTileX = pointTileX,
                 pointTileY = pointTileY,
@@ -277,6 +282,7 @@ namespace Rts.Sim
                 for (int k = 0; k < seeps.Length; k++) seeps[k] = new SeepTile { tileX = config.oilSeeps[k].tileX, tileY = config.oilSeeps[k].tileY };
                 copy.oilSeeps = seeps;
             }
+            if (config.superweapons != null) copy.superweapons = config.superweapons;
             return copy;
         }
 
@@ -340,6 +346,26 @@ namespace Rts.Sim
             }
             if (def.researches != null) copy.researches = Js.Copy(def.researches);
             if (def.pads != null) copy.pads = def.pads;
+            if (def.superweapon != null)
+            {
+                SuperweaponDef sw = def.superweapon;
+                copy.superweapon = new SuperweaponDef
+                {
+                    firstTicks = sw.firstTicks,
+                    rechargeTicks = sw.rechargeTicks,
+                    warningTicks = sw.warningTicks,
+                    aim = sw.aim,
+                    shots = sw.shots,
+                    intervalTicks = sw.intervalTicks,
+                    damage = sw.damage,
+                    damageType = sw.damageType,
+                    targets = sw.targets,
+                    radius = sw.radius,
+                    spread = sw.spread,
+                    units = Js.Copy(sw.units),
+                    anchors = Js.Copy(sw.anchors),
+                };
+            }
             return copy;
         }
 
@@ -356,6 +382,7 @@ namespace Rts.Sim
                 refundPercent = f.refundPercent,
                 sharedXpPercent = f.sharedXpPercent,
                 sharedXpRadius = f.sharedXpRadius,
+                hardeningPercent = f.hardeningPercent,
                 powerGraceTicks = f.powerGraceTicks,
                 powerSurplusPercent = f.powerSurplusPercent,
                 powerSurplusSpeed = f.powerSurplusSpeed,
@@ -561,6 +588,15 @@ namespace Rts.Sim
             for (int t = 0; t < count; t++) researches[t] = types[t].structure?.researches ?? NO_TYPES;
             table.researches = researches;
             table.anyAir = Js.Includes(table.isAir, 1);
+            SuperweaponDef[] superweapon = new SuperweaponDef[count];
+            bool anySuperweapon = false;
+            for (int t = 0; t < count; t++)
+            {
+                superweapon[t] = types[t].structure?.superweapon;
+                if (superweapon[t] != null) anySuperweapon = true;
+            }
+            table.superweapon = superweapon;
+            table.anySuperweapon = anySuperweapon;
             return table;
         }
 
@@ -661,6 +697,9 @@ namespace Rts.Sim
             state.running[index] = 0;
             state.runStepX[index] = 0;
             state.runStepY[index] = 0;
+            state.swCharge[index] = 0;
+            state.rallyX[index] = NO_RALLY;
+            state.rallyY[index] = 0;
             return index;
         }
 
@@ -797,6 +836,22 @@ namespace Rts.Sim
         public int[] runSpacing;
         public int[] pads; // per structure type: jet pads
         public bool anyAir;
+        /// Per type: its superweapon (section 3.6), or null.
+        public SuperweaponDef[] superweapon;
+        public bool anySuperweapon;
+    }
+
+    /// A superweapon use under way (SuperweaponsModule); the public view is SuperweaponStrike.
+    public sealed class Strike
+    {
+        public int player;
+        public int source;
+        public int typeIndex;
+        public int x;
+        public int y;
+        public int anchor;
+        public int nextTick;
+        public int shotsLeft;
     }
 
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
@@ -844,6 +899,9 @@ namespace Rts.Sim
         public int[] ammo; // shots (or bombs) left in the clip
         public int[] home; // the air building whose pad the jet owns, or NO_ENTITY
         public int[] pad; // the pad of `home` it owns, or NO_PAD (-1)
+        // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
+        public int[] rallyX;
+        public int[] rallyY;
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -881,6 +939,8 @@ namespace Rts.Sim
         /// Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..].
         public ushort[] queueType;
         public byte[] queueLength;
+        /// Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are).
+        public int[] queuePaid;
         /// Ticks left for the first queue entry; 0 while it waits for a free exit tile.
         public int[] queueTimer;
         public byte[] harvestState; // HARVEST_*
@@ -931,6 +991,9 @@ namespace Rts.Sim
         public int[] bonusRepairCap; // per player, percent points
         /// Per tile: 1 on an oil seep.
         public byte[] seepAtTile;
+        // Superweapons (SuperweaponsModule): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
+        public int[] swCharge;
+        public List<Strike> strikes;
         // Private per-point fields (capture.ts).
         public int[] pointKind;
         public int[] pointTileX;

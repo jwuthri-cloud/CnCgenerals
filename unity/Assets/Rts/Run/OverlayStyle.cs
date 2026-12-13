@@ -50,6 +50,17 @@ namespace Rts.Run
         public const double UNIT_BAR_THICKNESS = 0.1; // new: a thin bar (health-bars.ts:22 has 0.16)
         public const double UNIT_BAR_BORDER = 0.05; // new (health-bars.ts:24 has 0.06)
         public const double BAR_BACKING_GREY = 0.05; // new: darker (health-bars.ts:25, structures.ts:54 have 0.08)
+        // Veterancy marks (milestone-1 section 3.4, new in slice 7): one gold stripe per level, stacked at the left end of a
+        // unit's bar place on a dark backing; a gold frame round them for PROMOTION_GLOW_TICKS after a promotion,
+        // PROMOTION_GLOW_GROW wider and PROMOTION_GLOW_GROW / 3 taller than the backing at first, shrinking onto it.
+        public static readonly double[] RANK_GOLD = { 0.98, 0.72, 0.12 };
+        public const double RANK_STRIPE_WIDTH = 0.32; // world units
+        public const double RANK_STRIPE_THICKNESS = 0.07;
+        public const double RANK_STRIPE_STEP = 0.11; // centre to centre
+        public const double RANK_GAP = 0.08; // between the stripes and the bar's left end
+        public const double RANK_BACKING_BORDER = 0.05;
+        public const int PROMOTION_GLOW_TICKS = 45; // 1.5 s
+        public const double PROMOTION_GLOW_GROW = 0.3; // world units
         public const double BAR_BLUE = 0.08; // health-bars.ts:154, structures.ts:157
         public const float BAR_WIDTH_INFANTRY = 0.9f, BAR_WIDTH_SCOUT = 1.5f, BAR_WIDTH_TANK = 1.9f, BAR_WIDTH_HARVESTER = 1.7f; // health-bars.ts:38-42
         // Infantry 1.0, not the 1.4 of health-bars.ts: the Unity soldiers are 0.7 tiles tall (heightTiles), not 1.3,
@@ -110,7 +121,8 @@ namespace Rts.Run
         /// The top of a structure's built-in model above its base at full size, world units: the `height` of each
         /// model of src/render/match/structure-models.ts, by role: every faction's headquarters, infantry building
         /// (first of its build order), vehicle building (second), power structure and defence, tech building (as the vehicle
-        /// building), income building (as the power structure) and air building (as the headquarters or the factory). The bars of a structure sit above it.
+        /// building), income building (as the power structure), air building (as the headquarters or the factory),
+        /// superweapon (as the headquarters) and Iraq Forward Post (as the power structure). The bars of a structure sit above it.
         /// Throws for any other id.
         public static double StructureModelHeight(string typeId)
         {
@@ -127,6 +139,13 @@ namespace Rts.Run
                 // The air building ends the build order (slice 8): 4 x 4 as the headquarters, 3 x 3 as the factory.
                 UnitTypeDef air = types[faction.buildOrder[faction.buildOrder.Length - 1]];
                 if (air.id == typeId) return air.structure.footprint == 4 ? 3.25 : 2.15;
+                if (types[faction.superweapon].id == typeId) return 3.25; // the superweapon: buildHeadquarters
+                // A 2 x 2 structure of the build order that trains nothing (the Iraq Forward Post): buildPower(2).
+                foreach (int t in faction.buildOrder)
+                {
+                    StructureDef s = types[t].structure;
+                    if (types[t].id == typeId && s.footprint == 2 && s.produces.Length == 0) return 1.9;
+                }
             }
             throw new SimException("overlay style: no model height for the type id \"" + typeId + "\"");
         }

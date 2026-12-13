@@ -40,6 +40,8 @@ namespace Rts.Run
     {
         public Controller controller;    // null in watch mode
         public HitTester hitTester;
+        /// new: the Unity build's forgiving picker; when set it picks instead of hitTester (clicks and drag boxes).
+        public Picker picker;
         public CameraControl camera;     // the MatchCamera
         /// new: the same MatchCamera, for the turn of the view (middle drag, turn keys, Home); null = no turning.
         public MatchCamera turner;
@@ -67,6 +69,7 @@ namespace Rts.Run
 
         private readonly Controller controller;
         private readonly HitTester hitTester;
+        private readonly Picker picker;
         private readonly CameraControl camera;
         private readonly MatchCamera turner;
         private double turnX;                                   // the pointer x of the last middle-drag frame
@@ -104,6 +107,7 @@ namespace Rts.Run
             if (deps == null) throw new SimException("input: the deps are null");
             controller = deps.controller;
             hitTester = Required(deps.hitTester, "hitTester");
+            picker = deps.picker;
             camera = Required(deps.camera, "camera");
             turner = deps.turner;
             mapper = Required(deps.mapper, "mapper");
@@ -306,7 +310,7 @@ namespace Rts.Run
             if (button == RIGHT_BUTTON)
             {
                 lastClick = null;
-                controller.RightClick(hitTester.HitAt(x, y));
+                controller.RightClick(HitAt(x, y));
                 return;
             }
             if (button != LEFT_BUTTON) return;
@@ -314,13 +318,23 @@ namespace Rts.Run
             if (modeKind == "place" || modeKind == "attackMove")
             {
                 lastClick = null;
-                controller.LeftClick(hitTester.HitAt(x, y), frame.shift);
+                controller.LeftClick(HitAt(x, y), frame.shift);
                 return;
             }
             // A drag starts; the browser captures the pointer on the overlay, so it stays a world drag (input.ts:67-68).
             isDragging = true;
             dragStartX = x;
             dragStartY = y;
+        }
+
+        private Hit HitAt(double x, double y)
+        {
+            return picker != null ? picker.HitAt(x, y) : hitTester.HitAt(x, y);
+        }
+
+        private int[] UnitsInBox(double left, double top, double right, double bottom)
+        {
+            return picker != null ? picker.UnitsInBox(left, top, right, bottom) : hitTester.UnitsInBox(left, top, right, bottom);
         }
 
         /// A release (input.ts:79-100). Only the owner's release ends the gesture.
@@ -342,15 +356,15 @@ namespace Rts.Run
             {
                 lastClick = null;
                 Box area = BoxBetween(dragStartX, dragStartY, x, y);
-                controller.BoxSelect(hitTester.UnitsInBox(area.left, area.top, area.right, area.bottom), frame.shift);
+                controller.BoxSelect(UnitsInBox(area.left, area.top, area.right, area.bottom), frame.shift);
                 return;
             }
             PointerSample click = new PointerSample { timeMs = nowMs, x = x, y = y };
-            Hit hit = hitTester.HitAt(x, y);
+            Hit hit = HitAt(x, y);
             if (IsDoubleClick(lastClick, click))
             {
                 lastClick = null;
-                controller.DoubleClick(hit, hitTester.UnitsInBox(0, 0, frame.clientWidth, frame.clientHeight));
+                controller.DoubleClick(hit, UnitsInBox(0, 0, frame.clientWidth, frame.clientHeight));
             }
             else
             {
@@ -402,6 +416,21 @@ namespace Rts.Run
             if (snapshot == null) return;
             GroundPoint centre = FirstStructureCentre(snapshot, MatchConfig.HUMAN_PLAYER, unitTypes);
             if (centre != null) camera.LookAt(centre.x, centre.z);
+            SelectHeadquarters(snapshot);
+        }
+
+        /// input.ts selectHeadquarters: H also selects the headquarters, so its structure buttons are one key away.
+        private void SelectHeadquarters(Snapshot snapshot)
+        {
+            if (controller == null || controller.mode.kind != "idle") return;
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] == MatchConfig.HUMAN_PLAYER && HudModelModule.IsHeadquarters(unitTypes[snapshot.typeIndex[row]], unitTypes))
+                {
+                    controller.LeftClick(new Hit { kind = "entity", row = row }, false);
+                    return;
+                }
+            }
         }
 
         /// The placement ghost follows the ground under the pointer every frame: the camera can move the ground

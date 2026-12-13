@@ -18,7 +18,7 @@ namespace Rts.Play
         /// The placement probe is repeated after this many ticks, because credits and units change.
         internal const int PROBE_REFRESH_TICKS = 6;
         // TS: readonly BuildRefusal[]; the texts of the BuildRefusal union (Sim/TypesModule.cs comment), in that order.
-        internal static readonly string[] BUILD_REFUSALS = { "defeated", "not-buildable", "requires", "credits", "placement" };
+        internal static readonly string[] BUILD_REFUSALS = { "defeated", "not-buildable", "limit", "requires", "credits", "placement" };
         // TS: Object.freeze({ kind: 'idle' }). One shared instance (no freeze in C#): nobody may change its fields.
         internal static readonly Mode IDLE = new Mode { kind = "idle" };
         /// A right-click this close (world units, from the point's centre) to a capture point orders a capture.
@@ -192,6 +192,8 @@ namespace Rts.Play
             revision++;
             // An attack-move needs units to give the order to.
             if (mode.kind == "attackMove" && selectionKind != "units") SetMode(ControllerModule.IDLE);
+            // Targeting needs its superweapon to stay the selection.
+            if (mode.kind == "target" && (selectionKind != "structure" || selection[0].id != mode.structure.id || selection[0].serial != mode.structure.serial)) SetMode(ControllerModule.IDLE);
         }
 
         private void ClearSelection()
@@ -281,6 +283,25 @@ namespace Rts.Play
             else SendUnitOrder("move", point, "move");
         }
 
+        /// A ground hit with a production structure selected sets its rally point; an entity hit does not.
+        private void RallyFromIdle(Hit hit)
+        {
+            int row = SelectedStructureRow();
+            if (row < 0 || hit.kind != "ground") return;
+            Snapshot snapshot = RequireLatest();
+            StructureDef structure = TypeOf(snapshot, row).structure;
+            if ((structure == null ? 0 : structure.produces.Length) == 0) return;
+            // Initializer order as the TS literal: structure, x, y. ToFixedPoint throws before anything is sent.
+            deps.send(new PlayerIntent
+            {
+                type = "rally",
+                structure = RefAt(snapshot, row),
+                x = ToFixedPoint(hit.x, map.width),
+                y = ToFixedPoint(hit.z, map.height),
+            });
+            deps.marker(hit.x, hit.z, "move");
+        }
+
         // --- Placement -------------------------------------------------------------------------------
 
         private Mode PlaceMode()
@@ -341,6 +362,43 @@ namespace Rts.Play
             deps.send(new PlayerIntent { type = "build", typeIndex = place.typeIndex, tileX = place.tile.x, tileY = place.tile.y });
             if (shift) PlaceAt(place, place.tile);
             else ToIdle();
+        }
+
+        // --- Superweapon targeting (milestone-1 section 3.6) -----------------------------------------
+
+        /// Fires at the clicked point. A reinforce needs a hit on an own Headquarters or Forward Post (an
+        /// anchor of the superweapon) and aims at its centre; a miss tells the player and keeps the mode.
+        private void TargetClick(Mode target, Hit hit)
+        {
+            Snapshot snapshot = RequireLatest();
+            int row = view.RowOf(target.structure);
+            if (row < 0)
+            {
+                ToIdle();
+                return;
+            }
+            GroundPoint point = PointOf(hit);
+            if (target.reinforce)
+            {
+                int[] anchors = unitTypes[snapshot.typeIndex[row]].structure?.superweapon?.anchors ?? new int[0];
+                int own = OwnHitRow(hit);
+                if (own < 0 || !Js.Includes(anchors, (int)snapshot.typeIndex[own]) || snapshot.constructionLeft[own] != 0)
+                {
+                    deps.notify("cannot-target");
+                    return;
+                }
+                point = new GroundPoint { x = ToWorld(snapshot.x[own]), z = ToWorld(snapshot.y[own]) };
+            }
+            if (point == null) return;
+            deps.send(new PlayerIntent
+            {
+                type = "fire",
+                structure = new EntityRef { id = target.structure.id, serial = target.structure.serial },
+                x = ToFixedPoint(point.x, map.width),
+                y = ToFixedPoint(point.z, map.height),
+            });
+            deps.marker(point.x, point.z, "attack");
+            ToIdle();
         }
 
         // --- Selection rules -------------------------------------------------------------------------
@@ -455,6 +513,11 @@ namespace Rts.Play
                 PlaceClick(place, shift);
                 return;
             }
+            if (mode.kind == "target")
+            {
+                TargetClick(mode, hit);
+                return;
+            }
             if (mode.kind == "attackMove")
             {
                 GroundPoint point = PointOf(hit);
@@ -515,6 +578,7 @@ namespace Rts.Play
                 return;
             }
             if (selectionKind == "units") OrderFromIdle(hit);
+            else if (selectionKind == "structure") RallyFromIdle(hit);
         }
 
         public void PointerMove(Hit hit)
@@ -554,6 +618,16 @@ namespace Rts.Play
             else PlaceAt(place, FootprintTile(lastPointer, footprint));
         }
 
+        /// Starts the targeting mode when the selection is the viewer's charged superweapon.
+        public void StartTargeting()
+        {
+            int row = SelectedStructureRow();
+            if (row < 0) return;
+            FireButton button = HudModelModule.FireButton_(RequireLatest(), viewer, row);
+            if (button == null || !button.enabled) return;
+            SetMode(new Mode { kind = "target", structure = new EntityRef { id = selection[0].id, serial = selection[0].serial }, reinforce = button.reinforce });
+        }
+
         /// Queues one unit at the selected structure.
         public void Train(int typeIndex)
         {
@@ -579,6 +653,18 @@ namespace Rts.Play
                 }
             }
             if (enabled) deps.send(new PlayerIntent { type = "train", structure = RefAt(snapshot, row), typeIndex = typeIndex });
+        }
+
+        /// Cancels entry `slot` of the selected structure's queue; its cost comes back in full.
+        public void CancelEntry(int slot)
+        {
+            int row = SelectedStructureRow();
+            if (row < 0) return;
+            Snapshot snapshot = RequireLatest();
+            if (slot >= 0 && slot < snapshot.queueLength[row])
+            {
+                deps.send(new PlayerIntent { type = "cancel", structure = RefAt(snapshot, row), slot = slot });
+            }
         }
 
         /// Leaves the mode; in idle mode clears the selection.

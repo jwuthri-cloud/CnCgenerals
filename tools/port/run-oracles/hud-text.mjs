@@ -83,7 +83,7 @@ function groupsText(groups) {
 function singleText(single) {
   if (single === null) return 'null';
   const cargo = single.cargo === null ? 'null' : `${single.cargo.carried}+${single.cargo.capacity}`;
-  return [single.hp, single.maxHp, cargo, nullable(single.construction)].join(':');
+  return [single.hp, single.maxHp, single.level ?? 0, single.levelName ?? '', cargo, nullable(single.construction)].join(':');
 }
 
 function queueText(queue) {
@@ -167,6 +167,8 @@ export function write() {
   panelCase({ title: '2 Riflemen', groups: [{ ...rifles, hp: -5 }], single: null }, null);
   panelCase({ title: 'Nothing', groups: [], single: null }, null);
   panelCase({ title: 'Tank', groups: [tank], single: { hp: 300, maxHp: 400, cargo: null, construction: null } }, null);
+  panelCase({ title: 'Tank', groups: [tank], single: { hp: 300, maxHp: 460, level: 1, levelName: 'Seasoned', cargo: null, construction: null } }, null);
+  panelCase({ title: 'Tank', groups: [tank], single: { hp: 580, maxHp: 580, level: 3, levelName: 'Ace', cargo: null, construction: null } }, null);
   panelCase({ title: 'Harvester', groups: [], single: { hp: 500, maxHp: 500, cargo: { carried: 120, capacity: 300 }, construction: null } }, null);
   panelCase({ title: 'Harvester', groups: [], single: { hp: 500, maxHp: 500, cargo: { carried: 0, capacity: 0 }, construction: null } }, null);
   panelCase({ title: 'Barracks', groups: [], single: { hp: 400, maxHp: 1000, cargo: null, construction: 0.666667 } }, null);

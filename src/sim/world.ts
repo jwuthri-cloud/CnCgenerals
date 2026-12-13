@@ -14,6 +14,7 @@ import {
   NO_NODE,
   NO_PAD,
   NO_POINT,
+  NO_RALLY,
   NEUTRAL,
   ORDER_NONE,
   QUEUE_LIMIT,
@@ -40,6 +41,7 @@ import type {
   SimConfig,
   StructureDef,
   StructureMemory,
+  SuperweaponDef,
   UnitTypeDef,
   UpgradeDef,
   WeaponDef,
@@ -61,6 +63,7 @@ const NO_MECHANISMS: FactionDef = Object.freeze({
   refundPercent: 0,
   sharedXpPercent: 0,
   sharedXpRadius: 0,
+  hardeningPercent: 0,
   powerGraceTicks: 0,
   powerSurplusPercent: 0,
   powerSurplusSpeed: 0,
@@ -129,6 +132,21 @@ type UnitTypeTable = {
   readonly runSpacing: Int32Array;
   readonly pads: Int32Array; // per structure type: jet pads
   readonly anyAir: boolean;
+  /** Per type: its superweapon (section 3.6), or null. */
+  readonly superweapon: readonly (SuperweaponDef | null)[];
+  readonly anySuperweapon: boolean;
+};
+
+/** A superweapon use under way (superweapons.ts); the public view is SuperweaponStrike. */
+export type Strike = {
+  readonly player: number;
+  readonly source: number;
+  readonly typeIndex: number;
+  readonly x: number;
+  readonly y: number;
+  readonly anchor: number;
+  nextTick: number;
+  shotsLeft: number;
 };
 
 export type WorldState = World & {
@@ -175,6 +193,8 @@ export type WorldState = World & {
   /** Production queue of entity i: type indices at queueType[i * QUEUE_LIMIT ..]. */
   readonly queueType: Uint16Array;
   readonly queueLength: Uint8Array;
+  /** Credits paid for each queue entry, refunded in full on cancel; not hashed (credits are). */
+  readonly queuePaid: Int32Array;
   /** Ticks left for the first queue entry; 0 while it waits for a free exit tile. */
   readonly queueTimer: Int32Array;
   readonly harvestState: Uint8Array; // HARVEST_*
@@ -225,6 +245,9 @@ export type WorldState = World & {
   readonly bonusRepairCap: Int32Array; // per player, percent points
   /** Per tile: 1 on an oil seep. */
   readonly seepAtTile: Uint8Array;
+  // Superweapons (superweapons.ts): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
+  readonly swCharge: Int32Array;
+  readonly strikes: Strike[];
   // Private per-point fields (capture.ts).
   readonly pointKind: Int32Array;
   readonly pointTileX: Int32Array;
@@ -317,6 +340,8 @@ export function createWorld(config: SimConfig): World {
     ammo: new Int32Array(capacity),
     home: new Int32Array(capacity).fill(NO_ENTITY),
     pad: new Int32Array(capacity).fill(NO_PAD),
+    rallyX: new Int32Array(capacity).fill(NO_RALLY),
+    rallyY: new Int32Array(capacity),
     map,
     ground,
     groundChanged: false,
@@ -346,6 +371,7 @@ export function createWorld(config: SimConfig): World {
     ignoredTarget: new Int32Array(capacity).fill(NO_ENTITY),
     queueType: new Uint16Array(capacity * QUEUE_LIMIT),
     queueLength: new Uint8Array(capacity),
+    queuePaid: new Int32Array(capacity * QUEUE_LIMIT),
     queueTimer: new Int32Array(capacity),
     harvestState: new Uint8Array(capacity),
     harvestTimer: new Int32Array(capacity),
@@ -378,6 +404,8 @@ export function createWorld(config: SimConfig): World {
     bonusHarvest: new Int32Array(players),
     bonusRepairCap: new Int32Array(players),
     seepAtTile: seepTileIndex(map, seeps),
+    swCharge: new Int32Array(capacity),
+    strikes: [],
     pointKind: Int32Array.from(points, (point) => point.kind),
     pointTileX: Int32Array.from(points, (point) => point.tileX),
     pointTileY: Int32Array.from(points, (point) => point.tileY),
@@ -428,6 +456,7 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.capturePoints !== undefined) copy.capturePoints = Object.freeze(config.capturePoints.map(copyCapturePoint));
   if (config.upgrades !== undefined) copy.upgrades = Object.freeze(config.upgrades.map(copyUpgrade));
   if (config.oilSeeps !== undefined) copy.oilSeeps = Object.freeze(config.oilSeeps.map((s) => Object.freeze({ tileX: s.tileX, tileY: s.tileY })));
+  if (config.superweapons !== undefined) copy.superweapons = config.superweapons;
   return Object.freeze(copy);
 }
 
@@ -468,6 +497,10 @@ function copyStructure(def: StructureDef): StructureDef {
   if (def.income !== undefined) copy.income = Object.freeze({ ...def.income });
   if (def.researches !== undefined) copy.researches = Object.freeze(def.researches.slice());
   if (def.pads !== undefined) copy.pads = def.pads;
+  if (def.superweapon !== undefined) {
+    const sw = def.superweapon;
+    copy.superweapon = Object.freeze({ ...sw, units: Object.freeze(sw.units.slice()), anchors: Object.freeze(sw.anchors.slice()) });
+  }
   return Object.freeze(copy);
 }
 
@@ -645,6 +678,8 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     anyIncome: types.some((def) => def.structure?.income !== undefined),
     researches: types.map((def) => def.structure?.researches ?? NO_TYPES),
     anyAir: table.isAir.includes(1),
+    superweapon: types.map((def) => def.structure?.superweapon ?? null),
+    anySuperweapon: types.some((def) => def.structure?.superweapon !== undefined),
   };
 }
 
@@ -730,6 +765,9 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.running[index] = 0;
   state.runStepX[index] = 0;
   state.runStepY[index] = 0;
+  state.swCharge[index] = 0;
+  state.rallyX[index] = NO_RALLY;
+  state.rallyY[index] = 0;
   return index;
 }
 

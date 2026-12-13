@@ -3,8 +3,21 @@
 // only through the command sink it is given. All state is integers and arrays indexed
 // by entity or type, so two brains with the same seed and the same world history issue the
 // same commands.
-import { FP_ONE, QUEUE_LIMIT, RESEARCH_DONE, RESEARCH_QUEUED, STATE_IDLE, freePads, productionQueueLength, researchState } from '../sim/index.ts';
-import type { AnyCommand, StructureMemory, World } from '../sim/index.ts';
+import {
+  FP_ONE,
+  QUEUE_LIMIT,
+  RESEARCH_DONE,
+  RESEARCH_QUEUED,
+  STATE_IDLE,
+  freePads,
+  productionQueueLength,
+  SW_AIM_REINFORCE,
+  SW_AIM_UNIT,
+  researchState,
+  seesEntity,
+  superweaponCharge,
+} from '../sim/index.ts';
+import type { AnyCommand, StructureMemory, SuperweaponDef, World } from '../sim/index.ts';
 import { NO_SITE, findSeepSite, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
@@ -196,6 +209,7 @@ function think(state: BrainState, starts: StartTiles, faction: FactionPlan, worl
   trainArmy(state, turn);
   scoutEnemyStart(state, turn);
   capturePoints(state, turn);
+  fireSuperweapon(state, turn);
   commandArmy(state, turn);
   freeStuckHarvesters(state, turn);
 }
@@ -327,7 +341,7 @@ function buildStructures(state: BrainState, turn: Turn): void {
   const { roles, scan } = turn.bound;
   if (scan.anchor === NONE) return;
   if (scan.liveOfType[roles.headquartersType] === 0 && tryBuild(state, turn, roles.headquartersType)) return;
-  if (roles.powerSource !== NONE && scan.readySupply < scan.plannedDemand + roles.powerMargin) {
+  if (roles.powerSource !== NONE && scan.readySupply < scan.plannedDemand + powerMargin(turn)) {
     if (scan.pendingPower === 0) addPowerSource(state, turn);
     return;
   }
@@ -336,9 +350,17 @@ function buildStructures(state: BrainState, turn: Turn): void {
     tryBuild(state, turn, next);
     return;
   }
-  // Income buildings once the build order stands (section 3.10), then the defences once it has attacked.
+  // Income buildings once the build order stands (section 3.10), the superweapon (section 3.6), then the defences once it has attacked.
   if (scan.liveOfType[roles.income] < roles.incomeCount && tryBuild(state, turn, roles.income)) return;
+  if (wantsSuperweapon(turn) && tryBuild(state, turn, roles.superweapon)) return;
   if (state.launched && roles.defence !== NONE && scan.liveOfType[roles.defence] < roles.defenceCount) tryBuild(state, turn, roles.defence);
+}
+
+/** Rule 4's "one consumer": the largest demand of the build order and defence, or the superweapon's once it is next to build. */
+function powerMargin(turn: Turn): number {
+  const { roles, scan } = turn.bound;
+  const superweaponNext = wantsSuperweapon(turn) && nextInBuildOrder(roles, scan) === NONE && requirementsMet(roles, scan, roles.superweapon);
+  return superweaponNext ? Math.max(roles.powerMargin, -roles.power[roles.superweapon]) : roles.powerMargin;
 }
 
 // ---- Rule 3: upgrades ----
@@ -367,11 +389,17 @@ function research(state: BrainState, turn: Turn): void {
   scan.queueLength[lab] += 1;
 }
 
-/** What the army keeps back: the next structure of the build order, else the next upgrade to start. */
+/**
+ * What the army keeps back: the next structure of the build order, else the superweapon once the
+ * income buildings stand and it can be built, else the next upgrade to start.
+ */
 function reserveFor(state: BrainState, turn: Turn): number {
   const { roles, scan } = turn.bound;
   const next = nextInBuildOrder(roles, scan);
   if (next !== NONE) return roles.cost[next];
+  if (wantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && requirementsMet(roles, scan, roles.superweapon)) {
+    return roles.cost[roles.superweapon];
+  }
   const u = nextUpgrade(state, turn);
   if (u === NONE || researchState(turn.world, state.player, u) === RESEARCH_QUEUED) return 0;
   return turn.world.config.upgrades![u].cost;
@@ -411,6 +439,93 @@ function tryBuild(state: BrainState, turn: Turn, typeIndex: number): boolean {
   });
   turn.budget -= cost;
   return true;
+}
+
+// ---- Rule 7 of milestone-1 section 3.8: the superweapon ----
+
+/** The faction has a superweapon, the match option allows it, and the player has none (at most one each). */
+function wantsSuperweapon(turn: Turn): boolean {
+  const { roles, scan } = turn.bound;
+  return roles.superweapon !== NONE && turn.world.config.superweapons !== false && scan.liveOfType[roles.superweapon] === 0;
+}
+
+/**
+ * A charged own superweapon fires: a reinforce at the own anchor structure nearest to a known enemy
+ * structure (else to the enemy start); a strike at the known enemy position worth the most within
+ * its reach (fog rule: structures seen now or remembered, units seen now). No target, no use.
+ */
+function fireSuperweapon(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { roles, scan } = turn.bound;
+  if (roles.superweapon === NONE) return;
+  const sw = world.config.unitTypes[roles.superweapon].structure!.superweapon!;
+  for (let k = 0; k < scan.structureCount; k++) {
+    const s = scan.structures[k];
+    if (world.typeIndex[s] !== roles.superweapon || world.constructionLeft[s] !== 0 || superweaponCharge(world, s) !== 0) continue;
+    const target = sw.aim === SW_AIM_REINFORCE ? reinforceTarget(state, turn, sw) : strikeTarget(state, turn, sw);
+    if (target === null) continue;
+    send(state, turn, { tick: world.tick, player: state.player, seq: state.seq, type: 'fire', structure: s, x: target.x, y: target.y });
+  }
+}
+
+type Point = { x: number; y: number };
+
+/** The centre of the own complete anchor structure nearest to a known enemy structure (else to the enemy start); ties to the lower index. */
+function reinforceTarget(state: BrainState, turn: Turn, sw: SuperweaponDef): Point | null {
+  const { world } = turn;
+  const { scan } = turn.bound;
+  const enemy = enemyStartPlayer(state, world);
+  let best = NONE;
+  let bestDistSq = 0;
+  for (let k = 0; k < scan.structureCount; k++) {
+    const s = scan.structures[k];
+    if (world.constructionLeft[s] !== 0 || !sw.anchors.includes(world.typeIndex[s])) continue;
+    let d = enemy === NONE ? 0 : distSq(world, s, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+    for (const m of scan.enemyStructures) d = Math.min(d, distSq(world, s, m.x, m.y));
+    if (best === NONE || d < bestDistSq) {
+      best = s;
+      bestDistSq = d;
+    }
+  }
+  return best === NONE ? null : { x: world.x[best], y: world.y[best] };
+}
+
+/**
+ * The known enemy (a structure the player remembers, else a unit it sees now) whose position
+ * scores the most: the summed cost of the known enemies within the superweapon's reach of it. A
+ * unit aim counts and aims at units only. NONE without a score above 0. Ties to the first found.
+ */
+function strikeTarget(state: BrainState, turn: Turn, sw: SuperweaponDef): Point | null {
+  const { world } = turn;
+  const { roles, scan } = turn.bound;
+  const unitsOnly = sw.aim === SW_AIM_UNIT;
+  const reach = unitsOnly ? sw.spread : sw.radius + sw.spread;
+  const teams = world.config.playerTeams;
+  const seen: number[] = [];
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] !== 1 || teams[world.owner[i]] === teams[state.player] || roles.isStructure[world.typeIndex[i]] === 1) continue;
+    if (seesEntity(world, state.player, i)) seen.push(i);
+  }
+  const known: { x: number; y: number; cost: number; edge: number }[] = [];
+  if (!unitsOnly) {
+    // A remembered structure is aimed at where it was last seen.
+    for (const m of scan.enemyStructures) known.push({ x: m.x, y: m.y, cost: roles.cost[m.typeIndex], edge: (roles.footprint[m.typeIndex] * FP_ONE) >> 1 });
+  }
+  for (const i of seen) known.push({ x: world.x[i], y: world.y[i], cost: roles.cost[world.typeIndex[i]], edge: 0 });
+  let best = -1;
+  let bestScore = 0;
+  for (let c = 0; c < known.length; c++) {
+    let score = 0;
+    for (const e of known) {
+      const r = reach + e.edge;
+      if (pointDistSq(known[c].x, known[c].y, e.x, e.y) <= r * r) score += e.cost;
+    }
+    if (score > bestScore) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  return best === -1 ? null : { x: known[best].x, y: known[best].y };
 }
 
 // ---- Rule 1: economy ----

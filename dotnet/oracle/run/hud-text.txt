@@ -60,15 +60,17 @@ entries structure|place:4|4/infantry_rifle/Rifleman/100/5/Z/true/null/-;5/infant
 panel 3 units|4:Rifleman:2:150:200;7:Tank:1:420:400|null|null => title=3 units lines=group:4|2 × Rifleman|150 / 200|750000|health;group:7|1 × Tank|420 / 400|1000000|health
 panel 2 Riflemen|4:Rifleman:2:-5:200|null|null => title=2 Riflemen lines=group:4|2 × Rifleman|-5 / 200|0|health
 panel Nothing|-|null|null => title=Nothing lines=-
-panel Tank|7:Tank:1:420:400|300:400:null:null|null => title=Tank lines=hp|Health|300 / 400|750000|health
-panel Harvester|-|500:500:120+300:null|null => title=Harvester lines=hp|Health|500 / 500|1000000|health;cargo|Cargo|120 / 300|400000|progress
-panel Harvester|-|500:500:0+0:null|null => throws
-panel Barracks|-|400:1000:null:0.666667|null => title=Barracks lines=hp|Health|400 / 1000|400000|health;construction|Construction|66%|666667|progress
-panel Barracks|-|1000:1000:null:null|-/0/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue-empty|Queue|empty|null|null
-panel Barracks|-|1000:1000:null:null|4:Rifleman;5:Rocket soldier;4:Rifleman/0.3/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue:0|1. Rifleman|30%|300000|progress;queue:1|2. Rocket soldier|queued|null|null;queue:2|3. Rifleman|queued|null|null
-panel Factory|-|900:1200:null:null|7:Tank/1/true => title=Factory lines=hp|Health|900 / 1200|750000|health;queue:0|1. Tank|waiting for space|1000000|progress
+panel Tank|7:Tank:1:420:400|300:400:0::null:null|null => title=Tank lines=hp|Health|300 / 400|750000|health
+panel Tank|7:Tank:1:420:400|300:460:1:Seasoned:null:null|null => title=Tank lines=hp|Health|300 / 460|652174|health;level|Veterancy|Seasoned|null|null
+panel Tank|7:Tank:1:420:400|580:580:3:Ace:null:null|null => title=Tank lines=hp|Health|580 / 580|1000000|health;level|Veterancy|Ace|null|null
+panel Harvester|-|500:500:0::120+300:null|null => title=Harvester lines=hp|Health|500 / 500|1000000|health;cargo|Cargo|120 / 300|400000|progress
+panel Harvester|-|500:500:0::0+0:null|null => throws
+panel Barracks|-|400:1000:0::null:0.666667|null => title=Barracks lines=hp|Health|400 / 1000|400000|health;construction|Construction|66%|666667|progress
+panel Barracks|-|1000:1000:0::null:null|-/0/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue-empty|Queue|empty|null|null
+panel Barracks|-|1000:1000:0::null:null|4:Rifleman;5:Rocket soldier;4:Rifleman/0.3/false => title=Barracks lines=hp|Health|1000 / 1000|1000000|health;queue:0|1. Rifleman|30%|300000|progress;queue:1|2. Rocket soldier|queued|null|null;queue:2|3. Rifleman|queued|null|null
+panel Factory|-|900:1200:0::null:null|7:Tank/1/true => title=Factory lines=hp|Health|900 / 1200|750000|health;queue:0|1. Tank|waiting for space|1000000|progress
 panel 2 units|4:Rifleman:2:0:0|null|null => throws
-panel Tank|-|10:0:null:null|null => throws
+panel Tank|-|10:0:0::null:null|null => throws
 ## end
 end 0 elimination 0 => victory|Victory
 end 1 elimination 0 => defeat|Defeat

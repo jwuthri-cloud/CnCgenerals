@@ -6,7 +6,7 @@ import { MATCH_UPGRADES } from '../../data/match-data.ts';
 import type { UnitTypeDef } from '../../sim/index.ts';
 import type { Snapshot } from '../../play/protocol.ts';
 import type { Controller, MatchView, Mode } from '../../play/types.ts';
-import { TYPE_LABELS, buildButtons, queueOf, summarize, trainButtons } from '../../play/hud-model.ts';
+import { TYPE_LABELS, queueOf, shownBuildButtons, summarize, trainButtons } from '../../play/hud-model.ts';
 import { GRID_REVISION_ATTRIBUTE, button, element, hasKeys, setAttribute, setHidden, setText, setWidthPercent, syncChildren } from './dom.ts';
 import { EMPTY_PANEL, commandEntries, panelContent } from './hud-text.ts';
 import type { GridEntry, PanelContent, PanelLine } from './hud-text.ts';
@@ -111,7 +111,8 @@ export function createCommandBar(deps: CommandBarDeps): CommandBar {
 
   function gridEntries(snapshot: Snapshot, structureRow: number): GridEntry[] {
     const train = structureRow >= 0 ? trainButtons(snapshot, deps.viewer, unitTypes, deps.maxUnitsPerPlayer, structureRow) : [];
-    return commandEntries(controller.selectionKind, controller.mode, train, buildButtons(snapshot, deps.viewer, unitTypes));
+    const build = shownBuildButtons(snapshot, deps.viewer, unitTypes, controller.selectionKind, structureRow);
+    return commandEntries(controller.selectionKind, controller.mode, train, build);
   }
 
   function showPanel(content: PanelContent): void {
@@ -144,6 +145,7 @@ function modeHint(mode: Mode, unitTypes: readonly UnitTypeDef[]): string {
     case 'idle': return '';
     case 'attackMove': return 'Attack move: left click a target point. Right click or Esc cancels.';
     case 'place': return `Place the ${typeLabel(unitTypes, mode.typeIndex)}: left click to build, hold Shift to build more. Right click or Esc cancels.`;
+    case 'target': return mode.reinforce ? 'Call reserves: left click an own Headquarters or Forward Post.' : 'Fire: left click a target point. Right click or Esc cancels.';
   }
 }
 

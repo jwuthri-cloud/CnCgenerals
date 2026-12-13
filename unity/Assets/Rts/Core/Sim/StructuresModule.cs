@@ -78,6 +78,9 @@ namespace Rts.Sim
                 state.constructionLeft[index] = constructionTicks;
                 state.hp[index] = ConstructionStartHp(state.types.maxHp[typeIndex]);
             }
+            // A superweapon starts its first charge when placed; it counts down once complete (SuperweaponsModule).
+            SuperweaponDef superweapon = state.types.superweapon[typeIndex];
+            if (superweapon != null) state.swCharge[index] = superweapon.firstTicks;
             if (state.types.survival[typeIndex] == 1)
             {
                 state.ownedStructure[owner] = (byte)1;

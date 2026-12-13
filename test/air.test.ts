@@ -132,6 +132,24 @@ test('aircraft fly straight over blocked tiles; ground units do not', () => {
   assert.ok(w.x[car] < at(30), 'the car stays behind the wall');
 });
 
+test('a rally point: a new helicopter flies straight to it, over blocked tiles; a new jet stays on its pad', () => {
+  const passable = new Uint8Array(SIDE * SIDE).fill(1);
+  passable[20 * SIDE + 40] = 0; // the rally tile itself is blocked
+  const w = world(['soviet', 'usa'], passable);
+  const pad = spawnStructure(w, T('soviet_rotor_pad'), 0, 10, 10);
+  const line = spawnStructure(w, T('usa_flight_line'), 1, 10, 40);
+  issueCommand(w, { tick: w.tick, player: 0, seq: seq++, type: 'rally', structure: pad, x: at(40), y: at(20) });
+  issueCommand(w, { tick: w.tick, player: 1, seq: seq++, type: 'rally', structure: line, x: at(40), y: at(20) });
+  train(w, 0, pad, 'soviet_assault_helicopter');
+  train(w, 1, line, 'usa_strike_jet');
+  stepUntil(w, () => unitsOf(w, 0, 'soviet_assault_helicopter').length === 1 && unitsOf(w, 1, 'usa_strike_jet').length === 1, 3000, 'trained');
+  const [heli] = unitsOf(w, 0, 'soviet_assault_helicopter');
+  const [jet] = unitsOf(w, 1, 'usa_strike_jet');
+  const near = () => (w.x[heli] - at(40)) ** 2 + (w.y[heli] - at(20)) ** 2 <= FP_ONE ** 2;
+  stepUntil(w, near, 900, 'the helicopter at the blocked rally tile');
+  assert.equal(w.airState[jet], AIR_DOCKED);
+});
+
 test('pads full: a jet can be ordered only while a pad of its building is free', () => {
   const w = world(['usa', 'china']);
   const line = spawnStructure(w, T('usa_flight_line'), 0, 10, 10);

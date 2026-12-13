@@ -1,7 +1,8 @@
 // Leaves and grass: a CC0 photo texture with alpha, cut out (alpha to coverage with the pipeline's MSAA, so the cut
 // edge is smooth), lit on both faces. Canopy mode: the leaf texture is projected on the dominant object axis (the
 // mesh needs no uv) and the mesh normals point out of the crown, so a crown lights like one soft mass. Card mode
-// (_CARD): grass tufts on uv0, normals up. The vertex colour's red is the ambient occlusion baked by PropsView. Each
+// (_CARD): grass tufts on uv0, normals up. Tree mode (_TREE): the leaf cards of a tree model, its atlas on uv0, the mesh
+// normals kept. The vertex colour's red is the ambient occlusion baked by PropsView. Each
 // instance gets its own shade from its position. Drawn with Graphics.RenderMeshInstanced. Hand-written for URP 17.
 Shader "Rts/Foliage"
 {
@@ -45,7 +46,7 @@ Shader "Rts/Foliage"
         // The leaf texture at an object position: on the axis the normal faces most (no blend, so the cut stays sharp).
         half4 SampleLeaves(float3 p, float3 n, float2 uv)
         {
-        #if defined(_CARD)
+        #if defined(_CARD) || defined(_TREE)
             return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
         #else
             float3 a = abs(n);
@@ -70,6 +71,7 @@ Shader "Rts/Foliage"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _CARD
+            #pragma multi_compile_local _ _TREE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_instancing
@@ -174,6 +176,7 @@ Shader "Rts/Foliage"
             #pragma vertex ShadowVert
             #pragma fragment ShadowFrag
             #pragma shader_feature_local _CARD
+            #pragma multi_compile_local _ _TREE
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
@@ -237,6 +240,7 @@ Shader "Rts/Foliage"
             #pragma vertex DepthVert
             #pragma fragment DepthFrag
             #pragma shader_feature_local _CARD
+            #pragma multi_compile_local _ _TREE
             #pragma multi_compile_instancing
 
             struct DepthAttributes

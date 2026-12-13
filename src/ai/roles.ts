@@ -22,6 +22,8 @@ export type FactionPlan = {
   /** The income building, built up to incomeCount times once the build order is complete. */
   readonly income: number;
   readonly incomeCount: number;
+  /** The superweapon structure (section 3.6), built after the income buildings; -1 for none. */
+  readonly superweapon: number;
 };
 
 export type Roles = {
@@ -66,6 +68,7 @@ export type Roles = {
   readonly onSeep: Uint8Array;
   /** Per type: a jet's clip (section 3.5); 0 for every other type. */
   readonly clip: Int32Array;
+  readonly superweapon: number;
 };
 
 export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Roles {
@@ -125,6 +128,9 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
   if (types[plan.tech]?.structure === undefined || !buildOrder.includes(plan.tech)) {
     throw new Error(`computer player: tech type ${plan.tech} is not a structure of the build order`);
   }
+  if (plan.superweapon !== -1 && (types[plan.superweapon]?.structure?.superweapon === undefined || types[plan.superweapon].build === undefined)) {
+    throw new Error(`computer player: superweapon type ${plan.superweapon} is not a buildable superweapon`);
+  }
   const trainsPower = new Uint8Array(typeCount);
   for (let t = 0; t < typeCount; t++) {
     if (plan.powerSource !== -1 && types[t].structure?.produces.includes(plan.powerSource) === true) trainsPower[t] = 1;
@@ -164,5 +170,6 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
     incomeCount: plan.incomeCount,
     onSeep: Uint8Array.from(types, (def) => (def.structure?.income?.onSeep === true ? 1 : 0)),
     clip: Int32Array.from(types, (def) => (def.air?.jet === true ? def.air.clip : 0)),
+    superweapon: plan.superweapon,
   };
 }

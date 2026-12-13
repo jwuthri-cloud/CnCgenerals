@@ -27,7 +27,10 @@ export type PlayerIntent =
   | { type: 'stop'; units: readonly EntityRef[] }
   | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
   | { type: 'train'; structure: EntityRef; typeIndex: number }
-  | { type: 'capture'; units: readonly EntityRef[]; point: number }; // point: index into Snapshot.points
+  | { type: 'cancel'; structure: EntityRef; slot: number } // slot: index into the structure's queue
+  | { type: 'capture'; units: readonly EntityRef[]; point: number } // point: index into Snapshot.points
+  | { type: 'rally'; structure: EntityRef; x: number; y: number } // x, y: fixed point
+  | { type: 'fire'; structure: EntityRef; x: number; y: number }; // a superweapon at a fixed-point point
 
 /**
  * The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -85,6 +88,13 @@ export type Snapshot = {
   upgrades?: Uint8Array;
   /** Max hit points of each row with its owner's upgrades. Left out of hand-made snapshots; then the type's. */
   maxHp?: Int32Array;
+  /** Veterancy level of each row: 0, or 1 to 3 (Seasoned, Proven, Ace). Left out of hand-made snapshots; then 0. */
+  level?: Int32Array;
+  /**
+   * The rally point of each row, 2 numbers each: x, y fixed point; x is NO_RALLY (-1) for a row
+   * without one. Left out of hand-made snapshots; then no row has one.
+   */
+  rally?: Int32Array;
   /**
    * Aircraft (milestone-1 section 3.5), per row: the jet state (AIR_NONE 0, AIR_FLYING 1, AIR_RETURNING 2,
    * AIR_DOCKED 3 of src/sim/constants.ts), and for an air building its free pads (0 for other rows).
@@ -114,6 +124,21 @@ export type Snapshot = {
    * ticks the capture needs (0 while nobody captures), captor player (-1 = none).
    */
   points: Int32Array;
+  /**
+   * Superweapons (src/sim/superweapons.ts), public to every player: SUPERWEAPON_FIELDS numbers per
+   * live superweapon structure, by entity index: entity id, owner, type index, charge ticks left
+   * (0 = ready), paused (1 while complete, charging and its owner's power is off), construction
+   * ticks left. Left out of hand-made snapshots; then there are none.
+   */
+  superweapons?: Int32Array;
+  /**
+   * The superweapon uses under way, in firing order, STRIKE_FIELDS numbers each: owner, type index
+   * of the superweapon, target x, y (fixed point), ticks to the next shot (the first ends the
+   * warning), shots left. Left out of hand-made snapshots; then there are none.
+   */
+  strikes?: Int32Array;
+  /** The match option `superweapons` is off: no superweapon can be built. Left out = on. */
+  superweaponsOff?: boolean;
 };
 
 /** Numbers per entry of Snapshot.memory. */
@@ -122,10 +147,14 @@ export const MEMORY_FIELDS = 9;
 export const POWER_FIELDS = 7;
 /** Numbers per point of Snapshot.points. */
 export const POINT_FIELDS = 7;
+/** Numbers per superweapon of Snapshot.superweapons. */
+export const SUPERWEAPON_FIELDS = 6;
+/** Numbers per use of Snapshot.strikes. */
+export const STRIKE_FIELDS = 6;
 
 /** Page to worker. */
 export type PlayRequest =
-  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed; resourcePercent?: number }
+  | { kind: 'start'; seed: number; mapJson: unknown; humanPlayer: number | null; speed: Speed; resourcePercent?: number; superweapons?: boolean }
   | { kind: 'intent'; intent: PlayerIntent }
   | { kind: 'speed'; speed: Speed }
   | { kind: 'pause'; paused: boolean }

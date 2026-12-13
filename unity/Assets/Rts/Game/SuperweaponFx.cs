@@ -1,5 +1,6 @@
 // The launch and strike animations of the four superweapons (docs/design/milestone-1.md, section 3.6). Visual only:
-// nothing here reaches the simulation, and the superweapons are not in the rules yet (design slice 10).
+// nothing here reaches the simulation. In a match, SuperweaponViews starts one for each use the simulation starts
+// (slice 10); the preview (SuperweaponPreview) plays them on their own.
 //
 // One SuperweaponFx plays one use of one superweapon. It is driven by two things only: the time since the order
 // (Advance) and the node names of the Codex models (docs/art/codex-<model>/codex/NOTES.md). So slice 10 can start the

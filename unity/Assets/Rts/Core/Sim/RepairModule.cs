@@ -44,7 +44,7 @@ namespace Rts.Sim
             for (int j = 0; j < state.highWater; j++)
             {
                 if (j == r || state.alive[j] != 1 || state.owner[j] != state.owner[r] || types.isVehicle[state.typeIndex[j]] != 1) continue;
-                int maxHp = MaxHpOf(state, state.owner[j], state.typeIndex[j]);
+                int maxHp = EntityMaxHpOf(state, j);
                 if (state.hp[j] <= 0 || state.hp[j] >= maxHp) continue;
                 int dx = state.x[j] - state.x[r];
                 int dy = state.y[j] - state.y[r];
@@ -57,7 +57,7 @@ namespace Rts.Sim
                     bestDistSq = d;
                 }
             }
-            if (best != NO_ENTITY) Heal(state, best, amount, MaxHpOf(state, state.owner[best], state.typeIndex[best]));
+            if (best != NO_ENTITY) Heal(state, best, amount, EntityMaxHpOf(state, best));
         }
 
         private static void FieldRepair(WorldState state, int i)
@@ -65,7 +65,7 @@ namespace Rts.Sim
             FactionDef faction = state.playerFaction[state.owner[i]];
             int capPercent = RepairCapOf(state, state.owner[i]);
             if (capPercent == 0 || state.tick - state.lastCombatTick[i] < faction.fieldRepairDelayTicks) return;
-            int maxHp = MaxHpOf(state, state.owner[i], state.typeIndex[i]);
+            int maxHp = EntityMaxHpOf(state, i);
             // maxHp <= 2^31 - 1 and percent <= 100: long products; the quotients fit an int.
             int cap = (int)((long)maxHp * capPercent / 100);
             if (state.hp[i] >= cap) return;

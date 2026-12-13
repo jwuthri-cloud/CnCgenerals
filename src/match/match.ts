@@ -11,8 +11,16 @@ import { defaultFactions, playerFactionIndices, setupMatchWorld } from './setup.
 /**
  * resourcePercent: the setting "Resources per deposit" (setup.ts); absent = 100, the map's own amounts.
  * factions: the faction id of each player ('usa', 'china', 'soviet', 'iraq'); absent = every player 'usa'.
+ * superweapons: the match option of milestone-1 section 3.6; absent = on.
  */
-export type MatchOptions = { seed: number; map: MatchMap; maxTicks: number; resourcePercent?: number; factions?: readonly string[] };
+export type MatchOptions = {
+  seed: number;
+  map: MatchMap;
+  maxTicks: number;
+  resourcePercent?: number;
+  factions?: readonly string[];
+  superweapons?: boolean;
+};
 export type AiPlayer = { readonly player: number; think(world: World): void };
 /** A start of the map: the top-left tile of a player's start structure. Public map data. */
 export type StartTile = { readonly tileX: number; readonly tileY: number };
@@ -69,7 +77,7 @@ export function createMatch(options: MatchOptions, createAi: AiFactory): Match {
   const factions = options.factions ?? defaultFactions(map.players.length);
   requireInteger(seed, 0, UINT32_MAX, 'seed');
   requireInteger(maxTicks, 1, Number.MAX_SAFE_INTEGER, 'maxTicks');
-  const world = setupMatchWorld(seed, map, resourcePercent, factions);
+  const world = setupMatchWorld(seed, map, resourcePercent, factions, options.superweapons ?? true);
   const factionOf = playerFactionIndices(factions, map.players.length);
   // Vision of tick 0, so that the first thinks see what the start structures see.
   updateVision(world);

@@ -65,7 +65,7 @@ const TEST_STEPS = {
   playtests: { platform: 'PlayMode', results: PLAY_TEST_RESULTS },
 };
 /** The play-mode tests, in the order of the report. Each writes Report/play/<test>.json. */
-const PLAY_TESTS = ['watch', 'scripted', 'projection'];
+const PLAY_TESTS = ['watch', 'scripted', 'projection', 'paris'];
 /** The match scene, which the step match must put first in the build list (MatchResources.MATCH_SCENE). */
 const MATCH_SCENE = 'Assets/Rts/Generated/Scenes/Match.unity';
 const SHOT_WIDTH = 1920;

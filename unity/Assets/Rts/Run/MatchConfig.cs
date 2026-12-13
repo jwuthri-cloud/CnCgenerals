@@ -43,6 +43,8 @@ namespace Rts.Run
         /// (SessionModule: a watched match plays MatchModule.OraclePairing(seed), a played one every player "usa").
         /// Callers must not write the array.
         public readonly string[] factions;
+        /// The match option `superweapons` (milestone-1 section 3.6): false = no superweapon can be built.
+        public readonly bool superweapons;
 
         /// The human player, or null when watching (play-page.ts:240).
         public int? viewer { get; }
@@ -58,7 +60,7 @@ namespace Rts.Run
         /// error, whatever the value (play-options.ts:86).
         /// factions: null, or one faction id per player of a two-player match (checked by SetupModule.PlayerFactionIndices).
         public static MatchConfig Create(long seed, string mapName, bool watch, int speed, bool? fog,
-            int resourcePercent = SetupModule.RESOURCE_PERCENT_DEFAULT, string[] factions = null)
+            int resourcePercent = SetupModule.RESOURCE_PERCENT_DEFAULT, string[] factions = null, bool superweapons = true)
         {
             if (!Js.Includes(ProtocolModule.SPEEDS, speed))
             {
@@ -95,7 +97,7 @@ namespace Rts.Run
             }
             // play-options.ts:91: with watch the fog is off; without watch it is on unless the caller says otherwise.
             bool fogValue = watch ? false : (fog ?? true);
-            return new MatchConfig(seed, mapName, watch, speed, fogValue, resourcePercent, factions == null ? null : (string[])factions.Clone());
+            return new MatchConfig(seed, mapName, watch, speed, fogValue, resourcePercent, factions == null ? null : (string[])factions.Clone(), superweapons);
         }
 
         /// The match of the defaults of readPlayOptions: seed 1, the default map, a person, speed 1, fog on.
@@ -110,11 +112,12 @@ namespace Rts.Run
         {
             long nextSeed = (seed + 1) % (MAX_SEED + 1);
             bool? nextFog = watch ? (bool?)null : fog;
-            return Create(nextSeed, mapName, watch, speed, nextFog, resourcePercent, factions);
+            return Create(nextSeed, mapName, watch, speed, nextFog, resourcePercent, factions, superweapons);
         }
 
-        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog, int resourcePercent, string[] factions)
+        private MatchConfig(long seed, string mapName, bool watch, int speed, bool fog, int resourcePercent, string[] factions, bool superweapons)
         {
+            this.superweapons = superweapons;
             this.factions = factions;
             this.resourcePercent = resourcePercent;
             this.seed = seed;

@@ -97,7 +97,11 @@ function assertOwnCommand(world: World, player: number, command: AnyCommand): vo
     assert.equal(world.owner[command.structure], player, `train at foreign structure ${command.structure}`);
     return;
   }
-  if (command.type === 'build') return;
+  if (command.type === 'build' || command.type === 'rally' || command.type === 'cancel') return;
+  if (command.type === 'fire') {
+    assert.equal(world.owner[command.structure], player, `fire from foreign structure ${command.structure}`);
+    return;
+  }
   assert.ok(command.units.length > 0, 'unit command without units');
   for (const unit of command.units) {
     assert.equal(world.alive[unit], 1, `command for dead entity ${unit}`);
@@ -212,12 +216,14 @@ function runToFirstAttack(run: Run, limit: number): Progress {
 // harvesters and 10 rifles that never move). Measured for seeds 1, 2, 3: barracks complete
 // at ticks 450, 450, 450; factory at 1200, 1350, 1350; harvester target reached at 600, 1200,
 // 1200; first attack (at the attack size) at 2595, 2775, 2250 (2445, 2700, 2235 before the
-// computer player obeyed the fog: it no longer sees the guards, so it scouts first). The limits
-// leave a margin of about a third.
+// computer player obeyed the fog: it no longer sees the guards, so it scouts first). With the air
+// building in the build order (slice 8) and the superweapons (slice 10): factory at 1200, 1440,
+// 1440; harvester target at 720, 1440, 1440; first attack at 3600, 3195, 2685. The limits leave a
+// margin of about a third.
 const BARRACKS_LIMIT = 600;
 const FACTORY_LIMIT = 1800;
 const HARVESTER_LIMIT = 1800;
-const ATTACK_LIMIT = 3600;
+const ATTACK_LIMIT = 4800;
 
 for (const seed of [1, 2, 3]) {
   test(`seed ${seed}: builds a barracks and a factory, keeps its harvesters, trains units and attacks by tick ${ATTACK_LIMIT}`, () => {

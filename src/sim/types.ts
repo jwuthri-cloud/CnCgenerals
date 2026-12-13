@@ -27,6 +27,7 @@ export type StructureDef = {
   income?: IncomeDef; // an income building (section 3.10)
   researches?: readonly number[]; // a tech building: indices into config.upgrades it researches (section 3.3)
   pads?: number; // an air building: jet pads (section 3.5); each jet it trains owns one; default 0
+  superweapon?: SuperweaponDef; // a superweapon (section 3.6); at most one per player
 };
 
 /**
@@ -42,6 +43,31 @@ export type AirDef = {
   clip: number; // a jet: shots or bombs per sortie (at least 1); a helicopter: 0
   rearmTicks: number; // a jet: ticks on the pad to refill an empty clip (at least 1); a helicopter: 0
   runSpacing: number; // fixed point; > 0 only for a jet whose clip is a bomb run
+};
+
+/**
+ * A superweapon (milestone-1 section 3.6). It charges for firstTicks after it is placed (counting
+ * only while it is complete and its owner's power is on), then rechargeTicks after each use. A use
+ * targets a point; after warningTicks it fires `shots` shots, intervalTicks apart. Aim SW_AIM_POINT:
+ * each shot hits every enemy entity whose armour class `targets` allows within `radius` of its
+ * point (the target, or a seeded point within `spread` of it). SW_AIM_UNIT: each shot hits one
+ * seeded enemy unit (not a structure) within `spread` of the target. SW_AIM_REINFORCE: the target
+ * is an own complete structure of an `anchors` type, and `units` appear next to it.
+ */
+export type SuperweaponDef = {
+  firstTicks: number;
+  rechargeTicks: number;
+  warningTicks: number;
+  aim: number; // SW_AIM_POINT, SW_AIM_UNIT or SW_AIM_REINFORCE
+  shots: number;
+  intervalTicks: number;
+  damage: number;
+  damageType: number;
+  targets: number; // armour class bit mask
+  radius: number; // fixed point
+  spread: number; // fixed point
+  units: readonly number[]; // type indices (reinforce)
+  anchors: readonly number[]; // structure type indices (reinforce)
 };
 
 /** An income building (milestone-1 section 3.10): pays its owner every INCOME_TICKS while complete. */
@@ -92,6 +118,7 @@ export type FactionDef = {
   refundPercent: number; // a destroyed vehicle returns this percent of its cost
   sharedXpPercent: number; // kill XP: other own armed units near the victim gain this percent of it ...
   sharedXpRadius: number; // ... within this distance (fixed point) of the victim
+  hardeningPercent: number; // a unit gains damage taken * cost * this / (100 * max HP) XP (Soviet hardening, section 3.4)
   powerGraceTicks: number; // power (section 3.1): a deficit has no effect for this many ticks
   powerSurplusPercent: number; // supply at this percent of demand or more (supply > 0) ...
   powerSurplusSpeed: number; // ... gives this production speed percent instead of 100; 0 = no surplus rule
@@ -163,6 +190,7 @@ export type SimConfig = {
   capturePoints?: readonly CapturePoint[]; // default: none
   upgrades?: readonly UpgradeDef[]; // default: none
   oilSeeps?: readonly { tileX: number; tileY: number }[]; // tiles where only an onSeep structure may stand; default: none
+  superweapons?: boolean; // match option (section 3.6): false = no superweapon can be built; default true
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -212,7 +240,67 @@ export type CaptureCommand = {
   point: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand;
+/**
+ * Removes entry `slot` of the production queue of `structure` and refunds what was paid for it
+ * (milestone-1: "full refund on cancel"). A cancelled research makes the upgrade available again.
+ */
+export type CancelCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'cancel';
+  structure: number;
+  slot: number; // 0 = the entry in production
+};
+
+/**
+ * Sets the rally point of `structure` (an entity index of a production structure of the player): a
+ * unit it trains then moves to (x, y), fixed point; a harvester still goes to harvest.
+ */
+export type RallyCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'rally';
+  structure: number;
+  x: number;
+  y: number;
+};
+
+/**
+ * Fires superweapon `structure` (an entity index) at the fixed-point point (x, y) (section 3.6).
+ * A Reserve Depot's point must lie on an own complete Headquarters or Forward Post.
+ */
+export type FireCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'fire';
+  structure: number;
+  x: number;
+  y: number;
+};
+
+export type AnyCommand =
+  | Command
+  | BuildCommand
+  | TrainCommand
+  | CaptureCommand
+  | CancelCommand
+  | RallyCommand
+  | FireCommand;
+
+/** A superweapon use under way (section 3.6): public, every player sees its marker. */
+export type SuperweaponStrike = {
+  readonly player: number;
+  readonly source: number; // entity index of the superweapon when it fired
+  readonly typeIndex: number; // its type
+  readonly x: number; // fixed-point target
+  readonly y: number;
+  readonly anchor: number; // reinforce: the entity index of the target structure, else -1
+  readonly nextTick: number; // tick of the next shot (the first one ends the warning)
+  readonly shotsLeft: number;
+};
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {
@@ -227,7 +315,10 @@ export type StructureMemory = {
 };
 
 /** Why a build command would fail now: the first failed check of match-spec section 4.4, in that order. */
-export type BuildRefusal = 'defeated' | 'not-buildable' | 'requires' | 'credits' | 'placement';
+export type BuildRefusal = 'defeated' | 'not-buildable' | 'limit' | 'requires' | 'credits' | 'placement';
+
+/** Why a fire command would fail now (section 3.6), in the order of the checks. */
+export type FireRefusal = 'defeated' | 'structure' | 'charging' | 'target';
 
 /** Why a train command would fail now: the first failed check of match-spec section 4.5, in that order. */
 export type TrainRefusal =
@@ -282,5 +373,8 @@ export type World = {
   readonly ammo: Int32Array; // shots (or bombs) left in the clip
   readonly home: Int32Array; // the air building whose pad the jet owns, or NO_ENTITY
   readonly pad: Int32Array; // the pad of `home` it owns, or NO_PAD (-1)
+  // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
+  readonly rallyX: Int32Array;
+  readonly rallyY: Int32Array;
   // further fields are private to the simulation
 };

@@ -22,6 +22,7 @@ import {
   MAX_UPGRADE_AMOUNT,
   MAX_UPGRADES,
   POINT_KINDS,
+  SW_AIM_REINFORCE,
 } from './constants.ts';
 import type {
   AirDef,
@@ -35,6 +36,7 @@ import type {
   ResourceNode,
   SimConfig,
   StructureDef,
+  SuperweaponDef,
   UnitTypeDef,
   UpgradeDef,
   UpgradeStat,
@@ -71,6 +73,7 @@ export function validateConfig(config: SimConfig): void {
     validateResearches(config.unitTypes, config.upgrades.length);
   }
   if (config.oilSeeps !== undefined) validateSeeps(config.oilSeeps, config.map);
+  if (config.superweapons !== undefined && typeof config.superweapons !== 'boolean') throw new Error('config.superweapons must be a boolean');
   if (config.startCredits !== undefined) requireInt(config.startCredits, 0, MAX_START_CREDITS, 'config.startCredits');
   if (config.maxUnitsPerPlayer !== undefined) {
     requireInt(config.maxUnitsPerPlayer, 1, MAX_ENTITIES_LIMIT, 'config.maxUnitsPerPlayer');
@@ -155,7 +158,44 @@ function validateUnitTypes(types: readonly UnitTypeDef[], damageTypes: number, a
     const { structure, build } = types[i];
     if (structure !== undefined) validateProduces(types, structure.produces, `config.unitTypes[${i}].structure.produces`);
     if (build !== undefined) validateRequires(types, build.requires, `config.unitTypes[${i}].build.requires`);
+    const superweapon = structure?.superweapon;
+    if (superweapon !== undefined) validateSuperweapon(types, superweapon, damageTypes, armorClasses, `config.unitTypes[${i}].structure.superweapon`);
   }
+}
+
+/**
+ * Charge and warning times at least 1; aim 0 to 2. A reinforce names units (types without a
+ * structure block) and anchor structures, at least one each, and fires once. Another aim names
+ * neither, fires 1 to 1000 shots (interval at least 1 when more than one) with a damage type and
+ * a target mask, and spreads or blasts within the map's reach.
+ */
+function validateSuperweapon(types: readonly UnitTypeDef[], sw: SuperweaponDef, damageTypes: number, armorClasses: number, label: string): void {
+  requireObject(sw, label);
+  requireInt(sw.firstTicks, 1, MAX_BUILD_TICKS * 100, `${label}.firstTicks`);
+  requireInt(sw.rechargeTicks, 1, MAX_BUILD_TICKS * 100, `${label}.rechargeTicks`);
+  requireInt(sw.warningTicks, 1, MAX_BUILD_TICKS, `${label}.warningTicks`);
+  const aim = requireInt(sw.aim, 0, SW_AIM_REINFORCE, `${label}.aim`);
+  const units = requireIndexList(sw.units, `${label}.units`);
+  const anchors = requireIndexList(sw.anchors, `${label}.anchors`);
+  const reinforce = aim === SW_AIM_REINFORCE;
+  if (reinforce !== (units.length > 0) || reinforce !== (anchors.length > 0)) {
+    throw new Error(`${label}: a reinforce, and only a reinforce, names units and anchors`);
+  }
+  units.forEach((value, k) => {
+    const t = requireInt(value, 0, types.length - 1, `${label}.units[${k}]`);
+    if (types[t].structure !== undefined) throw new Error(`${label}.units[${k}]: type ${t} is a structure`);
+  });
+  anchors.forEach((value, k) => {
+    const t = requireInt(value, 0, types.length - 1, `${label}.anchors[${k}]`);
+    if (types[t].structure === undefined) throw new Error(`${label}.anchors[${k}]: type ${t} is not a structure`);
+  });
+  requireInt(sw.shots, reinforce ? 0 : 1, reinforce ? 0 : 1000, `${label}.shots`);
+  requireInt(sw.intervalTicks, reinforce || sw.shots === 1 ? 0 : 1, MAX_BUILD_TICKS, `${label}.intervalTicks`);
+  requireInt(sw.damage, 0, reinforce ? 0 : 1000000, `${label}.damage`);
+  requireInt(sw.damageType, 0, damageTypes - 1, `${label}.damageType`);
+  requireInt(sw.targets, reinforce ? 0 : 1, reinforce ? 0 : (1 << armorClasses) - 1, `${label}.targets`);
+  requireInt(sw.radius, 0, MAX_MAP_SIDE << 10, `${label}.radius`);
+  requireInt(sw.spread, 0, MAX_MAP_SIDE << 10, `${label}.spread`);
 }
 
 function requireObject(value: unknown, label: string): void {
@@ -383,6 +423,7 @@ const FACTION_KEYS: readonly (keyof FactionDef)[] = [
   'refundPercent',
   'sharedXpPercent',
   'sharedXpRadius',
+  'hardeningPercent',
   'powerGraceTicks',
   'powerSurplusPercent',
   'powerSurplusSpeed',

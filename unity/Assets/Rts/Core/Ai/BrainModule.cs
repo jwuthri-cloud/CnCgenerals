@@ -152,6 +152,7 @@ namespace Rts.Ai
             TrainArmy(state, turn);
             ScoutEnemyStart(state, turn);
             CapturePoints(state, turn);
+            FireSuperweapon(state, turn);
             CommandArmy(state, turn);
             FreeStuckHarvesters(state, turn);
         }
@@ -330,7 +331,7 @@ namespace Rts.Ai
             WorldScan scan = turn.bound.scan;
             if (scan.anchor == NONE) return;
             if (scan.liveOfType[roles.headquartersType] == 0 && TryBuild(state, turn, roles.headquartersType)) return;
-            if (roles.powerSource != NONE && scan.readySupply < scan.plannedDemand + roles.powerMargin)
+            if (roles.powerSource != NONE && scan.readySupply < scan.plannedDemand + PowerMargin(turn))
             {
                 if (scan.pendingPower == 0) AddPowerSource(state, turn);
                 return;
@@ -341,9 +342,19 @@ namespace Rts.Ai
                 TryBuild(state, turn, next);
                 return;
             }
-            // Income buildings once the build order stands (section 3.10), then the defences once it has attacked.
+            // Income buildings once the build order stands (section 3.10), the superweapon (section 3.6), then the defences once it has attacked.
             if (scan.liveOfType[roles.income] < roles.incomeCount && TryBuild(state, turn, roles.income)) return;
+            if (WantsSuperweapon(turn) && TryBuild(state, turn, roles.superweapon)) return;
             if (state.launched && roles.defence != NONE && scan.liveOfType[roles.defence] < roles.defenceCount) TryBuild(state, turn, roles.defence);
+        }
+
+        /// Rule 4's "one consumer": the largest demand of the build order and defence, or the superweapon's once it is next to build.
+        private static int PowerMargin(Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            bool superweaponNext = WantsSuperweapon(turn) && NextInBuildOrder(roles, scan) == NONE && RequirementsMet(roles, scan, roles.superweapon);
+            return superweaponNext ? Js.Max(roles.powerMargin, -roles.power[roles.superweapon]) : roles.powerMargin;
         }
 
         // ---- Rule 3: upgrades ----
@@ -376,13 +387,18 @@ namespace Rts.Ai
             scan.queueLength[lab] += 1;
         }
 
-        /// What the army keeps back: the next structure of the build order, else the next upgrade to start.
+        /// What the army keeps back: the next structure of the build order, else the superweapon once the
+        /// income buildings stand and it can be built, else the next upgrade to start.
         private static int ReserveFor(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
             int next = NextInBuildOrder(roles, scan);
             if (next != NONE) return roles.cost[next];
+            if (WantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && RequirementsMet(roles, scan, roles.superweapon))
+            {
+                return roles.cost[roles.superweapon];
+            }
             int u = NextUpgrade(state, turn);
             if (u == NONE || UpgradesModule.ResearchState(turn.world, state.player, u) == UpgradesModule.RESEARCH_QUEUED) return 0;
             return turn.world.config.upgrades[u].cost;
@@ -429,6 +445,103 @@ namespace Rts.Ai
             });
             turn.budget -= cost;
             return true;
+        }
+
+        // ---- Rule 7 of milestone-1 section 3.8: the superweapon ----
+
+        /// The faction has a superweapon, the match option allows it, and the player has none (at most one each).
+        private static bool WantsSuperweapon(Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            return roles.superweapon != NONE && turn.world.config.superweapons != false && turn.bound.scan.liveOfType[roles.superweapon] == 0;
+        }
+
+        /// A charged own superweapon fires: a reinforce at the own anchor structure nearest to a known enemy
+        /// structure (else to the enemy start); a strike at the known enemy position worth the most within
+        /// its reach (fog rule: structures seen now or remembered, units seen now). No target, no use.
+        private static void FireSuperweapon(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            if (roles.superweapon == NONE) return;
+            SuperweaponDef sw = world.config.unitTypes[roles.superweapon].structure.superweapon;
+            for (int k = 0; k < scan.structureCount; k++)
+            {
+                int s = scan.structures[k];
+                if (world.typeIndex[s] != roles.superweapon || world.constructionLeft[s] != 0 || SuperweaponsModule.SuperweaponCharge(world, s) != 0) continue;
+                int[] target = sw.aim == SW_AIM_REINFORCE ? ReinforceTarget(state, turn, sw) : StrikeTarget(state, turn, sw);
+                if (target == null) continue;
+                Send(state, turn, new Command { tick = world.tick, player = state.player, seq = state.seq, type = "fire", structure = s, x = target[0], y = target[1] });
+            }
+        }
+
+        /// The centre of the own complete anchor structure nearest to a known enemy structure (else to the enemy start); ties to the lower index.
+        /// TS returns { x, y } | null; C# a pair [x, y] or null.
+        private static int[] ReinforceTarget(BrainState state, Turn turn, SuperweaponDef sw)
+        {
+            WorldState world = turn.world;
+            WorldScan scan = turn.bound.scan;
+            int enemy = EnemyStartPlayer(state, world);
+            int best = NONE;
+            long bestDistSq = 0;
+            for (int k = 0; k < scan.structureCount; k++)
+            {
+                int s = scan.structures[k];
+                if (world.constructionLeft[s] != 0 || !Includes(sw.anchors, (int)world.typeIndex[s])) continue;
+                long d = enemy == NONE ? 0 : DistSq(world, s, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+                foreach (StructureMemory m in scan.enemyStructures) d = Js.Min(d, DistSq(world, s, m.x, m.y));
+                if (best == NONE || d < bestDistSq)
+                {
+                    best = s;
+                    bestDistSq = d;
+                }
+            }
+            return best == NONE ? null : new[] { world.x[best], world.y[best] };
+        }
+
+        /// The known enemy (a structure the player remembers, else a unit it sees now) whose position
+        /// scores the most: the summed cost of the known enemies within the superweapon's reach of it. A
+        /// unit aim counts and aims at units only. null without a score above 0. Ties to the first found.
+        private static int[] StrikeTarget(BrainState state, Turn turn, SuperweaponDef sw)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            bool unitsOnly = sw.aim == SW_AIM_UNIT;
+            long reach = unitsOnly ? sw.spread : (long)sw.radius + sw.spread;
+            int[] teams = world.config.playerTeams;
+            List<int> seen = new List<int>();
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || teams[world.owner[i]] == teams[state.player] || roles.isStructure[world.typeIndex[i]] == 1) continue;
+                if (VisionModule.SeesEntity(world, state.player, i)) seen.Add(i);
+            }
+            // Per known enemy: x, y, cost, edge.
+            List<int[]> known = new List<int[]>();
+            if (!unitsOnly)
+            {
+                // A remembered structure is aimed at where it was last seen.
+                foreach (StructureMemory m in scan.enemyStructures) known.Add(new[] { m.x, m.y, roles.cost[m.typeIndex], (roles.footprint[m.typeIndex] * FP_ONE) >> 1 });
+            }
+            foreach (int i in seen) known.Add(new[] { world.x[i], world.y[i], roles.cost[world.typeIndex[i]], 0 });
+            int best = -1;
+            long bestScore = 0;
+            for (int c = 0; c < known.Count; c++)
+            {
+                long score = 0;
+                foreach (int[] e in known)
+                {
+                    long r = reach + e[3];
+                    if (PointDistSq(known[c][0], known[c][1], e[0], e[1]) <= r * r) score += e[2];
+                }
+                if (score > bestScore)
+                {
+                    best = c;
+                    bestScore = score;
+                }
+            }
+            return best == -1 ? null : new[] { known[best][0], known[best][1] };
         }
 
         // ---- Rule 1: economy ----

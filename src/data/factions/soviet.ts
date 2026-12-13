@@ -13,6 +13,8 @@ export const RAW_SOVIET = {
     fieldRepair: { capPercent: 50, delayTicks: 150, percentPerSecond: 2 },
     recoveryRefundPercent: 0,
     contractsPercent: 0,
+    // Hardening: units gain XP from damage they survive; one full health bar is half a level 1 (section 3.4).
+    hardeningPercent: 50,
     sharedLessons: null,
     // No power layer: every structure has its own generator, so none supplies or demands power.
     power: { model: 'none' },
@@ -281,6 +283,21 @@ export const RAW_SOVIET = {
       air: { kind: 'helicopter', clip: 0, rearmTicks: 0, runSpacing: 0 },
       build: { cost: 2000, ticks: 780, requires: ['soviet_engineering_bureau'] },
     },
+    {
+      id: 'soviet_siege_cannon',
+      name: 'Siege Cannon',
+      armorClass: 'structure',
+      maxHp: 3000,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: false, survival: true, produces: [], power: 0, powered: false, pads: 0 },
+      harvester: null,
+      repair: null,
+      air: null,
+      build: { cost: 4500, ticks: 2700, requires: ['soviet_engineering_bureau'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'soviet_engineering_bureau',
@@ -290,6 +307,8 @@ export const RAW_SOVIET = {
     { id: 'soviet_field_kits', name: 'Field Kits', text: 'Field repair cap 50% to 75%', cost: 800, ticks: 30 * 30, stat: 'repair_cap', amount: 25, applies: 'player', to: [] },
   ],
   income: { structure: 'soviet_crypto_farm', credits: 10, perMinute: 2, cap: 30, bountyPercent: 0, onSeep: false },
+  // Superweapon (section 3.6): 3 shells, 4 s apart, each 500 Blast within 3 tiles of a seeded point within 3 tiles.
+  superweapon: { structure: 'soviet_siege_cannon', aim: 'point', shots: 3, intervalTicks: 4 * 30, damage: 500, damageType: 'blast', targets: 'ground', radius: 3 * T, spread: 3 * T, units: [], anchors: [] },
   ai: {
     buildOrder: ['soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau', 'soviet_rotor_pad'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.

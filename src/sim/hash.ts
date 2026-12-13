@@ -1,5 +1,5 @@
 // World hash: FNV-1a (32-bit) over the bytes of every value that can change future ticks.
-import { NO_FIELD, QUEUE_LIMIT } from './constants.ts';
+import { NO_FIELD, NO_RALLY, QUEUE_LIMIT } from './constants.ts';
 import { commandTypeCode } from './commands.ts';
 import type { World } from './types.ts';
 import { toState } from './world.ts';
@@ -32,7 +32,8 @@ function mixWord(hash: number, value: number): number {
  * captor, captor hit points and first-capture flag, and per live entity the point it is ordered to
  * capture. A world with upgrades adds per player and upgrade the researched flag (the bonus
  * channel follows from it). A world with aircraft adds per live entity the jet state, clip, home,
- * pad, rearm timer and bomb run (flag and step). A world without match features hashes as before.
+ * pad, rearm timer and bomb run (flag and step). A world with superweapon types adds per live entity
+ * its charge and the uses under way (superweapons.ts). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -72,6 +73,22 @@ function mixMatchState(hash: number, state: WorldState): number {
   for (let i = 0; i < state.highWater; i++) {
     if (state.alive[i] === 1) h = mixEntityMatchState(h, state, i);
   }
+  if (state.types.anySuperweapon) {
+    for (let i = 0; i < state.highWater; i++) {
+      if (state.alive[i] === 1) h = mixWord(h, state.swCharge[i]);
+    }
+    h = mixWord(h, state.strikes.length);
+    for (const s of state.strikes) {
+      h = mixWord(h, s.player);
+      h = mixWord(h, s.source);
+      h = mixWord(h, s.typeIndex);
+      h = mixWord(h, s.x);
+      h = mixWord(h, s.y);
+      h = mixWord(h, s.anchor);
+      h = mixWord(h, s.nextTick);
+      h = mixWord(h, s.shotsLeft);
+    }
+  }
   return h;
 }
 
@@ -101,6 +118,11 @@ function mixEntityMatchState(hash: number, state: WorldState, i: number): number
     h = mixWord(h, state.runStepX[i]);
     h = mixWord(h, state.runStepY[i]);
   }
+  // Only a set rally point is hashed, so a match without rally commands keeps its hashes.
+  if (state.rallyX[i] !== NO_RALLY) {
+    h = mixWord(h, state.rallyX[i]);
+    h = mixWord(h, state.rallyY[i]);
+  }
   return mixWord(h, state.lastCombatTick[i]);
 }
 
@@ -118,6 +140,13 @@ function mixPending(hash: number, state: WorldState): number {
     } else if (command.type === 'train') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.typeIndex);
+    } else if (command.type === 'cancel') {
+      h = mixWord(h, command.structure);
+      h = mixWord(h, command.slot);
+    } else if (command.type === 'rally' || command.type === 'fire') {
+      h = mixWord(h, command.structure);
+      h = mixWord(h, command.x);
+      h = mixWord(h, command.y);
     } else if (command.type === 'capture') {
       h = mixWord(h, command.point);
       h = mixWord(h, command.units.length);

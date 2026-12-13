@@ -136,6 +136,64 @@ namespace Rts.Run
             }
         }
 
+        /// Per entity id: the tick of its last promotion seen, and the id's serial then (new in slice 7).
+        private readonly Dictionary<int, (uint serial, int tick)> promoted = new Dictionary<int, (uint serial, int tick)>();
+
+        /// Veterancy marks of the drawn units of view.latest at level 1 to 3, in row order: one gold stripe per level at
+        /// the left end of the unit's bar place, on a dark backing; a gold frame round them shortly after a promotion
+        /// (a level above the previous snapshot's). Nothing when view.latest is null or has no levels.
+        public void Ranks(MatchView view, Sight sight, double alpha, Heightfield ground, MarkList out_)
+        {
+            if (view == null || sight == null || ground == null || out_ == null) throw new SimException("health bars: Ranks needs a view, a sight, a ground and a mark list");
+            Snapshot latest = view.latest;
+            if (latest == null || latest.level == null) return;
+            if (sight.drawn.Length != latest.count)
+            {
+                throw new SimException("health bars: the sight has " + sight.drawn.Length + " rows, the latest snapshot " + latest.count + ": update the sight first");
+            }
+            Snapshot previous = view.previous;
+            for (int row = 0; row < latest.count; row++)
+            {
+                int level = HudModelModule.LevelAt(latest, row);
+                int typeIndex = TypeIndexOf(latest, row);
+                if (level <= 0 || unitTypes[typeIndex].structure != null || sight.drawn[row] != 1) continue;
+                int previousRow = view.PreviousRow(row);
+                int id = latest.id[row];
+                if (previous != null && previousRow >= 0 && HudModelModule.LevelAt(previous, previousRow) < level)
+                {
+                    promoted[id] = (latest.serial[row], latest.tick);
+                }
+                double x = FeedCoordinate(latest.x[row]);
+                double z = FeedCoordinate(latest.y[row]);
+                double prevX = previous != null && previousRow >= 0 ? FeedCoordinate(previous.x[previousRow]) : x;
+                double prevZ = previous != null && previousRow >= 0 ? FeedCoordinate(previous.y[previousRow]) : z;
+                double markX = prevX + (x - prevX) * alpha;
+                double markZ = prevZ + (z - prevZ) * alpha;
+                double shift = -(barWidths[typeIndex] + OverlayStyle.RANK_STRIPE_WIDTH) * 0.5 - OverlayStyle.RANK_GAP;
+                double baseY = ground.HeightAt(markX, markZ) + barLifts[typeIndex];
+                double stackHeight = (level - 1) * OverlayStyle.RANK_STRIPE_STEP + OverlayStyle.RANK_STRIPE_THICKNESS;
+                double centreY = baseY + (stackHeight - OverlayStyle.RANK_STRIPE_THICKNESS) * 0.5;
+                double backing = OverlayStyle.RANK_STRIPE_WIDTH + OverlayStyle.RANK_BACKING_BORDER;
+                if (promoted.TryGetValue(id, out (uint serial, int tick) at) && at.serial == latest.serial[row])
+                {
+                    int age = latest.tick - at.tick;
+                    if (age < OverlayStyle.PROMOTION_GLOW_TICKS)
+                    {
+                        double grow = OverlayStyle.PROMOTION_GLOW_GROW * (1 - (double)age / OverlayStyle.PROMOTION_GLOW_TICKS);
+                        double[] gold = OverlayStyle.RANK_GOLD;
+                        AddQuad(out_, markX, centreY, markZ, shift, backing + grow, stackHeight + OverlayStyle.RANK_BACKING_BORDER + grow / 3, gold[0], gold[1], gold[2]);
+                    }
+                }
+                AddQuad(out_, markX, centreY, markZ, shift, backing, stackHeight + OverlayStyle.RANK_BACKING_BORDER,
+                    OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY, OverlayStyle.BAR_BACKING_GREY);
+                for (int k = 0; k < level; k++)
+                {
+                    double[] gold = OverlayStyle.RANK_GOLD;
+                    AddQuad(out_, markX, baseY + k * OverlayStyle.RANK_STRIPE_STEP, markZ, shift, OverlayStyle.RANK_STRIPE_WIDTH, OverlayStyle.RANK_STRIPE_THICKNESS, gold[0], gold[1], gold[2]);
+                }
+            }
+        }
+
         /// Bars of sight.structures, in list order (hit points, then progress). With `latest` (new in slice 6), a
         /// structure in view that researches an upgrade shows the research progress in the progress bar's place, cyan.
         public void Structures(List<SeenStructure> structures, Heightfield ground, MarkList out_, Snapshot latest = null)

@@ -21,8 +21,8 @@ namespace Rts.Play
 
     // TS string unions (no C# type, they stay `string` with the same texts):
     //   MarkerKind   = "move" | "attack"
-    //   Notice       = "rejected" | "cannot-place" (short messages for the player)
-    //   ButtonReason = "credits" | "requires" | "pads-full" | "queue-full" | "unit-cap" | "researched" | "researching"
+    //   Notice       = "rejected" | "cannot-place" | "cannot-target" (short messages for the player)
+    //   ButtonReason = "credits" | "requires" | "pads-full" | "queue-full" | "unit-cap" | "researched" | "researching" | "limit"
     //   Controller['selectionKind'] = "none" | "units" | "structure"
     //
     // Objects with methods are declared next to the function that makes them (as WorldState lives in WorldModule.cs);
@@ -142,11 +142,15 @@ namespace Rts.Play
     ///            built there, "pending" = the worker has not answered yet for this tile, else a BuildRefusal text.
     public sealed class Mode
     {
-        public string kind; // "idle", "attackMove", "place"
+        public string kind; // "idle", "attackMove", "place", "target"
         public int typeIndex; // place
         public int footprint; // place: tiles
         public TilePoint tile; // place: null before the pointer has met the ground
-        public string refusal; // place: null, "pending", or "defeated" | "not-buildable" | "requires" | "credits" | "placement"
+        public string refusal; // place: null, "pending", or "defeated" | "not-buildable" | "limit" | "requires" | "credits" | "placement"
+        /// target: the next left click fires the selected superweapon (milestone-1 section 3.6) at the point;
+        /// a reinforce (Reserve Depot) only on an own Headquarters or Forward Post.
+        public EntityRef structure; // target
+        public bool reinforce; // target
     }
 
     /// TS: ControllerDeps. A deps object of functions: delegate fields with the same names (conventions 12.6).
@@ -220,6 +224,8 @@ namespace Rts.Play
     {
         public int hp;
         public int maxHp;
+        public int level; // veterancy level 0 to 3
+        public string levelName; // its name; "" at level 0
         public SelectionCargo cargo; // harvester: credits carried and capacity; null when not a harvester
         public double? construction; // structure under construction: 0 to 1; null when complete or not a structure
     }
@@ -257,5 +263,46 @@ namespace Rts.Play
         public string[] switchedOff;
         /// The minimap is drawn: false while the power is short or out.
         public bool minimap;
+    }
+
+    /// One superweapon in the top bar (milestone-1 section 3.6): every player sees every countdown.
+    public sealed class SuperweaponCountdown
+    {
+        public int owner;
+        public int typeIndex;
+        public string label;
+        /// Whole seconds of charge left, rounded up; 0 when ready.
+        public int seconds;
+        /// "building" (under construction), "charging", "paused" (its owner's power is off) or "ready".
+        public string state;
+    }
+
+    /// The public 3 s marker of a superweapon use (section 3.6), in world units.
+    public sealed class StrikeMarker
+    {
+        public int owner;
+        public int typeIndex;
+        public double x;
+        public double z;
+        /// World units: the circle the effect can reach (radius plus spread).
+        public double radius;
+        /// Seconds to the next shot, rounded up; the first shot ends the warning.
+        public int seconds;
+        public int shotsLeft;
+        /// The effect has started (the warning is over).
+        public bool started;
+    }
+
+    /// The fire button of a selected own superweapon.
+    public sealed class FireButton
+    {
+        public string label;
+        public bool enabled;
+        /// Seconds of charge left (0 when ready), rounded up.
+        public int seconds;
+        /// null when enabled; else "building", "charging" or "paused".
+        public string reason;
+        /// A Reserve Depot: the target is an own Headquarters or Forward Post.
+        public bool reinforce;
     }
 }

@@ -13,6 +13,7 @@ export const RAW_USA = {
     fieldRepair: null,
     recoveryRefundPercent: 0,
     // Contracts: capture points (and, from slice 6, Oil Wells) pay 50% more (section 2.1).
+    hardeningPercent: 0,
     contractsPercent: 50,
     sharedLessons: null,
     // Grace timer: a power deficit has no effect for its first 20 s (section 3.1).
@@ -313,6 +314,21 @@ export const RAW_USA = {
       air: { kind: 'jet', clip: 2, rearmTicks: 300, runSpacing: 0 },
       build: { cost: 1500, ticks: 600, requires: [] },
     },
+    {
+      id: 'usa_glide_strike_silo',
+      name: 'Glide Strike Silo',
+      armorClass: 'structure',
+      maxHp: 2500,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: false, survival: true, produces: [], power: -60, powered: false, pads: 0 },
+      harvester: null,
+      repair: null,
+      air: null,
+      build: { cost: 4500, ticks: 2700, requires: ['usa_research_lab'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'usa_research_lab',
@@ -323,6 +339,8 @@ export const RAW_USA = {
     { id: 'usa_precision_munitions', name: 'Precision Munitions', text: 'Rocket weapons +12% damage', cost: 1800, ticks: 50 * 30, stat: 'damage', amount: 12, applies: 'damage_types', to: ['rocket'] },
   ],
   income: { structure: 'usa_oil_well', credits: 20, perMinute: 0, cap: 20, bountyPercent: 0, onSeep: true },
+  // Superweapon (section 3.6): one hypersonic glide warhead, 1,400 Blast within 2.5 tiles.
+  superweapon: { structure: 'usa_glide_strike_silo', aim: 'point', shots: 1, intervalTicks: 0, damage: 1400, damageType: 'blast', targets: 'ground', radius: 2 * T + T / 2, spread: 0, units: [], anchors: [] },
   ai: {
     buildOrder: ['usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab', 'usa_flight_line'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
