@@ -149,8 +149,40 @@ namespace Rts.Editor
                 if (modelId == null) results.Add(BuildPlainBox(typeId));
                 else results.Add(BuildType(typeId, manifest.Find(modelId)));
             }
+            if (manifest != null) BuildPoints(manifest);
             LastResults = results;
             return results;
+        }
+
+        /// Where the capture point prefabs go: Resources/Rts/Points/<model id>, as PointViews loads them.
+        public const string POINTS_FOLDER = "Assets/Rts/Generated/Resources/Rts/Points";
+
+        /// One prefab per capture point model (PointViews.MODEL_IDS), fitted to its lengthTiles like a type. A model
+        /// that is missing or fails is skipped with a warning: PointViews then draws its placeholder boxes.
+        private static void BuildPoints(ModelManifest manifest)
+        {
+            AssetFolders.Ensure(POINTS_FOLDER);
+            foreach (string modelId in PointViews.MODEL_IDS)
+            {
+                ModelEntry entry = manifest.Find(modelId);
+                if (entry == null) { Debug.LogWarning("ModelPipeline: models.json has no point model \"" + modelId + "\"; the point stays boxes."); continue; }
+                GameObject root = null;
+                try
+                {
+                    root = BuildModel(modelId, entry, null, new ModelBuildResult());
+                    bool success;
+                    PrefabUtility.SaveAsPrefabAsset(root, POINTS_FOLDER + "/" + modelId + ".prefab", out success);
+                    if (!success) throw new InvalidOperationException("Unity could not save the prefab (see the console)");
+                }
+                catch (Exception error)
+                {
+                    Debug.LogWarning("ModelPipeline: the point model \"" + modelId + "\" failed, so the point stays boxes: " + error.Message);
+                }
+                finally
+                {
+                    if (root != null) Object.DestroyImmediate(root, false);
+                }
+            }
         }
 
         /// Builds the prefab of one type from its entry. Never throws: a fault gives ok false and a placeholder.
@@ -514,7 +546,7 @@ namespace Rts.Editor
         /// The building parts, generic by node name (the NOTES of the Codex buildings, docs/art): "Scaffold" and "Rubble"
         /// are state nodes, hidden in the prefab; "Radar" and "Dish" turn slowly about the up axis; each fan or wheel
         /// ("Fan", "Fan1", "Fan_1", "Wheel_1", or any piece under a node "Fans" or "Wheels") turns about its thinnest side.
-        /// ponytail: Crane stays still and Turret/Gun of defences do not aim: the match has no defence yet.
+        /// ponytail: Crane stays still; the Gun under a defence's Turret does not elevate.
         private static void FindParts(GameObject model, UnitVisual visual)
         {
             List<Transform> spinners = new List<Transform>();
