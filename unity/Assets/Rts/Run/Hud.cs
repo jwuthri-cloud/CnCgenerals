@@ -347,6 +347,7 @@ namespace Rts.Run
                 RefreshStats(snapshot);
                 RefreshSuperweapons(snapshot, nowMs);
                 if (deps.viewer != null) RefreshPings(snapshot, nowMs, side);
+                if (deps.viewer != null) RefreshAlerts(snapshot, nowMs);
                 if (deps.controller != null) RefreshCommands(snapshot);
                 raster.Draw((int)Round(side * MINIMAP_RASTER_SCALE), snapshot, deps.sight, deps.camera.ViewCorners());
             }
@@ -371,11 +372,13 @@ namespace Rts.Run
             commandRegionStart = 0;
             commandRegionEnd = 0;
             if (deps.controller != null && deps.projector != null) ArmyBadges(clientWidth);
+            if (deps.viewer != null && deps.projector != null) PowerBadges(clientWidth);
             LayOutTopBar(clientWidth);
             LayOutSuperweapons(clientWidth);
             LayOutMinimap(side);
             if (deps.viewer != null) LayOutEvents();
             if (deps.controller != null) LayOutCommandBar(clientWidth);
+            if (deps.controller != null) PlacementTip();
             LayOutMessages(clientWidth);
             if (endResult != null) LayOutEnd(clientWidth);
             if (dragShown) DragBox(dragLeft, dragTop, dragRight, dragBottom);
@@ -509,9 +512,11 @@ namespace Rts.Run
             {
                 if (region.action == ACTION_RECALL_GROUP) RecallArmy(region.group);
                 else if (region.action == ACTION_UNQUEUE) RequireController().CancelEntry(region.group);
-                else if (region.action == ACTION_EVENT) { if (region.group < events.Count) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
+                else if (region.action == ACTION_EVENT) { if (region.group < events.Count && !double.IsNaN(events[region.group].x)) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
+                else if (region.action == ACTION_SELECT_UNIT) SelectCell(region.group);
                 else Run(region.action, region.speed, region.typeId);
             }
+            else if (region.key == key) RefusedButton(key);
         }
 
         /// The gesture ends with no action: the press, the minimap drag and the grid wait are forgotten.
@@ -559,7 +564,11 @@ namespace Rts.Run
             {
                 GridEntry entry = shownEntries[i];
                 if (entry.hotkey != letter) continue;
-                if (!entry.enabled) return false;
+                if (!entry.enabled)
+                {
+                    RefusedButton(entry.key);
+                    return false;
+                }
                 Run(entry.action, 0, entry.typeId);
                 return true;
             }
@@ -770,11 +779,11 @@ namespace Rts.Run
                 bool structure = deps.unitTypes[typeIndex].structure != null;
                 double wx = ConvertModule.ToWorld(snapshot.x[row]), wz = ConvertModule.ToWorld(snapshot.y[row]);
                 if (snapshot.constructionLeft[row] > 0) nextBuilding.Add(key);
-                else if (lastBuilding.Contains(key)) AddEvent(TypeLabel(typeIndex) + " complete", MINT, wx, wz, now);
+                else if (lastBuilding.Contains(key)) AddEvent(ALERT_CONSTRUCTION_COMPLETE, TypeLabel(typeIndex) + " complete", MINT, wx, wz, now);
                 int before;
                 if (!lastHp.TryGetValue(key, out before))
                 {
-                    if (primed && !structure) AddEvent(TypeLabel(typeIndex) + " ready", INK, wx, wz, now);
+                    if (primed && !structure) AddEvent(ALERT_UNIT_READY, TypeLabel(typeIndex) + " ready", INK, wx, wz, now);
                     continue;
                 }
                 if (hp >= before) continue;
@@ -784,7 +793,7 @@ namespace Rts.Run
                 if (now - lastAttackEventMs >= ATTACK_EVENT_GAP_MS)
                 {
                     lastAttackEventMs = now;
-                    AddEvent(structure ? "Base under attack" : "Units under attack", RED, wx, wz, now);
+                    AddEvent(structure ? ALERT_BASE_UNDER_ATTACK : ALERT_UNITS_UNDER_ATTACK, structure ? "Base under attack" : "Units under attack", RED, wx, wz, now);
                 }
             }
             Dictionary<long, int> swap = lastHp;
@@ -793,13 +802,6 @@ namespace Rts.Run
             HashSet<long> buildingSwap = lastBuilding;
             lastBuilding = nextBuilding;
             nextBuilding = buildingSwap;
-        }
-
-        /// A line of the event feed above the minimap; the oldest goes past EVENT_LIMIT.
-        private void AddEvent(string text, uint colour, double x, double z, double now)
-        {
-            if (events.Count == EVENT_LIMIT) events.RemoveAt(0);
-            events.Add(new HudEvent { text = text, colour = colour, x = x, z = z, startMs = now });
         }
 
         /// The event feed: glass lines above the minimap, newest at the bottom; they slide in and fade out after
@@ -1702,7 +1704,8 @@ namespace Rts.Run
                 AddImage(cx + 1, cy + 1, UNIT_CELL - 2, UNIT_CELL - 2, ICON_PREFIX + deps.unitTypes[selectedTypes[i]].id, WHITE);
                 AddRect(cx + 5, cy + UNIT_CELL - 6, UNIT_CELL - 10, 2, TRACK);
                 AddRect(cx + 5, cy + UNIT_CELL - 6, (UNIT_CELL - 10) * health, 2, healthColor);
-                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, HAIR, HudSkin.Edge);
+                AddSkin(cx, cy, UNIT_CELL, UNIT_CELL, Hovered(cx, cy, UNIT_CELL, UNIT_CELL) ? ACCENT : HAIR, HudSkin.Edge);
+                UnitCellRegion(i, cx, cy);
             }
             if (shown < count)
             {

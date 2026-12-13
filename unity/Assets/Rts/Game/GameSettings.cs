@@ -9,14 +9,16 @@ namespace Rts.Game
     public static class GameSettings
     {
         private const string QUALITY = "rts.quality", WIDTH = "rts.width", HEIGHT = "rts.height", FULL_SCREEN = "rts.fullScreen";
-        private const string SCROLL = "rts.scrollPercent", VOLUME = "rts.volumePercent";
+        private const string SCROLL = "rts.scrollPercent", VOLUME = "rts.volumePercent", EDGE = "rts.edgeScroll";
         public const int SCROLL_MIN = 25, SCROLL_MAX = 300, VOLUME_MAX = 100, STEP = 25, VOLUME_STEP = 10;
 
         public static int quality => PlayerPrefs.GetInt(QUALITY, QualitySettings.GetQualityLevel());
         public static int width => PlayerPrefs.GetInt(WIDTH, Screen.currentResolution.width);
         public static int height => PlayerPrefs.GetInt(HEIGHT, Screen.currentResolution.height);
         public static bool fullScreen => PlayerPrefs.GetInt(FULL_SCREEN, Screen.fullScreen ? 1 : 0) == 1;
-        /// Percent of the camera's pan speed (arrow keys and the screen edge in full screen).
+        /// The screen edge pans the camera, in full screen and in a window. On unless switched off.
+        public static bool edgeScroll => PlayerPrefs.GetInt(EDGE, 1) == 1;
+        /// Percent of the camera's pan speed (arrow keys and the screen edge).
         public static int scrollPercent => PlayerPrefs.GetInt(SCROLL, 100);
         /// Percent. Stored only: the project has no audio module yet; the sound task applies it.
         public static int volumePercent => PlayerPrefs.GetInt(VOLUME, 80);
@@ -53,6 +55,11 @@ namespace Rts.Game
         public static void ToggleFullScreen()
         {
             Save(FULL_SCREEN, fullScreen ? 0 : 1);
+        }
+
+        public static void ToggleEdgeScroll()
+        {
+            Save(EDGE, edgeScroll ? 0 : 1);
         }
 
         public static void StepScroll(int by)

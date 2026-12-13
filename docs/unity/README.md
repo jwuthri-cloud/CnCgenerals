@@ -182,23 +182,28 @@ The settings of the match are on the component `MatchBoot` of the object `Match`
 - The step `match` of the next test round makes the scene again, with the default settings.
 - "Play again" on the end screen starts a new match with the next seed and the same settings.
 
-The controls are those of the browser build:
+The controls are those of the browser build, with the Unity build's own additions:
 
 | Input | What it does |
 |---|---|
 | Left click on your unit or structure | Selects it. With Shift: adds the unit to the selection, or takes it out |
 | Left drag | Selects your units in the box. With Shift: adds them |
-| Double click on your unit | Selects all your units of that type on the screen |
+| Double click, or Ctrl and click, on your unit | Selects all your units of that type on the screen |
+| F2, or Ctrl and A | Selects your whole army: every unit with a weapon, no harvester |
+| Click a unit picture in the selection panel | Selects only that unit. With Shift: takes it out of the selection |
 | Right click | The selected units move there. On an enemy: they attack-move to it |
 | A, then left click | Attack move to that point |
 | S | The selected units stop |
 | Z, X, C, V, B, N, M, Q, W, E, R, T, Y | The train and build buttons, in the order the command bar shows them |
-| Left click after a build button | Places the structure. With Shift: you can place another one |
-| Escape, or right click | Cancels the attack move or the placing. With neither, Escape clears the selection |
+| Left click after a build button | Places the structure. With Shift: you can place another one. While placing, a see-through copy of the building shows green or red, a dotted line shows your build range (14 tiles from your finished structures), and a note at the pointer says why it cannot go there |
+| Escape, or right click | Cancels the attack move, the placing or the targeting. With none of them, Escape clears the selection; with nothing selected, it opens the pause menu |
 | Ctrl and 1 to 9 | Stores the selection as a group. Cmd works too, but not in the Unity editor on a Mac (see below) |
 | 1 to 9 | Selects the group. The same digit twice quickly centres the camera on it. With nothing selected, the panel lists the groups; a click selects one |
 | H or Space | Centres the camera on your base |
-| Arrow keys | Pan the camera, relative to the screen. In full screen, the pointer at a screen edge also pans |
+| F3 | Centres the camera on the selection |
+| Backspace | Moves the camera to the last alert that has a place. A click on an alert does the same for that alert |
+| Arrow keys | Pan the camera, relative to the screen |
+| Pointer at a screen edge | Pans, in full screen and in a window, when the pointer is in the view and not over a HUD panel. Settings > Screen edge scroll turns it off |
 | Middle drag | Turns the view about the point it looks at |
 | Comma and Period, or PageDown and PageUp, or Alt with Left and Right | Turn the view left and right while held |
 | Home, or a double middle click | Turns the view back to the default heading |
@@ -210,11 +215,13 @@ The controls are those of the browser build:
 
 When you watch, only the camera, the minimap, P, F, the speed and the pause work.
 
+Alerts show above the minimap, and those with a place also ping the minimap: construction complete, unit ready, base or units under attack, unit lost, structure lost, research complete, low power (when the power goes short or out), not enough credits (a click on a button you cannot pay for) and superweapon ready. Each has a stable key (`Hud.ALERT_*`, sent to `Hud.alerted` for the sound), and each key shows at most once per gap, so a big fight gives one "lost" line every few seconds, not one per unit. Over an Iraq Generator Truck, a badge says PWR while it is parked and gives power, "..." while it settles, and OFF while it moves. A structure below half its health smokes; below a quarter it burns.
+
 The letter keys work by their place on a US keyboard, not by the letter that is printed on the key. (The browser build reads the printed letter.) On an AZERTY keyboard, press Q for A and W for Z. On a QWERTZ keyboard, press Y for Z. The digits, the arrows, Space and Escape are the same on every layout.
 
 On a Mac:
 
-- Use Ctrl, not Cmd, for the groups. In the editor, Cmd with a digit can open a window of the editor.
+- Use Ctrl, not Cmd, for the groups and for Ctrl and A. In the editor, Cmd with a digit can open a window of the editor, and Cmd and A is the editor's Select All.
 - A right click on a trackpad is the "secondary click" of the system settings, by default a click with two fingers.
 - The zoom should follow the scroll direction of the system ("natural scrolling"), as the browser build does on the same machine. If it goes the other way, that is item 22 of [open-risks.md](open-risks.md): say so with the report. On a trackpad the zoom speed is not tuned yet.
 - Pan with the arrow keys alone. Ctrl with an arrow key or a digit can be a shortcut of Mission Control (System Settings > Keyboard > Keyboard Shortcuts).

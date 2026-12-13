@@ -172,7 +172,8 @@ namespace Rts.Game
             if (ui != null) ui.Update();
             if (!escape || endShown) return;
             if (paused) Resume();
-            else if (app.controller == null || app.controller.mode.kind == "idle") OpenPause();
+            // Esc cancels a mode, then clears the selection (the match input does both); only then the menu.
+            else if (app.controller == null || PlayFeel.EscOpensPause(app.controller.mode.kind, app.controller.selectionKind)) OpenPause();
         }
 
         private void OnDestroy()
