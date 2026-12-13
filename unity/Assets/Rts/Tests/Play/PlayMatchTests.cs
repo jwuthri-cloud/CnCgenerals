@@ -155,6 +155,7 @@ namespace Rts.Tests.Play
             for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
             Picture(run, "watch-start.png");
             BasePicture(run);
+            TreePictures();
 
             bool endPicture = false;
             // The close-up: in the first frame with a tank within CLOSEUP_REACH of a structure (or, when the match is over,
@@ -882,6 +883,40 @@ namespace Rts.Tests.Play
             camera.WritePose(pose);
             boot.ApplyPose(pose);
             Picture(run, name);
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+        }
+
+        /// The trees (view only, not listed, so the round does not check them): from the first structure toward the
+        /// nearest map edge, the wood line past the base ring at a middle zoom (trees-base.png) and the edge wood at
+        /// the closest zoom (trees-close.png). The camera is put back.
+        private void TreePictures()
+        {
+            Snapshot start = boot.app.view.latest;
+            if (start == null || start.count == 0) return;
+            double bx = start.x[0] / (double)ConstantsModule.FP_ONE, bz = start.y[0] / (double)ConstantsModule.FP_ONE;
+            double w = boot.app.map.width, h = boot.app.map.height;
+            double[] edge = { bx, w - bx, bz, h - bz };
+            int side = 0;
+            for (int i = 1; i < 4; i++) if (edge[i] < edge[side]) side = i;
+            double dx = side == 0 ? -1 : side == 1 ? 1 : 0, dz = side == 2 ? -1 : side == 3 ? 1 : 0;
+            double toEdge = edge[side];
+            double mid = Math.Min(26, Math.Max(0, toEdge - 6)), wood = Math.Max(0, toEdge - 4);
+            MatchCamera camera = boot.app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt(bx + dx * mid, bz + dz * mid);
+            camera.SetRadius(34);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), "trees-base.png"));
+            camera.LookAt(bx + dx * wood + dz * 6, bz + dz * wood + dx * 6);
+            camera.SetRadius(MatchCamera.MIN_RADIUS);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), "trees-close.png"));
             camera.LookAt(watchX, watchZ);
             camera.SetRadius(watchRadius);
             camera.WritePose(pose);
