@@ -82,7 +82,7 @@ function isStructureType(world: World, typeIndex: number): boolean {
 
 /**
  * Builds one barracks near its headquarters, trains the last unit type each complete
- * structure can make (skipping harvesters), and sends every idle combat unit to the first
+ * structure can make without a further structure (skipping harvesters), and sends every idle combat unit to the first
  * live enemy structure with attack-move. It thinks every 15 ticks.
  */
 function createAttacker(player: number): AiPlayer {
@@ -102,7 +102,8 @@ function createAttacker(player: number): AiPlayer {
       for (const structure of own) {
         const structureDef = world.config.unitTypes[structure.typeIndex].structure;
         if (structureDef === undefined || structure.constructionLeft > 0) continue;
-        const combat = structureDef.produces.filter((t) => t !== HARVESTER);
+        // Units that need a tech building (section 2.5) are skipped: this attacker builds none.
+        const combat = structureDef.produces.filter((t) => t !== HARVESTER && world.config.unitTypes[t].build?.requires.length === 0);
         if (combat.length === 0 || productionQueueLength(world, structure.index) >= 2) continue;
         const typeIndex = combat[combat.length - 1];
         if (world.credits[player] < costOf(world, typeIndex)) continue;

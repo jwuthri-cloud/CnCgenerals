@@ -29,9 +29,21 @@ export function canPlaceStructure(world: World, player: number, typeIndex: numbe
   return isPlaceable(state, player, typeIndex, tileX, tileY);
 }
 
-/** canPlaceStructure without the input checks. */
+/** canPlaceStructure without the input checks. An onSeep structure needs an oil seep under its footprint (section 3.10). */
 export function isPlaceable(state: WorldState, player: number, typeIndex: number, tileX: number, tileY: number): boolean {
+  if (state.types.onSeep[typeIndex] === 1 && !coversSeep(state, typeIndex, tileX, tileY)) return false;
   return isFootprintFree(state, typeIndex, tileX, tileY) && isInBuildRange(state, player, typeIndex, tileX, tileY);
+}
+
+function coversSeep(state: WorldState, typeIndex: number, tileX: number, tileY: number): boolean {
+  const { width, height } = state.map;
+  const side = state.types.footprint[typeIndex];
+  for (let ty = Math.max(0, tileY); ty < Math.min(height, tileY + side); ty++) {
+    for (let tx = Math.max(0, tileX); tx < Math.min(width, tileX + side); tx++) {
+      if (state.seepAtTile[ty * width + tx] === 1) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -92,6 +104,8 @@ export function advanceConstruction(state: WorldState, i: number): void {
   const done = ticks - state.constructionLeft[i];
   state.constructionLeft[i] -= 1;
   state.hp[i] += Math.floor((growth * (done + 1)) / ticks) - Math.floor((growth * done) / ticks);
+  // An income building counts its minutes from completion (income.ts).
+  if (state.constructionLeft[i] === 0 && state.types.incomeCredits[type] > 0) state.stillSince[i] = state.tick;
 }
 
 /** The structure is alive and complete. */
@@ -140,8 +154,8 @@ function requireStructureType(state: WorldState, typeIndex: number, label: strin
 }
 
 /**
- * The footprint is inside the map, has no blocked tile, no resource node, no capture point and
- * no live unit whose centre is on it.
+ * The footprint is inside the map, has no blocked tile, no resource node, no capture point, no
+ * oil seep unless the type stands on seeps, and no live unit whose centre is on it.
  */
 function isFootprintFree(state: WorldState, typeIndex: number, tileX: number, tileY: number): boolean {
   const { width, height, passable } = state.ground;
@@ -151,6 +165,7 @@ function isFootprintFree(state: WorldState, typeIndex: number, tileX: number, ti
     for (let tx = tileX; tx < tileX + side; tx++) {
       const tile = ty * width + tx;
       if (passable[tile] !== 1 || state.nodeAtTile[tile] !== NO_NODE) return false;
+      if (state.seepAtTile[tile] === 1 && state.types.onSeep[typeIndex] !== 1) return false;
     }
   }
   for (let k = 0; k < state.pointCount; k++) {

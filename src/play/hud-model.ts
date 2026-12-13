@@ -1,8 +1,17 @@
 // What the command bar and the top bar show, as pure functions of a snapshot (play-spec section 10).
 // The button checks repeat checks of the simulation for display only; the simulation decides.
 
-import { FP_ONE, QUEUE_LIMIT, TICKS_PER_SECOND, type BuildDef, type UnitTypeDef } from '../sim/index.ts';
-import { MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
+import {
+  FP_ONE,
+  QUEUE_LIMIT,
+  RESEARCH_DONE,
+  RESEARCH_NONE,
+  RESEARCH_QUEUED,
+  TICKS_PER_SECOND,
+  type BuildDef,
+  type UnitTypeDef,
+} from '../sim/index.ts';
+import { MATCH_DATA, MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import { POWER_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { ButtonReason, ButtonState, GroundPoint, MatchView, PlayerStats, PowerView, QueueView, RingItem, SelectionSummary } from './types.ts';
 
@@ -11,8 +20,8 @@ export const TYPE_LABELS: Readonly<Record<string, string>> = Object.freeze(
   Object.fromEntries(MATCH_UNIT_TYPES.map((unitType, t) => [unitType.id, MATCH_TYPE_NAMES[t]])),
 );
 
-/** Hotkeys of the buttons by their position in a list. */
-const HOTKEYS = ['Z', 'X', 'C', 'V', 'B', 'N'] as const;
+/** Hotkeys of the buttons by their position in a list (the Unity HUD's POSITION_HOTKEYS). */
+const HOTKEYS = ['Z', 'X', 'C', 'V', 'B', 'N', 'M', 'Q', 'W', 'E', 'R', 'T', 'Y'] as const;
 /** Ring diameter as a multiple of the unit's body radius. */
 const RING_SCALE = 2.6;
 
@@ -161,6 +170,8 @@ export function trainButtons(
   const credits = snapshot.credits[player];
   const queueFull = snapshot.queueLength[structureRow] >= QUEUE_LIMIT;
   const atCap = unitsTowardCap(snapshot, player, unitTypes) >= maxUnitsPerPlayer;
+  const research = (structure.researches ?? []).map((u, position) => researchButton(snapshot, player, unitTypes, u, position, queueFull));
+  if (research.length > 0) return research;
   return structure.produces.map((typeIndex, position) => {
     const build = buildOf(unitTypes, typeIndex);
     const missing = missingLabels(build, owned, unitTypes);
@@ -174,21 +185,69 @@ export function trainButtons(
   });
 }
 
+/**
+ * A research button of a tech building (section 3.3): the upgrade's name, cost, time and exact
+ * effect text; disabled when researched, queued, too dear or the queue is full, in that order.
+ */
+function researchButton(
+  snapshot: Snapshot,
+  player: number,
+  unitTypes: readonly UnitTypeDef[],
+  u: number,
+  position: number,
+  queueFull: boolean,
+): ButtonState {
+  const upgrade = MATCH_DATA.upgrades[u];
+  if (upgrade === undefined) throw new Error(`hud: unknown upgrade ${u}`);
+  const research = snapshot.upgrades?.[player * MATCH_DATA.upgrades.length + u] ?? RESEARCH_NONE;
+  let reason: ButtonReason | null = null;
+  if (research === RESEARCH_DONE) reason = 'researched';
+  else if (research === RESEARCH_QUEUED) reason = 'researching';
+  else if (snapshot.credits[player] < upgrade.cost) reason = 'credits';
+  else if (queueFull) reason = 'queue-full';
+  return {
+    typeIndex: unitTypes.length + u,
+    id: upgrade.id,
+    label: MATCH_DATA.upgradeNames[u],
+    cost: upgrade.cost,
+    seconds: Math.ceil(upgrade.ticks / TICKS_PER_SECOND),
+    hotkey: hotkeyAt(position),
+    enabled: reason === null,
+    reason,
+    missing: [],
+    effect: MATCH_DATA.upgradeTexts[u],
+  };
+}
+
+/** Label and ticks of a queue entry: a unit type, or types + u for the research of upgrade u. */
+function entryOf(unitTypes: readonly UnitTypeDef[], entry: number): { label: string; ticks: number } {
+  if (entry < unitTypes.length) return { label: labelOf(typeAt(unitTypes, entry)), ticks: buildOf(unitTypes, entry).ticks };
+  const u = entry - unitTypes.length;
+  const upgrade = MATCH_DATA.upgrades[u];
+  if (upgrade === undefined) throw new Error(`hud: unknown queue entry ${entry}`);
+  return { label: MATCH_DATA.upgradeNames[u], ticks: upgrade.ticks };
+}
+
 export function queueOf(snapshot: Snapshot, structureRow: number, unitTypes: readonly UnitTypeDef[]): QueueView {
   checkRow(snapshot, structureRow);
   const length = snapshot.queueLength[structureRow];
   const entries: QueueView['entries'] = [];
   for (let slot = 0; slot < length; slot++) {
     const typeIndex = snapshot.queueTypes[structureRow * QUEUE_LIMIT + slot];
-    entries.push({ typeIndex, label: labelOf(typeAt(unitTypes, typeIndex)) });
+    entries.push({ typeIndex, label: entryOf(unitTypes, typeIndex).label });
   }
   if (entries.length === 0) return { entries, progress: 0, waiting: false };
   const ticksLeft = snapshot.queueTicksLeft[structureRow];
   return {
     entries,
-    progress: 1 - ticksLeft / buildOf(unitTypes, entries[0].typeIndex).ticks,
+    progress: 1 - ticksLeft / entryOf(unitTypes, entries[0].typeIndex).ticks,
     waiting: ticksLeft === 0,
   };
+}
+
+/** Max hit points of a row: the snapshot's (with upgrades), else the type's. */
+function maxHpOf(snapshot: Snapshot, row: number, unitType: UnitTypeDef): number {
+  return snapshot.maxHp?.[row] ?? unitType.maxHp;
 }
 
 function summaryTitle(groups: SelectionSummary['groups']): string {
@@ -203,7 +262,7 @@ function singleDetails(snapshot: Snapshot, row: number, unitTypes: readonly Unit
   const constructionLeft = snapshot.constructionLeft[row];
   return {
     hp: snapshot.hp[row],
-    maxHp: unitType.maxHp,
+    maxHp: maxHpOf(snapshot, row, unitType),
     cargo: unitType.harvester === undefined ? null : { carried: snapshot.cargo[row], capacity: unitType.harvester.capacity },
     construction: constructionLeft > 0 ? 1 - constructionLeft / buildOf(unitTypes, snapshot.typeIndex[row]).ticks : null,
   };
@@ -222,7 +281,7 @@ export function summarize(snapshot: Snapshot, rows: readonly number[], unitTypes
     }
     group.count += 1;
     group.hp += snapshot.hp[row];
-    group.maxHp += unitType.maxHp;
+    group.maxHp += maxHpOf(snapshot, row, unitType);
   }
   const groups = [...byType.values()].sort((a, b) => a.typeIndex - b.typeIndex);
   return {

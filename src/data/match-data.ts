@@ -5,7 +5,7 @@
 // simulation (all factions, faction by faction, in file order), and per faction its mechanisms
 // (as the simulation's FactionDef), its start types and the computer player's plan.
 
-import type { BuildDef, FactionDef, HarvesterDef, RepairDef, StructureDef, UnitTypeDef, WeaponDef } from '../sim/index.ts';
+import type { BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
 import { RAW_CHINA } from './factions/china.ts';
 import { RAW_IRAQ } from './factions/iraq.ts';
 import { RAW_SOVIET } from './factions/soviet.ts';
@@ -46,7 +46,16 @@ const MAX_DEFENCES = 20;
 
 const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'factions'] as const;
 const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
-const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'ai'] as const;
+const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'tech', 'upgrades', 'income', 'ai'] as const;
+const UPGRADE_KEYS = ['id', 'name', 'text', 'cost', 'ticks', 'stat', 'amount', 'applies', 'to'] as const;
+const UPGRADE_STATS: readonly UpgradeStat[] = ['max_hp', 'damage', 'speed', 'range', 'sight', 'power', 'harvest', 'repair_cap'];
+// Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
+// aircraft, units of named armour classes, types whose weapon has a named damage type, or the player.
+const UPGRADE_APPLIES = ['types', 'units', 'vehicles', 'vehicles_and_aircraft', 'armor_classes', 'damage_types', 'player'] as const;
+const INCOME_KEYS = ['structure', 'credits', 'perMinute', 'cap', 'bountyPercent', 'onSeep'] as const;
+const AIR_CLASS = 'air';
+const MAX_UPGRADE_AMOUNT = 1000;
+const MAX_INCOME = 10_000;
 const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'power'] as const;
 // The power model of a faction (section 2.1) and the keys of each.
 const POWER_MODELS = ['grace', 'surplus', 'none', 'mobile'] as const;
@@ -67,7 +76,7 @@ const STRUCTURE_KEYS = ['footprint', 'dropOff', 'survival', 'produces', 'power',
 const HARVESTER_KEYS = ['capacity', 'gatherTicks'] as const;
 const REPAIR_KEYS = ['range', 'hpPerSecond', 'targets'] as const;
 const BUILD_KEYS = ['cost', 'ticks', 'requires'] as const;
-const AI_KEYS = ['buildOrder', 'armyMix', 'power', 'defence', 'defenceCount'] as const;
+const AI_KEYS = ['buildOrder', 'armyMix', 'power', 'defence', 'defenceCount', 'upgrades', 'incomeCount'] as const;
 const DROP_OFF_RULES = ['listed', 'any_structure'] as const;
 const REPAIR_TARGETS = ['all', 'one'] as const;
 const INFANTRY_CLASS = 'infantry';
@@ -97,6 +106,15 @@ export type FactionData = {
   /** The defence it builds once its build order is complete, and how many; -1 and 0 for none. */
   readonly defence: number;
   readonly defenceCount: number;
+  /** The tech building, which researches every upgrade of the faction (section 3.3). */
+  readonly tech: number;
+  /** The faction's upgrades, as indices of MatchData.upgrades, in file order. */
+  readonly upgrades: readonly number[];
+  /** The income building (section 3.10); the computer player builds up to incomeCount of them. */
+  readonly income: number;
+  readonly incomeCount: number;
+  /** The upgrades the computer player researches, in order (indices of MatchData.upgrades). */
+  readonly upgradeOrder: readonly number[];
 };
 
 export type MatchData = UnitData & {
@@ -104,6 +122,10 @@ export type MatchData = UnitData & {
   factions: readonly FactionData[];
   /** The name shown for each type, by type index. */
   typeNames: readonly string[];
+  /** Every faction's upgrades, faction by faction, and the name and exact effect text of each. */
+  upgrades: readonly UpgradeDef[];
+  upgradeNames: readonly string[];
+  upgradeTexts: readonly string[];
 };
 
 /** The shared damage table, the match constants and the four factions. */
@@ -344,7 +366,73 @@ function applyPowerModel(power: PowerModel, types: UnitTypeDef[], typeIds: reado
   }
 }
 
-function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>) {
+type RawUpgrade = { def: UpgradeDef; name: string; text: string };
+
+/** The types (local indices) an upgrade's `applies` and `to` name. */
+function upgradeTypes(applies: (typeof UPGRADE_APPLIES)[number], to: unknown, path: string, local: readonly UnitTypeDef[], typeIds: readonly string[], names: Names): number[] {
+  const all = local.map((_, t) => t);
+  const isUnit = (t: number) => local[t].structure === undefined;
+  const air = names.armorClasses.indexOf(AIR_CLASS);
+  if (applies === 'types') return expectIdList(to, path, typeIds);
+  if (applies === 'armor_classes') {
+    const classes = expectIdList(to, path, names.armorClasses);
+    return all.filter((t) => isUnit(t) && classes.includes(local[t].armorClass));
+  }
+  if (applies === 'damage_types') {
+    const damageTypes = expectIdList(to, path, names.damageTypes);
+    return all.filter((t) => local[t].weapon !== null && damageTypes.includes(local[t].weapon!.damageType));
+  }
+  if (expectIdList(to, path, []).length !== 0) fail(path, `expected [] with applies "${applies}"`);
+  if (applies === 'units') return all.filter(isUnit);
+  if (applies === 'vehicles') return all.filter((t) => local[t].vehicle === true);
+  if (applies === 'vehicles_and_aircraft') return all.filter((t) => local[t].vehicle === true || (isUnit(t) && local[t].armorClass === air));
+  return [];
+}
+
+function validateUpgrade(value: unknown, path: string, factionId: string, local: readonly UnitTypeDef[], typeIds: readonly string[], names: Names): RawUpgrade {
+  const raw = expectRecord(value, path, UPGRADE_KEYS);
+  const id = expectName(raw.id, `${path}.id`);
+  if (!id.startsWith(`${factionId}_`)) fail(`${path}.id`, `expected an id that starts with "${factionId}_"`);
+  const stat = UPGRADE_STATS[expectNameIndex(raw.stat, `${path}.stat`, UPGRADE_STATS)];
+  const applies = UPGRADE_APPLIES[expectNameIndex(raw.applies, `${path}.applies`, UPGRADE_APPLIES)];
+  const playerStat = stat === 'harvest' || stat === 'repair_cap';
+  if (playerStat !== (applies === 'player')) fail(`${path}.applies`, `stat "${stat}" ${playerStat ? 'needs' : 'cannot use'} applies "player"`);
+  const types = upgradeTypes(applies, raw.to, `${path}.to`, local, typeIds, names);
+  if (!playerStat && types.length === 0) fail(`${path}.to`, 'the upgrade changes no type of its faction');
+  const fixedPoint = stat === 'range' || stat === 'sight';
+  return {
+    def: {
+      id,
+      cost: expectInteger(raw.cost, `${path}.cost`, 0, MAX_COST),
+      ticks: expectInteger(raw.ticks, `${path}.ticks`, 1, MAX_BUILD_TICKS),
+      stat,
+      amount: expectInteger(raw.amount, `${path}.amount`, 1, fixedPoint ? MAX_DISTANCE : MAX_UPGRADE_AMOUNT),
+      types,
+    },
+    name: expectText(raw.name, `${path}.name`),
+    text: expectText(raw.text, `${path}.text`),
+  };
+}
+
+function validateIncome(value: unknown, path: string, local: UnitTypeDef[], typeIds: readonly string[]): number {
+  const raw = expectRecord(value, path, INCOME_KEYS);
+  const t = expectNameIndex(raw.structure, `${path}.structure`, typeIds);
+  const structure = local[t].structure;
+  if (structure === undefined || structure.survival !== false) fail(`${path}.structure`, `${typeIds[t]} must be a structure that does not count for survival`);
+  const credits = expectInteger(raw.credits, `${path}.credits`, 1, MAX_INCOME);
+  const income: IncomeDef = {
+    credits,
+    perMinute: expectInteger(raw.perMinute, `${path}.perMinute`, 0, MAX_INCOME),
+    cap: expectInteger(raw.cap, `${path}.cap`, credits, MAX_INCOME),
+    bountyPercent: expectInteger(raw.bountyPercent, `${path}.bountyPercent`, 0, 100),
+    onSeep: expectBoolean(raw.onSeep, `${path}.onSeep`),
+  };
+  if ((income.perMinute === 0) !== (income.cap === credits)) fail(`${path}.cap`, 'a pay that grows needs a cap above credits, and only such a pay');
+  structure.income = income;
+  return t;
+}
+
+function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>, upgradeOffset: number) {
   const raw = expectRecord(value, path, FACTION_KEYS);
   const id = expectName(raw.id, `${path}.id`);
   const name = expectText(raw.name, `${path}.name`);
@@ -361,6 +449,20 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const local = validated.map((v) => v.def);
   checkFactionReferences(local, path);
   applyPowerModel(power, local, typeIds, path);
+  const tech = expectNameIndex(raw.tech, `${path}.tech`, typeIds);
+  if (local[tech].structure?.survival !== true || local[tech].structure!.produces.length !== 0) {
+    fail(`${path}.tech`, `${typeIds[tech]} must be a structure that counts for survival and trains nothing`);
+  }
+  const upgrades = expectNonEmptyArray(raw.upgrades, `${path}.upgrades`).map((entry, u) =>
+    validateUpgrade(entry, `${path}.upgrades[${u}]`, id, local, typeIds, names),
+  );
+  const upgradeIds = upgrades.map((u) => u.def.id);
+  upgradeIds.forEach((upgradeId, u) => {
+    if (usedIds.has(upgradeId)) fail(`${path}.upgrades[${u}].id`, `duplicate id ${JSON.stringify(upgradeId)}`);
+    usedIds.add(upgradeId);
+  });
+  local[tech].structure!.researches = upgrades.map((_, u) => upgradeOffset + u);
+  const income = validateIncome(raw.income, `${path}.income`, local, typeIds);
 
   const start = expectRecord(raw.start, `${path}.start`, FACTION_START_KEYS);
   const startStructure = expectNameIndex(start.structure, `${path}.start.structure`, typeIds);
@@ -389,6 +491,8 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     fail(`${path}.ai.defence`, `${typeIds[defence]} is not a structure with a weapon`);
   }
   const defenceCount = expectInteger(ai.defenceCount, `${path}.ai.defenceCount`, defence === -1 ? 0 : 1, defence === -1 ? 0 : MAX_DEFENCES);
+  const upgradeOrder = expectIdList(ai.upgrades, `${path}.ai.upgrades`, upgradeIds).map((u) => upgradeOffset + u);
+  const incomeCount = expectInteger(ai.incomeCount, `${path}.ai.incomeCount`, 0, MAX_DEFENCES);
 
   // Shift the local indices to indices of the whole type list.
   const shift = (t: number) => t + offset;
@@ -396,6 +500,7 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     if (type.structure !== undefined) type.structure.produces = type.structure.produces.map(shift);
     if (type.build !== undefined) type.build.requires = type.build.requires.map(shift);
   }
+  for (const upgrade of upgrades) upgrade.def.types = upgrade.def.types.map(shift);
   const data: Omit<FactionData, 'armyWeight'> & { localWeight: readonly number[] } = {
     id,
     name,
@@ -407,9 +512,14 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     powerSource: powerSource === -1 ? -1 : shift(powerSource),
     defence: defence === -1 ? -1 : shift(defence),
     defenceCount,
+    tech: shift(tech),
+    upgrades: upgrades.map((_, u) => upgradeOffset + u),
+    income: shift(income),
+    incomeCount,
+    upgradeOrder,
     localWeight: armyWeight,
   };
-  return { data, types: local, typeNames: validated.map((v) => v.name) };
+  return { data, types: local, typeNames: validated.map((v) => v.name), upgrades };
 }
 
 function validateStart(value: unknown): MatchStart {
@@ -436,8 +546,10 @@ export function validateMatchData(raw: unknown): MatchData {
   const factionIds: string[] = [];
   const unitTypes: UnitTypeDef[] = [];
   const typeNames: string[] = [];
+  const upgrades: RawUpgrade[] = [];
   const parts = expectNonEmptyArray(data.factions, 'factions').map((entry, f) => {
-    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds);
+    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds, upgrades.length);
+    upgrades.push(...part.upgrades);
     if (factionIds.includes(part.data.id)) fail(`factions[${f}].id`, `duplicate faction id ${JSON.stringify(part.data.id)}`);
     factionIds.push(part.data.id);
     unitTypes.push(...part.types);
@@ -451,7 +563,18 @@ export function validateMatchData(raw: unknown): MatchData {
     });
     return { ...rest, armyWeight };
   });
-  return { damageTypes, armorClasses, armorTable, unitTypes, start, factions, typeNames };
+  return {
+    damageTypes,
+    armorClasses,
+    armorTable,
+    unitTypes,
+    start,
+    factions,
+    typeNames,
+    upgrades: upgrades.map((u) => u.def),
+    upgradeNames: upgrades.map((u) => u.name),
+    upgradeTexts: upgrades.map((u) => u.text),
+  };
 }
 
 export const MATCH_DATA: MatchData = validateMatchData(RAW_MATCH_DATA);
@@ -460,6 +583,7 @@ export const MATCH_ARMOR_TABLE = MATCH_DATA.armorTable;
 export const MATCH_START = MATCH_DATA.start;
 export const MATCH_FACTIONS = MATCH_DATA.factions;
 export const MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
+export const MATCH_UPGRADES = MATCH_DATA.upgrades;
 /** The faction ids in data order: 'usa', 'china', 'soviet', 'iraq'. */
 export const FACTION_IDS: readonly string[] = MATCH_FACTIONS.map((faction) => faction.id);
 /** The faction of every player when a match names none. */

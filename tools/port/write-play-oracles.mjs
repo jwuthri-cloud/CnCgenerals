@@ -210,6 +210,8 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} defeated ${list(s.defeated)}`);
   t.line(`${prefix} resourceAmount ${list(s.resourceAmount)}`);
   t.line(`${prefix} unitCosts ${s.unitCosts === undefined ? '-' : list(s.unitCosts)}`);
+  t.line(`${prefix} upgrades ${s.upgrades === undefined ? '-' : list(s.upgrades)}`);
+  t.line(`${prefix} maxHp ${s.maxHp === undefined ? '-' : list(s.maxHp)}`);
   t.line(`${prefix} points ${list(s.points)}`);
 }
 

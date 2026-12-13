@@ -2,7 +2,7 @@
 // around an anchor structure, mirrored on the far half of the map. A site must pass
 // canPlaceStructure, keep a free ring of one tile around the footprint (so the base never
 // seals itself), stay clear of resource nodes, and stay off the harvest lanes.
-import { FP_ONE, FP_SHIFT, canPlaceStructure } from '../sim/index.ts';
+import { FP_ONE, FP_SHIFT, canPlaceStructure, isFarPoint } from '../sim/index.ts';
 import type { World } from '../sim/index.ts';
 import type { Roles } from './roles.ts';
 
@@ -55,6 +55,37 @@ export function findSite(
     if (isNearNode(world, tileX, tileY, side)) continue;
     if (isOnHarvestLane(world, player, roles, tileX, tileY, side)) continue;
     if (canPlaceStructure(world, player, typeIndex, tileX, tileY)) return tileY * width + tileX;
+  }
+  return NO_SITE;
+}
+
+/**
+ * A site for a structure that stands on an oil seep (milestone-1 section 3.10, rule 3 of 3.8):
+ * the seeps nearest to the anchor first (ties to the lower tile index on the near half of the map,
+ * to the higher one on the far half), and for each the footprints that cover it, mirrored on the
+ * far half; the first that canPlaceStructure accepts. NO_SITE when there is none.
+ */
+export function findSeepSite(world: World, player: number, roles: Roles, typeIndex: number, anchor: number): number {
+  const { width, height } = world.config.map;
+  const seeps = world.config.oilSeeps ?? [];
+  const side = roles.footprint[typeIndex];
+  const far = isFarPoint(world.x[anchor], world.y[anchor], width, height);
+  const order = seeps
+    .map((seep) => {
+      const dx = seep.tileX * FP_ONE + HALF_TILE - world.x[anchor];
+      const dy = seep.tileY * FP_ONE + HALF_TILE - world.y[anchor];
+      return { seep, d: dx * dx + dy * dy, tile: seep.tileY * width + seep.tileX };
+    })
+    .sort((a, b) => a.d - b.d || (far ? b.tile - a.tile : a.tile - b.tile));
+  for (const { seep } of order) {
+    for (let k = 0; k < side * side; k++) {
+      const dx = k % side;
+      const dy = Math.trunc(k / side);
+      const tileX = far ? seep.tileX - (side - 1) + dx : seep.tileX - dx;
+      const tileY = far ? seep.tileY - (side - 1) + dy : seep.tileY - dy;
+      if (tileX < 0 || tileY < 0) continue;
+      if (canPlaceStructure(world, player, typeIndex, tileX, tileY)) return tileY * width + tileX;
+    }
   }
   return NO_SITE;
 }

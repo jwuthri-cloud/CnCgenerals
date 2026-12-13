@@ -24,7 +24,36 @@ export type StructureDef = {
   produces: readonly number[]; // type indices this structure can train
   survival?: boolean; // counts for survival (milestone-1 section 3.9); default true
   powered?: boolean; // its weapon fires only while its owner's power is on (section 3.1); default false
+  income?: IncomeDef; // an income building (section 3.10)
+  researches?: readonly number[]; // a tech building: indices into config.upgrades it researches (section 3.3)
 };
+
+/** An income building (milestone-1 section 3.10): pays its owner every INCOME_TICKS while complete. */
+export type IncomeDef = {
+  credits: number; // per payment, before the owner's contracts bonus
+  perMinute: number; // added to each payment for every full minute since completion ...
+  cap: number; // ... up to this payment (credits when perMinute is 0)
+  bountyPercent: number; // while complete: its owner gets this percent of the cost of each enemy unit it destroys
+  onSeep: boolean; // only on an oil seep, and only it may stand on one
+};
+
+/**
+ * A player-wide upgrade (milestone-1 section 3.3): researched once in a tech building, it changes
+ * one number. Per-type stats add to the bonus channel of its `types`: maxHp, damage and speed in
+ * percent (final = base * (100 + sum) / 100, truncated), range and sight in fixed point, power in
+ * supply. Player stats: harvest (percent more credits per harvester delivery) and repairCap
+ * (percent points on the field repair cap).
+ */
+export type UpgradeDef = {
+  id: string; // unique name, for tools only
+  cost: number;
+  ticks: number;
+  stat: UpgradeStat;
+  amount: number;
+  types: readonly number[]; // type indices it changes; empty for a player stat
+};
+
+export type UpgradeStat = 'max_hp' | 'damage' | 'speed' | 'range' | 'sight' | 'power' | 'harvest' | 'repair_cap';
 
 /** Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew). */
 export type RepairDef = {
@@ -115,6 +144,8 @@ export type SimConfig = {
   factions?: readonly FactionDef[]; // with playerFactions; default: no faction mechanisms
   playerFactions?: readonly number[]; // faction index per player
   capturePoints?: readonly CapturePoint[]; // default: none
+  upgrades?: readonly UpgradeDef[]; // default: none
+  oilSeeps?: readonly { tileX: number; tileY: number }[]; // tiles where only an onSeep structure may stand; default: none
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -141,7 +172,10 @@ export type BuildCommand = {
   tileY: number;
 };
 
-/** Adds one unit of `typeIndex` to the production queue of `structure` (an entity index). */
+/**
+ * Adds one unit of `typeIndex` to the production queue of `structure` (an entity index). A
+ * typeIndex of unitTypes.length + u researches upgrade u (section 3.3): queue entries use the same codes.
+ */
 export type TrainCommand = {
   tick: number;
   player: number;
@@ -179,7 +213,7 @@ export type StructureMemory = {
 export type BuildRefusal = 'defeated' | 'not-buildable' | 'requires' | 'credits' | 'placement';
 
 /** Why a train command would fail now: the first failed check of match-spec section 4.5, in that order. */
-export type TrainRefusal = 'defeated' | 'structure' | 'not-produced' | 'requires' | 'credits' | 'queue-full' | 'unit-cap';
+export type TrainRefusal = 'defeated' | 'structure' | 'not-produced' | 'researched' | 'researching' | 'requires' | 'credits' | 'queue-full' | 'unit-cap';
 
 export type World = {
   readonly config: SimConfig;

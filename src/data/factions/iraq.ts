@@ -1,4 +1,4 @@
-// Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3.
+// Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3, tech and income of slice 6.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -83,6 +83,34 @@ export const RAW_IRAQ = {
       harvester: null,
       repair: null,
       build: { cost: 550, ticks: 360, requires: ['iraq_headquarters'] },
+    },
+    {
+      id: 'iraq_staff_college',
+      name: 'Staff College',
+      armorClass: 'structure',
+      maxHp: 1300,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: null, survival: true, produces: [], power: -30, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1300, ticks: 840, requires: ['iraq_motor_pool'] },
+    },
+    {
+      id: 'iraq_trade_bazaar',
+      name: 'Trade Bazaar',
+      armorClass: 'structure',
+      maxHp: 900,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: null, survival: false, produces: [], power: 0, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1300, ticks: 600, requires: ['iraq_headquarters'] },
     },
     {
       id: 'iraq_generator_truck',
@@ -208,11 +236,22 @@ export const RAW_IRAQ = {
       structure: null,
       harvester: null,
       repair: null,
-      build: { cost: 900, ticks: 390, requires: [] },
+      build: { cost: 900, ticks: 390, requires: ['iraq_staff_college'] },
     },
   ],
+  // Tech building and upgrades (section 3.3), and the income building (section 3.10).
+  tech: 'iraq_staff_college',
+  upgrades: [
+    { id: 'iraq_high_output_generators', name: 'High-Output Generators', text: 'Generator Truck +15 power', cost: 600, ticks: 20 * 30, stat: 'power', amount: 15, applies: 'types', to: ['iraq_generator_truck'] },
+    { id: 'iraq_all_terrain_tyres', name: 'All-Terrain Tyres', text: 'Vehicles +10% speed', cost: 1000, ticks: 30 * 30, stat: 'speed', amount: 10, applies: 'vehicles', to: [] },
+    { id: 'iraq_rangefinders', name: 'Rangefinders', text: 'Cannon weapons +1 tile range', cost: 1200, ticks: 40 * 30, stat: 'range', amount: T, applies: 'damage_types', to: ['cannon'] },
+  ],
+  income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 15, onSeep: false },
   ai: {
-    buildOrder: ['iraq_infantry_camp', 'iraq_motor_pool'],
+    buildOrder: ['iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college'],
+    // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
+    upgrades: ['iraq_high_output_generators', 'iraq_rangefinders', 'iraq_all_terrain_tyres'],
+    incomeCount: 1,
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: 'iraq_generator_truck',
     defence: 'iraq_gun_post',

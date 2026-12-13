@@ -24,7 +24,7 @@ test('the four factions in file order, each with its own types, all on the share
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.types.length),
-    [14, 12, 12, 13],
+    [16, 14, 14, 15],
   );
   MATCH_FACTIONS.forEach((faction, f) => {
     for (const t of faction.types) {
@@ -42,15 +42,15 @@ test('the match constants of section 4: 3,000 credits, a cap of 80, two harveste
   assert.deepEqual(MATCH_START, { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 });
 });
 
-test('each faction starts with its Headquarters and harvester, and builds the infantry then the vehicle building', () => {
+test('each faction starts with its Headquarters and harvester, and builds the infantry, the vehicle, then the tech building', () => {
   const ids = (list: readonly number[]) => list.map((t) => MATCH_UNIT_TYPES[t].id);
   assert.deepEqual(
     MATCH_FACTIONS.map((f) => [MATCH_UNIT_TYPES[f.startStructure].id, MATCH_UNIT_TYPES[f.startHarvester].id, ...ids(f.buildOrder)]),
     [
-      ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant'],
-      ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works'],
-      ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works'],
-      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool'],
+      ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab'],
+      ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau'],
+      ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau'],
+      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college'],
     ],
   );
 });
@@ -240,10 +240,10 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['learning without a percent', (raw) => { delete record(record(faction(raw, 'china').mechanisms).productionLearning).percent; }, /productionLearning: missing key "percent"/],
   ['refund above 100', (raw) => { record(faction(raw, 'iraq').mechanisms).recoveryRefundPercent = 101; }, /recoveryRefundPercent: expected a value in \[0, 100\], got 101/],
   ['duplicate faction id', (raw) => { raw.factions.push(structuredClone(raw.factions[0])); }, /factions\[4\].types\[0\].id: duplicate id "usa_headquarters"/],
-  ['unknown type key', (raw) => { type(raw, 'usa_rifleman').power = 5; }, /factions\[0\].types\[6\]: unknown key "power"/],
-  ['missing type key', (raw) => { delete type(raw, 'usa_rifleman').repair; }, /factions\[0\].types\[6\]: missing key "repair"/],
+  ['unknown type key', (raw) => { type(raw, 'usa_rifleman').power = 5; }, /factions\[0\].types\[8\]: unknown key "power"/],
+  ['missing type key', (raw) => { delete type(raw, 'usa_rifleman').repair; }, /factions\[0\].types\[8\]: missing key "repair"/],
   ['id of another faction', (raw) => { type(raw, 'usa_rifleman').id = 'china_rifleman'; }, /expected an id that starts with "usa_", got "china_rifleman"/],
-  ['missing name', (raw) => { type(raw, 'usa_rifleman').name = ''; }, /types\[6\].name: expected a non-empty trimmed text/],
+  ['missing name', (raw) => { type(raw, 'usa_rifleman').name = ''; }, /types\[8\].name: expected a non-empty trimmed text/],
   ['unused type', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['usa_rifleman', 'usa_missile_team']; }, /no structure of the faction produces usa_long_rifle; an unused type/],
   ['produces another faction', (raw) => { block(raw, 'usa_training_ground', 'structure').produces = ['china_rifle_trooper']; }, /produces\[0\]: unknown name "china_rifle_trooper"/],
   ['produces a structure', (raw) => { block(raw, 'usa_headquarters', 'structure').produces = ['usa_training_ground', 'usa_cargo_hauler']; }, /produces\[0\]: usa_training_ground is a structure/],
@@ -259,7 +259,7 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['direct fire beyond sight', (raw) => { block(raw, 'usa_guided_howitzer', 'weapon').indirect = false; }, /range 13312 exceeds sight 7168; only an indirect weapon may outrange its sight/],
   ['armed harvester', (raw) => { type(raw, 'usa_cargo_hauler').repair = { range: 1024, hpPerSecond: 1, targets: 'all' }; }, /harvester: a harvester is a unit without a weapon or a repair block/],
   ['repair targets', (raw) => { block(raw, 'usa_repair_truck', 'repair').targets = 'some'; }, /repair.targets: unknown name "some"/],
-  ['no build block', (raw) => { type(raw, 'usa_rifleman').build = null; }, /types\[6\].build: expected an object, got null/],
+  ['no build block', (raw) => { type(raw, 'usa_rifleman').build = null; }, /types\[8\].build: expected an object, got null/],
   ['start harvester not a harvester', (raw) => { record(faction(raw, 'usa').start).harvester = 'usa_rifleman'; }, /start.structure: usa_headquarters must be a drop-off structure that trains the start harvester/],
   ['build order of a unit', (raw) => { record(faction(raw, 'usa').ai).buildOrder = ['usa_rifleman']; }, /ai.buildOrder\[0\]: usa_rifleman is not a structure to build/],
   ['army mix of a structure', (raw) => { record(record(faction(raw, 'usa').ai).armyMix).usa_vehicle_plant = 1; }, /ai.armyMix: unknown key "usa_vehicle_plant"/],
@@ -275,6 +275,14 @@ const BAD_DATA: [string, (raw: Raw) => void, RegExp][] = [
   ['power source that gives no power', (raw) => { record(faction(raw, 'usa').ai).power = 'usa_training_ground'; }, /ai.power: usa_training_ground does not supply power/],
   ['power source missing on a grid', (raw) => { record(faction(raw, 'china').ai).power = null; }, /ai.power: a faction with a power layer names its power source/],
   ['defence without a weapon', (raw) => { record(faction(raw, 'usa').ai).defence = 'usa_fuel_cell_array'; }, /ai.defence: usa_fuel_cell_array is not a structure with a weapon/],
+  ['upgrade of another faction', (raw) => { (faction(raw, 'usa').upgrades as Record<string, unknown>[])[0].id = 'china_smart_grid'; }, /upgrades\[0\].id: expected an id that starts with "usa_"/],
+  ['upgrade without a type', (raw) => { (faction(raw, 'usa').upgrades as Record<string, unknown>[])[2].applies = 'damage_types'; }, /upgrades\[2\].to: the upgrade changes no type of its faction/],
+  ['player stat on types', (raw) => { (faction(raw, 'china').upgrades as Record<string, unknown>[])[0].applies = 'units'; }, /stat "harvest" needs applies "player"/],
+  ['upgrade text missing', (raw) => { delete (faction(raw, 'usa').upgrades as Record<string, unknown>[])[0].text; }, /upgrades\[0\]: missing key "text"/],
+  ['ai upgrade unknown', (raw) => { record(faction(raw, 'usa').ai).upgrades = ['usa_teleport']; }, /ai.upgrades\[0\]: unknown name "usa_teleport"/],
+  ['tech building that trains', (raw) => { faction(raw, 'usa').tech = 'usa_training_ground'; }, /tech: usa_training_ground must be a structure that counts for survival and trains nothing/],
+  ['income building that counts for survival', (raw) => { record(faction(raw, 'usa').income).structure = 'usa_fuel_cell_array'; }, /income.structure: usa_fuel_cell_array must be a structure that does not count for survival/],
+  ['income that grows without a cap', (raw) => { record(faction(raw, 'soviet').income).cap = 10; }, /a pay that grows needs a cap above credits/],
   ['start credits negative', (raw) => { raw.start.credits = -5; }, /start.credits: expected a value in \[0, 1000000000\], got -5/],
   ['start key unknown', (raw) => { raw.start.structure = 'usa_headquarters'; }, /at start: unknown key "structure"/],
 ];

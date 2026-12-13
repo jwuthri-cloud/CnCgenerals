@@ -59,7 +59,10 @@ export type Snapshot = {
   cargo: Int32Array;
   /** Entries in the production queue of a structure. */
   queueLength: Uint8Array;
-  /** QUEUE_LIMIT type indices per row (QUEUE_LIMIT of src/sim/index.ts), first entry first; entries past queueLength are 0. */
+  /**
+   * QUEUE_LIMIT type indices per row (QUEUE_LIMIT of src/sim/index.ts), first entry first; entries past
+   * queueLength are 0. An entry of types + u researches upgrade u of the match data (section 3.3).
+   */
   queueTypes: Uint8Array;
   /** Ticks left of the first queue entry; 0 with a non-empty queue: it waits for a free exit tile. */
   queueTicksLeft: Int32Array;
@@ -74,6 +77,14 @@ export type Snapshot = {
    * p * types. Left out of hand-made snapshots; then the HUD shows the list price.
    */
   unitCosts?: Int32Array;
+  /**
+   * Research of each upgrade of the match data by each player (RESEARCH_NONE, RESEARCH_QUEUED or
+   * RESEARCH_DONE of src/sim/upgrades.ts): player p's start at p * upgrades. Left out of hand-made
+   * snapshots; then nothing is researched.
+   */
+  upgrades?: Uint8Array;
+  /** Max hit points of each row with its owner's upgrades. Left out of hand-made snapshots; then the type's. */
+  maxHp?: Int32Array;
   /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.

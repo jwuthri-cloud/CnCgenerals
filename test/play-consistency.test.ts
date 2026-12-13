@@ -54,7 +54,9 @@ function checkState(session: Session, snapshot: Snapshot, coverage: Coverage): v
       const structure = MATCH_UNIT_TYPES[snapshot.typeIndex[row]].structure;
       if (structure === undefined || snapshot.owner[row] !== player || snapshot.constructionLeft[row] !== 0) continue;
       const buttons = trainButtons(snapshot, player, MATCH_UNIT_TYPES, CAP, row);
-      assert.deepEqual(buttons.map((button) => button.typeIndex), structure.produces);
+      // A tech building shows one research button per upgrade (code types + u), any other structure what it produces.
+      const codes = structure.researches?.map((u) => MATCH_UNIT_TYPES.length + u) ?? [];
+      assert.deepEqual(buttons.map((button) => button.typeIndex), codes.length > 0 ? codes : structure.produces);
       for (const button of buttons) {
         const expected = trainRefusal(world, player, snapshot.id[row], button.typeIndex);
         assert.equal(button.reason, expected, `tick ${snapshot.tick}, player ${player}, structure ${snapshot.id[row]}, train ${button.id}`);

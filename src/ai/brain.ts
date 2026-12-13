@@ -3,9 +3,9 @@
 // only through the command sink it is given. All state is integers and arrays indexed
 // by entity or type, so two brains with the same seed and the same world history issue the
 // same commands.
-import { FP_ONE, STATE_IDLE } from '../sim/index.ts';
+import { FP_ONE, QUEUE_LIMIT, RESEARCH_DONE, RESEARCH_QUEUED, STATE_IDLE, researchState } from '../sim/index.ts';
 import type { AnyCommand, StructureMemory, World } from '../sim/index.ts';
-import { NO_SITE, findSite } from './placement.ts';
+import { NO_SITE, findSeepSite, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
 import { findRoles } from './roles.ts';
@@ -192,6 +192,7 @@ function think(state: BrainState, starts: StartTiles, faction: FactionPlan, worl
   const turn: Turn = { world, bound, issue, budget: world.credits[state.player], units: scan.units + scan.queued };
   buildStructures(state, turn);
   trainHarvesters(state, turn);
+  research(state, turn);
   trainArmy(state, turn);
   scoutEnemyStart(state, turn);
   capturePoints(state, turn);
@@ -256,10 +257,14 @@ function homeTile(world: World, player: number, roles: Roles): { x: number; y: n
   throw new Error(`computer player ${player}: owns no structure when it first thinks`);
 }
 
-/** The faction's army weight of each type times the doctrine's weight of its producer's place in the build order. */
+/**
+ * The faction's army weight of each type times the doctrine's weight of its producer's place in
+ * the build order; 'vehicles' favours the last producer of the order (the tech building trains nothing).
+ */
 function doctrineWeights(doctrine: Doctrine, roles: Roles): Int32Array {
   const weights = new Int32Array(roles.typeCount);
-  const last = roles.buildOrder.length - 1;
+  let last = 0;
+  for (let t = 0; t < roles.typeCount; t++) last = Math.max(last, roles.category[t]);
   for (let t = 0; t < roles.typeCount; t++) {
     const category = roles.category[t];
     if (category === NONE) continue;
@@ -327,8 +332,49 @@ function buildStructures(state: BrainState, turn: Turn): void {
     return;
   }
   const next = nextInBuildOrder(roles, scan);
-  if (next !== NONE) tryBuild(state, turn, next);
-  else if (state.launched && roles.defence !== NONE && scan.liveOfType[roles.defence] < roles.defenceCount) tryBuild(state, turn, roles.defence);
+  if (next !== NONE) {
+    tryBuild(state, turn, next);
+    return;
+  }
+  // Income buildings once the build order stands (section 3.10), then the defences once it has attacked.
+  if (scan.liveOfType[roles.income] < roles.incomeCount && tryBuild(state, turn, roles.income)) return;
+  if (state.launched && roles.defence !== NONE && scan.liveOfType[roles.defence] < roles.defenceCount) tryBuild(state, turn, roles.defence);
+}
+
+// ---- Rule 3: upgrades ----
+
+/** The first upgrade of the faction's order that the player has not researched (it may be queued); NONE when all are done. */
+function nextUpgrade(state: BrainState, turn: Turn): number {
+  // A world made without upgrades (tests) researches nothing.
+  if (turn.world.config.upgrades === undefined) return NONE;
+  for (const u of turn.bound.roles.upgradeOrder) {
+    if (researchState(turn.world, state.player, u) !== RESEARCH_DONE) return u;
+  }
+  return NONE;
+}
+
+/** One research at a time, in the faction's order, in a complete tech building, once it can pay. */
+function research(state: BrainState, turn: Turn): void {
+  const { roles, scan } = turn.bound;
+  const u = nextUpgrade(state, turn);
+  if (u === NONE || scan.completeOfType[roles.tech] === 0 || researchState(turn.world, state.player, u) === RESEARCH_QUEUED) return;
+  const cost = turn.world.config.upgrades![u].cost;
+  if (turn.budget < cost) return;
+  const lab = shortestQueue(turn, (structureType) => structureType === roles.tech, QUEUE_LIMIT);
+  if (lab === NONE) return;
+  send(state, turn, { tick: turn.world.tick, player: state.player, seq: state.seq, type: 'train', structure: lab, typeIndex: roles.typeCount + u });
+  turn.budget -= cost;
+  scan.queueLength[lab] += 1;
+}
+
+/** What the army keeps back: the next structure of the build order, else the next upgrade to start. */
+function reserveFor(state: BrainState, turn: Turn): number {
+  const { roles, scan } = turn.bound;
+  const next = nextInBuildOrder(roles, scan);
+  if (next !== NONE) return roles.cost[next];
+  const u = nextUpgrade(state, turn);
+  if (u === NONE || researchState(turn.world, state.player, u) === RESEARCH_QUEUED) return 0;
+  return turn.world.config.upgrades![u].cost;
 }
 
 /** Builds the power structure, or trains the power unit (Iraq's Generator Truck, which stays parked where it appears). */
@@ -348,7 +394,10 @@ function tryBuild(state: BrainState, turn: Turn, typeIndex: number): boolean {
   const { roles, scan, blocked } = turn.bound;
   const cost = roles.cost[typeIndex];
   if (turn.budget < cost || !requirementsMet(roles, scan, typeIndex)) return false;
-  const site = findSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
+  const site =
+    roles.onSeep[typeIndex] === 1
+      ? findSeepSite(turn.world, state.player, roles, typeIndex, scan.anchor)
+      : findSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
   if (site === NO_SITE) return false;
   const width = turn.world.config.map.width;
   send(state, turn, {
@@ -405,15 +454,14 @@ function train(state: BrainState, turn: Turn, structure: number, typeIndex: numb
 /**
  * While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
  * unit picked by the doctrine weights, keeping back the cost of the next structure of the
- * build order. A pick that cannot be paid yet is kept for the next think, so cheap units do
+ * build order or of the next upgrade (reserveFor). A pick that cannot be paid yet is kept for the next think, so cheap units do
  * not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
  * player spends what it has left on what it can afford.
  */
 function trainArmy(state: BrainState, turn: Turn): void {
   const { roles, scan } = turn.bound;
   const broke = scan.resourcesLeft === 0 && scan.cargo === 0;
-  const next = nextInBuildOrder(roles, scan);
-  const reserve = next === NONE || broke ? 0 : roles.cost[next];
+  const reserve = broke ? 0 : reserveFor(state, turn);
   const candidates: number[] = [];
   while (underUnitCap(turn)) {
     trainableCombatTypes(turn, candidates);

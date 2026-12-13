@@ -1,8 +1,8 @@
 // Page logic: the command bar and top bar model (play-spec section 10).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
-import type { UnitTypeDef } from '../src/sim/index.ts';
+import { MATCH_DATA, MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
+import { RESEARCH_DONE, RESEARCH_QUEUED, type UnitTypeDef } from '../src/sim/index.ts';
 import {
   TYPE_LABELS,
   buildButtons,
@@ -48,13 +48,15 @@ function reasons(buttons: { reason: string | null }[]): (string | null)[] {
 
 test('labels of the USA types come from the faction file', () => {
   assert.deepEqual(
-    MATCH_UNIT_TYPES.slice(0, 14).map((unitType) => TYPE_LABELS[unitType.id]),
+    MATCH_UNIT_TYPES.slice(0, 16).map((unitType) => TYPE_LABELS[unitType.id]),
     [
       'Headquarters',
       'Training Ground',
       'Vehicle Plant',
       'Fuel Cell Array',
       'Missile Battery',
+      'Research Lab',
+      'Oil Well',
       'Cargo Hauler',
       'Rifleman',
       'Missile Team',
@@ -74,7 +76,7 @@ test("buildButtons: only the player's faction's structures", () => {
   const snapshot = makeSnapshot({ credits: [10_000, 0], entities: [{ id: 0, typeIndex: china, owner: 0, x: fixed(30), y: fixed(30) }] });
   assert.deepEqual(
     buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
-    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower'],
+    ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower', 'china_planning_bureau', 'china_coal_mine'],
   );
 });
 
@@ -88,19 +90,22 @@ test('buildButtons: one per buildable structure type, ascending, with cost, seco
       [FACTORY, 'usa_vehicle_plant', 'Vehicle Plant', 1200, 25, 'C'],
       [matchTypeIndex('usa_fuel_cell_array'), 'usa_fuel_cell_array', 'Fuel Cell Array', 400, 10, 'V'],
       [matchTypeIndex('usa_missile_battery'), 'usa_missile_battery', 'Missile Battery', 900, 20, 'B'],
+      [matchTypeIndex('usa_research_lab'), 'usa_research_lab', 'Research Lab', 1500, 30, 'N'],
+      [matchTypeIndex('usa_oil_well'), 'usa_oil_well', 'Oil Well', 2700, 25, 'M'],
     ],
   );
 });
 
 test('buildButtons: requires (with the missing labels) comes before credits', () => {
   const nothing = buildButtons(makeSnapshot({ credits: [100, 0], entities: PRESENT }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires', 'requires', 'requires']);
+  assert.deepEqual(reasons(nothing), ['credits', 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
   assert.deepEqual(nothing[1].missing, ['Headquarters']);
   assert.deepEqual(nothing[2].missing, ['Training Ground']);
   assert.equal(nothing[1].enabled, false);
 
   const withHq = buildButtons(makeSnapshot({ credits: [600, 0], entities: [structure(0, 0, HQ, 2)] }), 0, MATCH_UNIT_TYPES);
-  assert.deepEqual(reasons(withHq), ['credits', null, 'requires', null, 'credits']);
+  assert.deepEqual(reasons(withHq), ['credits', null, 'requires', null, 'credits', 'requires', 'credits']);
+  assert.deepEqual(withHq[5].missing, ['Vehicle Plant']);
   assert.deepEqual(withHq[1].missing, []);
   assert.equal(withHq[1].enabled, true);
 });
@@ -110,8 +115,8 @@ test('buildButtons: a structure under construction or of another player satisfie
     credits: [5000, 5000],
     entities: [structure(0, 0, HQ, 2, { constructionLeft: 10 }), structure(1, 1, HQ, 10), structure(2, 1, BARRACKS, 20)],
   });
-  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires', 'requires', 'requires']);
-  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null, null, null]);
+  assert.deepEqual(reasons(buildButtons(snapshot, 0, MATCH_UNIT_TYPES)), [null, 'requires', 'requires', 'requires', 'requires', 'requires', 'requires']);
+  assert.deepEqual(reasons(buildButtons(snapshot, 1, MATCH_UNIT_TYPES)), [null, null, null, null, null, 'requires', null]);
 });
 
 test('trainButtons: one per produced type with hotkeys by position; empty for anything but a complete own structure', () => {
@@ -131,7 +136,7 @@ test('trainButtons: one per produced type with hotkeys by position; empty for an
     [
       [RIFLE, 'Rifleman', 120, 5, 'Z', true],
       [ROCKET, 'Missile Team', 300, 8, 'X', true],
-      [LONG_RIFLE, 'Long Rifle', 400, 10, 'C', true],
+      [LONG_RIFLE, 'Long Rifle', 400, 10, 'C', false],
     ],
   );
   assert.deepEqual(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, CAP, 1), [], 'under construction');
@@ -148,11 +153,12 @@ test('trainButtons: credits, then queue-full, then unit-cap', () => {
   const full = [RIFLE, RIFLE, RIFLE, RIFLE, RIFLE];
   const at = (credits: number, queue: number[], cap: number) =>
     reasons(trainButtons(makeSnapshot({ credits: [credits, 0], entities: [structure(0, 0, BARRACKS, 2, { queue })] }), 0, MATCH_UNIT_TYPES, cap, 0));
-  assert.deepEqual(at(150, [], CAP), [null, 'credits', 'credits']);
-  assert.deepEqual(at(50, full, 5), ['credits', 'credits', 'credits'], 'credits before queue-full and unit-cap');
-  assert.deepEqual(at(5000, full, 5), ['queue-full', 'queue-full', 'queue-full'], 'queue-full before unit-cap');
-  assert.deepEqual(at(5000, [RIFLE, RIFLE], 2), ['unit-cap', 'unit-cap', 'unit-cap']);
-  assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null, null]);
+  // The Long Rifle needs the Research Lab (section 2.5): requires comes before every other reason.
+  assert.deepEqual(at(150, [], CAP), [null, 'credits', 'requires']);
+  assert.deepEqual(at(50, full, 5), ['credits', 'credits', 'requires'], 'credits before queue-full and unit-cap');
+  assert.deepEqual(at(5000, full, 5), ['queue-full', 'queue-full', 'requires'], 'queue-full before unit-cap');
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 2), ['unit-cap', 'unit-cap', 'requires']);
+  assert.deepEqual(at(5000, [RIFLE, RIFLE], 3), [null, null, 'requires']);
 });
 
 test('trainButtons: the cost and the credits check use the snapshot cost after production learning', () => {
@@ -173,7 +179,7 @@ test('trainButtons: requires comes first, with the missing labels', () => {
   );
   const snapshot = makeSnapshot({ credits: [10, 0], entities: [structure(0, 0, FACTORY, 2)] });
   const buttons = trainButtons(snapshot, 0, types, CAP, 0);
-  assert.deepEqual(reasons(buttons), ['credits', 'requires', 'credits', 'credits', 'credits']);
+  assert.deepEqual(reasons(buttons), ['credits', 'requires', 'credits', 'credits', 'requires']);
   assert.deepEqual(buttons[1].missing, ['Training Ground']);
   assert.deepEqual(buttons.slice(0, 2).map((b) => b.typeIndex), [SCOUT, TANK]);
 });
@@ -189,8 +195,8 @@ test('the unit cap counts live non-structure units plus every queue entry of the
   ];
   const snapshot = makeSnapshot({ credits: [5000, 5000], entities });
   // 1 + 2 queued, 2 units: 5.
-  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 5, 0)), ['unit-cap', 'unit-cap', 'unit-cap']);
-  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 6, 0)), [null, null, null]);
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 5, 0)), ['unit-cap', 'unit-cap', 'requires']);
+  assert.deepEqual(reasons(trainButtons(snapshot, 0, MATCH_UNIT_TYPES, 6, 0)), [null, null, 'requires']);
 });
 
 test('queueOf: entries, progress of the first entry, waiting', () => {
@@ -309,4 +315,34 @@ test('powerView: the bar, the grace in whole seconds, the tooltip list and the m
   assert.equal(powerView(snapshot, 2).shown, false, '0 and 0: no power layer to show');
   assert.equal(powerView(snapshot, 2).minimap, true);
   assert.throws(() => powerView(snapshot, 3), /player 3 is not a player/);
+});
+
+test('trainButtons of a tech building: one research button per upgrade with its exact effect text; researched, researching, credits, queue-full', () => {
+  const LAB = matchTypeIndex('usa_research_lab');
+  const U = MATCH_DATA.upgrades.length;
+  const code = (id: string) => MATCH_UNIT_TYPES.length + MATCH_DATA.upgrades.findIndex((u) => u.id === id);
+  const snapshot = makeSnapshot({ credits: [1200, 0], entities: [structure(0, 0, LAB, 2, { queue: [code('usa_smart_grid')], queueTicksLeft: 300 })] });
+  const upgrades = new Uint8Array(2 * U);
+  upgrades[MATCH_DATA.upgrades.findIndex((u) => u.id === 'usa_smart_grid')] = RESEARCH_QUEUED;
+  upgrades[MATCH_DATA.upgrades.findIndex((u) => u.id === 'usa_long_range_optics')] = RESEARCH_DONE;
+  const buttons = trainButtons({ ...snapshot, upgrades }, 0, MATCH_UNIT_TYPES, CAP, 0);
+  assert.deepEqual(
+    buttons.map((b) => [b.typeIndex, b.id, b.label, b.cost, b.seconds, b.hotkey, b.reason, b.effect]),
+    [
+      [code('usa_smart_grid'), 'usa_smart_grid', 'Smart Grid', 600, 20, 'Z', 'researching', 'Fuel Cell Array +10 power'],
+      [code('usa_long_range_optics'), 'usa_long_range_optics', 'Long-Range Optics', 1000, 30, 'X', 'researched', 'All units +2 tiles sight'],
+      [code('usa_reactive_plating'), 'usa_reactive_plating', 'Reactive Plating', 1500, 45, 'C', 'credits', 'Vehicles and aircraft +15% max HP'],
+      [code('usa_precision_munitions'), 'usa_precision_munitions', 'Precision Munitions', 1800, 50, 'V', 'credits', 'Rocket weapons +12% damage'],
+    ],
+  );
+  // The research shows as the building's queue: its name and its progress.
+  assert.deepEqual(queueOf(snapshot, 0, MATCH_UNIT_TYPES), { entries: [{ typeIndex: code('usa_smart_grid'), label: 'Smart Grid' }], progress: 0.5, waiting: false });
+  const full = makeSnapshot({ credits: [9000, 0], entities: [structure(0, 0, LAB, 2, { queue: [RIFLE, RIFLE, RIFLE, RIFLE, RIFLE] })] });
+  assert.deepEqual(reasons(trainButtons(full, 0, MATCH_UNIT_TYPES, CAP, 0)), ['queue-full', 'queue-full', 'queue-full', 'queue-full']);
+});
+
+test('summarize reads the max hit points with upgrades from the snapshot', () => {
+  const snapshot = makeSnapshot({ credits: [0, 0], entities: [unit(0, 0, TANK, { hp: 500 })] });
+  assert.equal(summarize(snapshot, [0], MATCH_UNIT_TYPES).single?.maxHp, MATCH_UNIT_TYPES[TANK].maxHp);
+  assert.equal(summarize({ ...snapshot, maxHp: Int32Array.of(552) }, [0], MATCH_UNIT_TYPES).single?.maxHp, 552);
 });

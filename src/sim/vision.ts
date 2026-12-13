@@ -7,6 +7,7 @@ import { FP_SHIFT, NEUTRAL, NEVER_SEEN, POINT_RADAR, RADAR_SIGHT, VISION_LINGER_
 import type { StructureMemory, World } from './types.ts';
 import { pointCentre } from './capture.ts';
 import { requireInt } from './validate.ts';
+import { sightOf } from './upgrades.ts';
 import { isStructure, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -25,7 +26,7 @@ export function updateVision(world: World): void {
     if (state.alive[i] !== 1) continue;
     const type = state.typeIndex[i];
     if (state.types.isStructure[type] === 1 && state.constructionLeft[i] !== 0) continue;
-    reveal(state, state.owner[i] * area, state.x[i], state.y[i], state.types.sight[type] + state.types.edgeRadius[type]);
+    reveal(state, state.owner[i] * area, state.x[i], state.y[i], sightOf(state, i) + state.types.edgeRadius[type]);
   }
   // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
   for (let k = 0; k < state.pointCount; k++) {

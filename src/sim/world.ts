@@ -37,6 +37,7 @@ import type {
   StructureDef,
   StructureMemory,
   UnitTypeDef,
+  UpgradeDef,
   WeaponDef,
   World,
 } from './types.ts';
@@ -107,6 +108,15 @@ type UnitTypeTable = {
   readonly anyStructure: boolean;
   readonly anyHarvester: boolean;
   readonly anyPower: boolean;
+  // Income buildings (section 3.10); 0 and false for other types.
+  readonly incomeCredits: Int32Array;
+  readonly incomePerMinute: Int32Array;
+  readonly incomeCap: Int32Array;
+  readonly incomeBounty: Int32Array;
+  readonly onSeep: Uint8Array;
+  readonly anyIncome: boolean;
+  /** Per structure type: the upgrades it researches. */
+  readonly researches: readonly (readonly number[])[];
 };
 
 export type WorldState = World & {
@@ -184,6 +194,20 @@ export type WorldState = World & {
   readonly liveStructures: Int32Array;
   /** Per tile: the resource node on it, or NO_NODE. */
   readonly nodeAtTile: Int32Array;
+  // Upgrades (upgrades.ts): per player and upgrade, 1 once researched; the bonus channel per
+  // player and type (at player * typeCount + type) and per player; all follow from `researched`.
+  readonly upgradeCount: number;
+  readonly researched: Uint8Array;
+  readonly bonusHp: Int32Array; // percent
+  readonly bonusDamage: Int32Array; // percent
+  readonly bonusSpeed: Int32Array; // percent
+  readonly bonusRange: Int32Array; // fixed point
+  readonly bonusSight: Int32Array; // fixed point
+  readonly bonusPower: Int32Array; // supply
+  readonly bonusHarvest: Int32Array; // per player, percent
+  readonly bonusRepairCap: Int32Array; // per player, percent points
+  /** Per tile: 1 on an oil seep. */
+  readonly seepAtTile: Uint8Array;
   // Private per-point fields (capture.ts).
   readonly pointKind: Int32Array;
   readonly pointTileX: Int32Array;
@@ -234,6 +258,9 @@ export function createWorld(config: SimConfig): World {
   const types = buildTypeTable(own.unitTypes);
   const resources = own.resources ?? [];
   const points = own.capturePoints ?? [];
+  const upgrades = own.upgrades ?? [];
+  const seeps = own.oilSeeps ?? [];
+  const typeSlots = players * own.unitTypes.length;
   const startCredits = own.startCredits ?? 0;
   const factions = own.factions ?? [];
   const playerFactionIndex = Int32Array.from(own.playerTeams, (_, p) => own.playerFactions?.[p] ?? NO_FACTION);
@@ -276,7 +303,15 @@ export function createWorld(config: SimConfig): World {
     armorPercent: Int32Array.from(own.armorTable.flat()),
     armorClasses: own.armorTable[0].length,
     playerCount: players,
-    matchRules: types.anyStructure || types.anyHarvester || types.anyPower || resources.length > 0 || points.length > 0 || startCredits > 0 || factions.length > 0,
+    matchRules:
+      types.anyStructure ||
+      types.anyHarvester ||
+      types.anyPower ||
+      resources.length > 0 ||
+      points.length > 0 ||
+      startCredits > 0 ||
+      factions.length > 0 ||
+      upgrades.length > 0,
     order: new Uint8Array(capacity),
     goalX: new Int32Array(capacity),
     goalY: new Int32Array(capacity),
@@ -306,6 +341,17 @@ export function createWorld(config: SimConfig): World {
     ownedStructure: new Uint8Array(players),
     liveStructures: new Int32Array(players),
     nodeAtTile: nodeTileIndex(map, resources),
+    upgradeCount: upgrades.length,
+    researched: new Uint8Array(players * upgrades.length),
+    bonusHp: new Int32Array(typeSlots),
+    bonusDamage: new Int32Array(typeSlots),
+    bonusSpeed: new Int32Array(typeSlots),
+    bonusRange: new Int32Array(typeSlots),
+    bonusSight: new Int32Array(typeSlots),
+    bonusPower: new Int32Array(typeSlots),
+    bonusHarvest: new Int32Array(players),
+    bonusRepairCap: new Int32Array(players),
+    seepAtTile: seepTileIndex(map, seeps),
     pointKind: Int32Array.from(points, (point) => point.kind),
     pointTileX: Int32Array.from(points, (point) => point.tileX),
     pointTileY: Int32Array.from(points, (point) => point.tileY),
@@ -354,6 +400,8 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.factions !== undefined) copy.factions = Object.freeze(config.factions.map((f) => Object.freeze({ ...f })));
   if (config.playerFactions !== undefined) copy.playerFactions = Object.freeze(config.playerFactions.slice());
   if (config.capturePoints !== undefined) copy.capturePoints = Object.freeze(config.capturePoints.map(copyCapturePoint));
+  if (config.upgrades !== undefined) copy.upgrades = Object.freeze(config.upgrades.map(copyUpgrade));
+  if (config.oilSeeps !== undefined) copy.oilSeeps = Object.freeze(config.oilSeeps.map((s) => Object.freeze({ tileX: s.tileX, tileY: s.tileY })));
   return Object.freeze(copy);
 }
 
@@ -390,7 +438,14 @@ function copyStructure(def: StructureDef): StructureDef {
   const copy: StructureDef = { footprint: def.footprint, dropOff: def.dropOff, produces: Object.freeze(def.produces.slice()) };
   if (def.survival !== undefined) copy.survival = def.survival;
   if (def.powered !== undefined) copy.powered = def.powered;
+  if (def.income !== undefined) copy.income = Object.freeze({ ...def.income });
+  if (def.researches !== undefined) copy.researches = Object.freeze(def.researches.slice());
   return Object.freeze(copy);
+}
+
+function copyUpgrade(def: UpgradeDef): UpgradeDef {
+  const { id, cost, ticks, stat, amount } = def;
+  return Object.freeze({ id, cost, ticks, stat, amount, types: Object.freeze(def.types.slice()) });
 }
 
 function copyRepair(def: RepairDef): RepairDef {
@@ -411,6 +466,12 @@ function copyResourceNode(node: ResourceNode): ResourceNode {
 
 function copyCapturePoint(point: CapturePoint): CapturePoint {
   return Object.freeze({ kind: point.kind, tileX: point.tileX, tileY: point.tileY });
+}
+
+function seepTileIndex(map: MapData, seeps: readonly { tileX: number; tileY: number }[]): Uint8Array {
+  const index = new Uint8Array(map.width * map.height);
+  for (const seep of seeps) index[seep.tileY * map.width + seep.tileX] = 1;
+  return index;
 }
 
 function nodeTileIndex(map: MapData, resources: readonly ResourceNode[]): Int32Array {
@@ -462,6 +523,11 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     buildable: new Uint8Array(count),
     buildCost: new Int32Array(count),
     buildTicks: new Int32Array(count),
+    incomeCredits: new Int32Array(count),
+    incomePerMinute: new Int32Array(count),
+    incomeCap: new Int32Array(count),
+    incomeBounty: new Int32Array(count),
+    onSeep: new Uint8Array(count),
   };
   let maxRadius = 0;
   let maxEdgeRadius = 0;
@@ -499,6 +565,14 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
       table.powered[t] = def.structure.powered === true ? 1 : 0;
       table.edgeRadius[t] = def.radius;
       maxEdgeRadius = Math.max(maxEdgeRadius, def.radius);
+      const income = def.structure.income;
+      if (income !== undefined) {
+        table.incomeCredits[t] = income.credits;
+        table.incomePerMinute[t] = income.perMinute;
+        table.incomeCap[t] = income.cap;
+        table.incomeBounty[t] = income.bountyPercent;
+        table.onSeep[t] = income.onSeep ? 1 : 0;
+      }
     } else {
       maxRadius = Math.max(maxRadius, def.radius);
     }
@@ -522,6 +596,8 @@ function buildTypeTable(types: readonly UnitTypeDef[]): UnitTypeTable {
     anyStructure: table.isStructure.includes(1),
     anyHarvester: table.isHarvester.includes(1),
     anyPower: table.power.some((p) => p !== 0),
+    anyIncome: types.some((def) => def.structure?.income !== undefined),
+    researches: types.map((def) => def.structure?.researches ?? NO_TYPES),
   };
 }
 
@@ -571,7 +647,8 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.x[index] = x;
   state.y[index] = y;
   state.facing[index] = 0;
-  state.hp[index] = state.types.maxHp[typeIndex];
+  // Max hit points with the owner's upgrades (upgrades.ts maxHpOf).
+  state.hp[index] = Math.trunc((state.types.maxHp[typeIndex] * (100 + state.bonusHp[owner * state.types.maxHp.length + typeIndex])) / 100);
   state.state[index] = STATE_IDLE;
   state.order[index] = ORDER_NONE;
   state.goalX[index] = 0;

@@ -5,6 +5,7 @@ import { distSq } from './intmath.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
 import { isPoweredDown } from './power.ts';
 import { seesUnitNow } from './vision.ts';
+import { rangeOf, sightOf } from './upgrades.ts';
 import { setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -35,7 +36,7 @@ export function acquireTargets(state: WorldState): void {
       setTarget(state, i, NO_ENTITY);
       continue;
     }
-    const sight = acquireReach(state, type);
+    const sight = acquireReach(state, i);
     const ignored = ignoredTarget[i];
     if (ignored !== NO_ENTITY && distSq(x[i], y[i], x[ignored], y[ignored]) > reachSq(state, sight, ignored)) {
       ignoredTarget[i] = NO_ENTITY;
@@ -49,9 +50,9 @@ export function acquireTargets(state: WorldState): void {
   }
 }
 
-/** How far the type looks for targets: its weapon range when indirect, else its sight. */
-function acquireReach(state: WorldState, type: number): number {
-  return state.types.indirect[type] === 1 ? state.types.range[type] : state.types.sight[type];
+/** How far entity i looks for targets: its weapon range when indirect, else its sight (both with upgrades). */
+function acquireReach(state: WorldState, i: number): number {
+  return state.types.indirect[state.typeIndex[i]] === 1 ? rangeOf(state, i) : sightOf(state, i);
 }
 
 /** A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now. */
@@ -72,8 +73,8 @@ function nearestEnemy(state: WorldState, i: number): number {
   const { acquisitionGrid: grid, owner, x, y, types, typeIndex } = state;
   const { bucketStart, entities, columns, cells, layers, layerOf } = grid;
   const type = typeIndex[i];
-  const sight = acquireReach(state, type);
-  const range = types.range[type];
+  const sight = acquireReach(state, i);
+  const range = rangeOf(state, i);
   const targets = types.targets[type];
   const indirect = types.indirect[type] === 1;
   const ignored = state.ignoredTarget[i];

@@ -30,7 +30,8 @@ function mixWord(hash: number, value: number): number {
  * the power deficit ticks per player; and the units trained per player
  * and type (production learning). A world with capture points adds per point the owner, progress,
  * captor, captor hit points and first-capture flag, and per live entity the point it is ordered to
- * capture. A world without match features hashes as before.
+ * capture. A world with upgrades adds per player and upgrade the researched flag (the bonus
+ * channel follows from it). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -58,6 +59,7 @@ function mixMatchState(hash: number, state: WorldState): number {
     h = mixWord(h, state.powerDeficitTicks[p]);
   }
   for (let k = 0; k < state.trained.length; k++) h = mixWord(h, state.trained[k]);
+  for (let k = 0; k < state.researched.length; k++) h = mixWord(h, state.researched[k]);
   for (let n = 0; n < state.resourceCount; n++) h = mixWord(h, state.resourceAmount[n]);
   for (let k = 0; k < state.pointCount; k++) {
     h = mixWord(h, state.pointOwner[k]);

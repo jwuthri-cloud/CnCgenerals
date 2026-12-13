@@ -128,11 +128,11 @@ function advance(run: Run, untilTick: number): void {
   }
 }
 
-test('roles come from the definitions: headquarters, harvester, build order barracks then factory', () => {
+test('roles come from the definitions: headquarters, harvester, build order barracks, factory, then the tech building', () => {
   const roles = findRoles(MATCH_UNIT_TYPES, USA);
   assert.equal(roles.headquartersType, HEADQUARTERS);
   assert.equal(roles.harvesterType, HARVESTER);
-  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY]);
+  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY, matchTypeIndex('usa_research_lab')]);
   assert.deepEqual(
     [...roles.category],
     MATCH_UNIT_TYPES.map((_, t) =>

@@ -16,6 +16,12 @@ export type FactionPlan = {
   /** The defence built once the build order is complete, and how many; -1 and 0 for none. */
   readonly defence: number;
   readonly defenceCount: number;
+  /** The tech building (in the build order) and the upgrades it researches, in the order to research them. */
+  readonly tech: number;
+  readonly upgradeOrder: readonly number[];
+  /** The income building, built up to incomeCount times once the build order is complete. */
+  readonly income: number;
+  readonly incomeCount: number;
 };
 
 export type Roles = {
@@ -52,6 +58,12 @@ export type Roles = {
   readonly powerMargin: number;
   readonly defence: number;
   readonly defenceCount: number;
+  readonly tech: number;
+  readonly upgradeOrder: readonly number[];
+  readonly income: number;
+  readonly incomeCount: number;
+  /** 1 for a structure that stands on an oil seep. */
+  readonly onSeep: Uint8Array;
 };
 
 export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Roles {
@@ -105,6 +117,12 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
   if (plan.defence !== -1 && (types[plan.defence]?.structure === undefined || types[plan.defence].build === undefined)) {
     throw new Error(`computer player: defence type ${plan.defence} is not a buildable structure`);
   }
+  if (types[plan.income]?.structure?.income === undefined || types[plan.income].build === undefined) {
+    throw new Error(`computer player: income type ${plan.income} is not a buildable income building`);
+  }
+  if (types[plan.tech]?.structure === undefined || !buildOrder.includes(plan.tech)) {
+    throw new Error(`computer player: tech type ${plan.tech} is not a structure of the build order`);
+  }
   const trainsPower = new Uint8Array(typeCount);
   for (let t = 0; t < typeCount; t++) {
     if (plan.powerSource !== -1 && types[t].structure?.produces.includes(plan.powerSource) === true) trainsPower[t] = 1;
@@ -138,5 +156,10 @@ export function findRoles(types: readonly UnitTypeDef[], plan: FactionPlan): Rol
     powerMargin,
     defence: plan.defence,
     defenceCount: plan.defenceCount,
+    tech: plan.tech,
+    upgradeOrder: plan.upgradeOrder,
+    income: plan.income,
+    incomeCount: plan.incomeCount,
+    onSeep: Uint8Array.from(types, (def) => (def.structure?.income?.onSeep === true ? 1 : 0)),
   };
 }

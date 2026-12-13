@@ -123,7 +123,8 @@ function buildDefence(footprint: number): StructureModel {
 /**
  * Model builder per structure type id, by role: every faction's headquarters, infantry building
  * (first of its build order) and vehicle building (second) share one built-in shape, and so do its
- * power structure and its defence.
+ * power structure and its defence; the tech building looks like the vehicle building, the income
+ * building like the power structure.
  */
 export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = Object.fromEntries(
   MATCH_FACTIONS.flatMap((faction) => {
@@ -136,6 +137,10 @@ export const STRUCTURE_MODELS: Readonly<Record<string, () => StructureModel>> = 
     if (power?.structure !== undefined) entries.push([power.id, () => buildPower(power.structure?.footprint ?? 2)]);
     const defence = MATCH_UNIT_TYPES[faction.defence];
     if (defence?.structure !== undefined) entries.push([defence.id, () => buildDefence(defence.structure?.footprint ?? 2)]);
+    // ponytail: the browser page reuses shapes for slice 6; the Unity build has the real slots.
+    entries.push([MATCH_UNIT_TYPES[faction.tech].id, buildFactory]);
+    const income = MATCH_UNIT_TYPES[faction.income];
+    entries.push([income.id, () => buildPower(income.structure?.footprint ?? 3)]);
     return entries;
   }),
 );

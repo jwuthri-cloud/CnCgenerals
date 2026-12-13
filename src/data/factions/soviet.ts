@@ -1,4 +1,4 @@
-// Soviet: Steel (docs/design/milestone-1.md, sections 2.4 and 4). Ground forces of slice 3.
+// Soviet: Steel (docs/design/milestone-1.md, sections 2.4 and 4). Ground forces of slice 3, tech and income of slice 6.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -81,6 +81,34 @@ export const RAW_SOVIET = {
       harvester: null,
       repair: null,
       build: { cost: 700, ticks: 450, requires: ['soviet_headquarters'] },
+    },
+    {
+      id: 'soviet_engineering_bureau',
+      name: 'Engineering Bureau',
+      armorClass: 'structure',
+      maxHp: 1800,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: false, survival: true, produces: [], power: 0, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1500, ticks: 900, requires: ['soviet_tank_works'] },
+    },
+    {
+      id: 'soviet_crypto_farm',
+      name: 'Crypto Farm',
+      armorClass: 'structure',
+      maxHp: 1200,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: false, survival: false, produces: [], power: 0, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1500, ticks: 750, requires: ['soviet_headquarters'] },
     },
     {
       id: 'soviet_ore_carrier',
@@ -178,7 +206,7 @@ export const RAW_SOVIET = {
       structure: null,
       harvester: null,
       repair: null,
-      build: { cost: 450, ticks: 300, requires: [] },
+      build: { cost: 450, ticks: 300, requires: ['soviet_engineering_bureau'] },
     },
     {
       id: 'soviet_fighting_track',
@@ -195,8 +223,19 @@ export const RAW_SOVIET = {
       build: { cost: 750, ticks: 360, requires: [] },
     },
   ],
+  // Tech building and upgrades (section 3.3), and the income building (section 3.10).
+  tech: 'soviet_engineering_bureau',
+  upgrades: [
+    { id: 'soviet_thick_armour', name: 'Thick Armour', text: 'Heavy armour class +20% max HP', cost: 1500, ticks: 45 * 30, stat: 'max_hp', amount: 20, applies: 'armor_classes', to: ['heavy'] },
+    { id: 'soviet_heavy_shells', name: 'Heavy Shells', text: 'Cannon and Blast weapons +12% damage', cost: 1500, ticks: 45 * 30, stat: 'damage', amount: 12, applies: 'damage_types', to: ['cannon', 'blast'] },
+    { id: 'soviet_field_kits', name: 'Field Kits', text: 'Field repair cap 50% to 75%', cost: 800, ticks: 30 * 30, stat: 'repair_cap', amount: 25, applies: 'player', to: [] },
+  ],
+  income: { structure: 'soviet_crypto_farm', credits: 10, perMinute: 2, cap: 30, bountyPercent: 0, onSeep: false },
   ai: {
-    buildOrder: ['soviet_muster_hall', 'soviet_tank_works'],
+    buildOrder: ['soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau'],
+    // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
+    upgrades: ['soviet_heavy_shells', 'soviet_thick_armour', 'soviet_field_kits'],
+    incomeCount: 1,
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: null,
     defence: 'soviet_gun_emplacement',

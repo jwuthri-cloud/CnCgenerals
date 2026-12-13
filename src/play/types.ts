@@ -202,7 +202,7 @@ export type Controller = {
   capturePointAt(hit: Hit): number;
 };
 
-export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap';
+export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap' | 'researched' | 'researching';
 
 /** One build or train button of the command bar. */
 export type ButtonState = {
@@ -220,6 +220,8 @@ export type ButtonState = {
   reason: ButtonReason | null;
   /** Labels of the required structures the player does not own, for reason 'requires'. */
   missing: string[];
+  /** A research button (typeIndex = types + upgrade): the upgrade's exact effect text (section 3.3). */
+  effect?: string;
 };
 
 export type QueueView = {

@@ -28,7 +28,7 @@ export function trainRefusal(world: World, player: number, structure: number, ty
   const state = toState(world);
   requirePlayer(state, player, 'trainRefusal');
   requireEntity(state, structure, 'trainRefusal structure');
-  requireTypeIndex(state, typeIndex, 'trainRefusal');
+  requireInt(typeIndex, 0, state.config.unitTypes.length + state.upgradeCount - 1, 'trainRefusal typeIndex');
   return trainCheck(state, player, structure, typeIndex);
 }
 

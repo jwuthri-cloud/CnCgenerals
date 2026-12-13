@@ -108,6 +108,7 @@ function productEntry(action: 'build' | 'train', button: ButtonState, hotkey: st
   const detail = `${button.cost} · ${button.seconds} s`;
   const reason = reasonText(button);
   const titleParts = [`${action === 'build' ? 'Build' : 'Train'} ${button.label}${hotkey === null ? '' : ` [${hotkey}]`}`, `${button.cost} credits, ${button.seconds} s`];
+  if (button.effect !== undefined) titleParts.push(button.effect);
   if (reason !== null) titleParts.push(reason);
   return {
     key: `${action}:${button.id}`,
@@ -132,6 +133,8 @@ export function reasonText(button: ButtonState): string | null {
       return `Needs ${button.missing.join(', ')}`;
     case 'queue-full': return 'Queue is full';
     case 'unit-cap': return 'Unit limit reached';
+    case 'researched': return 'Researched';
+    case 'researching': return 'Researching';
     case null: throw new Error(`button ${button.id} is disabled without a reason`);
   }
 }

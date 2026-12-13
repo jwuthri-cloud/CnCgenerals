@@ -188,7 +188,7 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
         ...head,
         type: 'train',
         structure: expectInteger(command.structure, `${path}.structure`, 0, world.capacity - 1),
-        typeIndex: expectInteger(command.typeIndex, `${path}.typeIndex`, 0, lastType),
+        typeIndex: expectInteger(command.typeIndex, `${path}.typeIndex`, 0, lastType + (world.config.upgrades?.length ?? 0)),
       };
     case 'capture':
       return {

@@ -16,9 +16,27 @@ import {
   MAX_RESOURCE_NODES,
   MAX_SPEED,
   MAX_START_CREDITS,
+  MAX_OIL_SEEPS,
+  MAX_UPGRADE_AMOUNT,
+  MAX_UPGRADES,
   POINT_KINDS,
 } from './constants.ts';
-import type { BuildDef, CapturePoint, FactionDef, HarvesterDef, MapData, RepairDef, ResourceNode, SimConfig, StructureDef, UnitTypeDef, WeaponDef } from './types.ts';
+import type {
+  BuildDef,
+  CapturePoint,
+  FactionDef,
+  HarvesterDef,
+  IncomeDef,
+  MapData,
+  RepairDef,
+  ResourceNode,
+  SimConfig,
+  StructureDef,
+  UnitTypeDef,
+  UpgradeDef,
+  UpgradeStat,
+  WeaponDef,
+} from './types.ts';
 
 const INT32_MAX = 2147483647;
 const UINT32_MAX = 4294967295;
@@ -44,6 +62,12 @@ export function validateConfig(config: SimConfig): void {
   }
   if (config.resources !== undefined) validateResources(config.resources, config.map);
   if (config.capturePoints !== undefined) validateCapturePoints(config.capturePoints, config.map);
+  // Without upgrades in the config, a structure's researches name nothing that can be researched.
+  if (config.upgrades !== undefined) {
+    validateUpgrades(config.upgrades, config.unitTypes);
+    validateResearches(config.unitTypes, config.upgrades.length);
+  }
+  if (config.oilSeeps !== undefined) validateSeeps(config.oilSeeps, config.map);
   if (config.startCredits !== undefined) requireInt(config.startCredits, 0, MAX_START_CREDITS, 'config.startCredits');
   if (config.maxUnitsPerPlayer !== undefined) {
     requireInt(config.maxUnitsPerPlayer, 1, MAX_ENTITIES_LIMIT, 'config.maxUnitsPerPlayer');
@@ -151,9 +175,85 @@ function validateStructure(type: UnitTypeDef, structure: StructureDef, label: st
     throw new Error(`${label}.structure.powered must be a boolean`);
   }
   if (structure.powered === true && type.weapon === null) throw new Error(`${label}.structure.powered needs a weapon`);
+  if (structure.income !== undefined) validateIncome(structure.income, `${label}.structure.income`);
   requireInt(type.speed, 0, 0, `${label}.speed (a structure does not move)`);
   const radius = (footprint * FP_ONE) >> 1;
   requireInt(type.radius, radius, radius, `${label}.radius (footprint * 512 for a structure)`);
+}
+
+function validateIncome(income: IncomeDef, label: string): void {
+  requireObject(income, label);
+  const credits = requireInt(income.credits, 1, MAX_BUILD_COST, `${label}.credits`);
+  requireInt(income.perMinute, 0, MAX_BUILD_COST, `${label}.perMinute`);
+  requireInt(income.cap, credits, MAX_BUILD_COST, `${label}.cap`);
+  requireInt(income.bountyPercent, 0, 100, `${label}.bountyPercent`);
+  if (typeof income.onSeep !== 'boolean') throw new Error(`${label}.onSeep must be a boolean`);
+}
+
+const UPGRADE_STATS: readonly UpgradeStat[] = ['max_hp', 'damage', 'speed', 'range', 'sight', 'power', 'harvest', 'repair_cap'];
+
+/**
+ * At most MAX_UPGRADES upgrades. A per-type stat names distinct types, at least one: maxHp and
+ * speed only units, damage and range only types with a weapon, power only types with power. A
+ * player stat (harvest, repairCap) names none.
+ */
+function validateUpgrades(upgrades: readonly UpgradeDef[], types: readonly UnitTypeDef[]): void {
+  if (!Array.isArray(upgrades) || upgrades.length > MAX_UPGRADES) throw new Error(`config.upgrades must be an array of at most ${MAX_UPGRADES} upgrades`);
+  upgrades.forEach((upgrade, u) => {
+    const label = `config.upgrades[${u}]`;
+    requireObject(upgrade, label);
+    if (typeof upgrade.id !== 'string' || upgrade.id.length === 0) throw new Error(`${label}.id must be a non-empty string`);
+    requireInt(upgrade.cost, 0, MAX_BUILD_COST, `${label}.cost`);
+    requireInt(upgrade.ticks, 1, MAX_BUILD_TICKS, `${label}.ticks`);
+    if (!UPGRADE_STATS.includes(upgrade.stat)) throw new Error(`${label}.stat must be one of ${UPGRADE_STATS.join(', ')}`);
+    requireInt(upgrade.amount, 1, upgrade.stat === 'range' || upgrade.stat === 'sight' ? MAX_MAP_SIDE << 10 : MAX_UPGRADE_AMOUNT, `${label}.amount`);
+    const list = requireIndexList(upgrade.types, `${label}.types`);
+    const playerStat = upgrade.stat === 'harvest' || upgrade.stat === 'repair_cap';
+    if (playerStat !== (list.length === 0)) throw new Error(`${label}.types: ${playerStat ? 'a player stat names no type' : 'expected at least one type'}`);
+    list.forEach((value, k) => {
+      const t = requireInt(value, 0, types.length - 1, `${label}.types[${k}]`);
+      if (list.indexOf(value) !== k) throw new Error(`${label}.types lists type ${t} twice`);
+      const type = types[t];
+      const fits =
+        upgrade.stat === 'max_hp' || upgrade.stat === 'speed'
+          ? type.structure === undefined
+          : upgrade.stat === 'damage' || upgrade.stat === 'range'
+            ? type.weapon !== null
+            : upgrade.stat === 'power'
+              ? (type.power ?? 0) !== 0
+              : true;
+      if (!fits) throw new Error(`${label}.types[${k}]: type ${t} has no ${upgrade.stat} that the upgrade can change`);
+    });
+  });
+}
+
+/** A structure's researches name distinct upgrades. */
+function validateResearches(types: readonly UnitTypeDef[], upgradeCount: number): void {
+  types.forEach((type, t) => {
+    const researches = type.structure?.researches;
+    if (researches === undefined) return;
+    const label = `config.unitTypes[${t}].structure.researches`;
+    const list = requireIndexList(researches, label);
+    list.forEach((value, k) => {
+      requireInt(value, 0, upgradeCount - 1, `${label}[${k}]`);
+      if (list.indexOf(value) !== k) throw new Error(`${label} lists upgrade ${String(value)} twice`);
+    });
+  });
+}
+
+/** At most MAX_OIL_SEEPS seeps on tiles of the map, one per tile. */
+function validateSeeps(seeps: readonly { tileX: number; tileY: number }[], map: MapData): void {
+  if (!Array.isArray(seeps) || seeps.length > MAX_OIL_SEEPS) throw new Error(`config.oilSeeps must be an array of at most ${MAX_OIL_SEEPS} seeps`);
+  const used = new Uint8Array(map.width * map.height);
+  seeps.forEach((seep, k) => {
+    const label = `config.oilSeeps[${k}]`;
+    requireObject(seep, label);
+    const tileX = requireInt(seep.tileX, 0, map.width - 1, `${label}.tileX`);
+    const tileY = requireInt(seep.tileY, 0, map.height - 1, `${label}.tileY`);
+    const tile = tileY * map.width + tileX;
+    if (used[tile] === 1) throw new Error(`${label} shares the tile (${tileX}, ${tileY}) with another seep`);
+    used[tile] = 1;
+  });
 }
 
 function validateHarvester(type: UnitTypeDef, harvester: HarvesterDef, label: string): void {

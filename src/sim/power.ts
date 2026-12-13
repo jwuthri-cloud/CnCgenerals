@@ -11,6 +11,7 @@ import {
 } from './constants.ts';
 import type { World } from './types.ts';
 import { requireInt } from './validate.ts';
+import { powerOf } from './upgrades.ts';
 import { toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -51,7 +52,7 @@ export function updatePower(state: WorldState): void {
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1) continue;
     const type = typeIndex[i];
-    const power = types.power[type];
+    const power = powerOf(state, i);
     if (power === 0) continue;
     const p = owner[i];
     if (types.isStructure[type] === 1) {

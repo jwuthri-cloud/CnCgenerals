@@ -6,6 +6,7 @@ import type { BuildCommand, BuildRefusal, TrainCommand, TrainRefusal, World } fr
 import { requireInt } from './validate.ts';
 import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
+import { RESEARCH_NONE, RESEARCH_QUEUED, completeResearch, researchStateOf } from './upgrades.ts';
 
 export function productionQueueLength(world: World, structure: number): number {
   const state = toState(world);
@@ -47,6 +48,8 @@ export function trainCheck(state: WorldState, player: number, structure: number,
   const { types } = state;
   if (state.defeated[player] === 1) return 'defeated';
   if (!isCompleteStructure(state, structure) || state.owner[structure] !== player) return 'structure';
+  const typeCount = types.buildCost.length;
+  if (typeIndex >= typeCount) return researchCheck(state, player, structure, typeIndex - typeCount);
   if (!types.produces[state.typeIndex[structure]].includes(typeIndex) || types.buildable[typeIndex] !== 1) return 'not-produced';
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
   if (state.credits[player] < trainCost(state, player, typeIndex)) return 'credits';
@@ -67,16 +70,34 @@ function tryBuild(state: WorldState, command: BuildCommand): boolean {
   return true;
 }
 
+/**
+ * Research of upgrade u (section 3.3), after the defeat and structure checks: the structure
+ * researches it, the player has not researched or queued it, can pay, and the queue has room.
+ */
+function researchCheck(state: WorldState, player: number, structure: number, u: number): TrainRefusal | null {
+  if (!state.types.researches[state.typeIndex[structure]].includes(u)) return 'not-produced';
+  const research = researchStateOf(state, player, u);
+  if (research !== RESEARCH_NONE) return research === RESEARCH_QUEUED ? 'researching' : 'researched';
+  if (state.credits[player] < state.config.upgrades![u].cost) return 'credits';
+  if (state.queueLength[structure] >= QUEUE_LIMIT) return 'queue-full';
+  return null;
+}
+
+/** Ticks of a queue entry: a unit's build ticks, or an upgrade's research ticks. */
+function entryTicks(state: WorldState, entry: number): number {
+  const typeCount = state.types.buildTicks.length;
+  return entry < typeCount ? state.types.buildTicks[entry] : state.config.upgrades![entry - typeCount].ticks;
+}
+
 /** The checks of section 4.5; on success the cost is paid and the entry joins the queue. */
 function tryTrain(state: WorldState, command: TrainCommand): boolean {
   const { player, structure, typeIndex } = command;
   if (trainCheck(state, player, structure, typeIndex) !== null) return false;
-  const { types } = state;
   state.credits[player] -= trainCost(state, player, typeIndex);
   const length = state.queueLength[structure];
   state.queueType[structure * QUEUE_LIMIT + length] = typeIndex;
   state.queueLength[structure] = length + 1;
-  if (length === 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
+  if (length === 0) state.queueTimer[structure] = entryTicks(state, typeIndex);
   return true;
 }
 
@@ -92,6 +113,8 @@ function isOwnFaction(state: WorldState, player: number, typeIndex: number): boo
  * learningPercent off for each learningEvery units of the type trained, at most learningMaxPercent off.
  */
 export function trainCost(state: WorldState, player: number, typeIndex: number): number {
+  const typeCount = state.types.buildCost.length;
+  if (typeIndex >= typeCount) return state.config.upgrades![typeIndex - typeCount].cost;
   const cost = state.types.buildCost[typeIndex];
   const faction = state.playerFaction[player];
   if (faction.learningEvery === 0) return cost;
@@ -158,19 +181,26 @@ export function advanceStructures(state: WorldState): void {
 function advanceQueue(state: WorldState, s: number): void {
   const { queueType, queueTimer } = state;
   if (queueTimer[s] > 0) queueTimer[s] -= 1;
-  if (queueTimer[s] > 0 || !hasFreeIndex(state)) return;
-  const tile = exitTile(state, s);
-  if (tile === NO_TILE) return;
+  if (queueTimer[s] > 0) return;
   const first = s * QUEUE_LIMIT;
-  const width = state.ground.width;
-  const half = FP_ONE >> 1;
   const owner = state.owner[s];
-  addEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
-  state.trained[owner * state.types.buildCost.length + queueType[first]] += 1;
+  const typeCount = state.types.buildCost.length;
+  if (queueType[first] >= typeCount) {
+    // A research entry: the upgrade takes effect, no unit appears.
+    completeResearch(state, owner, queueType[first] - typeCount);
+  } else {
+    if (!hasFreeIndex(state)) return;
+    const tile = exitTile(state, s);
+    if (tile === NO_TILE) return;
+    const width = state.ground.width;
+    const half = FP_ONE >> 1;
+    addEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+    state.trained[owner * typeCount + queueType[first]] += 1;
+  }
   const length = state.queueLength[s] - 1;
   queueType.copyWithin(first, first + 1, first + 1 + length);
   state.queueLength[s] = length;
-  queueTimer[s] = length > 0 ? state.types.buildTicks[queueType[first]] : 0;
+  queueTimer[s] = length > 0 ? entryTicks(state, queueType[first]) : 0;
 }
 
 /**

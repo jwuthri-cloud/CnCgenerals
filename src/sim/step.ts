@@ -1,6 +1,6 @@
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
 // milestone-1 section 3.1; repairs after the deaths; capture points after the repairs, section
-// 3.7; last: vision).
+// 3.7; income buildings after the capture points, section 3.10; last: vision).
 import { advanceCapture } from './capture.ts';
 import { runCommands } from './commands.ts';
 import { resolveCombat } from './combat.ts';
@@ -10,6 +10,7 @@ import { applyGroundChange } from './ground.ts';
 import { advanceHarvesters } from './harvesters.ts';
 import { moveUnits } from './movement.ts';
 import { updatePower } from './power.ts';
+import { payIncome } from './income.ts';
 import { advanceStructures } from './production.ts';
 import { applyRepairs } from './repair.ts';
 import { rebuildGrid } from './spatial.ts';
@@ -34,6 +35,7 @@ export function step(world: World): void {
   removeDead(state);
   applyRepairs(state);
   advanceCapture(state);
+  payIncome(state);
   applyDefeat(state);
   state.tick += 1;
   updateVision(state);

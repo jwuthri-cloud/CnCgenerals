@@ -129,3 +129,11 @@ export const PUMP_INCOME = 20; // credits per payment, before the owner's contra
 export const PUMP_INCOME_TICKS = 2 * TICKS_PER_SECOND;
 export const PUMP_FIRST_BONUS = 300; // once per point, to the first player who captures it
 export const RADAR_SIGHT = 14 * FP_ONE;
+
+// Income buildings (milestone-1 section 3.10) pay every INCOME_TICKS; the Crypto Farm counts full minutes.
+export const INCOME_TICKS = 2 * TICKS_PER_SECOND;
+export const INCOME_MINUTE_TICKS = 60 * TICKS_PER_SECOND;
+export const MAX_OIL_SEEPS = 64;
+// Upgrades (milestone-1 section 3.3).
+export const MAX_UPGRADES = 64;
+export const MAX_UPGRADE_AMOUNT = 1000;

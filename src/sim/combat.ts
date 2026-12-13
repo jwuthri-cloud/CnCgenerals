@@ -3,6 +3,7 @@ import { ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY } from './constants.t
 import { angleOf, divTrunc } from './intmath.ts';
 import { isPoweredDown } from './power.ts';
 import { reachSq } from './targeting.ts';
+import { damageOf, rangeOf } from './upgrades.ts';
 import type { WorldState } from './world.ts';
 
 /**
@@ -27,7 +28,7 @@ export function resolveCombat(state: WorldState): void {
     const dx = x[victim] - x[i];
     const dy = y[victim] - y[i];
     const d = dx * dx + dy * dy;
-    if (d > reachSq(state, types.range[type], victim)) {
+    if (d > reachSq(state, rangeOf(state, i), victim)) {
       engagement[i] = ENGAGE_CHASE;
       continue;
     }
@@ -62,14 +63,14 @@ function splash(state: WorldState, shooter: number, centre: number): void {
 
 /** One hit: the victim loses the shot's damage; the hit that brings it to 0 names its killer. */
 function hit(state: WorldState, shooter: number, victim: number): void {
-  state.hp[victim] -= shotDamage(state, state.typeIndex[shooter], state.typeIndex[victim]);
+  state.hp[victim] -= shotDamage(state, shooter, state.typeIndex[victim]);
   state.lastCombatTick[victim] = state.tick;
   if (state.hp[victim] <= 0) state.killer[victim] = shooter;
 }
 
-/** damage times armorTable[damageType][armorClass] percent, truncated, at least 1. */
-function shotDamage(state: WorldState, shooterType: number, victimType: number): number {
+/** The shooter's damage (with its owner's upgrades) times armorTable[damageType][armorClass] percent, truncated, at least 1. */
+function shotDamage(state: WorldState, shooter: number, victimType: number): number {
   const { types } = state;
-  const percent = state.armorPercent[types.damageType[shooterType] * state.armorClasses + types.armorClass[victimType]];
-  return Math.max(1, divTrunc(types.damage[shooterType] * percent, 100));
+  const percent = state.armorPercent[types.damageType[state.typeIndex[shooter]] * state.armorClasses + types.armorClass[victimType]];
+  return Math.max(1, divTrunc(damageOf(state, shooter) * percent, 100));
 }

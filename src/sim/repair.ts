@@ -1,5 +1,6 @@
 // Repairs (tick step 10, after the deaths): repair units and field repair (milestone-1 section 2.1).
 import { NO_ENTITY, TICKS_PER_SECOND } from './constants.ts';
+import { maxHpOf, repairCapOf } from './upgrades.ts';
 import type { WorldState } from './world.ts';
 
 /**
@@ -32,25 +33,26 @@ function repairAround(state: WorldState, r: number): void {
   let bestDistSq = 0;
   for (let j = 0; j < state.highWater; j++) {
     if (j === r || alive[j] !== 1 || owner[j] !== owner[r] || types.isVehicle[typeIndex[j]] !== 1) continue;
-    if (hp[j] <= 0 || hp[j] >= types.maxHp[typeIndex[j]]) continue;
+    if (hp[j] <= 0 || hp[j] >= maxHpOf(state, owner[j], typeIndex[j])) continue;
     const dx = x[j] - x[r];
     const dy = y[j] - y[r];
     const d = dx * dx + dy * dy;
     if (d > rangeSq) continue;
-    if (!single) heal(state, j, amount, types.maxHp[typeIndex[j]]);
+    if (!single) heal(state, j, amount, maxHpOf(state, owner[j], typeIndex[j]));
     else if (best === NO_ENTITY || d < bestDistSq) {
       best = j;
       bestDistSq = d;
     }
   }
-  if (best !== NO_ENTITY) heal(state, best, amount, types.maxHp[typeIndex[best]]);
+  if (best !== NO_ENTITY) heal(state, best, amount, maxHpOf(state, owner[best], typeIndex[best]));
 }
 
 function fieldRepair(state: WorldState, i: number): void {
   const faction = state.playerFaction[state.owner[i]];
-  if (faction.fieldRepairCapPercent === 0 || state.tick - state.lastCombatTick[i] < faction.fieldRepairDelayTicks) return;
-  const maxHp = state.types.maxHp[state.typeIndex[i]];
-  const cap = Math.trunc((maxHp * faction.fieldRepairCapPercent) / 100);
+  const capPercent = repairCapOf(state, state.owner[i]);
+  if (capPercent === 0 || state.tick - state.lastCombatTick[i] < faction.fieldRepairDelayTicks) return;
+  const maxHp = maxHpOf(state, state.owner[i], state.typeIndex[i]);
+  const cap = Math.trunc((maxHp * capPercent) / 100);
   if (state.hp[i] >= cap) return;
   heal(state, i, Math.max(1, Math.trunc((maxHp * faction.fieldRepairPercentPerSecond) / 100)), cap);
 }

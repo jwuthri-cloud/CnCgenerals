@@ -20,6 +20,7 @@ import { angleOf, distSq, divTrunc, isqrt, isqrtSmall } from './intmath.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
 import { axisTile, isFarPoint } from './symmetry.ts';
 import type { MapData } from './types.ts';
+import { speedOf } from './upgrades.ts';
 import { clearOrder, setTarget, tileOf } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -141,7 +142,7 @@ function planFlowMove(state: WorldState, i: number): void {
     clearOrder(state, i);
     return;
   }
-  const step = axisStep(direction, state.types.speed[state.typeIndex[i]]);
+  const step = axisStep(direction, speedOf(state, i));
   state.deltaX[i] = DIR_DX[direction] * step;
   state.deltaY[i] = DIR_DY[direction] * step;
   state.facing[i] = direction * ANGLE_PER_DIRECTION;
@@ -149,7 +150,7 @@ function planFlowMove(state: WorldState, i: number): void {
 
 /** Plans a straight move along (dx, dy), whose length is `distance` (> 0), at most `speed` long, and faces it. */
 function steerAlong(state: WorldState, i: number, dx: number, dy: number, distance: number): void {
-  const step = Math.min(state.types.speed[state.typeIndex[i]], distance);
+  const step = Math.min(speedOf(state, i), distance);
   state.deltaX[i] = divTrunc(dx * step, distance);
   state.deltaY[i] = divTrunc(dy * step, distance);
   state.facing[i] = angleOf(dx, dy);

@@ -1,4 +1,4 @@
-// China: Scale (docs/design/milestone-1.md, sections 2.3 and 4). Ground forces of slice 3.
+// China: Scale (docs/design/milestone-1.md, sections 2.3 and 4). Ground forces of slice 3, tech and income of slice 6.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -88,6 +88,34 @@ export const RAW_CHINA = {
       harvester: null,
       repair: null,
       build: { cost: 600, ticks: 450, requires: ['china_headquarters'] },
+    },
+    {
+      id: 'china_planning_bureau',
+      name: 'Planning Bureau',
+      armorClass: 'structure',
+      maxHp: 1400,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: false, survival: true, produces: [], power: -30, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1200, ticks: 750, requires: ['china_vehicle_works'] },
+    },
+    {
+      id: 'china_coal_mine',
+      name: 'Coal Mine',
+      armorClass: 'structure',
+      maxHp: 1200,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: false, survival: false, produces: [], power: 20, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1600, ticks: 750, requires: ['china_headquarters'] },
     },
     {
       id: 'china_ore_loader',
@@ -185,11 +213,22 @@ export const RAW_CHINA = {
       structure: null,
       harvester: null,
       repair: null,
-      build: { cost: 300, ticks: 210, requires: [] },
+      build: { cost: 300, ticks: 210, requires: ['china_planning_bureau'] },
     },
   ],
+  // Tech building and upgrades (section 3.3), and the income building (section 3.10).
+  tech: 'china_planning_bureau',
+  upgrades: [
+    { id: 'china_refining_line', name: 'Refining Line', text: '+25% credits per harvester delivery', cost: 1000, ticks: 30 * 30, stat: 'harvest', amount: 25, applies: 'player', to: [] },
+    { id: 'china_datalink', name: 'Datalink', text: 'Drone Launcher and Cannon Tower +2 tiles range', cost: 900, ticks: 30 * 30, stat: 'range', amount: 2 * T, applies: 'types', to: ['china_drone_launcher', 'china_cannon_tower'] },
+    { id: 'china_hardened_hulls', name: 'Hardened Hulls', text: 'Vehicles +15% max HP', cost: 1200, ticks: 40 * 30, stat: 'max_hp', amount: 15, applies: 'vehicles', to: [] },
+  ],
+  income: { structure: 'china_coal_mine', credits: 15, perMinute: 0, cap: 15, bountyPercent: 0, onSeep: false },
   ai: {
-    buildOrder: ['china_infantry_hall', 'china_vehicle_works'],
+    buildOrder: ['china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau'],
+    // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
+    upgrades: ['china_refining_line', 'china_hardened_hulls', 'china_datalink'],
+    incomeCount: 1,
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: 'china_grid_station',
     defence: 'china_cannon_tower',

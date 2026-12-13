@@ -1,6 +1,7 @@
 // Deaths (tick step 9): remove entities whose hit points reached 0.
 import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
+import { bountyPercent } from './income.ts';
 import { clearOrder, setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -42,6 +43,11 @@ function awardDeath(state: WorldState, victim: number): void {
     state.credits[player] = Math.min(INT32_MAX, state.credits[player] + Math.trunc((cost * refund) / 100));
   }
   const killer = state.killer[victim];
+  // Trade Bazaar share (section 3.10): the killer's owner gets its bounty percent of an enemy unit's cost.
+  if (killer !== NO_ENTITY && types.isStructure[victimType] !== 1 && isEnemy(state, owner[killer], owner[victim])) {
+    const share = bountyPercent(state, owner[killer]);
+    if (share > 0) state.credits[owner[killer]] = Math.min(INT32_MAX, state.credits[owner[killer]] + Math.trunc((cost * share) / 100));
+  }
   if (killer === NO_ENTITY || !isLiveArmedUnit(state, killer)) return;
   const xp = state.constructionLeft[victim] > 0 ? 0 : cost;
   state.xp[killer] = Math.min(INT32_MAX, state.xp[killer] + xp);
@@ -55,6 +61,10 @@ function awardDeath(state: WorldState, victim: number): void {
     const dy = state.y[j] - state.y[victim];
     if (dx * dx + dy * dy <= radiusSq) state.xp[j] = Math.min(INT32_MAX, state.xp[j] + share);
   }
+}
+
+function isEnemy(state: WorldState, a: number, b: number): boolean {
+  return state.config.playerTeams[a] !== state.config.playerTeams[b];
 }
 
 function isLiveArmedUnit(state: WorldState, i: number): boolean {

@@ -3,12 +3,14 @@
 
 import {
   QUEUE_LIMIT,
+  entityMaxHp,
   entityTarget,
   productionQueueEntry,
   productionQueueLength,
   pointStatus,
   powerStatus,
   productionTicksLeft,
+  researchState,
   rememberedStructures,
   unitCost,
   writeVision,
@@ -49,6 +51,8 @@ export function takeSnapshot(session: Session): Snapshot {
     defeated: Uint8Array.from(world.defeated),
     resourceAmount: Int32Array.from(world.resourceAmount),
     unitCosts: unitCostsOf(session),
+    upgrades: upgradesOf(session),
+    maxHp: new Int32Array(count),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
     power: powerOf(session),
@@ -82,6 +86,17 @@ function pointsOf(session: Session): Int32Array {
     points.set([s.kind, s.tileX, s.tileY, s.owner, s.progress, s.needed, s.captor], k * POINT_FIELDS);
   }
   return points;
+}
+
+/** The research state of every upgrade for every player, upgrades numbers per player. */
+function upgradesOf(session: Session): Uint8Array {
+  const { world } = session;
+  const count = world.config.upgrades?.length ?? 0;
+  const states = new Uint8Array(world.credits.length * count);
+  for (let p = 0; p < world.credits.length; p++) {
+    for (let u = 0; u < count; u++) states[p * count + u] = researchState(world, p, u);
+  }
+  return states;
 }
 
 /** What each type costs each player now, types numbers per player. */
@@ -121,6 +136,7 @@ function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, 
   snapshot.y[row] = world.y[i];
   snapshot.facing[row] = world.facing[i];
   snapshot.hp[row] = world.hp[i];
+  snapshot.maxHp![row] = entityMaxHp(world, i);
   snapshot.targetRow[row] = targetRowOf(world.tick, i, entityTarget(world, i), rowOf);
   snapshot.constructionLeft[row] = world.constructionLeft[i];
   snapshot.cargo[row] = world.cargo[i];
@@ -163,6 +179,8 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     snapshot.defeated,
     snapshot.resourceAmount,
     ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
+    ...(snapshot.upgrades === undefined ? [] : [snapshot.upgrades]),
+    ...(snapshot.maxHp === undefined ? [] : [snapshot.maxHp]),
     snapshot.vision,
     snapshot.memory,
     snapshot.power,

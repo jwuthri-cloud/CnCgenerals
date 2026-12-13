@@ -2,6 +2,7 @@
 // command grid. Buttons stay the same DOM nodes while they stay in the grid; the grid changes its
 // set of buttons only while no pointer is pressed on it, so that a click is never lost.
 
+import { MATCH_UPGRADES } from '../../data/match-data.ts';
 import type { UnitTypeDef } from '../../sim/index.ts';
 import type { Snapshot } from '../../play/protocol.ts';
 import type { Controller, MatchView, Mode } from '../../play/types.ts';
@@ -22,7 +23,11 @@ export type CommandBar = { readonly root: HTMLElement; update(snapshot: Snapshot
 
 export function createCommandBar(deps: CommandBarDeps): CommandBar {
   const { controller, unitTypes } = deps;
-  const typeIndexById = new Map(unitTypes.map((unitType, index) => [unitType.id, index]));
+  // A research button's id is an upgrade's; its code is types + u (section 3.3).
+  const typeIndexById = new Map([
+    ...unitTypes.map((unitType, index): [string, number] => [unitType.id, index]),
+    ...MATCH_UPGRADES.map((upgrade, u): [string, number] => [upgrade.id, unitTypes.length + u]),
+  ]);
 
   const root = element('div', 'play-panel play-command');
   const panel = element('div', 'play-selection');

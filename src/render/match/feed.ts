@@ -101,7 +101,8 @@ export function createMatchFeed(view: MatchView, sight: Sight, unitTypes: readon
       feed.kind[entry] = kind;
       feed.owner[entry] = latest.owner[row];
       feed.state[entry] = latest.state[row];
-      feed.hp[entry] = Math.max(1, Math.round((FULL_HP * latest.hp[row]) / maxHp[latest.typeIndex[row]]));
+      // The snapshot's max hit points carry the owner's upgrades (section 3.3).
+      feed.hp[entry] = Math.max(1, Math.round((FULL_HP * latest.hp[row]) / (latest.maxHp?.[row] ?? maxHp[latest.typeIndex[row]])));
       feed.x[entry] = x;
       feed.z[entry] = z;
       // previousRow is -1 for a new entity, and always -1 when there is no previous snapshot.

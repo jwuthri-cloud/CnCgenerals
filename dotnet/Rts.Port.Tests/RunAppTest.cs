@@ -39,10 +39,11 @@ namespace Rts.Port.Tests
         // milestone-1 slice 2 changed it on purpose (the 5 x 5 damage table and target flags; it was winner 0, 7183, 1764136411),
         // and slice 3 again (a watched match plays the oracle pairing, USA against China; it was 12006, 1, 1639972452),
         // and slice 4 again (power grid and defences; it was 7501, 1, 2388238927), and slice 5 again (capture points;
-        // it was 16130, 0, 2079118892): docs/unity/round-log.md.
-        private const int WATCH_END_TICK = 12830;
-        private const int WATCH_WINNER = 0;
-        private const uint WATCH_FINAL_HASH = 318444209u;
+        // it was 16130, 0, 2079118892), and slice 6 again (tech buildings, upgrades and income buildings; it was
+        // 12830, 0, 318444209): docs/unity/round-log.md.
+        private const int WATCH_END_TICK = 10168;
+        private const int WATCH_WINNER = 1;
+        private const uint WATCH_FINAL_HASH = 1454028605u;
         // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
         // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
         private const double PLACE_X = 18.5;
@@ -534,6 +535,8 @@ namespace Rts.Port.Tests
                 defeated = s.defeated,
                 resourceAmount = s.resourceAmount,
                 unitCosts = s.unitCosts,
+                upgrades = s.upgrades,
+                maxHp = s.maxHp,
                 vision = s.vision,
                 memory = s.memory,
                 power = s.power,

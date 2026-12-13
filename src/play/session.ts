@@ -208,7 +208,8 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       return;
     case 'train':
       validateRef(world, intent.structure, 'intent.structure');
-      requireInteger(intent.typeIndex, 0, world.config.unitTypes.length - 1, 'intent.typeIndex');
+      // From unitTypes.length on: the research of an upgrade (section 3.3).
+      requireInteger(intent.typeIndex, 0, world.config.unitTypes.length + (world.config.upgrades?.length ?? 0) - 1, 'intent.typeIndex');
       return;
     case 'capture':
       validateUnitRefs(world, intent.units);

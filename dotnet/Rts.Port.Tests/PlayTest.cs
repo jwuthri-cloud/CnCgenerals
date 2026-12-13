@@ -670,6 +670,8 @@ namespace Rts.Port.Tests
             t.Line(prefix + " defeated " + NumberList(s.defeated));
             t.Line(prefix + " resourceAmount " + NumberList(s.resourceAmount));
             t.Line(prefix + " unitCosts " + (s.unitCosts == null ? "-" : NumberList(s.unitCosts)));
+            t.Line(prefix + " upgrades " + (s.upgrades == null ? "-" : NumberList(s.upgrades)));
+            t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
             t.Line(prefix + " points " + NumberList(s.points));
         }
 

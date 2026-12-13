@@ -1,4 +1,4 @@
-// USA: Reach (docs/design/milestone-1.md, sections 2.2 and 4). Ground forces of slice 3.
+// USA: Reach (docs/design/milestone-1.md, sections 2.2 and 4). Ground forces of slice 3, tech and income of slice 6.
 // Every faction file has the same shape; src/data/match-data.ts validates it strictly.
 // Distances are fixed point (1 tile = 1,024), speeds fixed point per tick, times in ticks.
 
@@ -98,6 +98,34 @@ export const RAW_USA = {
       build: { cost: 900, ticks: 600, requires: ['usa_headquarters'] },
     },
     {
+      id: 'usa_research_lab',
+      name: 'Research Lab',
+      armorClass: 'structure',
+      maxHp: 1400,
+      radius: 1536,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 3, dropOff: false, survival: true, produces: [], power: -30, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 1500, ticks: 900, requires: ['usa_vehicle_plant'] },
+    },
+    {
+      id: 'usa_oil_well',
+      name: 'Oil Well',
+      armorClass: 'structure',
+      maxHp: 500,
+      radius: 1024,
+      speed: 0,
+      sight: 5 * T,
+      weapon: null,
+      structure: { footprint: 2, dropOff: false, survival: false, produces: [], power: 0, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 2700, ticks: 750, requires: ['usa_headquarters'] },
+    },
+    {
       id: 'usa_cargo_hauler',
       name: 'Cargo Hauler',
       armorClass: 'light',
@@ -193,7 +221,7 @@ export const RAW_USA = {
       structure: null,
       harvester: null,
       repair: null,
-      build: { cost: 400, ticks: 300, requires: [] },
+      build: { cost: 400, ticks: 300, requires: ['usa_research_lab'] },
     },
     {
       // Sight 10, not 9 as in section 4.1: a direct-fire weapon acquires within sight, so a range above sight is never used.
@@ -222,11 +250,23 @@ export const RAW_USA = {
       structure: null,
       harvester: null,
       repair: null,
-      build: { cost: 1200, ticks: 540, requires: [] },
+      build: { cost: 1200, ticks: 540, requires: ['usa_research_lab'] },
     },
   ],
+  // Tech building and upgrades (section 3.3), and the income building (section 3.10).
+  tech: 'usa_research_lab',
+  upgrades: [
+    { id: 'usa_smart_grid', name: 'Smart Grid', text: 'Fuel Cell Array +10 power', cost: 600, ticks: 20 * 30, stat: 'power', amount: 10, applies: 'types', to: ['usa_fuel_cell_array'] },
+    { id: 'usa_long_range_optics', name: 'Long-Range Optics', text: 'All units +2 tiles sight', cost: 1000, ticks: 30 * 30, stat: 'sight', amount: 2 * T, applies: 'units', to: [] },
+    { id: 'usa_reactive_plating', name: 'Reactive Plating', text: 'Vehicles and aircraft +15% max HP', cost: 1500, ticks: 45 * 30, stat: 'max_hp', amount: 15, applies: 'vehicles_and_aircraft', to: [] },
+    { id: 'usa_precision_munitions', name: 'Precision Munitions', text: 'Rocket weapons +12% damage', cost: 1800, ticks: 50 * 30, stat: 'damage', amount: 12, applies: 'damage_types', to: ['rocket'] },
+  ],
+  income: { structure: 'usa_oil_well', credits: 20, perMinute: 0, cap: 20, bountyPercent: 0, onSeep: true },
   ai: {
-    buildOrder: ['usa_training_ground', 'usa_vehicle_plant'],
+    buildOrder: ['usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab'],
+    // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
+    upgrades: ['usa_smart_grid', 'usa_reactive_plating', 'usa_precision_munitions', 'usa_long_range_optics'],
+    incomeCount: 2,
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: 'usa_fuel_cell_array',
     defence: 'usa_missile_battery',

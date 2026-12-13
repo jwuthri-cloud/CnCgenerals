@@ -1422,14 +1422,14 @@ wheelPixels -0.25 1 => -4000000
 wheelPixels 1 -1 => throws
 wheelPixels 1 3 => throws
 ## firstStructureCentre
-snapshot base tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,6,0,1024,1024,0,0,100,-1,0,0,0,-;5,1,1,1,40960,40960,0,0,100,-1,0,0,0,-;7,1,1,0,10752,20480,0,0,100,-1,0,0,0,-;9,1,0,0,30720,30720,0,0,100,-1,0,0,0,- vision=2x8,0x32,2x8,0x32,2x8,0x32,2x8,0x32,2x7,0x33,2x6,0x34,2x5,0x35,2x4,0x206,2x1,0x36,2x7,0x31,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x9,2x6,0x10,2x15,0x7,2x10,0x8,2x15,0x5,2x14,0x7,2x13,0x5,2x16,0x6,2x13,0x5,2x16,0x7,2x11,0x5,2x18,0x8,2x7,0x7,2x18,0x11,2x1,0x9,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x21,2x18,0x22,2x18,0x23,2x16,0x24,2x16,0x25,2x14,0x28,2x10,0x32,2x6,0x1363,2x4,0x35,2x5,0x34,2x6,0x33,2x7,0x33,2x7,0x33,2x7,0x33,2x7 memory=-
+snapshot base tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,8,0,1024,1024,0,0,100,-1,0,0,0,-;5,1,1,1,40960,40960,0,0,100,-1,0,0,0,-;7,1,1,0,10752,20480,0,0,100,-1,0,0,0,-;9,1,0,0,30720,30720,0,0,100,-1,0,0,0,- vision=2x8,0x32,2x8,0x32,2x8,0x32,2x8,0x32,2x7,0x33,2x6,0x34,2x5,0x35,2x4,0x206,2x1,0x36,2x7,0x31,2x11,0x28,2x13,0x27,2x13,0x26,2x15,0x25,2x15,0x25,2x15,0x25,2x15,0x9,2x6,0x10,2x15,0x7,2x10,0x8,2x15,0x5,2x14,0x7,2x13,0x5,2x16,0x6,2x13,0x5,2x16,0x7,2x11,0x5,2x18,0x8,2x7,0x7,2x18,0x11,2x1,0x9,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x21,2x18,0x22,2x18,0x23,2x16,0x24,2x16,0x25,2x14,0x28,2x10,0x32,2x6,0x1363,2x4,0x35,2x5,0x34,2x6,0x33,2x7,0x33,2x7,0x33,2x7,0x33,2x7 memory=-
 firstStructureCentre base player=0 => 10500000,20000000
 firstStructureCentre base player=1 => 40000000,40000000
 firstStructureCentre base player=2 => null
-snapshot nobase tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,6,0,1024,1024,0,0,100,-1,0,0,0,- vision=2x8,0x32,2x8,0x32,2x8,0x32,2x8,0x32,2x7,0x33,2x6,0x34,2x5,0x35,2x4,0x2916 memory=-
+snapshot nobase tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,8,0,1024,1024,0,0,100,-1,0,0,0,- vision=2x8,0x32,2x8,0x32,2x8,0x32,2x8,0x32,2x7,0x33,2x6,0x34,2x5,0x35,2x4,0x2916 memory=-
 firstStructureCentre nobase player=0 => null
 firstStructureCentre nobase player=1 => null
-snapshot badtype tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,51,0,1024,1024,0,0,100,-1,0,0,0,- vision=0x3200 memory=-
+snapshot badtype tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=2,1,59,0,1024,1024,0,0,100,-1,0,0,0,- vision=0x3200 memory=-
 firstStructureCentre badtype player=0 => throws
 firstStructureCentre badtype player=1 => null
 snapshot badother tick=0 over=false credits=0,0 rejected=0,0 defeated=0,0 resources=- entities=1,1,200,1,1024,1024,0,0,100,-1,0,0,0,-;3,1,0,0,12291,8168,0,0,100,-1,0,0,0,- vision=0x5,2x14,0x25,2x16,0x24,2x16,0x23,2x18,0x22,2x18,0x21,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x20,2x20,0x21,2x18,0x22,2x18,0x23,2x16,0x24,2x16,0x25,2x14,0x28,2x10,0x32,2x6,0x2505 memory=-

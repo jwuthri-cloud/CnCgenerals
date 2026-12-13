@@ -23,6 +23,7 @@ import { acquireField } from './flowfield.ts';
 import { distSq } from './intmath.ts';
 import { isCompleteStructure, nearestRingTile } from './structures.ts';
 import { isFarPoint } from './symmetry.ts';
+import { deliveryOf } from './upgrades.ts';
 import { setOrder, tileOf } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -148,7 +149,7 @@ function arriveAtDock(state: WorldState, i: number): void {
     if (Math.abs(state.x[i] - state.x[dropOff]) <= reach && Math.abs(state.y[i] - state.y[dropOff]) <= reach) {
       const player = state.owner[i];
       // Credits are 32-bit: they stop at the largest value instead of wrapping.
-      state.credits[player] = Math.min(INT32_MAX, state.credits[player] + state.cargo[i]);
+      state.credits[player] = Math.min(INT32_MAX, state.credits[player] + deliveryOf(state, player, state.cargo[i]));
       state.cargo[i] = 0;
     }
   }

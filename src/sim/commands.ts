@@ -68,7 +68,8 @@ function validateBuild(state: WorldState, command: BuildCommand, tick: number, p
 
 function validateTrain(state: WorldState, command: TrainCommand, tick: number, player: number, seq: number): TrainCommand {
   const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
-  const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length - 1, 'command.typeIndex');
+  // Codes from unitTypes.length on research an upgrade (section 3.3).
+  const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length + state.upgradeCount - 1, 'command.typeIndex');
   return { tick, player, seq, type: 'train', structure, typeIndex };
 }
 
