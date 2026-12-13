@@ -5,14 +5,14 @@ import { takeHarvesterCommand } from './harvesters.ts';
 import { isqrt } from './intmath.ts';
 import { executeBuild, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
-import type { AnyCommand, BuildCommand, CaptureCommand, Command, TrainCommand, World } from './types.ts';
+import type { AnyCommand, BuildCommand, CaptureCommand, Command, RallyCommand, TrainCommand, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { clearOrder, setOrder, setTarget, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
 const UINT32_MAX = 4294967295;
-// The order of the first three fixes their hash codes; build, train and capture came later.
-const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture'];
+// The order fixes the hash codes: new types go at the end.
+const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture', 'rally'];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
   return COMMAND_TYPES.indexOf(type);
@@ -46,6 +46,7 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   if (command.type === 'build') return validateBuild(state, command, tick, player, seq);
   if (command.type === 'train') return validateTrain(state, command, tick, player, seq);
   if (command.type === 'capture') return validateCapture(state, command, tick, player, seq);
+  if (command.type === 'rally') return validateRally(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
 
@@ -78,6 +79,14 @@ function validateCapture(state: WorldState, command: CaptureCommand, tick: numbe
   if (state.pointCount === 0) throw new Error('command.point: the world has no capture points');
   const point = requireInt(command.point, 0, state.pointCount - 1, 'command.point');
   return { tick, player, seq, type: 'capture', units, point };
+}
+
+function validateRally(state: WorldState, command: RallyCommand, tick: number, player: number, seq: number): RallyCommand {
+  const { map } = state;
+  const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  return { tick, player, seq, type: 'rally', structure, x, y };
 }
 
 function validateUnitList(state: WorldState, units: readonly number[]): number[] {
@@ -133,6 +142,7 @@ export function runCommands(state: WorldState): void {
 function executeCommand(state: WorldState, command: AnyCommand): void {
   if (command.type === 'build') executeBuild(state, command);
   else if (command.type === 'train') executeTrain(state, command);
+  else if (command.type === 'rally') executeRally(state, command);
   // The units of a defeated player were removed; its unit commands are ignored.
   else if (state.defeated[command.player] === 1) return;
   else if (command.type === 'capture') executeCapture(state, command);
@@ -176,6 +186,27 @@ function executeUnitCommand(state: WorldState, command: Command): void {
     state.ignoredTarget[i] = NO_ENTITY;
     if (order === ORDER_MOVE) setTarget(state, i, NO_ENTITY);
   }
+}
+
+/**
+ * Sets the rally point of a live production structure of the player (one that trains units; a
+ * tech building does not); any other structure, or a defeated player, drops it and counts it in `rejected`.
+ */
+function executeRally(state: WorldState, command: RallyCommand): void {
+  const s = command.structure;
+  const type = state.typeIndex[s];
+  const valid =
+    state.defeated[command.player] !== 1 &&
+    state.alive[s] === 1 &&
+    state.owner[s] === command.player &&
+    state.types.isStructure[type] === 1 &&
+    state.types.produces[type].length > 0;
+  if (!valid) {
+    state.rejected[command.player] += 1;
+    return;
+  }
+  state.rallyX[s] = command.x;
+  state.rallyY[s] = command.y;
 }
 
 /**

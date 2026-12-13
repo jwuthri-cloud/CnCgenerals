@@ -105,6 +105,9 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
         const units = liveUnitsOf(intent.units, player);
         return units.length === 0 ? null : { ...head, type: 'capture', units, point: intent.point };
       }
+      case 'rally':
+        if (!isCurrent(intent.structure)) return null;
+        return { ...head, type: 'rally', structure: intent.structure.id, x: intent.x, y: intent.y };
     }
   }
 
@@ -181,7 +184,7 @@ function copySources(sources: Readonly<Record<string, string>>): Record<string, 
 }
 
 function copyCommand(command: AnyCommand): AnyCommand {
-  if (command.type === 'build' || command.type === 'train') return { ...command };
+  if (command.type === 'build' || command.type === 'train' || command.type === 'rally') return { ...command };
   return { ...command, units: command.units.slice() };
 }
 
@@ -215,8 +218,13 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       validateUnitRefs(world, intent.units);
       requireInteger(intent.point, 0, world.pointCount - 1, 'intent.point');
       return;
+    case 'rally':
+      validateRef(world, intent.structure, 'intent.structure');
+      requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
+      requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
+      return;
     default:
-      throw new Error(`intent.type must be move, attackMove, stop, build, train or capture, got ${String((intent as { type: unknown }).type)}`);
+      throw new Error(`intent.type must be move, attackMove, stop, build, train, capture or rally, got ${String((intent as { type: unknown }).type)}`);
   }
 }
 

@@ -402,6 +402,21 @@ namespace Rts.Run
             if (snapshot == null) return;
             GroundPoint centre = FirstStructureCentre(snapshot, MatchConfig.HUMAN_PLAYER, unitTypes);
             if (centre != null) camera.LookAt(centre.x, centre.z);
+            SelectHeadquarters(snapshot);
+        }
+
+        /// input.ts selectHeadquarters: H also selects the headquarters, so its structure buttons are one key away.
+        private void SelectHeadquarters(Snapshot snapshot)
+        {
+            if (controller == null || controller.mode.kind != "idle") return;
+            for (int row = 0; row < snapshot.count; row++)
+            {
+                if (snapshot.owner[row] == MatchConfig.HUMAN_PLAYER && HudModelModule.IsHeadquarters(unitTypes[snapshot.typeIndex[row]], unitTypes))
+                {
+                    controller.LeftClick(new Hit { kind = "entity", row = row }, false);
+                    return;
+                }
+            }
         }
 
         /// The placement ghost follows the ground under the pointer every frame: the camera can move the ground

@@ -842,14 +842,16 @@ namespace Rts.Run
             public double startMs;
         }
 
-        /// command-bar.ts:107-110: train buttons only for the structure row; build buttons always.
+        /// command-bar.ts gridEntries: train buttons only for the structure row; build buttons with nothing or the
+        /// headquarters selected (HudModelModule.ShownBuildButtons).
         private List<GridEntry> GridEntries(Snapshot snapshot, Controller controller, int structureRow)
         {
             int viewer = deps.viewer.Value;
             List<ButtonState> train = structureRow >= 0
                 ? HudModelModule.TrainButtons(snapshot, viewer, deps.unitTypes, deps.maxUnitsPerPlayer, structureRow)
                 : new List<ButtonState>();
-            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, HudModelModule.BuildButtons(snapshot, viewer, deps.unitTypes));
+            List<ButtonState> build = HudModelModule.ShownBuildButtons(snapshot, viewer, deps.unitTypes, controller.selectionKind, structureRow);
+            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, build);
         }
 
         /// command-bar.ts:117-123: while the left button is pressed on the grid, a new set of buttons waits, and the

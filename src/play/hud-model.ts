@@ -145,6 +145,33 @@ export function buildButtons(snapshot: Snapshot, player: number, unitTypes: read
   return buttons;
 }
 
+/** The headquarters: a structure that trains a harvester (each faction's start structure). */
+export function isHeadquarters(unitType: UnitTypeDef, unitTypes: readonly UnitTypeDef[]): boolean {
+  return unitType.structure?.produces.some((typeIndex) => typeAt(unitTypes, typeIndex).harvester !== undefined) ?? false;
+}
+
+/**
+ * The build buttons the command bar shows for a selection: all of them with nothing selected or
+ * the headquarters selected, none for units or another structure. Milestone 1 has no builder
+ * units: structures go up within the build range, so they belong on the headquarters.
+ * `structureRow` is the selected structure's row when the selection is a structure, else -1.
+ */
+export function shownBuildButtons(
+  snapshot: Snapshot,
+  player: number,
+  unitTypes: readonly UnitTypeDef[],
+  selectionKind: 'none' | 'units' | 'structure',
+  structureRow: number,
+): ButtonState[] {
+  if (selectionKind === 'units') return [];
+  if (selectionKind === 'structure') {
+    if (structureRow < 0) return [];
+    checkRow(snapshot, structureRow);
+    if (!isHeadquarters(typeAt(unitTypes, snapshot.typeIndex[structureRow]), unitTypes)) return [];
+  }
+  return buildButtons(snapshot, player, unitTypes);
+}
+
 /**
  * The player's faction: the faction of the type of its first own row (a player sees all its own
  * entities); undefined when that type carries no faction; null when the player has no entity

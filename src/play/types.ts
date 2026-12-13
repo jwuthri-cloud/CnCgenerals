@@ -180,6 +180,10 @@ export type Controller = {
   /** `onScreen`: rows of the viewer's units that are on screen now. */
   doubleClick(hit: Hit, onScreen: readonly number[]): void;
   boxSelect(rows: readonly number[], shift: boolean): void;
+  /**
+   * In a mode: leaves it. Units selected: move, attack or capture (never a rally). A production
+   * structure selected: a hit on the ground sets its rally point; a hit on an entity does nothing.
+   */
   rightClick(hit: Hit): void;
   pointerMove(hit: Hit): void;
   startAttackMove(): void;

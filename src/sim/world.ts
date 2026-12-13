@@ -11,6 +11,7 @@ import {
   NO_FIELD,
   NO_NODE,
   NO_POINT,
+  NO_RALLY,
   NEUTRAL,
   ORDER_NONE,
   QUEUE_LIMIT,
@@ -296,6 +297,8 @@ export function createWorld(config: SimConfig): World {
     pointProgress: new Int32Array(points.length),
     pointCaptor: new Int32Array(points.length).fill(NO_ENTITY),
     capturePoint: new Int32Array(capacity).fill(NO_POINT),
+    rallyX: new Int32Array(capacity).fill(NO_RALLY),
+    rallyY: new Int32Array(capacity),
     map,
     ground,
     groundChanged: false,
@@ -674,6 +677,8 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.lastCombatTick[index] = state.tick;
   state.killer[index] = NO_ENTITY;
   state.capturePoint[index] = NO_POINT;
+  state.rallyX[index] = NO_RALLY;
+  state.rallyY[index] = 0;
   return index;
 }
 

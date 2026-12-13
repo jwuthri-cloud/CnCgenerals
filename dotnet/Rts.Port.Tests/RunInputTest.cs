@@ -767,10 +767,12 @@ namespace Rts.Port.Tests
             rig.Step(4000);
             Expect(report, "P and F", rig.pauses + " " + rig.fullScreens, "1 1");
 
-            // H and Space centre on the headquarters at (12, 20).
+            // H and Space centre on the headquarters at (12, 20) and select it (id 1), so its structure buttons show.
             rig.PressKey("KeyH");
             rig.PressKey("Space");
             Expect(report, "H and Space centre on the base", string.Join("|", rig.camera.looks), "12 20|12 20");
+            Expect(report, "H selects the headquarters", rig.Selection() + " " + rig.controller.selectionKind, "1 structure");
+            rig.PressKey("Digit3");
             // A type index equal to the number of types is unknown: the rule throws its own error, not an index error.
             Snapshot unknown = Rig.World(false);
             unknown.typeIndex[0] = (byte)MatchDataModule.MATCH_UNIT_TYPES.Length;

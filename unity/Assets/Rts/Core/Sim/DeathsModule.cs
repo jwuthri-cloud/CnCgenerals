@@ -90,7 +90,7 @@ namespace Rts.Sim
         }
 
         /// Removes entity `i` from the world. A structure frees its tiles and loses its production
-        /// queue without refund. Call ClearDanglingReferences after the last removal of a step.
+        /// queue without refund and its rally point. Call ClearDanglingReferences after the last removal of a step.
         public static void FreeEntity(WorldState state, int i)
         {
             if (state.types.isStructure[state.typeIndex[i]] == 1)
@@ -100,6 +100,8 @@ namespace Rts.Sim
                 state.constructionLeft[i] = 0;
                 state.queueLength[i] = 0;
                 state.queueTimer[i] = 0;
+                state.rallyX[i] = NO_RALLY;
+                state.rallyY[i] = 0;
             }
             ClearOrder(state, i);
             state.alive[i] = 0;

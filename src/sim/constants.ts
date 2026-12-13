@@ -137,3 +137,6 @@ export const MAX_OIL_SEEPS = 64;
 // Upgrades (milestone-1 section 3.3).
 export const MAX_UPGRADES = 64;
 export const MAX_UPGRADE_AMOUNT = 1000;
+
+// A structure without a rally point (RallyCommand).
+export const NO_RALLY = -1;

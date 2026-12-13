@@ -94,7 +94,7 @@ namespace Rts.Play
                 structure = command.structure,
                 point = command.point,
             };
-            if (command.type == "build" || command.type == "train") return copy;
+            if (command.type == "build" || command.type == "train" || command.type == "rally") return copy;
             copy.units = Js.Copy(command.units);
             return copy;
         }
@@ -268,6 +268,9 @@ namespace Rts.Play
                     int[] units = LiveUnitsOf(intent.units, player);
                     return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = intent.point };
                 }
+                case "rally":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "rally", structure = intent.structure.id, x = intent.x, y = intent.y };
                 default:
                     // Unreachable after ValidateIntent; the TS switch has no default.
                     throw new SimException("session: intent.type " + (intent.type ?? "undefined") + " has no command");

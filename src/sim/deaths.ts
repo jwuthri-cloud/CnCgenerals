@@ -1,5 +1,5 @@
 // Deaths (tick step 9): remove entities whose hit points reached 0.
-import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
+import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, NO_RALLY, STATE_IDLE } from './constants.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
 import { bountyPercent } from './income.ts';
 import { clearOrder, setTarget } from './world.ts';
@@ -74,7 +74,7 @@ function isLiveArmedUnit(state: WorldState, i: number): boolean {
 
 /**
  * Removes entity `i` from the world. A structure frees its tiles and loses its production
- * queue without refund. Call clearDanglingReferences after the last removal of a step.
+ * queue without refund and its rally point. Call clearDanglingReferences after the last removal of a step.
  */
 export function freeEntity(state: WorldState, i: number): void {
   if (state.types.isStructure[state.typeIndex[i]] === 1) {
@@ -83,6 +83,8 @@ export function freeEntity(state: WorldState, i: number): void {
     state.constructionLeft[i] = 0;
     state.queueLength[i] = 0;
     state.queueTimer[i] = 0;
+    state.rallyX[i] = NO_RALLY;
+    state.rallyY[i] = 0;
   }
   clearOrder(state, i);
   state.alive[i] = 0;

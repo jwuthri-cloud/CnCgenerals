@@ -40,6 +40,7 @@ namespace Rts.Play
             { "build", new[] { "tick", "player", "seq", "type", "typeIndex", "tileX", "tileY" } },
             { "train", new[] { "tick", "player", "seq", "type", "structure", "typeIndex" } },
             { "capture", new[] { "tick", "player", "seq", "type", "units", "point" } },
+            { "rally", new[] { "tick", "player", "seq", "type", "structure", "x", "y" } },
         };
 
         public static ReplayCheck RunReplay(JsonValue replay, MatchMap map, Dictionary<string, string> mapSources, AiFactory createAi)
@@ -253,7 +254,7 @@ namespace Rts.Play
                 JsonValue type = ExpectRecord(values[k], path, null).Get("type");
                 if (type == null || type.kind != JsonKind.String || !COMMAND_KEYS.ContainsKey(type.stringValue))
                 {
-                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train or capture, got " + Describe(type));
+                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train, capture or rally, got " + Describe(type));
                 }
                 JsonValue command = ExpectRecord(values[k], path, COMMAND_KEYS[type.stringValue]);
                 // endTick 0 gives the range [0, -1]: every tick fails, as in the TS.
@@ -314,6 +315,17 @@ namespace Rts.Play
                         type = "capture",
                         units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
                         point = (int)ExpectInteger(command.Get("point"), path + ".point", 0, world.pointCount - 1),
+                    };
+                case "rally":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "rally",
+                        structure = (int)ExpectInteger(command.Get("structure"), path + ".structure", 0, world.capacity - 1),
+                        x = (int)ExpectInteger(command.Get("x"), path + ".x", 0, (width << FP_SHIFT) - 1),
+                        y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, (height << FP_SHIFT) - 1),
                     };
                 case "stop":
                     return new Command

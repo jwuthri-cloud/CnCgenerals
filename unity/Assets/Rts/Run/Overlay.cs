@@ -86,7 +86,8 @@ namespace Rts.Run
             effects.OnSnapshot(view, sight);
         }
 
-        /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares, 3 order
+        /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares and the rally
+        /// marks of a selected structure, 3 order
         /// markers, 4 effects, 5 structure bars, 6 unit bars, 7 "ineffective" marks; then OverlayGeometry.Append. Throws on a bad input; the
         /// batch may then be partly filled.
         public void Build(OverlayInput input)
@@ -108,6 +109,7 @@ namespace Rts.Run
                 SelectionMarks.Ghost(SelectionMarks.GhostOf(controller.mode), ground, marks);
                 List<RingItem> rings = HudModelModule.SelectionRings(input.view, controller.selection, unitTypes, input.alpha);
                 SelectionMarks.Rings(rings, ground, marks);
+                SelectionMarks.Rally(controller, input.view, ground, marks);
             }
             orderMarkers.Update(input.stepMs, ground, marks);
             effects.Update(input.stepMs, input.view, input.sight, ground, drawEffects ? marks : hiddenMarks);

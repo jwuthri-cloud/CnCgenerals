@@ -70,9 +70,9 @@ export type GridEntry = {
 /**
  * The grid, in this order: "Attack move" (A) and "Stop" (S) when units are selected; the train
  * buttons of the selected structure (empty unless it is a complete production structure); then
- * always the build buttons, so that a player can build without dropping the selection. Train and
- * build buttons take their hotkeys from their position among those buttons, so that no letter
- * means two buttons.
+ * the build buttons the selection shows (shownBuildButtons of hud-model.ts: with nothing or the
+ * headquarters selected). Train and build buttons take their hotkeys from their position among
+ * those buttons, so that no letter means two buttons.
  */
 export function commandEntries(
   selectionKind: 'none' | 'units' | 'structure',

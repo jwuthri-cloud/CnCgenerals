@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.FlowfieldModule;
+using static Rts.Sim.IntmathModule;
 using static Rts.Sim.StructuresModule;
 using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
@@ -212,8 +214,8 @@ namespace Rts.Sim
             }
         }
 
-        /// The first entry counts down; at 0 its unit appears, idle, on the exit tile and the next entry
-        /// starts. With no free exit tile, or no free entity index (a full world, which section 4.5
+        /// The first entry counts down; at 0 its unit appears on the exit tile, idle or on its way to the
+        /// structure's rally point (a harvester goes to harvest instead), and the next entry starts. With no free exit tile, or no free entity index (a full world, which section 4.5
         /// does not define), the entry waits at 0 and tries again on the next tick.
         private static void AdvanceQueue(WorldState state, int s)
         {
@@ -237,7 +239,8 @@ namespace Rts.Sim
                 int width = state.ground.width;
                 int half = FP_ONE >> 1;
                 // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
-                AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+                int unit = AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+                if (state.rallyX[s] != NO_RALLY && state.types.isHarvester[queueType[first]] != 1) MoveToRally(state, unit, s);
                 state.trained[owner * typeCount + queueType[first]] += 1;
             }
             int length = state.queueLength[s] - 1;
@@ -249,6 +252,23 @@ namespace Rts.Sim
             }
             state.queueLength[s] = (byte)length; // length is in [0, 4]
             queueTimer[s] = length > 0 ? EntryTicks(state, queueType[first]) : 0;
+        }
+
+        /// A move order of the new unit to the rally point of structure s, as a move command of a group of
+        /// one gives it (CommandsModule): an impassable rally tile is replaced by the nearest passable one.
+        private static void MoveToRally(WorldState state, int unit, int s)
+        {
+            int x = state.rallyX[s];
+            int y = state.rallyY[s];
+            int width = state.map.width;
+            int requestedTile = TileOf(state, x, y);
+            int goalTile = ResolveGoalTile(state.ground, requestedTile);
+            int half = FP_ONE >> 1;
+            // goalTile >= 0: plain % and / (JS: Math.floor of a division of non-negative values).
+            int goalX = goalTile == requestedTile ? x : ((goalTile % width) << FP_SHIFT) + half;
+            int goalY = goalTile == requestedTile ? y : ((goalTile / width) << FP_SHIFT) + half;
+            int radius = state.types.radius[state.typeIndex[unit]];
+            SetOrder(state, unit, ORDER_MOVE, AcquireField(state.flow, goalTile), goalX, goalY, Js.Max(FP_ONE, Isqrt(2L * radius * radius)));
         }
 
         /// Of the free tiles at Chebyshev distance 1 from the footprint, the one nearest to the centre

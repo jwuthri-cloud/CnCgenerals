@@ -49,11 +49,13 @@ import { createHitTester } from '../../src/play/hit-test.ts';
 import {
   buildButtons,
   formatClock,
+  isHeadquarters,
   labelOf,
   playerStats,
   powerView,
   queueOf,
   selectionRings,
+  shownBuildButtons,
   summarize,
   trainButtons,
   unitsTowardCap,
@@ -212,6 +214,7 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} unitCosts ${s.unitCosts === undefined ? '-' : list(s.unitCosts)}`);
   t.line(`${prefix} upgrades ${s.upgrades === undefined ? '-' : list(s.upgrades)}`);
   t.line(`${prefix} maxHp ${s.maxHp === undefined ? '-' : list(s.maxHp)}`);
+  t.line(`${prefix} rally ${s.rally === undefined ? '-' : list(s.rally)}`);
   t.line(`${prefix} points ${list(s.points)}`);
 }
 
@@ -226,6 +229,7 @@ function commandText(command) {
   if (command.type === 'build') return `${head} typeIndex=${command.typeIndex} tileX=${command.tileX} tileY=${command.tileY}`;
   if (command.type === 'train') return `${head} structure=${command.structure} typeIndex=${command.typeIndex}`;
   if (command.type === 'capture') return `${head} units=${list(command.units)} point=${command.point}`;
+  if (command.type === 'rally') return `${head} structure=${command.structure} x=${command.x} y=${command.y}`;
   return `${head} units=${list(command.units)} x=${command.x} y=${command.y}`;
 }
 
@@ -252,6 +256,8 @@ function intentText(intent) {
       return `train structure=${refText(intent.structure)} typeIndex=${intent.typeIndex}`;
     case 'capture':
       return `capture units=${refsText(intent.units)} point=${intent.point}`;
+    case 'rally':
+      return `rally structure=${refText(intent.structure)} x=${intent.x} y=${intent.y}`;
   }
   throw new Error(`unknown intent ${intent.type}`);
 }
@@ -339,7 +345,7 @@ function barracksSite(world, headquarters) {
 
 /**
  * Player 0 as a script of intents (after test/play-replay.test.ts): at tick 0 a barracks, a harvester, and intents
- * that are dropped or refused; three riflemen when the barracks is complete; then moves, an attack-move, a stop and
+ * that are dropped or refused; a rally point and three riflemen when the barracks is complete; then moves, an attack-move, a stop and
  * a stale order. Returns the intents of the current tick; the C# test reads them from the file.
  */
 function scriptedHuman(session) {
@@ -384,6 +390,9 @@ function scriptedHuman(session) {
     }
     const [barracks] = entitiesOf(world, 0, BARRACKS);
     if (!riflemenTrained && barracks !== undefined && world.constructionLeft[barracks] === 0) {
+      // The riflemen walk to the rally point of the barracks; a stale ref drops a second rally.
+      intents.push({ type: 'rally', structure: refsOf(session, [barracks])[0], x: 26 * FP_ONE + 300, y: 30 * FP_ONE + 700 });
+      intents.push({ type: 'rally', structure: { id: barracks, serial: session.serial[barracks] + 1 }, x: 1, y: 1 });
       for (let k = 0; k < 3; k++) intents.push({ type: 'train', structure: refsOf(session, [barracks])[0], typeIndex: RIFLE });
       riflemenTrained = true;
     }
@@ -720,6 +729,15 @@ function hudCases(t) {
   build('mixed', 1);
   build('mixed', 2);
   build('mixed', -1);
+
+  t.section('cases shown build buttons');
+  for (let typeIndex = 0; typeIndex < MATCH_UNIT_TYPES.length; typeIndex++) {
+    t.run(`headquarters ${typeIndex}`, () => bool(isHeadquarters(MATCH_UNIT_TYPES[typeIndex], MATCH_UNIT_TYPES)));
+  }
+  t.snapshot('shown', { credits: [10_000, 0], entities: [hudStructure(0, 0, HQ, 2), hudStructure(1, 0, BARRACKS, 10), hudUnit(2, 0, RIFLE)] });
+  for (const [kind, row] of [['none', -1], ['structure', 0], ['structure', 1], ['structure', -1], ['structure', 3], ['units', -1]]) {
+    t.run(`shown shown 0 ${kind} ${row}`, () => buttonsText(shownBuildButtons(t.snapshots.get('shown'), 0, MATCH_UNIT_TYPES, kind, row)));
+  }
 
   t.section('cases train buttons');
   t.snapshot('base', {
@@ -1129,6 +1147,8 @@ function controllerCases(t) {
         return `send build ${intent.typeIndex} ${intent.tileX} ${intent.tileY}`;
       case 'capture':
         return `send capture ${refsText(intent.units)} ${intent.point}`;
+      case 'rally':
+        return `send rally ${refText(intent.structure)} ${intent.x} ${intent.y}`;
       default:
         return `send train ${refText(intent.structure)} ${intent.typeIndex}`;
     }
@@ -1280,9 +1300,17 @@ function controllerCases(t) {
   c.startAttackMove();
   c.leftClick(entity(OWN_BARRACKS), false);
   c.rightClick(ground(5, 5));
+  c.rightClick(entity(ENEMY_RIFLE));
+  c.rightClick(entity(RIFLE_A));
+  c.rightClick(NONE);
+  c.rightClick(ground(63.9999999, 0.0009765625));
   c.stop();
   c.orderTo(5, 5);
   c.startAttackMove();
+  c.leftClick(entity(OWN_HQ), false);
+  c.rightClick(ground(20.5, 7.25));
+  c.leftClick(entity(BARRACKS_BUILDING), false);
+  c.rightClick(ground(30, 30));
   c.boxSelect([RIFLE_A, RIFLE_B], false);
   c.rightClick(entity(ENEMY_RIFLE));
   c.rightClick(entity(OWN_TANK));

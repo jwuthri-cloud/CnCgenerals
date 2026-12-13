@@ -10,6 +10,7 @@ import { parseMapFile, readMapSources, type MatchMap } from '../src/match/map-fi
 import { createMatch, oraclePairing, runMatch, type AiFactory } from '../src/match/match.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent } from '../src/play/protocol.ts';
 import { createSession, type Session } from '../src/play/session.ts';
+import { takeSnapshot } from '../src/play/snapshot.ts';
 import { FP_ONE, hashWorld, type AnyCommand, type World } from '../src/sim/index.ts';
 
 const MAX_TICKS = 54_000;
@@ -307,5 +308,21 @@ describe('replay()', () => {
     assert.equal(again.hashes.length, 1);
     assert.equal(again.mapSources['height.png'], MAP_SOURCES['height.png']);
     assert.deepEqual(again.commands[0], { tick: 0, player: 0, seq: 0, type: 'move', units: [a], x: 5000, y: 6000 });
+  });
+});
+
+describe('a rally intent', () => {
+  test('becomes a rally command, shows in the snapshot, and a stale structure ref drops it', () => {
+    const session = humanSession();
+    const [headquarters] = entitiesOf(session.world, 0, HEADQUARTERS);
+    const x = 30 * FP_ONE + 5;
+    const y = 34 * FP_ONE + 7;
+    assert.equal(session.submit({ type: 'rally', structure: { id: headquarters, serial: session.serial[headquarters] + 1 }, x, y }), false);
+    assert.equal(session.submit({ type: 'rally', structure: refOf(session, headquarters), x, y }), true);
+    assert.throws(() => session.submit({ type: 'rally', structure: refOf(session, headquarters), x: -1, y }), /intent\.x/);
+    assert.deepEqual(scheduledAfterStep(session), [{ tick: 0, player: 0, seq: 0, type: 'rally', structure: headquarters, x, y }]);
+    const snapshot = takeSnapshot(session);
+    const row = Array.from(snapshot.id).indexOf(headquarters);
+    assert.deepEqual([snapshot.rally![row * 2], snapshot.rally![row * 2 + 1]], [x, y]);
   });
 });

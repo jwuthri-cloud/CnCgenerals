@@ -195,7 +195,21 @@ export type CaptureCommand = {
   point: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand;
+/**
+ * Sets the rally point of `structure` (an entity index of a production structure of the player): a
+ * unit it trains then moves to (x, y), fixed point; a harvester still goes to harvest.
+ */
+export type RallyCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'rally';
+  structure: number;
+  x: number;
+  y: number;
+};
+
+export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | RallyCommand;
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {
@@ -250,5 +264,8 @@ export type World = {
   readonly pointProgress: Int32Array; // capture ticks so far of the current captor
   readonly pointCaptor: Int32Array; // entity index of the unit capturing it now, or NO_ENTITY
   readonly capturePoint: Int32Array; // per entity: the point it is ordered to capture, or NO_POINT (-1)
+  // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
+  readonly rallyX: Int32Array;
+  readonly rallyY: Int32Array;
   // further fields are private to the simulation
 };

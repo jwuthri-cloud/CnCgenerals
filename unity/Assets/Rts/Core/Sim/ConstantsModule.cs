@@ -146,5 +146,8 @@ namespace Rts.Sim
         // Upgrades (milestone-1 section 3.3).
         public const int MAX_UPGRADES = 64;
         public const int MAX_UPGRADE_AMOUNT = 1000;
+
+        // A structure without a rally point (RallyCommand).
+        public const int NO_RALLY = -1;
     }
 }

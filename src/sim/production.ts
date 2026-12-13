@@ -1,10 +1,12 @@
 // The build and train commands (match contract, sections 4.4 and 4.5) and the per-tick
 // construction and production step.
-import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_TILE, QUEUE_LIMIT } from './constants.ts';
+import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_RALLY, NO_TILE, ORDER_MOVE, QUEUE_LIMIT } from './constants.ts';
+import { acquireField, resolveGoalTile } from './flowfield.ts';
+import { isqrt } from './intmath.ts';
 import { advanceConstruction, isCompleteStructure, isPlaceable, nearestRingTile, placeStructure } from './structures.ts';
 import type { BuildCommand, BuildRefusal, TrainCommand, TrainRefusal, World } from './types.ts';
 import { requireInt } from './validate.ts';
-import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
+import { NO_FACTION, addEntity, hasFreeIndex, setOrder, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 import { RESEARCH_NONE, RESEARCH_QUEUED, completeResearch, researchStateOf } from './upgrades.ts';
 
@@ -176,7 +178,8 @@ export function advanceStructures(state: WorldState): void {
 }
 
 /**
- * The first entry counts down; at 0 its unit appears, idle, on the exit tile and the next entry
+ * The first entry counts down; at 0 its unit appears on the exit tile, idle or on its way to the
+ * structure's rally point (a harvester goes to harvest instead), and the next entry
  * starts. With no free exit tile, or no free entity index (a full world, which section 4.5
  * does not define), the entry waits at 0 and tries again on the next tick.
  */
@@ -196,13 +199,31 @@ function advanceQueue(state: WorldState, s: number): void {
     if (tile === NO_TILE) return;
     const width = state.ground.width;
     const half = FP_ONE >> 1;
-    addEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+    const unit = addEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
+    if (state.rallyX[s] !== NO_RALLY && state.types.isHarvester[queueType[first]] !== 1) moveToRally(state, unit, s);
     state.trained[owner * typeCount + queueType[first]] += 1;
   }
   const length = state.queueLength[s] - 1;
   queueType.copyWithin(first, first + 1, first + 1 + length);
   state.queueLength[s] = length;
   queueTimer[s] = length > 0 ? entryTicks(state, queueType[first]) : 0;
+}
+
+/**
+ * A move order of the new unit to the rally point of structure s, as a move command of a group of
+ * one gives it (commands.ts): an impassable rally tile is replaced by the nearest passable one.
+ */
+function moveToRally(state: WorldState, unit: number, s: number): void {
+  const x = state.rallyX[s];
+  const y = state.rallyY[s];
+  const width = state.map.width;
+  const requestedTile = tileOf(state, x, y);
+  const goalTile = resolveGoalTile(state.ground, requestedTile);
+  const half = FP_ONE >> 1;
+  const goalX = goalTile === requestedTile ? x : ((goalTile % width) << FP_SHIFT) + half;
+  const goalY = goalTile === requestedTile ? y : (Math.floor(goalTile / width) << FP_SHIFT) + half;
+  const radius = state.types.radius[state.typeIndex[unit]];
+  setOrder(state, unit, ORDER_MOVE, acquireField(state.flow, goalTile), goalX, goalY, Math.max(FP_ONE, isqrt(2 * radius * radius)));
 }
 
 /**

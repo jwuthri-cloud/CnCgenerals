@@ -1,5 +1,5 @@
 // World hash: FNV-1a (32-bit) over the bytes of every value that can change future ticks.
-import { NO_FIELD, QUEUE_LIMIT } from './constants.ts';
+import { NO_FIELD, NO_RALLY, QUEUE_LIMIT } from './constants.ts';
 import { commandTypeCode } from './commands.ts';
 import type { World } from './types.ts';
 import { toState } from './world.ts';
@@ -90,6 +90,11 @@ function mixEntityMatchState(hash: number, state: WorldState, i: number): number
   h = mixWord(h, state.buildProgress[i]);
   h = mixWord(h, state.stillSince[i]);
   if (state.pointCount > 0) h = mixWord(h, state.capturePoint[i]);
+  // Only a set rally point is hashed, so a match without rally commands keeps its hashes.
+  if (state.rallyX[i] !== NO_RALLY) {
+    h = mixWord(h, state.rallyX[i]);
+    h = mixWord(h, state.rallyY[i]);
+  }
   return mixWord(h, state.lastCombatTick[i]);
 }
 
@@ -107,6 +112,10 @@ function mixPending(hash: number, state: WorldState): number {
     } else if (command.type === 'train') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.typeIndex);
+    } else if (command.type === 'rally') {
+      h = mixWord(h, command.structure);
+      h = mixWord(h, command.x);
+      h = mixWord(h, command.y);
     } else if (command.type === 'capture') {
       h = mixWord(h, command.point);
       h = mixWord(h, command.units.length);
