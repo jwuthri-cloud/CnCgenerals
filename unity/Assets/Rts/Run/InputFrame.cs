@@ -33,6 +33,7 @@ namespace Rts.Run
 
         public bool focused;         // the game window has the focus (Application.isFocused)
         public bool fullScreen;      // the window is in full screen (Screen.fullScreen)
+        public bool edgeScroll;      // the screen edge pans the camera (the setting GameSettings.edgeScroll), in a window too
         public double clientWidth;   // client units; 0 = unknown (a minimised window, or no SetScreen)
         public double clientHeight;  // CLIENT_HEIGHT, or 0 with clientWidth
         public bool pointerInside;   // a mouse exists and its position is inside the camera's pixel rectangle
@@ -75,6 +76,7 @@ namespace Rts.Run
         {
             focused = false;
             fullScreen = false;
+            edgeScroll = false;
             clientWidth = 0;
             clientHeight = 0;
             pointerInside = false;

@@ -32,6 +32,14 @@ namespace Rts.Run
         /// The selection box of a drag on the world, once per MatchInput.Update. Client units,
         /// left <= right, top <= bottom; all 0 when hidden.
         void ShowDragBox(bool shown, double left, double top, double right, double bottom);
+        /// new: Shift is held this frame (a Shift-click on a cell of the selection grid removes that unit).
+        void SetModifiers(bool shift);
+        /// new: selects every own fighting unit.
+        void SelectArmy();
+        /// new: moves the camera to the middle of the selection.
+        void CentreOnSelection();
+        /// new: moves the camera to the last alert with a place; false when there is none.
+        bool JumpToLastAlert();
     }
 
     /// TS InputDeps: fields and delegate fields with the TS names where they exist.
@@ -99,7 +107,6 @@ namespace Rts.Run
         /// PanDirection texts of the arrow keys held; lookups only (conventions 5: never iterated).
         private readonly HashSet<string> heldPan = new HashSet<string>();
         /// TS { across: 0, ahead: 0 }: the edge pan when there is none. CombinePan only reads it.
-        private readonly PanInput noEdge = new PanInput { across = 0, ahead = 0 };
 
         /// Every dep but `controller` must be non-null. Throws SimException naming the missing dep.
         public MatchInput(MatchInputDeps deps)
@@ -154,6 +161,7 @@ namespace Rts.Run
                 hudY = y;
             }
 
+            hud.SetModifiers(frame.shift);
             Buttons(LEFT_BUTTON, frame.left, frame, nowMs);
             Buttons(RIGHT_BUTTON, frame.right, frame, nowMs);
             Buttons(MIDDLE_BUTTON, frame.middle, frame, nowMs);
@@ -183,9 +191,10 @@ namespace Rts.Run
 
             if (turner != null) Turn(frame, nowMs);
 
-            // Pan (input.ts:196-203): edge pan only in full screen and while the pointer is known.
+            // Pan (input.ts:196-203). new: the edge pans in a window too, when the setting is on (InputFrame.edgeScroll),
+            // the pointer is in the view and no HUD panel is under it (the panels float clear of the edge band).
             bool known = frame.pointerInside;
-            PanInput edge = frame.fullScreen && known ? EdgePan(x, y, frame.clientWidth, frame.clientHeight) : noEdge;
+            PanInput edge = PlayFeel.EdgePan(frame.edgeScroll, known, known && hud.TakesPointer(x, y), x, y, frame.clientWidth, frame.clientHeight);
             PanInput pan = CombinePan(heldPan, edge);
             camera.SetPan(pan.across, pan.ahead);
 
@@ -361,7 +370,8 @@ namespace Rts.Run
             }
             PointerSample click = new PointerSample { timeMs = nowMs, x = x, y = y };
             Hit hit = HitAt(x, y);
-            if (IsDoubleClick(lastClick, click))
+            // new: Ctrl or Cmd with a click selects all of that type on screen, as a double click does.
+            if (IsDoubleClick(lastClick, click) || frame.ctrl || frame.meta)
             {
                 lastClick = null;
                 controller.DoubleClick(hit, UnitsInBox(0, 0, frame.clientWidth, frame.clientHeight));
@@ -382,11 +392,24 @@ namespace Rts.Run
                 if (!(frame.ctrl || frame.meta || frame.alt)) heldPan.Add(direction);
                 return;
             }
+            if (controller != null && UnityKey(code, frame)) return;
             // A polled press never repeats.
             KeyInput input = new KeyInput { key = KeyOfCode(code), code = code, ctrlKey = frame.ctrl, metaKey = frame.meta, altKey = frame.alt, repeat = false };
             KeyCommand command = KeyCommand_(input, controller != null);
             if (command == null) return;
             Run(command);
+        }
+
+        /// new, the Unity build's own keys: F2 or Ctrl/Cmd+A select the army, F3 centres on the selection, Backspace
+        /// jumps to the last alert. None of them is a command-bar letter. True when the key was one of them.
+        private bool UnityKey(string code, InputFrame frame)
+        {
+            bool modifier = frame.ctrl || frame.meta;
+            if (code == "F2" || (modifier && !frame.alt && code == "KeyA")) hud.SelectArmy();
+            else if (code == "F3" && !modifier) hud.CentreOnSelection();
+            else if (code == "Backspace" && !modifier) hud.JumpToLastAlert();
+            else return false;
+            return true;
         }
 
         /// input.ts:162-175.

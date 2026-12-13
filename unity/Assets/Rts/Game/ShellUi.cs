@@ -178,12 +178,13 @@ namespace Rts.Game
             Panel(0, 0, 820, 620);
             Label(0, 250, 700, 60, "SETTINGS", 2, 50, HudStyle.INK);
             string[] qualities = QualitySettings.names;
-            Stepper("quality", 160, "QUALITY", qualities.Length == 0 ? "-" : qualities[Math.Min(GameSettings.quality, qualities.Length - 1)].ToUpperInvariant(),
+            Stepper("quality", 175, "QUALITY", qualities.Length == 0 ? "-" : qualities[Math.Min(GameSettings.quality, qualities.Length - 1)].ToUpperInvariant(),
                 by => { GameSettings.StepQuality(by); again(); });
-            Stepper("resolution", 95, "RESOLUTION", GameSettings.width + " x " + GameSettings.height, by => { GameSettings.StepResolution(by); again(); });
-            Stepper("display", 30, "DISPLAY", GameSettings.fullScreen ? "FULL SCREEN" : "WINDOWED", by => { GameSettings.ToggleFullScreen(); again(); });
-            Stepper("scroll", -35, "CAMERA SCROLL SPEED", GameSettings.scrollPercent + "%", by => { GameSettings.StepScroll(by); again(); });
-            Stepper("volume", -100, "MASTER VOLUME", GameSettings.volumePercent + "%", by => { GameSettings.StepVolume(by); again(); });
+            Stepper("resolution", 115, "RESOLUTION", GameSettings.width + " x " + GameSettings.height, by => { GameSettings.StepResolution(by); again(); });
+            Stepper("display", 55, "DISPLAY", GameSettings.fullScreen ? "FULL SCREEN" : "WINDOWED", by => { GameSettings.ToggleFullScreen(); again(); });
+            Stepper("scroll", -5, "CAMERA SCROLL SPEED", GameSettings.scrollPercent + "%", by => { GameSettings.StepScroll(by); again(); });
+            Stepper("edge", -65, "SCREEN EDGE SCROLL", GameSettings.edgeScroll ? "ON" : "OFF", by => { GameSettings.ToggleEdgeScroll(); again(); });
+            Stepper("volume", -125, "MASTER VOLUME", GameSettings.volumePercent + "%", by => { GameSettings.StepVolume(by); again(); });
             Button("sound", -260, -230, 240, 56, "SOUND", () => { Clear(); SoundPage(again); });
             Button("controls", 0, -230, 240, 56, "CONTROLS", controls);
             Button("back", 260, -230, 240, 56, "BACK", back, true, 28);
@@ -213,7 +214,7 @@ namespace Rts.Game
             {
                 { "LEFT CLICK", "Select; place a building" },
                 { "LEFT DRAG", "Select units in a box" },
-                { "DOUBLE CLICK", "Select all of that type on screen" },
+                { "DOUBLE OR CTRL CLICK", "Select all of that type on screen" },
                 { "SHIFT + CLICK", "Add to the selection; place again" },
                 { "RIGHT CLICK", "Move, attack or harvest" },
                 { "A", "Attack move" },
@@ -221,20 +222,24 @@ namespace Rts.Game
                 { "Z X C V B N M Q W E R T Y", "Build and train buttons" },
                 { "CTRL/CMD + 1-9", "Store a group" },
                 { "1-9", "Select a group" },
+                { "F2, CTRL/CMD + A", "Select the whole army" },
+                { "CLICK A UNIT PICTURE", "Select only it; Shift: drop it" },
             };
             string[,] right =
             {
                 { "ARROW KEYS", "Scroll the camera" },
-                { "SCREEN EDGE", "Scroll (full screen)" },
+                { "SCREEN EDGE", "Scroll (on in Settings)" },
                 { "MOUSE WHEEL", "Zoom" },
                 { "MIDDLE DRAG", "Turn the camera" },
                 { ", .  PAGE DOWN/UP", "Turn the camera" },
                 { "ALT + ← / →", "Turn the camera" },
                 { "HOME, DOUBLE MIDDLE", "Reset the turn" },
                 { "H, SPACE", "Centre on your base" },
+                { "F3", "Centre on the selection" },
+                { "BACKSPACE", "Go to the last alert" },
                 { "P", "Pause the match" },
                 { "F", "Full screen" },
-                { "ESC", "Cancel; pause menu" },
+                { "ESC", "Cancel, deselect, then pause" },
             };
             Column(-590, left);
             Column(20, right);
@@ -245,7 +250,7 @@ namespace Rts.Game
         {
             for (int i = 0; i < rows.GetLength(0); i++)
             {
-                float y = 270 - 52 * i;
+                float y = 280 - 46 * i;
                 Label(x + 135, y, 270, 44, rows[i, 0], 1, 22, HudStyle.ACCENT_TEXT, TextAnchor.MiddleLeft);
                 Label(x + 420, y, 300, 44, rows[i, 1], 0, 22, HudStyle.INK, TextAnchor.MiddleLeft);
             }

@@ -82,6 +82,7 @@ namespace Rts.Game
                 }
             }
             if (output.units != null) Fire(output.units, output.structures, dt);
+            if (output.structures != null) Damaged(output.structures, dt);
             if (output.units != null && output.resources != null) Dig(output.units, output.resources, dt);
             Step(dt);
             Vector3 right = camera.transform.right;
@@ -310,6 +311,42 @@ namespace Rts.Game
                     }
                     break;
                 }
+            }
+        }
+
+        // ---- damaged structures (new): smoke below half health, fire too below a quarter
+
+        public const double SMOKE_BELOW = 0.5, FIRE_BELOW = 0.25;
+        private readonly Dictionary<long, float> damageCarry = new Dictionary<long, float>();
+
+        /// A complete structure in view under SMOKE_BELOW of its health smokes from its roof; under FIRE_BELOW it burns.
+        private void Damaged(FeedStructures s, float dt)
+        {
+            // ponytail: the carries of gone structures are dropped all at once, not one by one.
+            if (damageCarry.Count > 256) damageCarry.Clear();
+            for (int j = 0; j < s.count; j++)
+            {
+                double health = s.health[j];
+                if (!s.current[j] || health == MatchFeed.NO_BAR || health >= SMOKE_BELOW || s.grow[j] < 1) continue;
+                bool burning = health < FIRE_BELOW;
+                float carry;
+                damageCarry.TryGetValue(s.key[j], out carry);
+                carry += (burning ? 10f : 5f) * dt;
+                float side = (float)s.slabSide[j];
+                Vector3 roof = new Vector3((float)s.x[j], (float)s.y[j] + 1.2f + 0.35f * side, (float)s.z[j]);
+                for (; carry >= 1f; carry -= 1f)
+                {
+                    Vector3 p = roof + new Vector3((Next() - 0.5f) * 0.5f * side, 0f, (Next() - 0.5f) * 0.5f * side);
+                    float grey = burning ? 0.08f + 0.06f * Next() : 0.22f + 0.1f * Next();
+                    Emit(ALPHA, p, new Vector3(0.5f, 1.6f + Next(), 0.25f), 3f + 2f * Next(), 0.6f, 2.6f + 0.15f * side,
+                        new Color(grey, grey, grey, burning ? 0.7f : 0.5f), new Color(grey * 1.6f, grey * 1.6f, grey * 1.6f, 0f), -0.1f, 0.4f);
+                    if (burning)
+                    {
+                        Emit(ADD, p - Vector3.up * 0.4f, Vector3.up * (1.2f + Next()), 0.5f + 0.4f * Next(), 0.5f, 1.1f,
+                            new Color(1f, 0.62f, 0.22f, 0.9f), new Color(0.6f, 0.12f, 0.02f, 0f), -0.4f, 1f);
+                    }
+                }
+                damageCarry[s.key[j]] = carry;
             }
         }
 

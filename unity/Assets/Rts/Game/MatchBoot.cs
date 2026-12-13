@@ -146,6 +146,7 @@ namespace Rts.Game
         /// world fades out instead of ending in a black void.
         private static readonly Color HAZE = new Color(0.74f, 0.76f, 0.76f);
         private FxView fxView;
+        private PlacementView placementView;
         private MatchAudio matchAudio;
         private SuperweaponViews superweaponViews;
         private GameObject lookVolume;
@@ -540,6 +541,9 @@ namespace Rts.Game
         {
             if (overlayView == null && output.overlay != null) overlayView = new OverlayView(root.transform, output.overlay);
             if (overlayView != null) overlayView.Apply(output.overlay);
+            // The see-through building while placing (the overlay draws its footprint and the build range).
+            if (placementView == null && app.controller != null && app.feed != null) placementView = new PlacementView(root.transform, app.feed.typeIds);
+            if (placementView != null) placementView.Apply(app.controller.mode, app.ground);
         }
 
         /// The props stand on the map of this match; they are made once, in the first frame.
@@ -657,6 +661,8 @@ namespace Rts.Game
                 case VIEW_OVERLAY:
                     if (overlayView != null) DisposeView(view, overlayView.Dispose);
                     overlayView = null;
+                    if (placementView != null) DisposeView(view, placementView.Dispose);
+                    placementView = null;
                     break;
                 case VIEW_PROPS:
                     if (propsView != null) DisposeView(view, propsView.Dispose);
