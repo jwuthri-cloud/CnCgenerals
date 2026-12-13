@@ -566,6 +566,7 @@ namespace Rts.Port.Tests
             if (command.type == "build") return head + " typeIndex=" + N(command.typeIndex) + " tileX=" + N(command.tileX) + " tileY=" + N(command.tileY);
             if (command.type == "train") return head + " structure=" + N(command.structure) + " typeIndex=" + N(command.typeIndex);
             if (command.type == "capture") return head + " units=" + NumberList(command.units) + " point=" + N(command.point);
+            if (command.type == "fire") return head + " structure=" + N(command.structure) + " x=" + N(command.x) + " y=" + N(command.y);
             return head + " units=" + NumberList(command.units) + " x=" + N(command.x) + " y=" + N(command.y);
         }
 
@@ -673,6 +674,8 @@ namespace Rts.Port.Tests
             t.Line(prefix + " upgrades " + (s.upgrades == null ? "-" : NumberList(s.upgrades)));
             t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
             t.Line(prefix + " points " + NumberList(s.points));
+            t.Line(prefix + " superweapons " + (s.superweapons == null ? "-" : NumberList(s.superweapons)));
+            t.Line(prefix + " strikes " + (s.strikes == null ? "-" : NumberList(s.strikes)));
         }
 
         // ---- reading inputs

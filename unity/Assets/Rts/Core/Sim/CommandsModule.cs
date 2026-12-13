@@ -19,8 +19,8 @@ namespace Rts.Sim
         // JS: 4294967295 does not fit an int. Kept to mirror the TypeScript constant; the seq check
         // uses INT32_MAX instead, because Command.seq is an int (conventions 10.3).
         private const long UINT32_MAX = 4294967295L;
-        // The order of the first three fixes their hash codes; build, train and capture came later.
-        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture" };
+        // The order of the first three fixes their hash codes; build, train, capture and fire came later.
+        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture", "fire" };
 
         public static int CommandTypeCode(string type)
         {
@@ -43,7 +43,7 @@ namespace Rts.Sim
             }
             pending.Insert(at, scheduled);
             // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-            if (scheduled.type == "build" || scheduled.type == "train") state.matchRules = true;
+            if (scheduled.type == "build" || scheduled.type == "train" || scheduled.type == "fire") state.matchRules = true;
         }
 
         private static Command ValidateCommand(WorldState state, Command command)
@@ -67,6 +67,7 @@ namespace Rts.Sim
             if (command.type == "build") return ValidateBuild(state, command, tick, player, seq);
             if (command.type == "train") return ValidateTrain(state, command, tick, player, seq);
             if (command.type == "capture") return ValidateCapture(state, command, tick, player, seq);
+            if (command.type == "fire") return ValidateFire(state, command, tick, player, seq);
             return ValidateUnitCommand(state, command, tick, player, seq);
         }
 
@@ -106,6 +107,15 @@ namespace Rts.Sim
             if (state.pointCount == 0) throw new SimException("command.point: the world has no capture points");
             int point = RequireInt(command.point, 0, state.pointCount - 1, "command.point");
             return new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = point };
+        }
+
+        private static Command ValidateFire(WorldState state, Command command, int tick, int player, int seq)
+        {
+            MapData map = state.map;
+            int structure = RequireInt(command.structure, 0, state.capacity - 1, "command.structure");
+            int x = RequireInt(command.x, 0, (map.width << FP_SHIFT) - 1, "command.x");
+            int y = RequireInt(command.y, 0, (map.height << FP_SHIFT) - 1, "command.y");
+            return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = structure, x = x, y = y };
         }
 
         private static int[] ValidateUnitList(WorldState state, int[] units)
@@ -179,6 +189,7 @@ namespace Rts.Sim
         {
             if (command.type == "build") ExecuteBuild(state, command);
             else if (command.type == "train") ExecuteTrain(state, command);
+            else if (command.type == "fire") SuperweaponsModule.ExecuteFire(state, command);
             // The units of a defeated player were removed; its unit commands are ignored.
             else if (state.defeated[command.player] == 1) return;
             else if (command.type == "capture") ExecuteCapture(state, command);

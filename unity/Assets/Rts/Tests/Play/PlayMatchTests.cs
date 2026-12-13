@@ -397,6 +397,46 @@ namespace Rts.Tests.Play
                 }
             }
 
+            if (boot.app != null && run.fault == null)
+            {
+                // Milestone-1 slice 10: a Glide Strike Silo for each side (put in by the test). The enemy's is about to
+                // pass 60 s left: the top bar shows both countdowns and the warning. Then the person's, charged by the
+                // test, fires at the enemy Headquarters through the controller: the public 3 s marker, then the impact.
+                WorldState world = WorldOf(boot.app);
+                int silo = PlaceStructureNear(boot.app, 0, "usa_glide_strike_silo", 5);
+                int enemySilo = PlaceStructureNear(boot.app, 1, "usa_glide_strike_silo", 5);
+                int enemyHq = FirstStructureOf(world, 1);
+                if (silo < 0 || enemySilo < 0 || enemyHq < 0) run.Fail("no free site for the two superweapons, or no enemy structure");
+                else
+                {
+                    world.swCharge[enemySilo] = 60 * ConstantsModule.TICKS_PER_SECOND + 5;
+                    for (int i = 0; i < 40 && boot.app != null; i++) yield return null;
+                    Picture(run, "superweapon-countdowns.png");
+                    world.swCharge[silo] = 0;
+                    for (int i = 0; i < 5 && boot.app != null; i++) yield return null;
+                    int siloRow = boot.app == null ? -1 : RowOfEntity(boot.app.view.latest, silo);
+                    if (siloRow >= 0)
+                    {
+                        Controller controller = boot.app.controller;
+                        controller.LeftClick(new Hit { kind = "entity", row = siloRow }, false);
+                        controller.StartTargeting();
+                        if (controller.mode.kind != "target") run.Fail("the charged Glide Strike Silo does not start the targeting mode: mode " + controller.mode.kind);
+                        else
+                        {
+                            double tx = world.x[enemyHq] / (double)ConstantsModule.FP_ONE, tz = world.y[enemyHq] / (double)ConstantsModule.FP_ONE;
+                            int hpBefore = world.hp[enemyHq];
+                            controller.LeftClick(new Hit { kind = "ground", x = tx, z = tz }, false);
+                            int fired = boot.app.view.latest.tick;
+                            for (int i = 0; i < 400 && boot.app != null && boot.app.view.latest.tick < fired + 30; i++) yield return null;
+                            CloseupPicture(run, "superweapon-marker.png", tx, tz, 30);
+                            for (int i = 0; i < 600 && boot.app != null && boot.app.view.latest.tick < fired + 93; i++) yield return null;
+                            CloseupPicture(run, "superweapon-impact.png", tx, tz, 30);
+                            if (world.hp[enemyHq] >= hpBefore) run.Fail("the Glide Strike did not hit the enemy Headquarters: hit points " + hpBefore + " -> " + world.hp[enemyHq]);
+                        }
+                    }
+                }
+            }
+
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
             run.details.AddNumber("tick", end.tick);
@@ -797,6 +837,39 @@ namespace Rts.Tests.Play
             return -1;
         }
 
+        /// A complete structure of `typeId` for `player` on the first free site from `ring` tiles around its first
+        /// structure (slice 10: the superweapons). Returns its entity index, or -1 when no site is free.
+        private static int PlaceStructureNear(MatchApp app, int player, string typeId, int ring0)
+        {
+            WorldState world = WorldOf(app);
+            int type = Rts.Data.MatchDataModule.MatchTypeIndex(typeId);
+            int first = FirstStructureOf(world, player);
+            if (first < 0) return -1;
+            int cx = world.x[first] / ConstantsModule.FP_ONE, cy = world.y[first] / ConstantsModule.FP_ONE;
+            for (int ring = ring0; ring <= 14; ring++)
+            {
+                for (int dy = -ring; dy <= ring; dy++)
+                {
+                    for (int dx = -ring; dx <= ring; dx++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring || !StructuresModule.CanPlaceStructure(world, player, type, cx + dx, cy + dy)) continue;
+                        return StructuresModule.SpawnStructure(world, type, player, cx + dx, cy + dy);
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /// The player's live structure with the lowest index, or -1.
+        private static int FirstStructureOf(WorldState world, int player)
+        {
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] == 1 && world.owner[i] == player && world.config.unitTypes[world.typeIndex[i]].structure != null) return i;
+            }
+            return -1;
+        }
+
         private static int RowOfEntity(Snapshot snapshot, int entity)
         {
             if (snapshot == null || entity < 0) return -1;
@@ -872,13 +945,14 @@ namespace Rts.Tests.Play
         }
 
         /// The camera at its closest zoom over (x, z), one picture, and the camera back where it was. View only.
-        private void CloseupPicture(PlayRun run, string name, double x, double z)
+        private void CloseupPicture(PlayRun run, string name, double x, double z, double radius = MatchCamera.MIN_RADIUS)
         {
+            if (boot.app == null) return;
             MatchCamera camera = boot.app.camera;
             double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
             CameraPose pose = new CameraPose();
             camera.LookAt(x, z);
-            camera.SetRadius(MatchCamera.MIN_RADIUS);
+            camera.SetRadius(radius);
             camera.WritePose(pose);
             boot.ApplyPose(pose);
             Picture(run, name);

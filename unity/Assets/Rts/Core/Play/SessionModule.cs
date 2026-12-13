@@ -43,7 +43,7 @@ namespace Rts.Play
             // sequence: with humanPlayer null the session is exactly the match of createMatch.
             // C#: int == int? is false when humanPlayer is null, as `===` against null in JS.
             AiFactory playerFactory = ai => ai.player == humanPlayer ? IdlePlayer(ai.player) : createAi(ai);
-            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent, factions = factions }, playerFactory);
+            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent, factions = factions, superweapons = options.superweapons }, playerFactory);
             WorldState world = match.world;
             if (world.capacity > MAX_CAPACITY)
             {
@@ -94,7 +94,7 @@ namespace Rts.Play
                 structure = command.structure,
                 point = command.point,
             };
-            if (command.type == "build" || command.type == "train") return copy;
+            if (command.type == "build" || command.type == "train" || command.type == "fire") return copy;
             copy.units = Js.Copy(command.units);
             return copy;
         }
@@ -134,9 +134,14 @@ namespace Rts.Play
                     ValidateUnitRefs(world, intent.units);
                     RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
                     return;
+                case "fire":
+                    ValidateRef(world, intent.structure, "intent.structure");
+                    RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
+                    RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
+                    return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build, train or capture, got " + (intent.type ?? "undefined"));
+                    throw new SimException("intent.type must be move, attackMove, stop, build, train, capture or fire, got " + (intent.type ?? "undefined"));
             }
         }
 
@@ -188,6 +193,8 @@ namespace Rts.Play
         /// plays OraclePairing(seed), so watching seed 4 is the oracle match; a played one every player "usa".
         /// The replay file does not carry it yet.
         public string[] factions;
+        /// The match option `superweapons` (milestone-1 section 3.6); null = on. The replay file does not carry it yet.
+        public bool? superweapons;
     }
 
     /// TS: the object literal of createSession; its closures become methods, the captured state becomes private fields.
@@ -268,6 +275,9 @@ namespace Rts.Play
                     int[] units = LiveUnitsOf(intent.units, player);
                     return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = intent.point };
                 }
+                case "fire":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = intent.structure.id, x = intent.x, y = intent.y };
                 default:
                     // Unreachable after ValidateIntent; the TS switch has no default.
                     throw new SimException("session: intent.type " + (intent.type ?? "undefined") + " has no command");

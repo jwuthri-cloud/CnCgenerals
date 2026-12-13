@@ -42,6 +42,12 @@ namespace Rts.Sim
             UnitTypeTable types = state.types;
             if (state.defeated[player] == 1) return "defeated";
             if (types.isStructure[typeIndex] != 1 || types.buildable[typeIndex] != 1 || !IsOwnFaction(state, player, typeIndex)) return "not-buildable";
+            // Superweapons (section 3.6): none with the match option off, and at most one per player.
+            if (types.superweapon[typeIndex] != null)
+            {
+                if (state.config.superweapons == false) return "not-buildable";
+                if (SuperweaponsModule.OwnsSuperweapon(state, player)) return "limit";
+            }
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
             if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
             if (!IsPlaceable(state, player, typeIndex, tileX, tileY)) return "placement";
@@ -162,7 +168,7 @@ namespace Rts.Sim
         }
 
         /// Live entities of the player that are not structures, plus the entries in all its queues but research ones.
-        private static int UnitsAndQueuedEntries(WorldState state, int player)
+        public static int UnitsAndQueuedEntries(WorldState state, int player)
         {
             byte[] alive = state.alive;
             byte[] owner = state.owner;

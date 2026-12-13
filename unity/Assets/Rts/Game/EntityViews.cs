@@ -75,6 +75,14 @@ namespace Rts.Game
             }
         }
 
+        /// The root of the live copy of an entity (MatchFeed.KeyOf), or null when it has none: the superweapon effects
+        /// animate the nodes of a superweapon's model (SuperweaponViews).
+        public Transform RootOf(long key)
+        {
+            View view;
+            return byKey.TryGetValue(key, out view) && view.root != null ? view.root.transform : null;
+        }
+
         /// Live copies (units and structures), for tests.
         public int Count
         {

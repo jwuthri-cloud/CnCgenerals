@@ -60,7 +60,10 @@ namespace Rts.Play
                 memory = MemoryOf(session),
                 power = PowerOf(session),
                 points = PointsOf(session),
+                superweapons = SuperweaponsOf(session),
+                strikes = StrikesOf(session),
             };
+            if (world.config.superweapons == false) snapshot.superweaponsOff = true;
             for (int i = 0; i < world.highWater; i++)
             {
                 int row = rowOf[i];
@@ -68,6 +71,47 @@ namespace Rts.Play
             }
             WriteVision(world, snapshot.vision);
             return snapshot;
+        }
+
+        /// Every live superweapon structure, SUPERWEAPON_FIELDS numbers each (section 3.6: public).
+        private static int[] SuperweaponsOf(Session session)
+        {
+            WorldState world = session.world;
+            List<int> rows = new List<int>();
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || world.config.unitTypes[world.typeIndex[i]].structure?.superweapon == null) continue;
+                int charge = SuperweaponsModule.SuperweaponCharge(world, i);
+                int building = world.constructionLeft[i];
+                int paused = building == 0 && charge > 0 && GetPowerStatus(world, world.owner[i]).switchedOff == 1 ? 1 : 0;
+                rows.Add(i);
+                rows.Add(world.owner[i]);
+                rows.Add(world.typeIndex[i]);
+                rows.Add(charge);
+                rows.Add(paused);
+                rows.Add(building);
+            }
+            return rows.ToArray();
+        }
+
+        /// The superweapon uses under way, STRIKE_FIELDS numbers each.
+        private static int[] StrikesOf(Session session)
+        {
+            WorldState world = session.world;
+            SuperweaponStrike[] strikes = SuperweaponsModule.SuperweaponStrikes(world);
+            int[] list = new int[strikes.Length * STRIKE_FIELDS];
+            for (int k = 0; k < strikes.Length; k++)
+            {
+                SuperweaponStrike s = strikes[k];
+                int at = k * STRIKE_FIELDS;
+                list[at] = s.player;
+                list[at + 1] = s.typeIndex;
+                list[at + 2] = s.x;
+                list[at + 3] = s.y;
+                list[at + 4] = s.nextTick - world.tick;
+                list[at + 5] = s.shotsLeft;
+            }
+            return list;
         }
 
         /// The power of every player, POWER_FIELDS numbers each.

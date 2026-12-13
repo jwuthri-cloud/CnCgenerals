@@ -4,7 +4,8 @@
 // chosen percent and factions), enables it and removes the screen. Glass-HUD look (Rts.Run.HudStyle): a dark panel,
 // Barlow Condensed, one amber accent.
 // Mouse and keys: < and > (or the arrow keys) step 10%, a preset picks its value, a faction key picks a faction
-// (F and G step the player's and the enemy's), Start match (or Enter) starts.
+// (F and G step the player's and the enemy's), the superweapons key (or W) turns the match option on or off
+// (milestone-1 section 3.6), Start match (or Enter) starts.
 using System;
 using System.Globalization;
 using Rts.Matches;
@@ -32,12 +33,16 @@ namespace Rts.Game
         /// The chosen factions, as indices of MatchDataModule.FACTION_IDS: the person's (player 0) and the enemy's.
         public int faction { get; private set; }
         public int enemyFaction { get; private set; }
+        /// The match option `superweapons`: on unless the person turns it off.
+        public bool superweapons { get; private set; }
         public Camera screenCamera { get; private set; }
 
         private MatchBoot boot;
         private GameObject canvasObject;
         private Texture2D backdropTexture;
-        private Text valueText, amountsText, hintText;
+        private Text valueText, amountsText, hintText, superweaponText;
+        private Image superweaponFace;
+        private float[] superweaponBox;
         private readonly Image[] presetFaces = new Image[4];
         /// Hit boxes in canvas units around the centre (y up): centre x, centre y, half width, half height.
         private float[] lessBox, moreBox, startBox;
@@ -54,6 +59,7 @@ namespace Rts.Game
             percent = boot.resourcePercent;
             faction = FactionOf(boot.faction);
             enemyFaction = FactionOf(boot.enemyFaction);
+            superweapons = boot.superweapons;
             medium = LoadFont("Medium");
             semiBold = LoadFont("SemiBold");
             bold = LoadFont("Bold");
@@ -108,6 +114,8 @@ namespace Rts.Game
                 factionBoxes[i] = Key("faction-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -85, 148, 46, factionName, out factionFaces[i]);
                 enemyBoxes[i] = Key("enemy-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -175, 148, 46, factionName, out enemyFaces[i]);
             }
+            superweaponBox = Key("superweapons", 250, 265, 196, 40, "", out superweaponFace);
+            superweaponText = Label("superweapons-text", 250, 265, 196, 40, "", semiBold, 20, HudStyle.INK);
             startBox = new[] { 0f, -250f, 130f, 28f };
             Quad("start", 0, -250, 260, 56, HudStyle.ACCENT);
             Label("start-text", 0, -250, 260, 56, "START MATCH", bold, 30, 0x0A0C0EFF);
@@ -125,6 +133,7 @@ namespace Rts.Game
                 if (keys[UnityEngine.InputSystem.Key.RightArrow].wasPressedThisFrame) SetPercent(percent + STEP);
                 if (keys[UnityEngine.InputSystem.Key.F].wasPressedThisFrame) SetFaction((faction + 1) % FactionCount());
                 if (keys[UnityEngine.InputSystem.Key.G].wasPressedThisFrame) SetEnemyFaction((enemyFaction + 1) % FactionCount());
+                if (keys[UnityEngine.InputSystem.Key.W].wasPressedThisFrame) SetSuperweapons(!superweapons);
                 if (keys[UnityEngine.InputSystem.Key.Enter].wasPressedThisFrame) StartMatch();
             }
             Mouse mouse = Mouse.current;
@@ -136,6 +145,7 @@ namespace Rts.Game
             if (Inside(lessBox, px, py)) SetPercent(percent - STEP);
             else if (Inside(moreBox, px, py)) SetPercent(percent + STEP);
             else if (Inside(startBox, px, py)) StartMatch();
+            else if (Inside(superweaponBox, px, py)) SetSuperweapons(!superweapons);
             else
             {
                 for (int i = 0; i < PRESETS.Length; i++) if (Inside(presetBoxes[i], px, py)) SetPercent(PRESETS[i]);
@@ -174,6 +184,13 @@ namespace Rts.Game
             if (canvasObject != null) Show();
         }
 
+        /// Turns the match option `superweapons` on or off and shows it.
+        public void SetSuperweapons(bool on)
+        {
+            superweapons = on;
+            if (canvasObject != null) Show();
+        }
+
         private static bool Inside(float[] box, float x, float y)
         {
             return Math.Abs(x - box[0]) <= box[2] && Math.Abs(y - box[1]) <= box[3];
@@ -194,7 +211,7 @@ namespace Rts.Game
             try
             {
                 string[] factions = { Rts.Data.MatchDataModule.FACTION_IDS[faction], Rts.Data.MatchDataModule.FACTION_IDS[enemyFaction] };
-                config = MatchConfig.Create(boot.seed, boot.map, boot.watch, boot.speed, null, percent, factions);
+                config = MatchConfig.Create(boot.seed, boot.map, boot.watch, boot.speed, null, percent, factions, superweapons);
             }
             catch (Exception error)
             {
@@ -225,7 +242,9 @@ namespace Rts.Game
                 factionFaces[i].color = Rgba(i == faction ? HudStyle.FACE_HOVER : HudStyle.FACE);
                 enemyFaces[i].color = Rgba(i == enemyFaction ? HudStyle.FACE_HOVER : HudStyle.FACE);
             }
-            hintText.text = "< >  OR  ARROW KEYS  " + STEP + "%    F / G  FACTIONS    ENTER  START";
+            superweaponText.text = superweapons ? "SUPERWEAPONS  ON" : "SUPERWEAPONS  OFF";
+            superweaponFace.color = Rgba(superweapons ? HudStyle.FACE_HOVER : HudStyle.FACE);
+            hintText.text = "< >  OR  ARROW KEYS  " + STEP + "%    F / G  FACTIONS    W  SUPERWEAPONS    ENTER  START";
         }
 
         /// A dark backdrop: a vertical fade with a warm glow under the panel, smooth enough to read as cinematic.

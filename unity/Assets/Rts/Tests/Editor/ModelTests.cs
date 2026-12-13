@@ -50,18 +50,18 @@ namespace Rts.Tests
             "usa_headquarters", "usa_training_ground", "usa_vehicle_plant", "usa_fuel_cell_array",
             "usa_missile_battery", "usa_research_lab", "usa_oil_well", "usa_cargo_hauler",
             "usa_rifleman", "usa_missile_team", "usa_recon_car", "usa_strike_tank",
-            "usa_repair_truck", "usa_long_rifle", "usa_missile_car", "usa_guided_howitzer",
+            "usa_repair_truck", "usa_long_rifle", "usa_missile_car", "usa_guided_howitzer", "usa_glide_strike_silo",
             "china_headquarters", "china_infantry_hall", "china_vehicle_works", "china_grid_station",
             "china_cannon_tower", "china_planning_bureau", "china_coal_mine", "china_ore_loader",
             "china_rifle_trooper", "china_rocket_trooper", "china_drone_launcher", "china_line_tank",
-            "china_aa_missile_carrier", "china_mortar_crew", "soviet_headquarters", "soviet_muster_hall",
+            "china_aa_missile_carrier", "china_mortar_crew", "china_swarm_launcher", "soviet_headquarters", "soviet_muster_hall",
             "soviet_tank_works", "soviet_gun_emplacement", "soviet_engineering_bureau", "soviet_crypto_farm",
             "soviet_ore_carrier", "soviet_motor_rifleman", "soviet_rocket_gunner", "soviet_breakthrough_tank",
-            "soviet_salvo_track", "soviet_aa_gun_track", "soviet_assault_gunner", "soviet_fighting_track",
+            "soviet_salvo_track", "soviet_aa_gun_track", "soviet_assault_gunner", "soviet_fighting_track", "soviet_siege_cannon",
             "iraq_headquarters", "iraq_infantry_camp", "iraq_motor_pool", "iraq_gun_post",
             "iraq_staff_college", "iraq_trade_bazaar", "iraq_generator_truck", "iraq_ore_runner",
             "iraq_patrol_soldier", "iraq_launcher_crew", "iraq_fast_attack_car", "iraq_cavalry_tank",
-            "iraq_air_defence_truck", "iraq_recovery_crew", "iraq_wheel_gun",
+            "iraq_air_defence_truck", "iraq_recovery_crew", "iraq_wheel_gun", "iraq_forward_post", "iraq_reserve_depot",
         };
 
         // Where the prefabs live (contract, section 5): the asset folder and the Resources path of the game.

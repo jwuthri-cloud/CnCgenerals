@@ -91,6 +91,7 @@ namespace Rts.Run
                     maxTicks = ProtocolModule.PLAY_MAX_TICKS,
                     resourcePercent = config.resourcePercent,
                     factions = config.factions,
+                    superweapons = config.superweapons,
                 },
                 Rts.Ai.IndexModule.CreateAiPlayer);
             QueueSnapshot();

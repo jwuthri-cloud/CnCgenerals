@@ -43,6 +43,7 @@ namespace Rts.Run
             if (controller == null || hud == null || hud.TakesPointer(x, y)) return CURSOR_SELECT;
             Mode mode = controller.mode;
             if (mode.kind == "attackMove") return CURSOR_ATTACK;
+            if (mode.kind == "target") return CURSOR_TARGET;
             if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
             if (controller.selectionKind != "units" || hitTester == null || view.latest == null) return CURSOR_SELECT;
             Hit hit = hitTester.HitAt(x, y);
@@ -52,7 +53,7 @@ namespace Rts.Run
             return CURSOR_SELECT;
         }
 
-        public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture";
+        public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture", CURSOR_TARGET = "target";
 
         /// The drawn top of each structure type's model (0 = not known yet): the bars sit above it, not above the
         /// height table of the old built-in models.

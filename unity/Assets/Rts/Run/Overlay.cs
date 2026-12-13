@@ -37,6 +37,7 @@ namespace Rts.Run
         private readonly BattleEffects effects;
         private readonly MarkList hiddenMarks = new MarkList(INITIAL_MARKS);
         private readonly OrderMarkers orderMarkers;
+        private readonly StrikeMarks strikeMarks = new StrikeMarks();
 
         /// modelHeights from OverlayStyle.StructureModelHeight for structure types, 0 for units. Bounds: x in
         /// [-BOUNDS_MARGIN, ground.width + BOUNDS_MARGIN], z likewise with ground.height, y in
@@ -87,7 +88,7 @@ namespace Rts.Run
         }
 
         /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares, 3 order
-        /// markers, 4 effects, 5 structure bars, 6 unit bars, 7 "ineffective" marks; then OverlayGeometry.Append. Throws on a bad input; the
+        /// markers and superweapon markers, 4 effects, 5 structure bars, 6 unit bars, 7 "ineffective" marks; then OverlayGeometry.Append. Throws on a bad input; the
         /// batch may then be partly filled.
         public void Build(OverlayInput input)
         {
@@ -110,6 +111,8 @@ namespace Rts.Run
                 SelectionMarks.Rings(rings, ground, marks);
             }
             orderMarkers.Update(input.stepMs, ground, marks);
+            // The public 3 s markers of superweapon uses (slice 10).
+            strikeMarks.Update(input.stepMs, input.view.latest, ground, marks);
             effects.Update(input.stepMs, input.view, input.sight, ground, drawEffects ? marks : hiddenMarks);
             hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks, input.view.latest);

@@ -1,7 +1,10 @@
 # Superweapon animations (visual-only preview)
 
-The launch and strike animations of the four superweapons of `docs/design/milestone-1.md`, section 3.6. They are
-**not** in the rules, the match or the browser build yet (design slice 10). This is a preview to look at.
+The launch and strike animations of the four superweapons of `docs/design/milestone-1.md`, section 3.6. Since slice 10
+the rules have the superweapons, and in a match `unity/Assets/Rts/Game/SuperweaponViews.cs` plays these animations for
+each use the simulation starts, wound on so that the impacts come with the simulation's shots (the impact points of the
+animation are its own seeded points near the target; projectiles are grey stand-ins in a match; the Reserve Depot shows
+no convoy, because the simulation's own units appear). The preview below still plays them on their own.
 
 - Effects: `unity/Assets/Rts/Game/SuperweaponFx.cs`. One instance plays one use: it takes the building's view, the target
   point, the ground and the match's `FxView`, and is advanced by the frame time. Node poses are functions of time and of

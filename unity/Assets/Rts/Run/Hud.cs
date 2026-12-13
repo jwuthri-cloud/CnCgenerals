@@ -37,7 +37,7 @@ namespace Rts.Run
 
     /// The HUD of one match. Build lays out a frame; the pointer and hotkey calls use the regions of the last Build,
     /// which is the frame the person saw.
-    public sealed class Hud : HudInput
+    public sealed partial class Hud : HudInput
     {
         /// The top bar, the command bar and the minimap refresh at most this often (hud.ts:19, :72-79).
         public const double REFRESH_INTERVAL_MS = 100;
@@ -343,6 +343,7 @@ namespace Rts.Run
                 lastRefreshMs = nowMs;
                 Snapshot snapshot = LatestSnapshot();
                 RefreshStats(snapshot);
+                RefreshSuperweapons(snapshot, nowMs);
                 if (deps.viewer != null) RefreshPings(snapshot, nowMs, side);
                 if (deps.controller != null) RefreshCommands(snapshot);
                 raster.Draw((int)Round(side * MINIMAP_RASTER_SCALE), snapshot, deps.sight, deps.camera.ViewCorners());
@@ -369,6 +370,7 @@ namespace Rts.Run
             commandRegionEnd = 0;
             if (deps.controller != null && deps.projector != null) ArmyBadges(clientWidth);
             LayOutTopBar(clientWidth);
+            LayOutSuperweapons(clientWidth);
             LayOutMinimap(side);
             if (deps.viewer != null) LayOutEvents();
             if (deps.controller != null) LayOutCommandBar(clientWidth);
@@ -849,7 +851,11 @@ namespace Rts.Run
             List<ButtonState> train = structureRow >= 0
                 ? HudModelModule.TrainButtons(snapshot, viewer, deps.unitTypes, deps.maxUnitsPerPlayer, structureRow)
                 : new List<ButtonState>();
-            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, HudModelModule.BuildButtons(snapshot, viewer, deps.unitTypes));
+            List<GridEntry> entries = HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, HudModelModule.BuildButtons(snapshot, viewer, deps.unitTypes));
+            // A selected own superweapon (slice 10): its fire button first (HudSuperweapons.cs).
+            GridEntry fire = FireEntry(snapshot, controller, structureRow);
+            if (fire != null) entries.Insert(0, fire);
+            return entries;
         }
 
         /// command-bar.ts:117-123: while the left button is pressed on the grid, a new set of buttons waits, and the
@@ -874,6 +880,7 @@ namespace Rts.Run
                 case "idle": return "";
                 case "attackMove": return "Attack move: left click a target point. Right click or Esc cancels.";
                 case "place": return "Place the " + TypeLabel(mode.typeIndex) + ": left click to build, hold Shift to build more. Right click or Esc cancels.";
+                case "target": return mode.reinforce ? "Call reserves: left click an own Headquarters or Forward Post. Right click or Esc cancels." : "Fire: left click a target point. Right click or Esc cancels.";
                 default: throw new SimException("match HUD: unknown mode " + mode.kind);
             }
         }
@@ -908,6 +915,7 @@ namespace Rts.Run
                 case ACTION_STOP: RequireController().Stop(); return;
                 case ACTION_BUILD: RequireController().StartPlacing(TypeIndexOf(typeId)); return;
                 case ACTION_TRAIN: RequireController().Train(TypeIndexOf(typeId)); return;
+                case ACTION_FIRE: RequireController().StartTargeting(); return;
                 default: throw new SimException("match HUD: command button with unknown action \"" + action + "\"");
             }
         }

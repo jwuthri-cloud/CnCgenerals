@@ -173,11 +173,14 @@ namespace Rts.Play
             return labels.ToArray();
         }
 
-        /// Checks 3 and 4 of match-spec 4.4, in that order.
+        /// Checks 3 and 4 of match-spec 4.4, in that order, after the superweapon limit (section 3.6: one per
+        /// player). With the match option `superweapons` off, superweapons have no button.
         public static List<ButtonState> BuildButtons(Snapshot snapshot, int player, UnitTypeDef[] unitTypes)
         {
             CheckPlayer(snapshot, player);
             HashSet<int> owned = CompleteStructureTypes(snapshot, player, unitTypes);
+            bool ownsSuperweapon = false;
+            foreach (int k in SuperweaponRows(snapshot)) if (snapshot.superweapons[k + 1] == player) ownsSuperweapon = true;
             int credits = snapshot.credits[player];
             bool anyRow;
             int? faction = FactionOf(snapshot, player, unitTypes, out anyRow);
@@ -189,9 +192,12 @@ namespace Rts.Play
                 UnitTypeDef unitType = unitTypes[typeIndex];
                 if (unitType.structure == null || unitType.build == null) continue;
                 if (faction != null && unitType.faction != null && unitType.faction.Value != faction.Value) continue;
+                bool superweapon = unitType.structure.superweapon != null;
+                if (superweapon && snapshot.superweaponsOff) continue;
                 string[] missing = MissingLabels(unitType.build, owned, unitTypes);
                 int cost = CostOf(snapshot, player, unitTypes, typeIndex);
                 string reason = missing.Length > 0 ? "requires" : credits < cost ? "credits" : null;
+                if (superweapon && ownsSuperweapon) reason = "limit";
                 buttons.Add(Button(unitTypes, typeIndex, buttons.Count, cost, reason, missing));
             }
             return buttons;
@@ -439,6 +445,132 @@ namespace Rts.Play
                 switchedOff = switchedOff == 1 ? POWER_SWITCH_OFFS : NOTHING_OFF,
                 minimap = switchedOff == 0,
             };
+        }
+
+        // ---- Superweapons (section 3.6) ----
+
+        /// Offsets into snapshot.superweapons of each entry.
+        private static List<int> SuperweaponRows(Snapshot snapshot)
+        {
+            List<int> offsets = new List<int>();
+            int[] list = snapshot.superweapons;
+            if (list != null) for (int k = 0; k < list.Length; k += ProtocolModule.SUPERWEAPON_FIELDS) offsets.Add(k);
+            return offsets;
+        }
+
+        private static string CountdownState(int charge, int paused, int building)
+        {
+            if (building > 0) return "building";
+            if (charge == 0) return "ready";
+            return paused == 1 ? "paused" : "charging";
+        }
+
+        /// TS: Math.ceil(ticks / TICKS_PER_SECOND) of a non-negative int.
+        private static int CeilSeconds(int ticks)
+        {
+            return (ticks + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+        }
+
+        /// Every superweapon of every player, for the top bar: public (section 3.6). In the snapshot's order.
+        public static List<SuperweaponCountdown> SuperweaponCountdowns(Snapshot snapshot)
+        {
+            List<SuperweaponCountdown> list = new List<SuperweaponCountdown>();
+            int[] s = snapshot.superweapons;
+            foreach (int k in SuperweaponRows(snapshot))
+            {
+                list.Add(new SuperweaponCountdown
+                {
+                    owner = s[k + 1],
+                    typeIndex = s[k + 2],
+                    label = LabelOf(TypeAt(Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, s[k + 2])),
+                    seconds = CeilSeconds(s[k + 3]),
+                    state = CountdownState(s[k + 3], s[k + 4], s[k + 5]),
+                });
+            }
+            return list;
+        }
+
+        /// The countdown warnings of section 3.6, in seconds of charge left. Read only.
+        public static readonly int[] SUPERWEAPON_WARNING_SECONDS = { 60, 10 };
+
+        /// The warnings every player hears when a charging superweapon passes 60 s and 10 s left between two
+        /// snapshots, and when one is fired: "Enemy Glide Strike Silo: 60 seconds", "Our Siege Cannon: 10
+        /// seconds", "Enemy Swarm Launcher fired". In the snapshot's order.
+        public static List<string> SuperweaponWarnings(Snapshot previous, Snapshot latest, int viewer)
+        {
+            List<string> texts = new List<string>();
+            if (previous == null) return texts;
+            Dictionary<int, int> before = new Dictionary<int, int>();
+            foreach (int k in SuperweaponRows(previous)) before[previous.superweapons[k]] = previous.superweapons[k + 3];
+            int[] s = latest.superweapons;
+            foreach (int k in SuperweaponRows(latest))
+            {
+                int was;
+                if (!before.TryGetValue(s[k], out was) || s[k + 5] > 0) continue;
+                int charge = s[k + 3];
+                string who = s[k + 1] == viewer ? "Our" : "Enemy";
+                string label = LabelOf(TypeAt(Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, s[k + 2]));
+                if (charge > was) texts.Add(who + " " + label + " fired");
+                foreach (int seconds in SUPERWEAPON_WARNING_SECONDS)
+                {
+                    int at = seconds * TICKS_PER_SECOND;
+                    if (was > at && charge <= at) texts.Add(who + " " + label + ": " + seconds.ToString(CultureInfo.InvariantCulture) + " seconds");
+                }
+            }
+            return texts;
+        }
+
+        /// The public marker of every superweapon use under way, in world units.
+        public static List<StrikeMarker> StrikeMarkers(Snapshot snapshot)
+        {
+            List<StrikeMarker> markers = new List<StrikeMarker>();
+            int[] list = snapshot.strikes;
+            if (list == null) return markers;
+            for (int k = 0; k < list.Length; k += ProtocolModule.STRIKE_FIELDS)
+            {
+                int typeIndex = list[k + 1];
+                SuperweaponDef sw = TypeAt(Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, typeIndex).structure?.superweapon;
+                if (sw == null) throw new SimException("hud: type " + typeIndex + " is not a superweapon");
+                // A reinforce shows the footprint of the structure it targets; a strike, what it can reach.
+                int reach = sw.aim == SW_AIM_REINFORCE ? 2 * FP_ONE : sw.radius + sw.spread;
+                int shotsLeft = list[k + 5];
+                markers.Add(new StrikeMarker
+                {
+                    owner = list[k],
+                    typeIndex = typeIndex,
+                    x = (double)list[k + 2] / FP_ONE,
+                    z = (double)list[k + 3] / FP_ONE,
+                    radius = (double)reach / FP_ONE,
+                    seconds = CeilSeconds(list[k + 4]),
+                    shotsLeft = shotsLeft,
+                    started = sw.aim != SW_AIM_REINFORCE && shotsLeft < sw.shots,
+                });
+            }
+            return markers;
+        }
+
+        /// The fire button of a selected own superweapon structure; null for any other row.
+        public static FireButton FireButton_(Snapshot snapshot, int player, int row)
+        {
+            CheckPlayer(snapshot, player);
+            CheckRow(snapshot, row);
+            if (snapshot.owner[row] != player) return null;
+            int[] s = snapshot.superweapons;
+            foreach (int k in SuperweaponRows(snapshot))
+            {
+                if (s[k] != snapshot.id[row]) continue;
+                string state = CountdownState(s[k + 3], s[k + 4], s[k + 5]);
+                SuperweaponDef sw = TypeAt(Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, s[k + 2]).structure.superweapon;
+                return new FireButton
+                {
+                    label = sw.aim == SW_AIM_REINFORCE ? "Call reserves" : "Fire",
+                    enabled = state == "ready",
+                    seconds = CeilSeconds(s[k + 3]),
+                    reason = state == "ready" ? null : state,
+                    reinforce = sw.aim == SW_AIM_REINFORCE,
+                };
+            }
+            return null;
         }
 
         /// Game time as "m:ss".

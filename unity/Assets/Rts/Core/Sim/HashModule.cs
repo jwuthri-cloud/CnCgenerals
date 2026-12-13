@@ -84,6 +84,25 @@ namespace Rts.Sim
             {
                 if (state.alive[i] == 1) h = MixEntityMatchState(h, state, i);
             }
+            if (state.types.anySuperweapon)
+            {
+                for (int i = 0; i < state.highWater; i++)
+                {
+                    if (state.alive[i] == 1) h = MixWord(h, state.swCharge[i]);
+                }
+                h = MixWord(h, state.strikes.Count);
+                foreach (Strike s in state.strikes)
+                {
+                    h = MixWord(h, s.player);
+                    h = MixWord(h, s.source);
+                    h = MixWord(h, s.typeIndex);
+                    h = MixWord(h, s.x);
+                    h = MixWord(h, s.y);
+                    h = MixWord(h, s.anchor);
+                    h = MixWord(h, s.nextTick);
+                    h = MixWord(h, s.shotsLeft);
+                }
+            }
             return h;
         }
 
@@ -127,6 +146,12 @@ namespace Rts.Sim
                 {
                     h = MixWord(h, command.structure);
                     h = MixWord(h, command.typeIndex);
+                }
+                else if (command.type == "fire")
+                {
+                    h = MixWord(h, command.structure);
+                    h = MixWord(h, command.x);
+                    h = MixWord(h, command.y);
                 }
                 else if (command.type == "capture")
                 {

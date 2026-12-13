@@ -146,5 +146,10 @@ namespace Rts.Sim
         // Upgrades (milestone-1 section 3.3).
         public const int MAX_UPGRADES = 64;
         public const int MAX_UPGRADE_AMOUNT = 1000;
+        // Superweapons (milestone-1 section 3.6): how a shot picks what it hits.
+        public const int SW_AIM_POINT = 0;
+        public const int SW_AIM_UNIT = 1;
+        public const int SW_AIM_REINFORCE = 2;
+        public const int NO_ANCHOR = -1;
     }
 }

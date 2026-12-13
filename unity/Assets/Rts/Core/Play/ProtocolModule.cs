@@ -20,6 +20,10 @@ namespace Rts.Play
         public const int POWER_FIELDS = 7;
         /// Numbers per point of Snapshot.points.
         public const int POINT_FIELDS = 7;
+        /// Numbers per superweapon of Snapshot.superweapons.
+        public const int SUPERWEAPON_FIELDS = 6;
+        /// Numbers per use of Snapshot.strikes.
+        public const int STRIKE_FIELDS = 6;
         /// Tick limit of a match on the page: 2 hours of game time.
         public const int PLAY_MAX_TICKS = 216000;
         public const int REPLAY_FORMAT = 1;
@@ -48,14 +52,14 @@ namespace Rts.Play
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
-        public EntityRef[] units; // move, attackMove, stop, capture; null for build and train
-        public int x; // move, attackMove: fixed point in [0, width * 1024 - 1]; 0 otherwise
-        public int y; // move, attackMove: fixed point in [0, height * 1024 - 1]; 0 otherwise
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "fire"
+        public EntityRef[] units; // move, attackMove, stop, capture; null for build, train and fire
+        public int x; // move, attackMove, fire: fixed point in [0, width * 1024 - 1]; 0 otherwise
+        public int y; // move, attackMove, fire: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY; // build
-        public EntityRef structure; // train: the producing structure; null otherwise
+        public EntityRef structure; // train: the producing structure; fire: the superweapon; null otherwise
         public int point; // capture: index into Snapshot.points
     }
 
@@ -111,6 +115,17 @@ namespace Rts.Play
         /// kind (POINT_PUMP, POINT_RADAR), tileX, tileY, owner (-1 = neutral), capture ticks so far,
         /// ticks the capture needs (0 while nobody captures), captor player (-1 = none).
         public int[] points; // Int32Array
+        /// Superweapons (SuperweaponsModule), public to every player: SUPERWEAPON_FIELDS numbers per
+        /// live superweapon structure, by entity index: entity id, owner, type index, charge ticks left
+        /// (0 = ready), paused (1 while complete, charging and its owner's power is off), construction
+        /// ticks left. Null in hand-made snapshots; then there are none.
+        public int[] superweapons; // Int32Array, optional
+        /// The superweapon uses under way, in firing order, STRIKE_FIELDS numbers each: owner, type index
+        /// of the superweapon, target x, y (fixed point), ticks to the next shot (the first ends the
+        /// warning), shots left. Null in hand-made snapshots; then there are none.
+        public int[] strikes; // Int32Array, optional
+        /// The match option `superweapons` is off: no superweapon can be built. TS optional: false = left out (on).
+        public bool superweaponsOff;
     }
 
     /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:

@@ -61,6 +61,7 @@ namespace Rts.Sim
                 ValidateResearches(config.unitTypes, config.upgrades.Length);
             }
             if (config.oilSeeps != null) ValidateSeeps(config.oilSeeps, config.map);
+            // config.superweapons is a bool? in C#: the TS type check has no twin.
             if (config.startCredits.HasValue) RequireInt(config.startCredits.Value, 0, MAX_START_CREDITS, "config.startCredits");
             if (config.maxUnitsPerPlayer.HasValue)
             {
@@ -166,7 +167,46 @@ namespace Rts.Sim
                 BuildDef build = types[i].build;
                 if (structure != null) ValidateProduces(types, structure.produces, "config.unitTypes[" + i + "].structure.produces");
                 if (build != null) ValidateRequires(types, build.requires, "config.unitTypes[" + i + "].build.requires");
+                SuperweaponDef superweapon = structure?.superweapon;
+                if (superweapon != null) ValidateSuperweapon(types, superweapon, damageTypes, armorClasses, "config.unitTypes[" + i + "].structure.superweapon");
             }
+        }
+
+        /// Charge and warning times at least 1; aim 0 to 2. A reinforce names units (types without a
+        /// structure block) and anchor structures, at least one each, and fires once. Another aim names
+        /// neither, fires 1 to 1000 shots (interval at least 1 when more than one) with a damage type and
+        /// a target mask, and spreads or blasts within the map's reach.
+        private static void ValidateSuperweapon(UnitTypeDef[] types, SuperweaponDef sw, int damageTypes, int armorClasses, string label)
+        {
+            RequireObject(sw, label);
+            RequireInt(sw.firstTicks, 1, (long)MAX_BUILD_TICKS * 100, label + ".firstTicks");
+            RequireInt(sw.rechargeTicks, 1, (long)MAX_BUILD_TICKS * 100, label + ".rechargeTicks");
+            RequireInt(sw.warningTicks, 1, MAX_BUILD_TICKS, label + ".warningTicks");
+            int aim = RequireInt(sw.aim, 0, SW_AIM_REINFORCE, label + ".aim");
+            int[] units = RequireIndexList(sw.units, label + ".units");
+            int[] anchors = RequireIndexList(sw.anchors, label + ".anchors");
+            bool reinforce = aim == SW_AIM_REINFORCE;
+            if (reinforce != (units.Length > 0) || reinforce != (anchors.Length > 0))
+            {
+                throw new SimException(label + ": a reinforce, and only a reinforce, names units and anchors");
+            }
+            for (int k = 0; k < units.Length; k++)
+            {
+                int t = RequireInt(units[k], 0, types.Length - 1, label + ".units[" + k + "]");
+                if (types[t].structure != null) throw new SimException(label + ".units[" + k + "]: type " + t + " is a structure");
+            }
+            for (int k = 0; k < anchors.Length; k++)
+            {
+                int t = RequireInt(anchors[k], 0, types.Length - 1, label + ".anchors[" + k + "]");
+                if (types[t].structure == null) throw new SimException(label + ".anchors[" + k + "]: type " + t + " is not a structure");
+            }
+            RequireInt(sw.shots, reinforce ? 0 : 1, reinforce ? 0 : 1000, label + ".shots");
+            RequireInt(sw.intervalTicks, reinforce || sw.shots == 1 ? 0 : 1, MAX_BUILD_TICKS, label + ".intervalTicks");
+            RequireInt(sw.damage, 0, reinforce ? 0 : 1000000, label + ".damage");
+            RequireInt(sw.damageType, 0, damageTypes - 1, label + ".damageType");
+            RequireInt(sw.targets, reinforce ? 0 : 1, reinforce ? 0 : (1L << armorClasses) - 1, label + ".targets");
+            RequireInt(sw.radius, 0, MAX_MAP_SIDE << 10, label + ".radius");
+            RequireInt(sw.spread, 0, MAX_MAP_SIDE << 10, label + ".spread");
         }
 
         private static void RequireObject(object value, string label)

@@ -1,5 +1,5 @@
 // The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack, capture,
-// build and blocked. MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
+// build, blocked and target (a superweapon's aim). MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -102,6 +102,17 @@ namespace Rts.Game
                     float corners = Mathf.Max(box, 5f - Mathf.Min(ax, ay));
                     float plus = Mathf.Min(Mathf.Max(ax - 1.1f, ay - 5f), Mathf.Max(ay - 1.1f, ax - 5f));
                     return Mathf.Min(corners, plus);
+                }
+                case "target":
+                {
+                    core = Red;
+                    // Two rings and four long ticks that reach past them: a superweapon's aim.
+                    float outer = Mathf.Abs(r - 12.5f) - 1.1f;
+                    float inner = Mathf.Abs(r - 5f) - 1.0f;
+                    float ax = Mathf.Abs(x - cx), ay = Mathf.Abs(y - cy);
+                    float tickH = Mathf.Max(ay - 0.9f, Mathf.Abs(ax - 10f) - 5.5f);
+                    float tickV = Mathf.Max(ax - 0.9f, Mathf.Abs(ay - 10f) - 5.5f);
+                    return Mathf.Min(Mathf.Min(outer, inner), Mathf.Min(tickH, tickV));
                 }
                 case "blocked":
                 {

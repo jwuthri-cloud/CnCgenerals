@@ -166,6 +166,8 @@ namespace Rts.Sim
                 bonusHarvest = new int[players],
                 bonusRepairCap = new int[players],
                 seepAtTile = SeepTileIndex(map, seeps),
+                swCharge = new int[capacity],
+                strikes = new List<Strike>(),
                 pointKind = pointKind,
                 pointTileX = pointTileX,
                 pointTileY = pointTileY,
@@ -268,6 +270,7 @@ namespace Rts.Sim
                 for (int k = 0; k < seeps.Length; k++) seeps[k] = new SeepTile { tileX = config.oilSeeps[k].tileX, tileY = config.oilSeeps[k].tileY };
                 copy.oilSeeps = seeps;
             }
+            if (config.superweapons != null) copy.superweapons = config.superweapons;
             return copy;
         }
 
@@ -329,6 +332,26 @@ namespace Rts.Sim
                 };
             }
             if (def.researches != null) copy.researches = Js.Copy(def.researches);
+            if (def.superweapon != null)
+            {
+                SuperweaponDef sw = def.superweapon;
+                copy.superweapon = new SuperweaponDef
+                {
+                    firstTicks = sw.firstTicks,
+                    rechargeTicks = sw.rechargeTicks,
+                    warningTicks = sw.warningTicks,
+                    aim = sw.aim,
+                    shots = sw.shots,
+                    intervalTicks = sw.intervalTicks,
+                    damage = sw.damage,
+                    damageType = sw.damageType,
+                    targets = sw.targets,
+                    radius = sw.radius,
+                    spread = sw.spread,
+                    units = Js.Copy(sw.units),
+                    anchors = Js.Copy(sw.anchors),
+                };
+            }
             return copy;
         }
 
@@ -534,6 +557,15 @@ namespace Rts.Sim
             int[][] researches = new int[count][];
             for (int t = 0; t < count; t++) researches[t] = types[t].structure?.researches ?? NO_TYPES;
             table.researches = researches;
+            SuperweaponDef[] superweapon = new SuperweaponDef[count];
+            bool anySuperweapon = false;
+            for (int t = 0; t < count; t++)
+            {
+                superweapon[t] = types[t].structure?.superweapon;
+                if (superweapon[t] != null) anySuperweapon = true;
+            }
+            table.superweapon = superweapon;
+            table.anySuperweapon = anySuperweapon;
             return table;
         }
 
@@ -625,6 +657,7 @@ namespace Rts.Sim
             state.lastCombatTick[index] = state.tick;
             state.killer[index] = NO_ENTITY;
             state.capturePoint[index] = NO_POINT;
+            state.swCharge[index] = 0;
             return index;
         }
 
@@ -752,6 +785,22 @@ namespace Rts.Sim
         public bool anyIncome;
         /// Per structure type: the upgrades it researches.
         public int[][] researches;
+        /// Per type: its superweapon (section 3.6), or null.
+        public SuperweaponDef[] superweapon;
+        public bool anySuperweapon;
+    }
+
+    /// A superweapon use under way (SuperweaponsModule); the public view is SuperweaponStrike.
+    public sealed class Strike
+    {
+        public int player;
+        public int source;
+        public int typeIndex;
+        public int x;
+        public int y;
+        public int anchor;
+        public int nextTick;
+        public int shotsLeft;
     }
 
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
@@ -876,6 +925,9 @@ namespace Rts.Sim
         public int[] bonusRepairCap; // per player, percent points
         /// Per tile: 1 on an oil seep.
         public byte[] seepAtTile;
+        // Superweapons (SuperweaponsModule): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
+        public int[] swCharge;
+        public List<Strike> strikes;
         // Private per-point fields (capture.ts).
         public int[] pointKind;
         public int[] pointTileX;

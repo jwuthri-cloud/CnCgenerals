@@ -40,7 +40,31 @@ namespace Rts.Sim
                 if (owner == NEUTRAL || state.pointKind[k] != POINT_RADAR) continue;
                 Reveal(state, owner * area, CaptureModule.PointCentre(state.pointTileX[k]), CaptureModule.PointCentre(state.pointTileY[k]), RADAR_SIGHT);
             }
+            // Superweapons are public (section 3.6): every player sees each one's footprint from the moment it is placed.
+            if (state.types.anySuperweapon)
+            {
+                for (int i = 0; i < state.highWater; i++)
+                {
+                    if (state.alive[i] == 1 && state.types.superweapon[state.typeIndex[i]] != null) RevealFootprint(state, area, i);
+                }
+            }
             for (int p = 0; p < state.playerCount; p++) RefreshMemory(state, p);
+        }
+
+        /// Stamps the footprint tiles of structure i for every player.
+        private static void RevealFootprint(WorldState state, int area, int i)
+        {
+            int width = state.map.width;
+            int footprint = state.types.footprint[state.typeIndex[i]];
+            int left = (state.x[i] - footprint * HALF_TILE) >> FP_SHIFT;
+            int top = (state.y[i] - footprint * HALF_TILE) >> FP_SHIFT;
+            for (int p = 0; p < state.playerCount; p++)
+            {
+                for (int tileY = top; tileY < top + footprint; tileY++)
+                {
+                    for (int tileX = left; tileX < left + footprint; tileX++) state.seenTick[p * area + tileY * width + tileX] = state.tick;
+                }
+            }
         }
 
         /// Stamps every tile whose centre is within `reach` (fixed point) of the point (x, y).

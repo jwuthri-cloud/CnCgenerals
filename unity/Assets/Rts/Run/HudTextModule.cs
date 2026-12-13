@@ -57,6 +57,7 @@ namespace Rts.Run
             {
                 case "rejected": return "Order rejected";
                 case "cannot-place": return "Cannot build here";
+                case "cannot-target": return "Target an own Headquarters or Forward Post";
                 default: throw new SimException("hud: unknown notice \"" + notice + "\"");
             }
         }
@@ -180,6 +181,7 @@ namespace Rts.Run
                 case "unit-cap": return "Unit limit reached";
                 case "researched": return "Researched";
                 case "researching": return "Researching";
+                case "limit": return "One superweapon per player";
                 case null: throw new SimException("button " + button.id + " is disabled without a reason");
                 default: throw new SimException("button " + button.id + " has an unknown reason \"" + button.reason + "\"");
             }

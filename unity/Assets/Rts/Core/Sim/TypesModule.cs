@@ -4,10 +4,12 @@
 // TS `World` is not declared here: it is `WorldState` in Sim/WorldModule.cs (conventions 4.1).
 // TS string unions (no C# type, they stay `string` with the same texts):
 //   CommandType  = "move" | "attackMove" | "stop"
-//   BuildRefusal = "defeated" | "not-buildable" | "requires" | "credits" | "placement"
+//   BuildRefusal = "defeated" | "not-buildable" | "limit" | "requires" | "credits" | "placement"
 //     (why a build command would fail now: the first failed check of match-spec section 4.4, in that order)
 //   TrainRefusal = "defeated" | "structure" | "not-produced" | "researched" | "requires" | "credits" | "queue-full" | "unit-cap"
 //     (why a train command would fail now: the first failed check of match-spec section 4.5, in that order)
+//   FireRefusal  = "defeated" | "structure" | "charging" | "target"
+//     (why a fire command would fail now (section 3.6), in the order of the checks)
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -43,6 +45,45 @@ namespace Rts.Sim
         public bool? powered; // its weapon fires only while its owner's power is on (section 3.1); default false
         public IncomeDef income; // an income building (section 3.10); TS optional: null = undefined
         public int[] researches; // a tech building: indices into config.upgrades it researches (section 3.3); TS optional: null = undefined
+        public SuperweaponDef superweapon; // a superweapon (section 3.6); at most one per player; TS optional: null = undefined
+    }
+
+    /// A superweapon (milestone-1 section 3.6). It charges for firstTicks after it is placed (counting
+    /// only while it is complete and its owner's power is on), then rechargeTicks after each use. A use
+    /// targets a point; after warningTicks it fires `shots` shots, intervalTicks apart. Aim SW_AIM_POINT:
+    /// each shot hits every enemy entity whose armour class `targets` allows within `radius` of its
+    /// point (the target, or a seeded point within `spread` of it). SW_AIM_UNIT: each shot hits one
+    /// seeded enemy unit (not a structure) within `spread` of the target. SW_AIM_REINFORCE: the target
+    /// is an own complete structure of an `anchors` type, and `units` appear next to it.
+    public sealed class SuperweaponDef
+    {
+        public int firstTicks;
+        public int rechargeTicks;
+        public int warningTicks;
+        public int aim; // SW_AIM_POINT, SW_AIM_UNIT or SW_AIM_REINFORCE
+        public int shots;
+        public int intervalTicks;
+        public int damage;
+        public int damageType;
+        public int targets; // armour class bit mask
+        public int radius; // fixed point
+        public int spread; // fixed point
+        public int[] units; // type indices (reinforce)
+        public int[] anchors; // structure type indices (reinforce)
+    }
+
+    /// A superweapon use under way (section 3.6): public, every player sees its marker. The port's
+    /// Strike in Sim/WorldModule.cs is the mutable record; queries return copies.
+    public sealed class SuperweaponStrike
+    {
+        public int player;
+        public int source; // entity index of the superweapon when it fired
+        public int typeIndex; // its type
+        public int x; // fixed-point target
+        public int y;
+        public int anchor; // reinforce: the entity index of the target structure, else -1
+        public int nextTick; // tick of the next shot (the first one ends the warning)
+        public int shotsLeft;
     }
 
     /// Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew).
@@ -169,9 +210,11 @@ namespace Rts.Sim
         public CapturePoint[] capturePoints; // default: none; TS optional: null = undefined
         public UpgradeDef[] upgrades; // default: none; TS optional: null = undefined
         public SeepTile[] oilSeeps; // tiles where only an onSeep structure may stand; default: none; TS optional: null = undefined
+        public bool? superweapons; // match option (section 3.6): false = no superweapon can be built; default true
     }
 
-    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand. `type` says which fields are used.
+    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | FireCommand. `type` says which fields are used.
+    /// FireCommand: fires superweapon `structure` (an entity index) at the fixed-point point (x, y) (section 3.6).
     /// CaptureCommand: orders infantry units to capture point `point` (an index into config.capturePoints).
     /// Command: an order for units. BuildCommand: places a structure; (tileX, tileY) is the top-left
     /// tile of its footprint. TrainCommand: adds one unit of `typeIndex` to the production queue of
@@ -181,14 +224,14 @@ namespace Rts.Sim
         public int tick; // tick at which the command runs; must be >= world.tick
         public int player;
         public int seq; // per-player sequence number, for a total order
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "fire"
         public int[] units; // move, attackMove, stop, capture: entity indices; dead or foreign units are ignored; null for build and train
-        public int x; // move, attackMove: fixed point goal (ignored for "stop"); 0 for stop
+        public int x; // move, attackMove, fire: fixed point goal (ignored for "stop"); 0 for stop
         public int y;
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY;
-        public int structure; // train: entity index of the producing structure
+        public int structure; // train: entity index of the producing structure; fire: the superweapon
         public int point; // capture: index into config.capturePoints
     }
 
