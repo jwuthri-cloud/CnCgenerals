@@ -208,6 +208,7 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} rejected ${list(s.rejected)}`);
   t.line(`${prefix} defeated ${list(s.defeated)}`);
   t.line(`${prefix} resourceAmount ${list(s.resourceAmount)}`);
+  t.line(`${prefix} unitCosts ${s.unitCosts === undefined ? '-' : list(s.unitCosts)}`);
 }
 
 function resultText(result) {

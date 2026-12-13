@@ -667,6 +667,7 @@ namespace Rts.Port.Tests
             t.Line(prefix + " rejected " + NumberList(s.rejected));
             t.Line(prefix + " defeated " + NumberList(s.defeated));
             t.Line(prefix + " resourceAmount " + NumberList(s.resourceAmount));
+            t.Line(prefix + " unitCosts " + (s.unitCosts == null ? "-" : NumberList(s.unitCosts)));
         }
 
         // ---- reading inputs

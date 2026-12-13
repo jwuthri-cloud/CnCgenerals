@@ -17,6 +17,7 @@ import {
   productionQueueLength,
   productionTicksLeft,
   rememberedStructures,
+  unitCost,
   visionAt,
 } from '../src/sim/index.ts';
 
@@ -166,7 +167,9 @@ test('each call makes new arrays, and snapshotBuffers lists each buffer once', (
   const first = takeSnapshot(session);
   const second = takeSnapshot(session);
   const buffers = snapshotBuffers(first);
-  assert.equal(buffers.length, 22);
+  assert.equal(buffers.length, 23, 'the arrays, unitCosts and power');
+  const types = session.world.config.unitTypes.length;
+  assert.deepEqual(Array.from(first.unitCosts!), Array.from({ length: 2 * types }, (_, k) => unitCost(session.world, Math.trunc(k / types), k % types)));
   assert.equal(new Set(buffers).size, buffers.length, 'no buffer twice');
   for (const buffer of snapshotBuffers(second)) assert.ok(!buffers.includes(buffer), 'the second snapshot has its own buffers');
   // Changing one snapshot leaves the world and the other snapshot as they are.

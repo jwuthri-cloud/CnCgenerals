@@ -532,6 +532,7 @@ namespace Rts.Port.Tests
                 rejected = s.rejected,
                 defeated = s.defeated,
                 resourceAmount = s.resourceAmount,
+                unitCosts = s.unitCosts,
                 vision = s.vision,
                 memory = s.memory,
                 power = s.power,

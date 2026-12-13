@@ -82,14 +82,26 @@ function hotkeyAt(position: number): string {
   return hotkey;
 }
 
-function button(unitTypes: readonly UnitTypeDef[], typeIndex: number, position: number, reason: ButtonReason | null, missing: string[]): ButtonState {
+/** What the player pays now for the type: the snapshot's cost after production learning, else the list price. */
+function costOf(snapshot: Snapshot, player: number, unitTypes: readonly UnitTypeDef[], typeIndex: number): number {
+  return snapshot.unitCosts?.[player * unitTypes.length + typeIndex] ?? buildOf(unitTypes, typeIndex).cost;
+}
+
+function button(
+  unitTypes: readonly UnitTypeDef[],
+  typeIndex: number,
+  position: number,
+  cost: number,
+  reason: ButtonReason | null,
+  missing: string[],
+): ButtonState {
   const unitType = typeAt(unitTypes, typeIndex);
   const build = buildOf(unitTypes, typeIndex);
   return {
     typeIndex,
     id: unitType.id,
     label: labelOf(unitType),
-    cost: build.cost,
+    cost,
     seconds: Math.ceil(build.ticks / TICKS_PER_SECOND),
     hotkey: hotkeyAt(position),
     enabled: reason === null,
@@ -114,8 +126,9 @@ export function buildButtons(snapshot: Snapshot, player: number, unitTypes: read
     if (unitType.structure === undefined || unitType.build === undefined) return;
     if (faction !== undefined && unitType.faction !== undefined && unitType.faction !== faction) return;
     const missing = missingLabels(unitType.build, owned, unitTypes);
-    const reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < unitType.build.cost ? 'credits' : null;
-    buttons.push(button(unitTypes, typeIndex, buttons.length, reason, missing));
+    const cost = costOf(snapshot, player, unitTypes, typeIndex);
+    const reason: ButtonReason | null = missing.length > 0 ? 'requires' : credits < cost ? 'credits' : null;
+    buttons.push(button(unitTypes, typeIndex, buttons.length, cost, reason, missing));
   });
   return buttons;
 }
@@ -151,12 +164,13 @@ export function trainButtons(
   return structure.produces.map((typeIndex, position) => {
     const build = buildOf(unitTypes, typeIndex);
     const missing = missingLabels(build, owned, unitTypes);
+    const cost = costOf(snapshot, player, unitTypes, typeIndex);
     let reason: ButtonReason | null = null;
     if (missing.length > 0) reason = 'requires';
-    else if (credits < build.cost) reason = 'credits';
+    else if (credits < cost) reason = 'credits';
     else if (queueFull) reason = 'queue-full';
     else if (atCap) reason = 'unit-cap';
-    return button(unitTypes, typeIndex, position, reason, missing);
+    return button(unitTypes, typeIndex, position, cost, reason, missing);
   });
 }
 
