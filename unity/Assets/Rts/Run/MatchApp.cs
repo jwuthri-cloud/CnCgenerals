@@ -44,12 +44,25 @@ namespace Rts.Run
             Mode mode = controller.mode;
             if (mode.kind == "attackMove") return CURSOR_ATTACK;
             if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
-            if (controller.selectionKind != "units" || hitTester == null || view.latest == null) return CURSOR_SELECT;
-            Hit hit = hitTester.HitAt(x, y);
+            if (controller.selectionKind != "units" || picker == null || view.latest == null) return CURSOR_SELECT;
+            Hit hit = picker.HitAt(x, y);
             if (controller.CapturePointAt(hit) >= 0) return CURSOR_CAPTURE;
             if (hit.kind == "ground") return CURSOR_MOVE;
             if (hit.kind == "entity" && hit.row < view.latest.count && view.latest.owner[hit.row] != viewer) return CURSOR_ATTACK;
             return CURSOR_SELECT;
+        }
+
+        /// The row of the entity that a left click at the pointer would pick, or -1: none in watch mode, while
+        /// placing, during a drag, over the HUD or outside the view. hostile: the entity is not the viewer's.
+        public int HoverRow(InputFrame input, out bool hostile)
+        {
+            hostile = false;
+            if (controller == null || hud == null || view.latest == null || !IsOn(PartKeys.INPUT)) return -1;
+            if (!input.pointerInside || matchInput.dragging || controller.mode.kind == "place" || hud.TakesPointer(input.pointerX, input.pointerY)) return -1;
+            Hit hit = picker.HitAt(input.pointerX, input.pointerY);
+            if (hit.kind != "entity" || hit.row >= view.latest.count) return -1;
+            hostile = view.latest.owner[hit.row] != viewer;
+            return hit.row;
         }
 
         public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture";
@@ -59,6 +72,15 @@ namespace Rts.Run
         public void SetStructureTops(float[] tops)
         {
             if (overlay != null) overlay.SetStructureTops(tops);
+            if (picker != null) picker.SetStructureTops(tops);
+        }
+
+        /// The drawn size of each unit type's model (EntityViews.unitRadius and unitHeight, world units; 0 = not
+        /// known yet): the picker picks the drawn body and the hover ring goes around it.
+        public void SetUnitSizes(float[] radii, float[] heights)
+        {
+            if (picker != null) picker.SetUnitSizes(radii, heights);
+            if (overlay != null) overlay.SetUnitRadii(radii);
         }
 
         /// Whether the overlay draws its own shot and death billboards (true by default). A display driver with its
@@ -76,6 +98,8 @@ namespace Rts.Run
         private readonly FogTexture fog;        // null without a sight viewer, or when the fog failed at start
         private readonly Overlay overlay;       // null when the overlay failed at start
         private readonly HitTester hitTester;
+        /// What a click, the cursor and the hover ring pick (the forgiving picker of the Unity build).
+        public Picker picker { get; }
         private readonly MatchInput matchInput;
         private readonly OverlayInput overlayInput;
         private readonly FrameOutput output = new FrameOutput();
@@ -198,6 +222,7 @@ namespace Rts.Run
                 unitTypes = unitTypes,
                 viewer = viewer,
             });
+            picker = new Picker(view, sight, camera, ground, unitTypes, viewer);
             hud = new Hud(new HudDeps
             {
                 viewer = viewer,
@@ -221,6 +246,7 @@ namespace Rts.Run
             {
                 controller = controller,
                 hitTester = hitTester,
+                picker = picker,
                 camera = camera,
                 turner = camera,
                 mapper = camera,
@@ -374,6 +400,7 @@ namespace Rts.Run
                 {
                     overlayInput.alpha = alpha;
                     overlayInput.stepMs = stepMs;
+                    overlayInput.hoverRow = HoverRow(input, out overlayInput.hoverHostile);
                     overlay.Build(overlayInput);
                 }
                 catch (Exception error)
