@@ -39,6 +39,7 @@ namespace Rts.Play
             { "stop", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
             { "build", new[] { "tick", "player", "seq", "type", "typeIndex", "tileX", "tileY" } },
             { "train", new[] { "tick", "player", "seq", "type", "structure", "typeIndex" } },
+            { "capture", new[] { "tick", "player", "seq", "type", "units", "point" } },
         };
 
         public static ReplayCheck RunReplay(JsonValue replay, MatchMap map, Dictionary<string, string> mapSources, AiFactory createAi)
@@ -252,7 +253,7 @@ namespace Rts.Play
                 JsonValue type = ExpectRecord(values[k], path, null).Get("type");
                 if (type == null || type.kind != JsonKind.String || !COMMAND_KEYS.ContainsKey(type.stringValue))
                 {
-                    throw Fail(path + ".type", "expected move, attackMove, stop, build or train, got " + Describe(type));
+                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train or capture, got " + Describe(type));
                 }
                 JsonValue command = ExpectRecord(values[k], path, COMMAND_KEYS[type.stringValue]);
                 // endTick 0 gives the range [0, -1]: every tick fails, as in the TS.
@@ -303,6 +304,16 @@ namespace Rts.Play
                         type = "train",
                         structure = (int)ExpectInteger(command.Get("structure"), path + ".structure", 0, world.capacity - 1),
                         typeIndex = (int)ExpectInteger(command.Get("typeIndex"), path + ".typeIndex", 0, lastType),
+                    };
+                case "capture":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "capture",
+                        units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
+                        point = (int)ExpectInteger(command.Get("point"), path + ".point", 0, world.pointCount - 1),
                     };
                 case "stop":
                     return new Command

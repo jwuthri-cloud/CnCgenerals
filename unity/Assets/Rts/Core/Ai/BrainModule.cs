@@ -57,6 +57,9 @@ namespace Rts.Ai
         private const int NONE = -1;
         // Units sent to the enemy start without a known enemy structure go in groups of this size.
         private const int SEARCH_GROUP = 4;
+        // Rule 6 of milestone-1 section 3.8: early, one infantry unit to each point within this distance
+        // of its headquarters; later, one to each point it has owned and lost.
+        private const int CAPTURE_REACH = 25 * FP_ONE;
 
         // A stuck harvester steps this far to its side (a quarter turn from its facing); when that
         // move ends, the simulation sends it back to work by itself (section 4.7).
@@ -147,6 +150,7 @@ namespace Rts.Ai
             TrainHarvesters(state, turn);
             TrainArmy(state, turn);
             ScoutEnemyStart(state, turn);
+            CapturePoints(state, turn);
             CommandArmy(state, turn);
             FreeStuckHarvesters(state, turn);
         }
@@ -188,6 +192,18 @@ namespace Rts.Ai
             HomePoint home = HomeTile(world, state.player, roles);
             int centreX = (width * FP_ONE) >> 1;
             int centreY = (height * FP_ONE) >> 1;
+            CapturePoint[] points = config.capturePoints ?? new CapturePoint[0];
+            int[] pointX = new int[points.Length];
+            int[] pointY = new int[points.Length];
+            byte[] nearPoint = new byte[points.Length];
+            for (int k = 0; k < points.Length; k++)
+            {
+                pointX[k] = points[k].tileX * FP_ONE + (FP_ONE >> 1);
+                pointY[k] = points[k].tileY * FP_ONE + (FP_ONE >> 1);
+                long dx = pointX[k] - home.x;
+                long dy = pointY[k] - home.y;
+                nearPoint[k] = (byte)(dx * dx + dy * dy <= (long)CAPTURE_REACH * CAPTURE_REACH ? 1 : 0);
+            }
             // JS: Math.trunc of a quotient that can be negative; C# int '/' cuts toward zero.
             // |(centre - home) * 30| < 2^22 * 30 < 2^27: int.
             state.bound = new BoundWorld
@@ -201,6 +217,11 @@ namespace Rts.Ai
                 stagingY = home.y + ((centreY - home.y) * STAGING_PERCENT) / 100,
                 startX = startX,
                 startY = startY,
+                pointX = pointX,
+                pointY = pointY,
+                nearPoint = nearPoint,
+                heldPoint = new byte[points.Length],
+                captors = Js.Filled(points.Length, NONE),
             };
             return state.bound;
         }
@@ -668,6 +689,75 @@ namespace Rts.Ai
             LeaveArmy(world, scan, state.scout);
         }
 
+        // ---- Rule 6 of milestone-1 section 3.8: capture points ----
+
+        /// Each point it does not own and that is near its home or was once its own gets one infantry
+        /// unit, the nearest of the army (ties to the lower index), kept from think to think; the unit is
+        /// ordered again when it no longer has the capture order, and leaves the army while it captures.
+        /// It reads only its own units and which points it owns, so it obeys the fog (rule 1).
+        private static void CapturePoints(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int[] captors = turn.bound.captors;
+            for (int k = 0; k < captors.Length; k++)
+            {
+                if (world.pointOwner[k] == state.player)
+                {
+                    turn.bound.heldPoint[k] = 1;
+                    captors[k] = NONE;
+                    continue;
+                }
+                if (turn.bound.nearPoint[k] == 0 && turn.bound.heldPoint[k] == 0) continue;
+                bool kept = captors[k] != NONE && roles.isInfantry[world.typeIndex[captors[k]]] == 1 && InArmy(scan, captors[k]);
+                if (!kept) captors[k] = NearestInfantry(world, roles, scan, turn.bound.pointX[k], turn.bound.pointY[k]);
+                int captor = captors[k];
+                if (captor == NONE) continue;
+                if (!kept || world.capturePoint[captor] != k)
+                {
+                    Send(state, turn, new Command
+                    {
+                        tick = world.tick,
+                        player = state.player,
+                        seq = state.seq,
+                        type = "capture",
+                        units = new int[] { captor },
+                        point = k,
+                    });
+                }
+                LeaveArmy(world, scan, captor);
+            }
+        }
+
+        /// Unit `i` is in the army lists of this think: alive, own, and not the scout or another point's captor.
+        private static bool InArmy(WorldScan scan, int i)
+        {
+            for (int k = 0; k < scan.combatCount; k++)
+            {
+                if (scan.combat[k] == i) return true;
+            }
+            return false;
+        }
+
+        private static int NearestInfantry(WorldState world, Roles roles, WorldScan scan, int x, int y)
+        {
+            int best = NONE;
+            long bestDistSq = 0;
+            for (int k = 0; k < scan.combatCount; k++)
+            {
+                int i = scan.combat[k];
+                if (roles.isInfantry[world.typeIndex[i]] != 1) continue;
+                long d = DistSq(world, i, x, y);
+                if (best == NONE || d < bestDistSq)
+                {
+                    best = i;
+                    bestDistSq = d;
+                }
+            }
+            return best;
+        }
+
         private static int FastestCombatUnit(WorldState world, Roles roles, WorldScan scan)
         {
             int best = NONE;
@@ -860,6 +950,12 @@ namespace Rts.Ai
         /// Centre of each player's start structure, by player index.
         public int[] startX;
         public int[] startY;
+        /// Per capture point: its centre, 1 when it is within CAPTURE_REACH of home, 1 once owned, its captor or NONE.
+        public int[] pointX;
+        public int[] pointY;
+        public byte[] nearPoint;
+        public byte[] heldPoint;
+        public int[] captors;
     }
 
     /// Per-think working values.

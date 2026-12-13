@@ -33,8 +33,9 @@ namespace Rts.Run
         public Controller controller { get; }   // null in watch mode
         public Hud hud { get; }
         public MatchFeed feed { get; }          // null when the feed failed at start
+        public PointFeed points { get; }        // the capture points as the viewer sees them; null when the feed failed at start
 
-        /// The pointer's cursor at client point (x, y): "select", "move", "attack", "build" or "blocked". Over the HUD,
+        /// The pointer's cursor at client point (x, y): "select", "move", "attack", "capture", "build" or "blocked". Over the HUD,
         /// in watch mode or with nothing to order: "select".
         public string CursorKind(double x, double y)
         {
@@ -44,12 +45,13 @@ namespace Rts.Run
             if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
             if (controller.selectionKind != "units" || hitTester == null || view.latest == null) return CURSOR_SELECT;
             Hit hit = hitTester.HitAt(x, y);
+            if (controller.CapturePointAt(hit) >= 0) return CURSOR_CAPTURE;
             if (hit.kind == "ground") return CURSOR_MOVE;
             if (hit.kind == "entity" && hit.row < view.latest.count && view.latest.owner[hit.row] != viewer) return CURSOR_ATTACK;
             return CURSOR_SELECT;
         }
 
-        public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked";
+        public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture";
 
         /// The drawn top of each structure type's model (0 = not known yet): the bars sit above it, not above the
         /// height table of the old built-in models.
@@ -141,6 +143,7 @@ namespace Rts.Run
                 // The amounts of the setting "Resources per deposit", as the simulation has them, so a fresh deposit
                 // shows full at any percent.
                 feed = new MatchFeed(view, sight, ground, unitTypes, Rts.Matches.SetupModule.ScaleResources(loaded.matchMap.resources, config.resourcePercent));
+                points = new PointFeed(ground);
             }
             catch (Exception error)
             {
@@ -315,6 +318,7 @@ namespace Rts.Run
                 try
                 {
                     feed.Update(alpha, stepMs);
+                    points.Update(view.latest, sight);
                 }
                 catch (Exception error)
                 {
@@ -417,6 +421,7 @@ namespace Rts.Run
             output.units = feedOn ? feed.units : null;
             output.structures = feedOn ? feed.structures : null;
             output.resources = feedOn ? feed.resources : null;
+            output.points = feedOn ? points : null;
             output.animationSeconds = feedOn ? feed.animationSeconds : 0;
             output.overlay = IsOn(PartKeys.OVERLAY) ? overlay.batch : null;
             output.deaths = IsOn(PartKeys.OVERLAY) ? overlay.deaths : null;

@@ -1,5 +1,5 @@
-// The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack, build and
-// blocked. MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
+// The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack, capture,
+// build and blocked. MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -10,6 +10,7 @@ namespace Rts.Game
         private const int SIDE = 32;
         private static readonly Color Ink = new Color(0.97f, 0.95f, 0.90f), Rim = new Color(0.06f, 0.06f, 0.07f);
         private static readonly Color Amber = new Color(0.94f, 0.65f, 0.23f), Green = new Color(0.45f, 0.86f, 0.45f), Red = new Color(0.94f, 0.33f, 0.27f);
+        private static readonly Color Teal = new Color(0.36f, 0.84f, 0.88f);
         private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
         private static string shown;
 
@@ -80,6 +81,17 @@ namespace Rts.Game
                     float tickV = Mathf.Max(ax - 1.1f, Mathf.Abs(ay - 10.5f) - 4.5f);
                     float dot = r - 1.8f;
                     return Mathf.Min(Mathf.Min(ring, dot), Mathf.Min(tickH, tickV));
+                }
+                case "capture":
+                {
+                    core = Teal;
+                    // A progress ring three quarters full (open at the top right) around a small square: the point.
+                    float ring = Mathf.Abs(r - 10f) - 1.4f;
+                    bool gap = x > cx && y < cy;
+                    float arc = gap ? 99f : ring;
+                    float ax = Mathf.Abs(x - cx), ay = Mathf.Abs(y - cy);
+                    float square = Mathf.Max(ax, ay) - 3.5f;
+                    return Mathf.Min(arc, square);
                 }
                 case "build":
                 {

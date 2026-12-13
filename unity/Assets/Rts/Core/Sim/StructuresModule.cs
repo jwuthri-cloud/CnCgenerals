@@ -156,8 +156,8 @@ namespace Rts.Sim
             }
         }
 
-        /// The footprint is inside the map, has no blocked tile, no resource node and no live unit
-        /// whose centre is on it.
+        /// The footprint is inside the map, has no blocked tile, no resource node, no capture point and
+        /// no live unit whose centre is on it.
         private static bool IsFootprintFree(WorldState state, int typeIndex, int tileX, int tileY)
         {
             int width = state.ground.width;
@@ -173,6 +173,12 @@ namespace Rts.Sim
                     int tile = ty * width + tx;
                     if (passable[tile] != 1 || state.nodeAtTile[tile] != NO_NODE) return false;
                 }
+            }
+            for (int k = 0; k < state.pointCount; k++)
+            {
+                int px = state.pointTileX[k];
+                int py = state.pointTileY[k];
+                if (px >= tileX && px < tileX + side && py >= tileY && py < tileY + side) return false;
             }
             return !HasUnitCentreIn(state, tileX, tileY, side);
         }

@@ -9,6 +9,7 @@ using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.InspectModule;
 using static Rts.Sim.PowerModule;
+using static Rts.Sim.CaptureModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.VisionModule;
 using static Rts.Play.ProtocolModule;
@@ -56,6 +57,7 @@ namespace Rts.Play
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
                 power = PowerOf(session),
+                points = PointsOf(session),
             };
             for (int i = 0; i < world.highWater; i++)
             {
@@ -85,6 +87,26 @@ namespace Rts.Play
                 power[at + 6] = s.switchedOff;
             }
             return power;
+        }
+
+        /// Every capture point, POINT_FIELDS numbers each.
+        private static int[] PointsOf(Session session)
+        {
+            WorldState world = session.world;
+            int[] points = new int[world.pointCount * POINT_FIELDS];
+            for (int k = 0; k < world.pointCount; k++)
+            {
+                PointStatus s = GetPointStatus(world, k);
+                int at = k * POINT_FIELDS;
+                points[at] = s.kind;
+                points[at + 1] = s.tileX;
+                points[at + 2] = s.tileY;
+                points[at + 3] = s.owner;
+                points[at + 4] = s.progress;
+                points[at + 5] = s.needed;
+                points[at + 6] = s.captor;
+            }
+            return points;
         }
 
         /// What each type costs each player now, types numbers per player.

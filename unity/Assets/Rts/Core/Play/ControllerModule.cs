@@ -21,6 +21,8 @@ namespace Rts.Play
         internal static readonly string[] BUILD_REFUSALS = { "defeated", "not-buildable", "requires", "credits", "placement" };
         // TS: Object.freeze({ kind: 'idle' }). One shared instance (no freeze in C#): nobody may change its fields.
         internal static readonly Mode IDLE = new Mode { kind = "idle" };
+        /// A right-click this close (world units, from the point's centre) to a capture point orders a capture.
+        internal const double POINT_PICK_RADIUS = 1;
 
         // TS: a.length === b.length && a.every((ref, i) => ...).
         internal static bool SameRefs(IList<EntityRef> a, IList<EntityRef> b)
@@ -227,8 +229,52 @@ namespace Rts.Play
             deps.marker(point.x, point.z, marker);
         }
 
+        /// The capture point a right-click on `hit` orders the selection to capture now (milestone-1
+        /// section 3.7), or -1: idle mode, own infantry selected, the ground within 1 tile of the centre
+        /// of a point the viewer does not own; the nearest such point, ties to the lower index.
+        public int CapturePointAt(Hit hit)
+        {
+            if (mode.kind != "idle" || selectionKind != "units" || hit.kind != "ground") return -1;
+            Snapshot snapshot = RequireLatest();
+            bool infantry = false;
+            foreach (EntityRef ref_ in selection)
+            {
+                int row = view.RowOf(ref_);
+                if (row >= 0 && TypeOf(snapshot, row).vehicle != true)
+                {
+                    infantry = true;
+                    break;
+                }
+            }
+            if (!infantry) return -1;
+            int best = -1;
+            double bestDistSq = ControllerModule.POINT_PICK_RADIUS * ControllerModule.POINT_PICK_RADIUS;
+            for (int k = 0; k * ProtocolModule.POINT_FIELDS < snapshot.points.Length; k++)
+            {
+                int at = k * ProtocolModule.POINT_FIELDS;
+                if (snapshot.points[at + 3] == viewer) continue;
+                double dx = hit.x - (snapshot.points[at + 1] + 0.5);
+                double dz = hit.z - (snapshot.points[at + 2] + 0.5);
+                double distSq = dx * dx + dz * dz;
+                if (distSq <= bestDistSq && (best == -1 || distSq < bestDistSq))
+                {
+                    best = k;
+                    bestDistSq = distSq;
+                }
+            }
+            return best;
+        }
+
         private void OrderFromIdle(Hit hit)
         {
+            int capture = CapturePointAt(hit);
+            if (capture >= 0)
+            {
+                Snapshot snapshot = RequireLatest();
+                deps.send(new PlayerIntent { type = "capture", units = ControllerModule.CopyRefs(selection), point = capture });
+                deps.marker(snapshot.points[capture * ProtocolModule.POINT_FIELDS + 1] + 0.5, snapshot.points[capture * ProtocolModule.POINT_FIELDS + 2] + 0.5, "move");
+                return;
+            }
             GroundPoint point = PointOf(hit);
             if (point == null) return;
             if (hit.kind == "entity" && RequireLatest().owner[hit.row] != viewer) SendUnitOrder("attackMove", point, "attack");

@@ -34,7 +34,7 @@ namespace Rts.Data
         private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "factions" };
         private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
         private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "ai" };
-        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "sharedLessons", "power" };
+        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "power" };
         // The power model of a faction (section 2.1) and the keys of each (TS: POWER_MODEL_KEYS).
         private static readonly string[] POWER_MODELS = { "grace", "surplus", "none", "mobile" };
         private static readonly string[][] POWER_MODEL_KEYS =
@@ -154,6 +154,7 @@ namespace Rts.Data
                 powerSurplusPercent = powerFields.powerSurplusPercent,
                 powerSurplusSpeed = powerFields.powerSurplusSpeed,
                 powerParkTicks = powerFields.powerParkTicks,
+                contractsPercent = ExpectInteger(raw.Get("contractsPercent"), path + ".contractsPercent", 0, 100),
             };
             anyStructureDropOff = DROP_OFF_RULES[dropOff] == "any_structure";
             return def;

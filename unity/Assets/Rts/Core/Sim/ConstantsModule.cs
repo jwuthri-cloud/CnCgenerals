@@ -120,5 +120,23 @@ namespace Rts.Sim
         public const int SPEED_SHORT = 75;
         public const int SPEED_BLACKOUT = 60;
         public const int MAX_POWER = 100000;
+
+        // Capture points (milestone-1 section 3.7): neutral map objects that infantry captures.
+        public const int POINT_PUMP = 0; // Pump Station: income while owned, a bonus to its first captor
+        public const int POINT_RADAR = 1; // Radar Mast: reveals a circle around it while owned
+        public const int POINT_KINDS = 2;
+        public const int NO_POINT = -1;
+        public const int NEUTRAL = -1; // owner of a point no player owns
+        public const int MAX_CAPTURE_POINTS = 64;
+        public const int CAPTURE_NEUTRAL_TICKS = 10 * TICKS_PER_SECOND;
+        public const int CAPTURE_ENEMY_TICKS = 20 * TICKS_PER_SECOND;
+        // The captor stays within this distance of the point's centre (one tile, measured to the tile's edge).
+        public const int CAPTURE_RANGE = FP_ONE + (FP_ONE >> 1);
+        // Progress pauses while an enemy infantry unit is within this distance of the point's centre.
+        public const int CAPTURE_PAUSE_RANGE = 3 * FP_ONE;
+        public const int PUMP_INCOME = 20; // credits per payment, before the owner's contracts bonus
+        public const int PUMP_INCOME_TICKS = 2 * TICKS_PER_SECOND;
+        public const int PUMP_FIRST_BONUS = 300; // once per point, to the first player who captures it
+        public const int RADAR_SIGHT = 14 * FP_ONE;
     }
 }

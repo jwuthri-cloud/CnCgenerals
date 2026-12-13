@@ -19,6 +19,7 @@ namespace Rts.Ai
             int typeCount = types.Length;
             byte[] isStructure = new byte[typeCount];
             byte[] isCombat = new byte[typeCount];
+            byte[] isInfantry = new byte[typeCount];
             int[] footprint = new int[typeCount];
             // TS: Int32Array.from(types, (def) => def.speed).
             int[] speed = new int[typeCount];
@@ -37,6 +38,7 @@ namespace Rts.Ai
                 else if (def.harvester == null && (def.weapon != null || def.repair != null))
                 {
                     isCombat[t] = 1;
+                    if (def.vehicle != true) isInfantry[t] = 1;
                 }
                 cost[t] = def.build != null ? def.build.cost : 0;
             }
@@ -117,6 +119,7 @@ namespace Rts.Ai
                 typeCount = typeCount,
                 isStructure = isStructure,
                 isCombat = isCombat,
+                isInfantry = isInfantry,
                 footprint = footprint,
                 speed = speed,
                 isDropOff = isDropOff,
@@ -151,6 +154,8 @@ namespace Rts.Ai
         public byte[] isStructure;
         /// A unit (not a structure, not a harvester) of the army: with a weapon or a repair block.
         public byte[] isCombat;
+        /// A combat unit that is not a vehicle: it may capture points (milestone-1 section 3.7).
+        public byte[] isInfantry;
         public int[] footprint; // tiles; 0 for a unit
         public int[] speed; // fixed point per tick
         public byte[] isDropOff;

@@ -400,6 +400,7 @@ namespace Rts.Port.Tests
                 vision = new byte[0], // no sight of a viewer reads it here
                 memory = new int[0],
                 power = new int[2 * ProtocolModule.POWER_FIELDS],
+                points = new int[0],
             };
             for (int row = 0; row < count; row++)
             {

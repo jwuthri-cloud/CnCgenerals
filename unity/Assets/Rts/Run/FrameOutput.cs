@@ -54,6 +54,7 @@ namespace Rts.Run
         public FeedUnits units;
         public FeedStructures structures;
         public FeedResources resources;
+        public PointFeed points;         // MatchApp.points: the same object in every frame
         public double animationSeconds;  // MatchFeed.animationSeconds; 0 when the feed is off
         public QuadBatch overlay;        // Overlay.batch
         public List<DeathEvent> deaths;  // Overlay.deaths: grows during a match; null when the overlay is off

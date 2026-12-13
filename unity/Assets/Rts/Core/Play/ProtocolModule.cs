@@ -18,6 +18,8 @@ namespace Rts.Play
         public const int MEMORY_FIELDS = 9;
         /// Numbers per player of Snapshot.power.
         public const int POWER_FIELDS = 7;
+        /// Numbers per point of Snapshot.points.
+        public const int POINT_FIELDS = 7;
         /// Tick limit of a match on the page: 2 hours of game time.
         public const int PLAY_MAX_TICKS = 216000;
         public const int REPLAY_FORMAT = 1;
@@ -42,18 +44,19 @@ namespace Rts.Play
         public uint serial; // Uint32 of Snapshot.serial / Session.serial; >= 1 for a live entity
     }
 
-    /// TS: PlayerIntent = move | attackMove | stop | build | train. `type` says which fields are used.
+    /// TS: PlayerIntent = move | attackMove | stop | build | train | capture. `type` says which fields are used.
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train"
-        public EntityRef[] units; // move, attackMove, stop; null for build and train
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
+        public EntityRef[] units; // move, attackMove, stop, capture; null for build and train
         public int x; // move, attackMove: fixed point in [0, width * 1024 - 1]; 0 otherwise
         public int y; // move, attackMove: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY; // build
         public EntityRef structure; // train: the producing structure; null otherwise
+        public int point; // capture: index into Snapshot.points
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -98,6 +101,10 @@ namespace Rts.Play
         /// Power per player (PowerModule), POWER_FIELDS numbers each: supply, demand, level, effective
         /// level (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT), grace ticks left, speed percent, switched off (0 or 1).
         public int[] power; // Int32Array
+        /// Capture points (CaptureModule), POINT_FIELDS numbers each, in the order of the map file:
+        /// kind (POINT_PUMP, POINT_RADAR), tileX, tileY, owner (-1 = neutral), capture ticks so far,
+        /// ticks the capture needs (0 while nobody captures), captor player (-1 = none).
+        public int[] points; // Int32Array
     }
 
     /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:

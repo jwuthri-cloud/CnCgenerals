@@ -485,6 +485,7 @@ namespace Rts.Port.Tests
             s.vision = vision;
             if (s.memory == null) s.memory = new int[0];
             if (s.power == null) s.power = new int[s.credits.Length * ProtocolModule.POWER_FIELDS];
+            if (s.points == null) s.points = new int[0];
             return s;
         }
 
@@ -564,6 +565,7 @@ namespace Rts.Port.Tests
             string head = "tick=" + N(command.tick) + " player=" + N(command.player) + " seq=" + N(command.seq) + " type=" + command.type;
             if (command.type == "build") return head + " typeIndex=" + N(command.typeIndex) + " tileX=" + N(command.tileX) + " tileY=" + N(command.tileY);
             if (command.type == "train") return head + " structure=" + N(command.structure) + " typeIndex=" + N(command.typeIndex);
+            if (command.type == "capture") return head + " units=" + NumberList(command.units) + " point=" + N(command.point);
             return head + " units=" + NumberList(command.units) + " x=" + N(command.x) + " y=" + N(command.y);
         }
 
@@ -668,6 +670,7 @@ namespace Rts.Port.Tests
             t.Line(prefix + " defeated " + NumberList(s.defeated));
             t.Line(prefix + " resourceAmount " + NumberList(s.resourceAmount));
             t.Line(prefix + " unitCosts " + (s.unitCosts == null ? "-" : NumberList(s.unitCosts)));
+            t.Line(prefix + " points " + NumberList(s.points));
         }
 
         // ---- reading inputs
@@ -799,6 +802,10 @@ namespace Rts.Port.Tests
                     intent.structure = ParseRef(keys["structure"]);
                     intent.typeIndex = Int(keys["typeIndex"]);
                     break;
+                case "capture":
+                    intent.units = ParseRefs(keys["units"]);
+                    intent.point = Int(keys["point"]);
+                    break;
                 default:
                     throw new FormatException("unknown intent " + intent.type);
             }
@@ -845,6 +852,7 @@ namespace Rts.Port.Tests
                 vision = keys.ContainsKey("vision") ? ParseRuns(keys["vision"]) : new byte[0],
                 memory = keys.ContainsKey("memory") ? Ints(keys["memory"]) : new int[0],
                 power = new int[Ints(keys["credits"]).Length * ProtocolModule.POWER_FIELDS],
+                points = keys.ContainsKey("points") ? Ints(keys["points"]) : new int[0],
             };
             for (int row = 0; row < count; row++)
             {
@@ -1658,6 +1666,8 @@ namespace Rts.Port.Tests
                     return "send stop " + Lines.Refs(intent.units);
                 case "build":
                     return "send build " + Lines.N(intent.typeIndex) + " " + Lines.N(intent.tileX) + " " + Lines.N(intent.tileY);
+                case "capture":
+                    return "send capture " + Lines.Refs(intent.units) + " " + Lines.N(intent.point);
                 default:
                     return "send train " + Lines.Ref(intent.structure) + " " + Lines.N(intent.typeIndex);
             }
@@ -1719,6 +1729,7 @@ namespace Rts.Port.Tests
                 case "recallGroup": return () => c.RecallGroup(Lines.Int(w[1]));
                 case "onProbe": return () => c.OnProbe(Lines.Int(w[1]), w[2] == "null" ? null : w[2]);
                 case "orderTo": return () => c.OrderTo(Lines.Real(w[1]), Lines.Real(w[2]));
+                case "capturePointAt": return () => h.records.Add("point " + Lines.N(c.CapturePointAt(Lines.ParseHit(w[1]))));
                 default: throw new FormatException("unknown controller call: " + input);
             }
         }

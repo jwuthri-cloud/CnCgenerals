@@ -32,6 +32,13 @@ namespace Rts.Sim
                 if (state.types.isStructure[type] == 1 && state.constructionLeft[i] != 0) continue;
                 Reveal(state, state.owner[i] * area, state.x[i], state.y[i], state.types.sight[type] + state.types.edgeRadius[type]);
             }
+            // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
+            for (int k = 0; k < state.pointCount; k++)
+            {
+                int owner = state.pointOwner[k];
+                if (owner == NEUTRAL || state.pointKind[k] != POINT_RADAR) continue;
+                Reveal(state, owner * area, CaptureModule.PointCentre(state.pointTileX[k]), CaptureModule.PointCentre(state.pointTileY[k]), RADAR_SIGHT);
+            }
             for (int p = 0; p < state.playerCount; p++) RefreshMemory(state, p);
         }
 

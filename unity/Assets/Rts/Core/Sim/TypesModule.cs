@@ -68,6 +68,7 @@ namespace Rts.Sim
         public int powerSurplusPercent; // supply at this percent of demand or more (supply > 0) ...
         public int powerSurplusSpeed; // ... gives this production speed percent instead of 100; 0 = no surplus rule
         public int powerParkTicks; // a unit with power supplies only after standing still this many ticks
+        public int contractsPercent; // capture point income pays this percent more (USA Contracts, section 3.7)
     }
 
     /// Present on a type that gathers resources.
@@ -113,6 +114,14 @@ namespace Rts.Sim
         public int amount; // credits left
     }
 
+    /// A capture point (milestone-1 section 3.7): a map object on one tile; it blocks nothing but structures.
+    public sealed class CapturePoint
+    {
+        public int kind; // POINT_PUMP or POINT_RADAR
+        public int tileX;
+        public int tileY;
+    }
+
     public sealed class SimConfig
     {
         public long seed; // unsigned 32-bit; long so that validateConfig can check [0, 4294967295] (conventions 10.2)
@@ -126,9 +135,11 @@ namespace Rts.Sim
         public int? maxUnitsPerPlayer; // cap on live plus queued non-structure entities per player; default: no cap
         public FactionDef[] factions; // with playerFactions; default: no faction mechanisms; TS optional: null = undefined
         public int[] playerFactions; // faction index per player; TS optional: null = undefined
+        public CapturePoint[] capturePoints; // default: none; TS optional: null = undefined
     }
 
-    /// TS: AnyCommand = Command | BuildCommand | TrainCommand. `type` says which fields are used.
+    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand. `type` says which fields are used.
+    /// CaptureCommand: orders infantry units to capture point `point` (an index into config.capturePoints).
     /// Command: an order for units. BuildCommand: places a structure; (tileX, tileY) is the top-left
     /// tile of its footprint. TrainCommand: adds one unit of `typeIndex` to the production queue of
     /// `structure` (an entity index).
@@ -137,14 +148,15 @@ namespace Rts.Sim
         public int tick; // tick at which the command runs; must be >= world.tick
         public int player;
         public int seq; // per-player sequence number, for a total order
-        public string type; // "move", "attackMove", "stop", "build", "train"
-        public int[] units; // move, attackMove, stop: entity indices; dead or foreign units are ignored; null for build and train
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
+        public int[] units; // move, attackMove, stop, capture: entity indices; dead or foreign units are ignored; null for build and train
         public int x; // move, attackMove: fixed point goal (ignored for "stop"); 0 for stop
         public int y;
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY;
         public int structure; // train: entity index of the producing structure
+        public int point; // capture: index into config.capturePoints
     }
 
     /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;

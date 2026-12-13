@@ -53,6 +53,7 @@ namespace Rts.Sim
                 RequireInt(config.maxEntities.Value, 1, MAX_ENTITIES_LIMIT, "config.maxEntities");
             }
             if (config.resources != null) ValidateResources(config.resources, config.map);
+            if (config.capturePoints != null) ValidateCapturePoints(config.capturePoints, config.map);
             if (config.startCredits.HasValue) RequireInt(config.startCredits.Value, 0, MAX_START_CREDITS, "config.startCredits");
             if (config.maxUnitsPerPlayer.HasValue)
             {
@@ -232,6 +233,29 @@ namespace Rts.Sim
         }
 
         /// At most MAX_RESOURCE_NODES nodes, on passable tiles of the map, amount at least 1, one per tile.
+        /// At most MAX_CAPTURE_POINTS points of a known kind, on passable tiles of the map, one per tile.
+        private static void ValidateCapturePoints(CapturePoint[] points, MapData map)
+        {
+            if (points.Length > MAX_CAPTURE_POINTS)
+            {
+                throw new SimException("config.capturePoints must be an array of at most " + MAX_CAPTURE_POINTS + " points");
+            }
+            byte[] used = new byte[map.width * map.height];
+            for (int k = 0; k < points.Length; k++)
+            {
+                CapturePoint point = points[k];
+                string label = "config.capturePoints[" + k + "]";
+                RequireObject(point, label);
+                RequireInt(point.kind, 0, POINT_KINDS - 1, label + ".kind");
+                int tileX = RequireInt(point.tileX, 0, map.width - 1, label + ".tileX");
+                int tileY = RequireInt(point.tileY, 0, map.height - 1, label + ".tileY");
+                int tile = tileY * map.width + tileX;
+                if (map.passable[tile] != 1) throw new SimException(label + " is on the impassable tile (" + tileX + ", " + tileY + ")");
+                if (used[tile] == 1) throw new SimException(label + " shares the tile (" + tileX + ", " + tileY + ") with another point");
+                used[tile] = 1;
+            }
+        }
+
         private static void ValidateResources(ResourceNode[] resources, MapData map)
         {
             if (resources == null || resources.Length > MAX_RESOURCE_NODES)
@@ -309,6 +333,7 @@ namespace Rts.Sim
                 RequireInt(faction.powerSurplusPercent, 0, 1000, label + ".powerSurplusPercent");
                 RequireInt(faction.powerSurplusSpeed, 0, 1000, label + ".powerSurplusSpeed");
                 RequireInt(faction.powerParkTicks, 0, INT32_MAX, label + ".powerParkTicks");
+                RequireInt(faction.contractsPercent, 0, 100, label + ".contractsPercent");
             }
             return config.factions.Length;
         }

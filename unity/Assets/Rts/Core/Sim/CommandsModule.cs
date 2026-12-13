@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
+using static Rts.Sim.CaptureModule;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.FlowfieldModule;
 using static Rts.Sim.HarvestersModule;
@@ -18,8 +19,8 @@ namespace Rts.Sim
         // JS: 4294967295 does not fit an int. Kept to mirror the TypeScript constant; the seq check
         // uses INT32_MAX instead, because Command.seq is an int (conventions 10.3).
         private const long UINT32_MAX = 4294967295L;
-        // The order of the first three fixes their hash codes; build and train came later.
-        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train" };
+        // The order of the first three fixes their hash codes; build, train and capture came later.
+        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture" };
 
         public static int CommandTypeCode(string type)
         {
@@ -65,6 +66,7 @@ namespace Rts.Sim
             }
             if (command.type == "build") return ValidateBuild(state, command, tick, player, seq);
             if (command.type == "train") return ValidateTrain(state, command, tick, player, seq);
+            if (command.type == "capture") return ValidateCapture(state, command, tick, player, seq);
             return ValidateUnitCommand(state, command, tick, player, seq);
         }
 
@@ -95,6 +97,14 @@ namespace Rts.Sim
             int structure = RequireInt(command.structure, 0, state.capacity - 1, "command.structure");
             int typeIndex = RequireInt(command.typeIndex, 0, state.config.unitTypes.Length - 1, "command.typeIndex");
             return new Command { tick = tick, player = player, seq = seq, type = "train", structure = structure, typeIndex = typeIndex };
+        }
+
+        private static Command ValidateCapture(WorldState state, Command command, int tick, int player, int seq)
+        {
+            int[] units = ValidateUnitList(state, command.units);
+            if (state.pointCount == 0) throw new SimException("command.point: the world has no capture points");
+            int point = RequireInt(command.point, 0, state.pointCount - 1, "command.point");
+            return new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = point };
         }
 
         private static int[] ValidateUnitList(WorldState state, int[] units)
@@ -169,7 +179,9 @@ namespace Rts.Sim
             if (command.type == "build") ExecuteBuild(state, command);
             else if (command.type == "train") ExecuteTrain(state, command);
             // The units of a defeated player were removed; its unit commands are ignored.
-            else if (state.defeated[command.player] == 0) ExecuteUnitCommand(state, command);
+            else if (state.defeated[command.player] == 1) return;
+            else if (command.type == "capture") ExecuteCapture(state, command);
+            else ExecuteUnitCommand(state, command);
         }
 
         private static void ExecuteUnitCommand(WorldState state, Command command)
@@ -183,6 +195,7 @@ namespace Rts.Sim
                     if (!IsCommandable(state, i, command.player)) continue;
                     TakeCommandIfHarvester(state, i);
                     ClearOrder(state, i);
+                    state.capturePoint[i] = NO_POINT;
                     SetTarget(state, i, NO_ENTITY);
                     state.ignoredTarget[i] = NO_ENTITY;
                 }
@@ -209,10 +222,41 @@ namespace Rts.Sim
                 if (!IsCommandable(state, i, command.player)) continue;
                 TakeCommandIfHarvester(state, i);
                 SetOrder(state, i, order, slot, goalX, goalY, ArrivalRadius(state, i, groupSize));
+                state.capturePoint[i] = NO_POINT;
                 // A new command may lead the unit to where a target it gave up on can be reached.
                 state.ignoredTarget[i] = NO_ENTITY;
                 if (order == ORDER_MOVE) SetTarget(state, i, NO_ENTITY);
             }
+        }
+
+        /// Each infantry unit of the list moves to the point's centre, without fighting on the way, and
+        /// captures it once there (CaptureModule); other units ignore the command.
+        private static void ExecuteCapture(WorldState state, Command command)
+        {
+            int[] units = command.units;
+            int groupSize = 0;
+            for (int k = 0; k < units.Length; k++)
+            {
+                if (IsCapturer(state, units[k], command.player)) groupSize += 1;
+            }
+            if (groupSize == 0) return;
+            int x = PointCentre(state.pointTileX[command.point]);
+            int y = PointCentre(state.pointTileY[command.point]);
+            int slot = AcquireField(state.flow, ResolveGoalTile(state.ground, TileOf(state, x, y)));
+            for (int k = 0; k < units.Length; k++)
+            {
+                int i = units[k];
+                if (!IsCapturer(state, i, command.player)) continue;
+                SetOrder(state, i, ORDER_MOVE, slot, x, y, ArrivalRadius(state, i, groupSize));
+                state.capturePoint[i] = command.point;
+                state.ignoredTarget[i] = NO_ENTITY;
+                SetTarget(state, i, NO_ENTITY);
+            }
+        }
+
+        private static bool IsCapturer(WorldState state, int i, int player)
+        {
+            return IsCommandable(state, i, player) && IsInfantry(state, i);
         }
 
         /// A live unit of the player; structures never move, so unit commands ignore them.

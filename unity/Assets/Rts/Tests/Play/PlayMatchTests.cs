@@ -162,9 +162,29 @@ namespace Rts.Tests.Play
             bool closeupDone = false;
             // The defence close-up (milestone-1 slice 4): the first defence that has turned its turret toward a target.
             bool defenceDone = false;
+            // The capture points (milestone-1 slice 5): a point being captured with its ring, and an owned point.
+            bool captureDone = false, ownedDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
+                if (!captureDone && boot.app != null && output.points != null)
+                {
+                    for (int k = 0; k < output.points.count && !captureDone; k++)
+                    {
+                        if (!output.points.ringShown[k] || output.points.ringFraction[k] < 0.25) continue;
+                        CloseupPicture(run, "capture.png", output.points.x[k], output.points.z[k]);
+                        captureDone = true;
+                    }
+                }
+                if (!ownedDone && boot.app != null && output.points != null)
+                {
+                    for (int k = 0; k < output.points.count && !ownedDone; k++)
+                    {
+                        if (output.points.owner[k] < 0 || output.points.ringShown[k]) continue;
+                        CloseupPicture(run, "point-owned.png", output.points.x[k], output.points.z[k]);
+                        ownedDone = true;
+                    }
+                }
                 if (!defenceDone && boot.app != null)
                 {
                     double dx, dz;

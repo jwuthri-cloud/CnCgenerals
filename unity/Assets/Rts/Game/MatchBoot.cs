@@ -124,6 +124,7 @@ namespace Rts.Game
         private FogView fogView;
         private EntityViews entityViews;
         private ResourceViews resourceViews;
+        private PointViews pointViews;
         private OverlayView overlayView;
         private HudView hudView;
         private PropsView propsView;
@@ -489,6 +490,8 @@ namespace Rts.Game
         {
             if (resourceViews == null && output.resources != null) resourceViews = new ResourceViews(root.transform, cityLayout != null);
             if (resourceViews != null) resourceViews.Apply(output.resources);
+            if (pointViews == null && output.points != null && output.points.count > 0) pointViews = new PointViews(root.transform);
+            if (pointViews != null) pointViews.Apply(output.points);
         }
 
         private void ApplyOverlay(FrameOutput output)
@@ -590,6 +593,8 @@ namespace Rts.Game
                 case VIEW_RESOURCES:
                     if (resourceViews != null) DisposeView(view, resourceViews.Dispose);
                     resourceViews = null;
+                    if (pointViews != null) DisposeView(view, pointViews.Dispose);
+                    pointViews = null;
                     break;
                 case VIEW_OVERLAY:
                     if (overlayView != null) DisposeView(view, overlayView.Dispose);

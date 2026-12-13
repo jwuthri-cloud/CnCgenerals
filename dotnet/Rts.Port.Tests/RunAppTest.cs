@@ -537,6 +537,7 @@ namespace Rts.Port.Tests
                 vision = s.vision,
                 memory = s.memory,
                 power = s.power,
+                points = s.points,
             };
         }
 

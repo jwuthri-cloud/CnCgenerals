@@ -33,6 +33,7 @@ namespace Rts.Sim
             int players = own.playerTeams.Length;
             UnitTypeTable types = BuildTypeTable(own.unitTypes);
             ResourceNode[] resources = own.resources ?? new ResourceNode[0];
+            CapturePoint[] points = own.capturePoints ?? new CapturePoint[0];
             int startCredits = own.startCredits ?? 0;
             FactionDef[] factions = own.factions ?? new FactionDef[0];
             int[] playerFactionIndex = new int[players];
@@ -49,6 +50,15 @@ namespace Rts.Sim
             for (int n = 0; n < resources.Length; n++) resourceTileY[n] = resources[n].tileY;
             int[] resourceAmount = new int[resources.Length];
             for (int n = 0; n < resources.Length; n++) resourceAmount[n] = resources[n].amount;
+            int[] pointKind = new int[points.Length];
+            int[] pointTileX = new int[points.Length];
+            int[] pointTileY = new int[points.Length];
+            for (int k = 0; k < points.Length; k++)
+            {
+                pointKind[k] = points[k].kind;
+                pointTileX[k] = points[k].tileX;
+                pointTileY[k] = points[k].tileY;
+            }
             int armorCells = 0;
             for (int row = 0; row < own.armorTable.Length; row++) armorCells += own.armorTable[row].Length;
             int[] armorPercent = new int[armorCells];
@@ -90,6 +100,11 @@ namespace Rts.Sim
                 powerSupply = new int[players],
                 powerDemand = new int[players],
                 powerDeficitTicks = new int[players],
+                pointCount = points.Length,
+                pointOwner = Js.Filled(points.Length, NEUTRAL),
+                pointProgress = new int[points.Length],
+                pointCaptor = Js.Filled(points.Length, NO_ENTITY),
+                capturePoint = Js.Filled(capacity, NO_POINT),
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -97,7 +112,7 @@ namespace Rts.Sim
                 armorPercent = armorPercent,
                 armorClasses = own.armorTable[0].Length,
                 playerCount = players,
-                matchRules = types.anyStructure || types.anyHarvester || types.anyPower || resources.Length > 0 || startCredits > 0 || factions.Length > 0,
+                matchRules = types.anyStructure || types.anyHarvester || types.anyPower || resources.Length > 0 || points.Length > 0 || startCredits > 0 || factions.Length > 0,
                 order = new byte[capacity],
                 goalX = new int[capacity],
                 goalY = new int[capacity],
@@ -129,6 +144,11 @@ namespace Rts.Sim
                 ownedStructure = new byte[players],
                 liveStructures = new int[players],
                 nodeAtTile = NodeTileIndex(map, resources),
+                pointKind = pointKind,
+                pointTileX = pointTileX,
+                pointTileY = pointTileY,
+                pointClaimed = new byte[points.Length],
+                pointCaptorHp = new int[points.Length],
                 freeStack = new int[capacity],
                 freeCount = 0,
                 random = SeedRandom(own.seed),
@@ -200,6 +220,16 @@ namespace Rts.Sim
                 copy.factions = factions;
             }
             if (config.playerFactions != null) copy.playerFactions = Js.Copy(config.playerFactions);
+            if (config.capturePoints != null)
+            {
+                CapturePoint[] points = new CapturePoint[config.capturePoints.Length];
+                for (int k = 0; k < points.Length; k++)
+                {
+                    CapturePoint point = config.capturePoints[k];
+                    points[k] = new CapturePoint { kind = point.kind, tileX = point.tileX, tileY = point.tileY };
+                }
+                copy.capturePoints = points;
+            }
             return copy;
         }
 
@@ -268,6 +298,7 @@ namespace Rts.Sim
                 powerSurplusPercent = f.powerSurplusPercent,
                 powerSurplusSpeed = f.powerSurplusSpeed,
                 powerParkTicks = f.powerParkTicks,
+                contractsPercent = f.contractsPercent,
             };
         }
 
@@ -514,6 +545,7 @@ namespace Rts.Sim
             state.stillSince[index] = state.tick;
             state.lastCombatTick[index] = state.tick;
             state.killer[index] = NO_ENTITY;
+            state.capturePoint[index] = NO_POINT;
             return index;
         }
 
@@ -668,6 +700,12 @@ namespace Rts.Sim
         public int[] powerSupply;
         public int[] powerDemand;
         public int[] powerDeficitTicks; // ticks in a row with supply below demand; 0 when normal
+        // Capture points (milestone-1 section 3.7, capture.ts), per point in config order.
+        public int pointCount;
+        public int[] pointOwner; // player, or NEUTRAL (-1)
+        public int[] pointProgress; // capture ticks so far of the current captor
+        public int[] pointCaptor; // entity index of the unit capturing it now, or NO_ENTITY
+        public int[] capturePoint; // per entity: the point it is ordered to capture, or NO_POINT (-1)
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -736,6 +774,14 @@ namespace Rts.Sim
         public int[] liveStructures;
         /// Per tile: the resource node on it, or NO_NODE.
         public int[] nodeAtTile;
+        // Private per-point fields (capture.ts).
+        public int[] pointKind;
+        public int[] pointTileX;
+        public int[] pointTileY;
+        /// 1 once the point's first-capture bonus is paid.
+        public byte[] pointClaimed;
+        /// The captor's hit points at the end of the last capture step: a drop is damage.
+        public int[] pointCaptorHp;
         // Free entity indices; spawning pops the most recently freed one.
         public int[] freeStack;
         public int freeCount;

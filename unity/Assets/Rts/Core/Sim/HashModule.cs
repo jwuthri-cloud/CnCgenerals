@@ -71,6 +71,14 @@ namespace Rts.Sim
             }
             for (int k = 0; k < state.trained.Length; k++) h = MixWord(h, state.trained[k]);
             for (int n = 0; n < state.resourceCount; n++) h = MixWord(h, state.resourceAmount[n]);
+            for (int k = 0; k < state.pointCount; k++)
+            {
+                h = MixWord(h, state.pointOwner[k]);
+                h = MixWord(h, state.pointProgress[k]);
+                h = MixWord(h, state.pointCaptor[k]);
+                h = MixWord(h, state.pointCaptorHp[k]);
+                h = MixWord(h, state.pointClaimed[k]);
+            }
             for (int i = 0; i < state.highWater; i++)
             {
                 if (state.alive[i] == 1) h = MixEntityMatchState(h, state, i);
@@ -95,6 +103,7 @@ namespace Rts.Sim
             h = MixWord(h, state.xp[i]);
             h = MixWord(h, state.buildProgress[i]);
             h = MixWord(h, state.stillSince[i]);
+            if (state.pointCount > 0) h = MixWord(h, state.capturePoint[i]);
             return MixWord(h, state.lastCombatTick[i]);
         }
 
@@ -117,6 +126,12 @@ namespace Rts.Sim
                 {
                     h = MixWord(h, command.structure);
                     h = MixWord(h, command.typeIndex);
+                }
+                else if (command.type == "capture")
+                {
+                    h = MixWord(h, command.point);
+                    h = MixWord(h, command.units.Length);
+                    foreach (int unit in command.units) h = MixWord(h, unit);
                 }
                 else
                 {

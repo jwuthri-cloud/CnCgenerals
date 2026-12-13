@@ -22,6 +22,10 @@ namespace Rts.Matches
         public const int MAP_MAX_PLAYERS = 8;
         public const int MAP_MAX_RESOURCES = 4096;
         public const int MAP_MAX_RESOURCE_AMOUNT = 1000000000;
+        public const int MAP_MAX_POINTS = 64;
+        public const int MAP_MAX_SEEPS = 64;
+        /// Point kinds in the file, by the simulation's kind index (POINT_PUMP = 0, POINT_RADAR = 1).
+        public static readonly string[] POINT_KIND_NAMES = { "pump", "radar" };
         public static readonly string[] MAP_SOURCE_FILES = { "height.png", "blend.png", "entities.json" };
         /// Map names are folder names under maps/: lowercase letters, digits and hyphens.
         /// TS: a RegExp. The test is IsMapName.
@@ -30,6 +34,10 @@ namespace Rts.Matches
         private static readonly string[] MAP_KEYS = { "format", "name", "width", "height", "passable", "players", "resources", "sources" };
         private static readonly string[] PLAYER_KEYS = { "tileX", "tileY" };
         private static readonly string[] RESOURCE_KEYS = { "tileX", "tileY", "amount" };
+        // Keys a map may leave out; a map without them has no capture points or oil seeps.
+        private static readonly string[] OPTIONAL_MAP_KEYS = { "points", "seeps" };
+        private static readonly string[] POINT_KEYS = { "kind", "tileX", "tileY" };
+        private static readonly string[] NO_KEYS = new string[0];
 
         // TS: RegExps. The tests are IsBase64 and IsSha256.
         private const string BASE64_PATTERN = "/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/";
@@ -102,6 +110,11 @@ namespace Rts.Matches
 
         private static JsonValue ExpectRecord(JsonValue value, string path, string[] keys)
         {
+            return ExpectRecord(value, path, keys, NO_KEYS);
+        }
+
+        private static JsonValue ExpectRecord(JsonValue value, string path, string[] keys, string[] optional)
+        {
             if (value == null || value.kind != JsonKind.Object)
             {
                 throw Fail(path, "expected an object, got " + Describe(value));
@@ -109,7 +122,7 @@ namespace Rts.Matches
             JsonValue record = value;
             foreach (string key in record.keys)
             {
-                if (!Includes(keys, key)) throw Fail(path, "unknown key \"" + key + "\"");
+                if (!Includes(keys, key) && !Includes(optional, key)) throw Fail(path, "unknown key \"" + key + "\"");
             }
             foreach (string key in keys)
             {
@@ -225,6 +238,61 @@ namespace Rts.Matches
             return resources;
         }
 
+        /// A passable tile per entry, one entry per tile. TS: parseTiles with the reader of the points.
+        private static CapturePoint[] ParsePoints(JsonValue value, MapData map)
+        {
+            if (value == null) return new CapturePoint[0];
+            List<JsonValue> entries = ExpectArray(value, "points", 0, MAP_MAX_POINTS);
+            CapturePoint[] points = new CapturePoint[entries.Count];
+            HashSet<int> seen = new HashSet<int>();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                string path = "points[" + i + "]";
+                JsonValue record = ExpectRecord(entries[i], path, POINT_KEYS);
+                JsonValue kindValue = record.Get("kind");
+                int kind = kindValue != null && kindValue.kind == JsonKind.String ? Js.IndexOf(POINT_KIND_NAMES, kindValue.stringValue) : -1;
+                if (kind < 0) throw Fail(path + ".kind", "expected one of " + string.Join(", ", POINT_KIND_NAMES) + ", got " + Describe(kindValue));
+                CapturePoint point = new CapturePoint
+                {
+                    kind = kind,
+                    tileX = ExpectInteger(record.Get("tileX"), path + ".tileX", 0, map.width - 1),
+                    tileY = ExpectInteger(record.Get("tileY"), path + ".tileY", 0, map.height - 1),
+                };
+                CheckTile(path, point.tileX, point.tileY, map, seen);
+                points[i] = point;
+            }
+            return points;
+        }
+
+        private static MatchMapPlayer[] ParseSeeps(JsonValue value, MapData map)
+        {
+            if (value == null) return new MatchMapPlayer[0];
+            List<JsonValue> entries = ExpectArray(value, "seeps", 0, MAP_MAX_SEEPS);
+            MatchMapPlayer[] seeps = new MatchMapPlayer[entries.Count];
+            HashSet<int> seen = new HashSet<int>();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                string path = "seeps[" + i + "]";
+                JsonValue record = ExpectRecord(entries[i], path, PLAYER_KEYS);
+                MatchMapPlayer seep = new MatchMapPlayer
+                {
+                    tileX = ExpectInteger(record.Get("tileX"), path + ".tileX", 0, map.width - 1),
+                    tileY = ExpectInteger(record.Get("tileY"), path + ".tileY", 0, map.height - 1),
+                };
+                CheckTile(path, seep.tileX, seep.tileY, map, seen);
+                seeps[i] = seep;
+            }
+            return seeps;
+        }
+
+        private static void CheckTile(string path, int tileX, int tileY, MapData map, HashSet<int> seen)
+        {
+            int tile = tileY * map.width + tileX;
+            if (map.passable[tile] != 1) throw Fail(path, "tile (" + tileX + ", " + tileY + ") is not passable");
+            if (seen.Contains(tile)) throw Fail(path, "tile (" + tileX + ", " + tileY + ") is used twice");
+            seen.Add(tile);
+        }
+
         /// The SHA-256 of each source file, keyed by file name.
         /// C#: a Dictionary has no order. Never iterate it; iterate MAP_SOURCE_FILES and look up each name.
         private static Dictionary<string, string> ParseSources(JsonValue value)
@@ -240,7 +308,7 @@ namespace Rts.Matches
 
         public static MatchMap ParseMapFile(JsonValue json)
         {
-            JsonValue file = ExpectRecord(json, "root", MAP_KEYS);
+            JsonValue file = ExpectRecord(json, "root", MAP_KEYS, OPTIONAL_MAP_KEYS);
             JsonValue format = file.Get("format");
             // TS: file.format !== MAP_FORMAT
             if (!(format != null && format.kind == JsonKind.Number && format.isInteger && format.intValue == MAP_FORMAT))
@@ -253,8 +321,10 @@ namespace Rts.Matches
             MapData map = new MapData { width = width, height = height, passable = DecodePassable(file.Get("passable"), width, height) };
             MatchMapPlayer[] players = ParsePlayers(file.Get("players"), width, height);
             ResourceNode[] resources = ParseResources(file.Get("resources"), map);
+            CapturePoint[] points = ParsePoints(file.Has("points") ? file.Get("points") : null, map);
+            MatchMapPlayer[] seeps = ParseSeeps(file.Has("seeps") ? file.Get("seeps") : null, map);
             ParseSources(file.Get("sources"));
-            return new MatchMap { name = name, map = map, players = players, resources = resources };
+            return new MatchMap { name = name, map = map, players = players, resources = resources, points = points, seeps = seeps };
         }
 
         /// The validated `sources` block of a map file: the SHA-256 of each source file the map was
@@ -272,6 +342,10 @@ namespace Rts.Matches
         public MapData map;
         public MatchMapPlayer[] players;
         public ResourceNode[] resources;
+        /// Capture points (milestone-1 section 3.7); kind is the index of its name in POINT_KIND_NAMES.
+        public CapturePoint[] points;
+        /// Oil seeps: tiles where only a USA Oil Well may stand (slice 6). TS: { tileX, tileY }[].
+        public MatchMapPlayer[] seeps;
     }
 
     /// TS: the element type of MatchMap.players, { tileX: number; tileY: number }.

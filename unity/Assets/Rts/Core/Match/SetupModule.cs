@@ -78,6 +78,7 @@ namespace Rts.Matches
                 maxUnitsPerPlayer = MATCH_START.maxUnitsPerPlayer,
                 factions = mechanisms,
                 playerFactions = playerFactions,
+                capturePoints = matchMap.points,
             });
             // Every start structure is placed before any harvester, so no harvester can stand on
             // the footprint of a structure that is placed later.

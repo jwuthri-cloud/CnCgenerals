@@ -92,6 +92,7 @@ namespace Rts.Play
                 tileX = command.tileX,
                 tileY = command.tileY,
                 structure = command.structure,
+                point = command.point,
             };
             if (command.type == "build" || command.type == "train") return copy;
             copy.units = Js.Copy(command.units);
@@ -128,9 +129,13 @@ namespace Rts.Play
                     ValidateRef(world, intent.structure, "intent.structure");
                     RequireInteger(intent.typeIndex, 0, world.config.unitTypes.Length - 1, "intent.typeIndex");
                     return;
+                case "capture":
+                    ValidateUnitRefs(world, intent.units);
+                    RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
+                    return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build or train, got " + (intent.type ?? "undefined"));
+                    throw new SimException("intent.type must be move, attackMove, stop, build, train or capture, got " + (intent.type ?? "undefined"));
             }
         }
 
@@ -257,6 +262,11 @@ namespace Rts.Play
                 case "train":
                     if (!IsCurrent(intent.structure)) return null;
                     return new Command { tick = tick, player = player, seq = seq, type = "train", structure = intent.structure.id, typeIndex = intent.typeIndex };
+                case "capture":
+                {
+                    int[] units = LiveUnitsOf(intent.units, player);
+                    return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = intent.point };
+                }
                 default:
                     // Unreachable after ValidateIntent; the TS switch has no default.
                     throw new SimException("session: intent.type " + (intent.type ?? "undefined") + " has no command");

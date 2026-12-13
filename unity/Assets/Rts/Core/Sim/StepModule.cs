@@ -1,9 +1,11 @@
 // Port of src/sim/step.ts (docs/unity/port-conventions.md).
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
-// milestone-1 section 3.1; repairs after the deaths; last: vision).
+// milestone-1 section 3.1; repairs after the deaths; capture points after the repairs, section
+// 3.7; last: vision).
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
+using static Rts.Sim.CaptureModule;
 using static Rts.Sim.CommandsModule;
 using static Rts.Sim.CombatModule;
 using static Rts.Sim.DeathsModule;
@@ -44,6 +46,7 @@ namespace Rts.Sim
             MoveUnits(state);
             RemoveDead(state);
             ApplyRepairs(state);
+            AdvanceCapture(state);
             ApplyDefeat(state);
             // Plain int: a checked build throws only after 2^31 - 1 ticks.
             state.tick += 1;
