@@ -31,10 +31,10 @@ Master
 ├── SFX
 │   ├── Weapons     (fire per damage type, bullet impacts)
 │   ├── Explosions  (shell impacts, deaths)
-│   ├── Units       (unit ready)
-│   └── Buildings   (construction start and complete)
+│   ├── Units       (vehicle and aircraft selection and orders)
+│   └── Buildings   (construction start and complete, building selection)
 ├── UI           (clicks, denied, alerts, research complete, capture point)
-├── Voice        (selection and order acknowledgements: wordless radio chirps)
+├── Voice        (infantry selection and order acknowledgements)
 └── Ambience     (desert wind)
 ```
 
@@ -42,6 +42,39 @@ Volumes per bus (Master, Music, Effects, Voices, Interface, Ambience) are on Set
 they work with or without the mixer.
 
 ## Cues
+
+Pass 2 (2026-12-13): the developer found pass 1 awful, above all the same radio blip on every click. Selection and
+orders now sound like what was clicked, by **sound class**, and are rate-limited in `SoundCues` (pure, tested):
+
+- A selection plays only when it holds a unit that was not selected before: the same selection clicked again, a
+  smaller one (a unit died or was dropped) and an empty one play nothing.
+- A box of 20 plays **one** cue: the class most of the selection belongs to (a tie goes to the class seen first).
+- Each selection cue plays at most once per `SELECT_COOLDOWN_MS` (2.5 s), each order cue once per
+  `ORDER_COOLDOWN_MS` (1.5 s). A new unit of yours plays its class's selection cue (the old UnitReady), in the same
+  cooldown.
+- No stand-in is synthesised for a selection, an order or an event jingle: without a clip they are silent.
+- UI clicks are at 0.15 and only for HUD and menu buttons (never a world click); Denied at 0.3. Default buses:
+  Music 50, Interface 50, Voices 80 (Effects and Ambience 100); the music loop is at 0.15.
+
+**Sound class** (`SoundCues.ClassOf`, from the type's role in the match data, never its id):
+
+| Class | Rule | Types (examples) |
+|---|---|---|
+| Infantry | a unit, not a vehicle, not air | riflemen, rocket teams, crews |
+| Vehicle | a vehicle under 330 hp | recon car, repair truck, missile car |
+| Tank | a vehicle of 330 hp or more | strike tank, line tank, breakthrough tank, wheel gun |
+| Helicopter / Jet | `air`, by `air.jet` | attack helicopter, strike jet, drones |
+| Harvester | `harvester` | cargo hauler, ore loader |
+| HQ | a structure that trains a harvester | every headquarters |
+| Barracks | trains infantry | training ground, muster hall |
+| Factory | trains vehicles | vehicle plant, tank works, motor pool |
+| Airfield | has pads or trains aircraft | flight line, drone hangar, rotor pad |
+| Power | gives power and does nothing else | fuel cell array, grid station |
+| Tech | researches | research lab, planning bureau |
+| Defence | a structure with a weapon | missile battery, cannon tower, gun post |
+| Superweapon | `superweapon` | glide strike silo, swarm launcher, siege cannon |
+| Income | `income` | oil well, coal mine, crypto farm, trade bazaar |
+| None (silent) | anything else | Iraq forward post |
 
 | Cue | When | Group | 3D | Voices | Gap ms |
 |---|---|---|---|---|---|
@@ -56,13 +89,12 @@ they work with or without the mixer.
 | ExplodeLarge | a structure or a big unit dies | Explosions | yes | 2 | 200 |
 | BuildStart | a new structure of yours appears under construction | Buildings | no | 1 | 250 |
 | BuildDone | a structure of yours completes | Buildings | no | 1 | 400 |
-| UnitReady | a new unit of yours appears | Units | no | 1 | 300 |
 | ResearchDone | an upgrade of yours goes to done | UI | no | 1 | 500 |
-| Select | a new non-empty selection | Voice | no | 1 | 120 |
-| AckMove | a move, capture or stop order | Voice | no | 1 | 150 |
-| AckAttack | an attack-move order | Voice | no | 1 | 150 |
-| Click | a menu button, an enabled HUD button | UI | no | 2 | 40 |
-| Denied | a disabled HUD button (no credits, requirement), a rejected order, cannot build here | UI | no | 1 | 300 |
+| Select&lt;Class&gt; | a selection with a new unit, of that main class; a new unit of yours | Voice (Infantry), Units, Buildings | no | 1 | 150 + cooldown |
+| Move&lt;Class&gt; | move, stop, hold, guard, patrol, capture, a move waypoint | Voice (Infantry), Units | no | 1 | 150 + cooldown |
+| Attack&lt;Class&gt; | attack, attack-move, force fire, attack ground, an attack waypoint | Voice (Infantry), Units | no | 1 | 150 + cooldown |
+| Click | a menu button, an enabled HUD button, a rally point | UI | no | 2 | 60 |
+| Denied | a disabled HUD button (no credits, requirement), a rejected order, cannot build here | UI | no | 1 | 400 |
 | LowPower | your power level drops to short or blackout | UI | no | 1 | 6000 |
 | PointTaken / PointLost | a capture point becomes yours / stops being yours | UI | no | 1 | 600 |
 | Victory / Defeat | the match ends | Music | no | 1 | 5000 |

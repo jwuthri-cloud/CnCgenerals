@@ -17,35 +17,132 @@ namespace Rts.Run
         ImpactBullet, ImpactShell,
         ExplodeSmall, ExplodeLarge,
         // Buildings and production.
-        BuildStart, BuildDone, UnitReady, ResearchDone,
-        // Acknowledgements: short and wordless.
-        Select, AckMove, AckAttack,
+        BuildStart, BuildDone, ResearchDone,
+        // Selection, by sound class (SoundClass). A new unit of yours plays its class's Select cue too.
+        SelectInfantry, SelectVehicle, SelectTank, SelectHelicopter, SelectJet, SelectHarvester,
+        SelectHQ, SelectBarracks, SelectFactory, SelectAirfield, SelectPower, SelectTech, SelectDefence, SelectSuperweapon, SelectIncome,
+        // Orders, by sound class: move (move, stop, hold, guard, patrol, capture) and attack (attack, attack-move, force fire).
+        MoveInfantry, MoveVehicle, MoveTank, MoveHelicopter, MoveJet, MoveHarvester,
+        AttackInfantry, AttackVehicle, AttackTank, AttackHelicopter, AttackJet,
         // Interface and alerts.
         Click, Denied, LowPower, PointTaken, PointLost, Victory, Defeat,
         // Loops.
         Wind, Music,
     }
 
+    /// What a unit type sounds like when it is selected or ordered: its role in the match data, never its id.
+    public enum SoundClass
+    {
+        None, Infantry, Vehicle, Tank, Helicopter, Jet, Harvester,
+        HQ, Barracks, Factory, Airfield, Power, Tech, Defence, Superweapon, Income,
+    }
+
     public sealed class SoundCues
     {
+        /// A selection cue of a class plays at most once in this time; a click on the same selection plays nothing.
+        public const double SELECT_COOLDOWN_MS = 2500;
+        /// An order cue of a class plays at most once in this time.
+        public const double ORDER_COOLDOWN_MS = 1500;
+
         /// The cues of this frame, in the order they happened. Cleared by BeginFrame.
         public readonly List<SoundCue> cues = new List<SoundCue>();
 
         private readonly UnitTypeDef[] unitTypes;
+        private readonly SoundClass[] classOfType;
         private readonly int? viewer;
         private readonly EntityRef scratch = new EntityRef();
+        private readonly Dictionary<SoundCue, double> lastMs = new Dictionary<SoundCue, double>();
+        private readonly int[] classCount = new int[System.Enum.GetValues(typeof(SoundClass)).Length];
         private EntityRef[] lastSelection;
+        private Snapshot latest;
+        private double nowMs;
 
         public SoundCues(UnitTypeDef[] unitTypes, int? viewer)
         {
             if (unitTypes == null) throw new SimException("sound cues: unitTypes is null");
             this.unitTypes = unitTypes;
             this.viewer = viewer;
+            classOfType = new SoundClass[unitTypes.Length];
+            for (int t = 0; t < unitTypes.Length; t++) classOfType[t] = ClassOf(unitTypes, t);
         }
 
-        public void BeginFrame()
+        /// nowMs: the frame's display clock, for the cooldowns.
+        public void BeginFrame(double nowMs)
         {
             cues.Clear();
+            this.nowMs = nowMs;
+        }
+
+        /// The sound class of a unit type, from its role: what it is, trains, researches or gives.
+        public static SoundClass ClassOf(UnitTypeDef[] types, int typeIndex)
+        {
+            UnitTypeDef type = types[typeIndex];
+            StructureDef s = type.structure;
+            if (s == null)
+            {
+                if (type.air != null) return type.air.jet ? SoundClass.Jet : SoundClass.Helicopter;
+                if (type.harvester != null) return SoundClass.Harvester;
+                // ponytail: no wheeled/tracked flag in the data; armour stands in (every tank and heavy track has 330+ hp,
+                // every car and truck less). Add a flag to the data if a heavy wheeled unit sounds wrong.
+                if (type.vehicle == true) return type.maxHp >= 330 ? SoundClass.Tank : SoundClass.Vehicle;
+                return SoundClass.Infantry;
+            }
+            if (s.superweapon != null) return SoundClass.Superweapon;
+            if (s.researches != null && s.researches.Length > 0) return SoundClass.Tech;
+            if (type.weapon != null) return SoundClass.Defence;
+            if (s.income != null) return SoundClass.Income;
+            bool air = (s.pads ?? 0) > 0, harvester = false, infantry = false;
+            foreach (int p in s.produces ?? new int[0])
+            {
+                air |= types[p].air != null;
+                harvester |= types[p].harvester != null;
+                infantry |= types[p].vehicle != true && types[p].air == null;
+            }
+            if (harvester) return SoundClass.HQ;
+            if (air) return SoundClass.Airfield;
+            if (infantry) return SoundClass.Barracks;
+            if (s.produces != null && s.produces.Length > 0) return SoundClass.Factory;
+            if ((type.power ?? 0) > 0) return SoundClass.Power;
+            return SoundClass.None;
+        }
+
+        /// The selection cue of a class, or null for a class that makes no sound.
+        public static SoundCue? SelectCue(SoundClass c)
+        {
+            switch (c)
+            {
+                case SoundClass.Infantry: return SoundCue.SelectInfantry;
+                case SoundClass.Vehicle: return SoundCue.SelectVehicle;
+                case SoundClass.Tank: return SoundCue.SelectTank;
+                case SoundClass.Helicopter: return SoundCue.SelectHelicopter;
+                case SoundClass.Jet: return SoundCue.SelectJet;
+                case SoundClass.Harvester: return SoundCue.SelectHarvester;
+                case SoundClass.HQ: return SoundCue.SelectHQ;
+                case SoundClass.Barracks: return SoundCue.SelectBarracks;
+                case SoundClass.Factory: return SoundCue.SelectFactory;
+                case SoundClass.Airfield: return SoundCue.SelectAirfield;
+                case SoundClass.Power: return SoundCue.SelectPower;
+                case SoundClass.Tech: return SoundCue.SelectTech;
+                case SoundClass.Defence: return SoundCue.SelectDefence;
+                case SoundClass.Superweapon: return SoundCue.SelectSuperweapon;
+                case SoundClass.Income: return SoundCue.SelectIncome;
+                default: return null;
+            }
+        }
+
+        /// The order cue of a unit class, or null (a structure, or an attack by a harvester).
+        public static SoundCue? OrderCue(SoundClass c, bool attack)
+        {
+            switch (c)
+            {
+                case SoundClass.Infantry: return attack ? SoundCue.AttackInfantry : SoundCue.MoveInfantry;
+                case SoundClass.Vehicle: return attack ? SoundCue.AttackVehicle : SoundCue.MoveVehicle;
+                case SoundClass.Tank: return attack ? SoundCue.AttackTank : SoundCue.MoveTank;
+                case SoundClass.Helicopter: return attack ? SoundCue.AttackHelicopter : SoundCue.MoveHelicopter;
+                case SoundClass.Jet: return attack ? SoundCue.AttackJet : SoundCue.MoveJet;
+                case SoundClass.Harvester: return attack ? (SoundCue?)null : SoundCue.MoveHarvester;
+                default: return null;
+            }
         }
 
         /// Call after MatchView.Push. Cues of the viewer only: a spectator hears no base cues.
@@ -54,6 +151,7 @@ namespace Rts.Run
             if (view == null) throw new SimException("sound cues: OnSnapshot needs a view");
             Snapshot before = view.previous;
             Snapshot now = view.latest;
+            latest = now;
             if (before == null || now == null || viewer == null) return;
             int me = viewer.Value;
             for (int row = 0; row < now.count; row++)
@@ -65,7 +163,7 @@ namespace Rts.Run
                 bool structure = TypeOf(now, row).structure != null;
                 if (old < 0)
                 {
-                    if (!structure) Add(SoundCue.UnitReady);
+                    if (!structure) Cooled(SelectCue(classOfType[now.typeIndex[row]]), SELECT_COOLDOWN_MS);
                     else if (now.constructionLeft[row] > 0) Add(SoundCue.BuildStart);
                 }
                 else if (structure && before.constructionLeft[old] > 0 && now.constructionLeft[row] == 0)
@@ -102,33 +200,38 @@ namespace Rts.Run
             }
         }
 
-        /// An order of the viewer that went to the runner.
+        /// An order of the viewer that went to the runner: one cue, of the class most of its units belong to.
         public void OnIntent(PlayerIntent intent)
         {
             if (intent == null) return;
+            bool attack;
             switch (intent.type)
             {
                 case "move":
                 case "capture":
-                case "rally":
                 case "stop":
                 case "hold":
                 case "guard":
                 case "patrol":
-                    Add(SoundCue.AckMove);
+                    attack = false;
                     break;
                 case "waypoint":
-                    Add(intent.order == ConstantsModule.WAYPOINT_ATTACK || intent.order == ConstantsModule.WAYPOINT_ATTACK_MOVE ? SoundCue.AckAttack : SoundCue.AckMove);
+                    attack = intent.order == ConstantsModule.WAYPOINT_ATTACK || intent.order == ConstantsModule.WAYPOINT_ATTACK_MOVE;
                     break;
                 case "attackMove":
-                case "fire":
                 case "attack":
                 case "attackGround":
-                    Add(SoundCue.AckAttack);
+                    attack = true;
                     break;
-                // "build": the construction start comes with the snapshot that has the new structure. "train" and
-                // "cancel": the HUD press already clicked.
+                case "rally":
+                    Add(SoundCue.Click);
+                    return;
+                // "fire" (a superweapon): its warning is the sound. "build": the construction start comes with the
+                // snapshot that has the new structure. "train" and "cancel": the HUD press already clicked.
+                default:
+                    return;
             }
+            Cooled(OrderCue(MainClass(intent.units), attack), ORDER_COOLDOWN_MS);
         }
 
         /// A notice of the controller: "rejected" or "cannot-place".
@@ -137,13 +240,15 @@ namespace Rts.Run
             Add(SoundCue.Denied);
         }
 
-        /// The controller's selection after this frame's input; a new non-empty selection chirps.
+        /// The controller's selection after this frame's input. A selection with a unit that was not selected before
+        /// plays one cue, of the class most of the selection belongs to (a box of 20 plays one sound); the same
+        /// selection again, a smaller one (a unit died or was dropped) or an empty one plays nothing.
         public void OnSelection(EntityRef[] selection)
         {
             if (selection == lastSelection) return;
-            bool grew = selection != null && selection.Length > 0 && !Same(selection, lastSelection);
+            bool picked = selection != null && HasNew(selection, lastSelection);
             lastSelection = selection;
-            if (grew) Add(SoundCue.Select);
+            if (picked) Cooled(SelectCue(MainClass(selection)), SELECT_COOLDOWN_MS);
         }
 
         /// A press of an enabled HUD button (enabled = true), or of a disabled one (false).
@@ -165,6 +270,33 @@ namespace Rts.Run
             cues.Add(cue);
         }
 
+        /// Adds the cue unless it played within cooldownMs.
+        private void Cooled(SoundCue? cue, double cooldownMs)
+        {
+            if (cue == null) return;
+            double last;
+            if (lastMs.TryGetValue(cue.Value, out last) && nowMs - last < cooldownMs) return;
+            lastMs[cue.Value] = nowMs;
+            Add(cue.Value);
+        }
+
+        /// The class most of these entities belong to, in the latest snapshot; a tie goes to the class seen first.
+        private SoundClass MainClass(EntityRef[] entities)
+        {
+            if (entities == null || latest == null) return SoundClass.None;
+            System.Array.Clear(classCount, 0, classCount.Length);
+            SoundClass best = SoundClass.None;
+            foreach (EntityRef entity in entities)
+            {
+                int row = RowIn(latest, entity);
+                if (row < 0) continue;
+                SoundClass c = classOfType[latest.typeIndex[row]];
+                classCount[(int)c]++;
+                if (best == SoundClass.None || classCount[(int)c] > classCount[(int)best]) best = c;
+            }
+            return best;
+        }
+
         private UnitTypeDef TypeOf(Snapshot snapshot, int row)
         {
             int t = snapshot.typeIndex[row];
@@ -182,14 +314,16 @@ namespace Rts.Run
             return -1;
         }
 
-        private static bool Same(EntityRef[] a, EntityRef[] b)
+        /// `now` holds an entity that `before` does not.
+        private static bool HasNew(EntityRef[] now, EntityRef[] before)
         {
-            if (a == null || b == null || a.Length != b.Length) return false;
-            for (int i = 0; i < a.Length; i++)
+            foreach (EntityRef a in now)
             {
-                if (a[i].id != b[i].id || a[i].serial != b[i].serial) return false;
+                bool found = false;
+                if (before != null) foreach (EntityRef b in before) found |= a.id == b.id && a.serial == b.serial;
+                if (!found) return true;
             }
-            return true;
+            return false;
         }
     }
 }

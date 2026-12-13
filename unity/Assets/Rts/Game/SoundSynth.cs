@@ -1,5 +1,5 @@
-// Stand-in sounds made in code (licence "own"): filtered noise and tones with simple envelopes, one per cue. They
-// play for any cue that has no clip in Resources/Rts/Sounds/, so every hook is heard and tested before (and without)
+// Stand-in sounds made in code (licence "own"): filtered noise and tones with simple envelopes, one per weapon, impact, construction, alert and loop cue (never for a selection, an order or a jingle: those are
+// silent without a clip). They play for any cue that has no clip in Resources/Rts/Sounds/, so every hook is heard and tested before (and without)
 // any downloaded file. Seeded, so the same cue always sounds the same. Music has no stand-in.
 using System;
 using Rts.Run;
@@ -45,19 +45,9 @@ namespace Rts.Game
                 case SoundCue.ExplodeSmall: return Boom(random, 1.2, 0.05, 1f);
                 case SoundCue.ExplodeLarge: return Boom(random, 2.6, 0.025, 1f);
                 case SoundCue.BuildStart: return Mix(Clunk(random, 0.0), Clunk(random, 0.18));
-                case SoundCue.BuildDone: return Tones(0.12, 0.35, 660, 880);
-                case SoundCue.UnitReady: return Tones(0.1, 0.3, 784, 784);
-                case SoundCue.ResearchDone: return Tones(0.1, 0.3, 523, 659, 784);
-                case SoundCue.Select: return Radio(random, 1400, 1);
-                case SoundCue.AckMove: return Radio(random, 1200, 2);
-                case SoundCue.AckAttack: return Radio(random, 1600, 3);
                 case SoundCue.Click: return Tick(2200, 0.012);
                 case SoundCue.Denied: return Square(0.09, 0.4, 220, 185);
                 case SoundCue.LowPower: return Square(0.22, 0.35, 440, 330, 440, 330);
-                case SoundCue.PointTaken: return Tones(0.11, 0.35, 587, 784);
-                case SoundCue.PointLost: return Tones(0.11, 0.35, 784, 587);
-                case SoundCue.Victory: return Tones(0.22, 0.4, 392, 494, 587, 784);
-                case SoundCue.Defeat: return Tones(0.3, 0.4, 392, 349, 311, 262);
                 case SoundCue.Wind: return Wind(random, 8.0);
                 default: return null;
             }
@@ -130,25 +120,6 @@ namespace Rts.Game
             return o;
         }
 
-        /// Soft sine tones one after another, `step` seconds apart, each ringing `ring` seconds.
-        private static float[] Tones(double step, double ring, params double[] hz)
-        {
-            int n = (int)((step * (hz.Length - 1) + ring) * RATE);
-            float[] o = new float[n];
-            for (int k = 0; k < hz.Length; k++)
-            {
-                int start = (int)(k * step * RATE);
-                for (int i = start; i < n; i++)
-                {
-                    double t = (double)(i - start) / RATE;
-                    if (t > ring) break;
-                    double env = Math.Min(1, t / 0.008) * Math.Exp(-t / (ring / 3));
-                    o[i] += (float)(env * (Math.Sin(2 * Math.PI * hz[k] * t) + 0.25 * Math.Sin(4 * Math.PI * hz[k] * t)));
-                }
-            }
-            return Normalise(o, 0.6);
-        }
-
         /// Square-ish beeps in a row: an alarm.
         private static float[] Square(double step, double duty, params double[] hz)
         {
@@ -163,31 +134,6 @@ namespace Rts.Game
                 o[i] = (float)(Math.Tanh(4 * s) * Math.Min(1, t / 0.005));
             }
             return Normalise(o, 0.45);
-        }
-
-        /// A radio key: a squelch click, then `chirps` short band-limited chirps around `hz`.
-        private static float[] Radio(System.Random random, double hz, int chirps)
-        {
-            int n = (int)((0.03 + chirps * 0.06) * RATE);
-            float[] o = new float[n];
-            double low = 0;
-            for (int i = 0; i < n; i++)
-            {
-                double t = (double)i / RATE;
-                double white = random.NextDouble() * 2 - 1;
-                low += (white - low) * 0.5;
-                double click = t < 0.025 ? low * Math.Exp(-t / 0.008) : 0;
-                double chirp = 0;
-                double c = t - 0.025;
-                if (c > 0)
-                {
-                    int k = (int)(c / 0.06);
-                    double u = c - k * 0.06;
-                    if (k < chirps && u < 0.04) chirp = Math.Sin(2 * Math.PI * (hz + 900 * u / 0.04) * u) * Math.Sin(Math.PI * u / 0.04);
-                }
-                o[i] = (float)(0.7 * click + 0.5 * chirp + 0.04 * white);
-            }
-            return Normalise(o, 0.5);
         }
 
         private static float[] Tick(double hz, double length)

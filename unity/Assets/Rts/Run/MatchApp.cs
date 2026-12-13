@@ -317,7 +317,7 @@ namespace Rts.Run
             // 0. Begin.
             frameIndex++;
             output.newErrors.Clear();
-            sounds.BeginFrame();
+            sounds.BeginFrame(nowMs);
             if (frameIndex == 0) output.newErrors.AddRange(startErrors);
             double cpuStartMs = ReadClock();
             frameNowMs = nowMs;

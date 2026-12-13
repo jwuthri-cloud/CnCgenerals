@@ -59,7 +59,7 @@ namespace Rts.Tests
             MatchView view = ViewModule.CreateMatchView(1);
             view.Push(before, 0);
             view.Push(after, 100);
-            cues.BeginFrame();
+            cues.BeginFrame(0);
             cues.OnSnapshot(view);
             return new List<SoundCue>(cues.cues);
         }
@@ -72,7 +72,7 @@ namespace Rts.Tests
             Snapshot start = Snap(1, new[,] { { 1, building, ME, 50 } });
 
             CollectionAssert.AreEqual(new[] { SoundCue.BuildDone }, Diff(start, Snap(2, new[,] { { 1, building, ME, 0 } })));
-            CollectionAssert.AreEqual(new[] { SoundCue.UnitReady }, Diff(start, Snap(2, new[,] { { 1, building, ME, 50 }, { 2, unit, ME, 0 } })));
+            CollectionAssert.AreEqual(new[] { SoundCues.SelectCue(SoundCues.ClassOf(MatchDataModule.MATCH_UNIT_TYPES, unit)).Value }, Diff(start, Snap(2, new[,] { { 1, building, ME, 50 }, { 2, unit, ME, 0 } })));
             CollectionAssert.AreEqual(new[] { SoundCue.BuildStart }, Diff(start, Snap(2, new[,] { { 1, building, ME, 50 }, { 3, building, ME, 90 } })));
             CollectionAssert.IsEmpty(Diff(start, Snap(2, new[,] { { 1, building, ME, 50 }, { 2, unit, THEM, 0 } })), "an enemy unit is not ours");
             CollectionAssert.AreEqual(new[] { SoundCue.PointTaken }, Diff(start, Snap(2, new[,] { { 1, building, ME, 50 } }, ME)));
@@ -81,25 +81,131 @@ namespace Rts.Tests
             CollectionAssert.AreEqual(new[] { SoundCue.ResearchDone }, Diff(start, Snap(2, new[,] { { 1, building, ME, 50 } }, -1, ConstantsModule.POWER_NORMAL, UpgradesModule.RESEARCH_DONE)));
         }
 
+        private static int TypeNamed(string id)
+        {
+            return TypeWhere(t => t.id == id);
+        }
+
+        private static EntityRef Ref(int id)
+        {
+            return new EntityRef { id = (ushort)id, serial = 1 };
+        }
+
+        /// Cues that know the entities of `rows` (id, typeIndex, owner, constructionLeft).
+        private static SoundCues Knowing(int[,] rows)
+        {
+            var cues = new SoundCues(MatchDataModule.MATCH_UNIT_TYPES, ME);
+            MatchView view = ViewModule.CreateMatchView(1);
+            view.Push(Snap(1, rows), 0);
+            cues.OnSnapshot(view);
+            return cues;
+        }
+
+        [Test]
+        public void TypesGetTheirSoundClassFromTheirRole()
+        {
+            var expected = new Dictionary<string, SoundClass>
+            {
+                { "usa_headquarters", SoundClass.HQ }, { "iraq_headquarters", SoundClass.HQ },
+                { "usa_training_ground", SoundClass.Barracks }, { "soviet_muster_hall", SoundClass.Barracks },
+                { "usa_vehicle_plant", SoundClass.Factory }, { "iraq_motor_pool", SoundClass.Factory },
+                { "usa_flight_line", SoundClass.Airfield }, { "soviet_rotor_pad", SoundClass.Airfield },
+                { "usa_fuel_cell_array", SoundClass.Power }, { "china_grid_station", SoundClass.Power },
+                { "usa_research_lab", SoundClass.Tech }, { "usa_missile_battery", SoundClass.Defence },
+                { "usa_glide_strike_silo", SoundClass.Superweapon }, { "usa_oil_well", SoundClass.Income },
+                { "usa_rifleman", SoundClass.Infantry }, { "iraq_recovery_crew", SoundClass.Infantry },
+                { "usa_recon_car", SoundClass.Vehicle }, { "usa_strike_tank", SoundClass.Tank },
+                { "soviet_breakthrough_tank", SoundClass.Tank }, { "usa_attack_helicopter", SoundClass.Helicopter },
+                { "usa_strike_jet", SoundClass.Jet }, { "usa_cargo_hauler", SoundClass.Harvester },
+            };
+            foreach (KeyValuePair<string, SoundClass> pair in expected)
+            {
+                Assert.AreEqual(pair.Value, SoundCues.ClassOf(MatchDataModule.MATCH_UNIT_TYPES, TypeNamed(pair.Key)), pair.Key);
+            }
+            UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
+            for (int t = 0; t < types.Length; t++)
+            {
+                SoundClass c = SoundCues.ClassOf(types, t);
+                if (types[t].structure == null) Assert.IsNotNull(SoundCues.OrderCue(c, false), types[t].id + ": a unit without an order sound");
+            }
+        }
+
         [Test]
         public void OrdersNoticesSelectionAndTheEndFireTheRightCues()
         {
-            var cues = new SoundCues(MatchDataModule.MATCH_UNIT_TYPES, ME);
-            cues.OnIntent(new PlayerIntent { type = "move" });
-            cues.OnIntent(new PlayerIntent { type = "attackMove" });
+            int rifleman = TypeNamed("usa_rifleman"), tank = TypeNamed("usa_strike_tank"), hq = TypeNamed("usa_headquarters");
+            SoundCues cues = Knowing(new[,] { { 4, rifleman, ME, 0 }, { 5, tank, ME, 0 }, { 6, hq, ME, 0 } });
+            cues.BeginFrame(0);
+            cues.OnSelection(new[] { Ref(4) });
+            cues.OnIntent(new PlayerIntent { type = "move", units = new[] { Ref(4) } });
+            cues.OnSelection(new[] { Ref(5) });
+            cues.OnIntent(new PlayerIntent { type = "attack", units = new[] { Ref(5) } });
+            cues.OnSelection(new[] { Ref(6) });
             cues.OnIntent(new PlayerIntent { type = "build" });
+            cues.OnIntent(new PlayerIntent { type = "rally", structure = Ref(6) });
             cues.OnNotice("rejected");
-            EntityRef[] picked = { new EntityRef { id = 4, serial = 1 } };
-            cues.OnSelection(picked);
-            cues.OnSelection(picked);                       // the same selection again: no chirp
-            cues.OnSelection(new EntityRef[0]);             // cleared: no chirp
+            cues.OnSelection(new EntityRef[0]);             // cleared: nothing
             cues.OnHudPress(true);
             cues.OnHudPress(false);
             cues.OnEnd(new MatchResult { winner = ME });
-            CollectionAssert.AreEqual(new[] { SoundCue.AckMove, SoundCue.AckAttack, SoundCue.Denied, SoundCue.Select, SoundCue.Click, SoundCue.Denied, SoundCue.Victory }, cues.cues);
-            cues.BeginFrame();
+            CollectionAssert.AreEqual(new[]
+            {
+                SoundCue.SelectInfantry, SoundCue.MoveInfantry, SoundCue.SelectTank, SoundCue.AttackTank, SoundCue.SelectHQ,
+                SoundCue.Click, SoundCue.Denied, SoundCue.Click, SoundCue.Denied, SoundCue.Victory,
+            }, cues.cues);
+            cues.BeginFrame(10000);
             cues.OnEnd(new MatchResult { winner = THEM });
             CollectionAssert.AreEqual(new[] { SoundCue.Defeat }, cues.cues);
+        }
+
+        [Test]
+        public void SelectionAndOrderSoundsAreRateLimited()
+        {
+            int rifleman = TypeNamed("usa_rifleman");
+            SoundCues cues = Knowing(new[,] { { 1, rifleman, ME, 0 }, { 2, rifleman, ME, 0 }, { 3, rifleman, ME, 0 } });
+            var heard = new List<SoundCue>();
+            Action<double, Action> at = (ms, call) => { cues.BeginFrame(ms); call(); heard.AddRange(cues.cues); };
+            EntityRef[] one = { Ref(1) };
+            at(0, () => cues.OnSelection(one));
+            at(5000, () => cues.OnSelection(new[] { Ref(1) }));           // the same unit clicked again, long after: nothing
+            at(5100, () => cues.OnSelection(new[] { Ref(2) }));           // another rifleman: plays
+            at(5100 + SoundCues.SELECT_COOLDOWN_MS - 1, () => cues.OnSelection(new[] { Ref(3) }));   // within the cooldown: nothing
+            at(5100 + SoundCues.SELECT_COOLDOWN_MS, () => cues.OnSelection(new[] { Ref(1) }));      // the cooldown is over: plays
+            at(9000, () => cues.OnSelection(new[] { Ref(1), Ref(2) }));
+            at(20000, () => cues.OnSelection(new[] { Ref(1) }));          // a smaller selection (a unit died): nothing
+            CollectionAssert.AreEqual(new[] { SoundCue.SelectInfantry, SoundCue.SelectInfantry, SoundCue.SelectInfantry }, heard);
+
+            heard.Clear();
+            var move = new PlayerIntent { type = "move", units = one };
+            at(30000, () => cues.OnIntent(move));
+            at(30000 + SoundCues.ORDER_COOLDOWN_MS - 1, () => { cues.OnIntent(move); cues.OnIntent(move); });
+            at(30000 + SoundCues.ORDER_COOLDOWN_MS - 1, () => cues.OnIntent(new PlayerIntent { type = "attackMove", units = one }));   // another cue: plays
+            at(30000 + SoundCues.ORDER_COOLDOWN_MS, () => cues.OnIntent(move));
+            CollectionAssert.AreEqual(new[] { SoundCue.MoveInfantry, SoundCue.AttackInfantry, SoundCue.MoveInfantry }, heard);
+            Assert.That(SoundCues.SELECT_COOLDOWN_MS, Is.InRange(1500, 3000));
+            Assert.That(SoundCues.ORDER_COOLDOWN_MS, Is.InRange(1500, 3000));
+        }
+
+        [Test]
+        public void ABoxOfTwentyUnitsPlaysOneSound()
+        {
+            int rifleman = TypeNamed("usa_rifleman"), tank = TypeNamed("usa_strike_tank");
+            var rows = new int[20, 4];
+            var box = new EntityRef[20];
+            for (int i = 0; i < 20; i++)
+            {
+                rows[i, 0] = i + 1;
+                rows[i, 1] = i < 12 ? rifleman : tank;   // 12 riflemen, 8 tanks
+                rows[i, 2] = ME;
+                box[i] = Ref(i + 1);
+            }
+            SoundCues cues = Knowing(rows);
+            cues.BeginFrame(0);
+            cues.OnSelection(box);
+            CollectionAssert.AreEqual(new[] { SoundCue.SelectInfantry }, cues.cues, "one sound, of the class most of the box is");
+            cues.BeginFrame(10000);
+            cues.OnIntent(new PlayerIntent { type = "move", units = box });
+            CollectionAssert.AreEqual(new[] { SoundCue.MoveInfantry }, cues.cues, "one order sound for the whole box");
         }
 
         [Test]
@@ -163,6 +269,17 @@ namespace Rts.Tests
             }
         }
 
+        // ponytail: cues that may stay silent until their clips ship; empty it once every class has its clips.
+        private static readonly HashSet<SoundCue> SILENT_UNTIL_CLIPS = new HashSet<SoundCue>
+        {
+            SoundCue.SelectInfantry, SoundCue.SelectVehicle, SoundCue.SelectTank, SoundCue.SelectHelicopter, SoundCue.SelectJet,
+            SoundCue.SelectHarvester, SoundCue.SelectHQ, SoundCue.SelectBarracks, SoundCue.SelectFactory, SoundCue.SelectAirfield,
+            SoundCue.SelectPower, SoundCue.SelectTech, SoundCue.SelectDefence, SoundCue.SelectSuperweapon, SoundCue.SelectIncome,
+            SoundCue.MoveInfantry, SoundCue.MoveVehicle, SoundCue.MoveTank, SoundCue.MoveHelicopter, SoundCue.MoveJet, SoundCue.MoveHarvester,
+            SoundCue.AttackInfantry, SoundCue.AttackVehicle, SoundCue.AttackTank, SoundCue.AttackHelicopter, SoundCue.AttackJet,
+            SoundCue.ResearchDone, SoundCue.PointTaken, SoundCue.PointLost, SoundCue.Victory, SoundCue.Defeat,
+        };
+
         [Test]
         public void EveryCueHasASpecAndASound()
         {
@@ -171,6 +288,8 @@ namespace Rts.Tests
                 SoundPlayer.Spec spec = SoundPlayer.SpecOf(cue);
                 Assert.That(SoundPlayer.MIXER_GROUPS, Does.Contain(spec.group), cue + ": unknown mixer group");
                 if (cue == SoundCue.Music) continue;   // music is optional
+                // A selection, order or jingle has no stand-in: a synthesised blip is worse than silence.
+                if (SoundSynth.Samples(cue) == null && SILENT_UNTIL_CLIPS.Contains(cue)) continue;
                 bool shipped = Resources.LoadAll<AudioClip>(SoundPlayer.RESOURCES + cue).Length > 0;
                 float[] made = SoundSynth.Samples(cue);
                 Assert.IsTrue(shipped || (made != null && made.Length > 0), cue + ": neither a clip nor a stand-in");

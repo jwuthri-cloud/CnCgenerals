@@ -23,10 +23,22 @@ namespace Rts.Game
         /// Percent: the master volume (SoundBus.Master).
         public static int volumePercent => PlayerPrefs.GetInt(VOLUME, 80);
 
-        /// Percent of a sound bus; Master is volumePercent. Unsaved buses play at 100.
+        /// Percent of a sound bus; Master is volumePercent. Unsaved buses play at their default: music, voices and
+        /// the interface sit under the battle.
         public static int SoundPercent(SoundBus bus)
         {
-            return bus == SoundBus.Master ? volumePercent : PlayerPrefs.GetInt("rts.sound." + bus, 100);
+            return bus == SoundBus.Master ? volumePercent : PlayerPrefs.GetInt("rts.sound." + bus, DefaultSoundPercent(bus));
+        }
+
+        public static int DefaultSoundPercent(SoundBus bus)
+        {
+            switch (bus)
+            {
+                case SoundBus.Music: return 50;
+                case SoundBus.Interface: return 50;
+                case SoundBus.Voice: return 80;
+                default: return 100;
+            }
         }
 
         public static void StepSound(SoundBus bus, int by)
