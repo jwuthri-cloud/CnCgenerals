@@ -269,17 +269,6 @@ namespace Rts.Tests
             }
         }
 
-        // ponytail: cues that may stay silent until their clips ship; empty it once every class has its clips.
-        private static readonly HashSet<SoundCue> SILENT_UNTIL_CLIPS = new HashSet<SoundCue>
-        {
-            SoundCue.SelectInfantry, SoundCue.SelectVehicle, SoundCue.SelectTank, SoundCue.SelectHelicopter, SoundCue.SelectJet,
-            SoundCue.SelectHarvester, SoundCue.SelectHQ, SoundCue.SelectBarracks, SoundCue.SelectFactory, SoundCue.SelectAirfield,
-            SoundCue.SelectPower, SoundCue.SelectTech, SoundCue.SelectDefence, SoundCue.SelectSuperweapon, SoundCue.SelectIncome,
-            SoundCue.MoveInfantry, SoundCue.MoveVehicle, SoundCue.MoveTank, SoundCue.MoveHelicopter, SoundCue.MoveJet, SoundCue.MoveHarvester,
-            SoundCue.AttackInfantry, SoundCue.AttackVehicle, SoundCue.AttackTank, SoundCue.AttackHelicopter, SoundCue.AttackJet,
-            SoundCue.ResearchDone, SoundCue.PointTaken, SoundCue.PointLost, SoundCue.Victory, SoundCue.Defeat,
-        };
-
         [Test]
         public void EveryCueHasASpecAndASound()
         {
@@ -288,11 +277,9 @@ namespace Rts.Tests
                 SoundPlayer.Spec spec = SoundPlayer.SpecOf(cue);
                 Assert.That(SoundPlayer.MIXER_GROUPS, Does.Contain(spec.group), cue + ": unknown mixer group");
                 if (cue == SoundCue.Music) continue;   // music is optional
-                // A selection, order or jingle has no stand-in: a synthesised blip is worse than silence.
-                if (SoundSynth.Samples(cue) == null && SILENT_UNTIL_CLIPS.Contains(cue)) continue;
                 bool shipped = Resources.LoadAll<AudioClip>(SoundPlayer.RESOURCES + cue).Length > 0;
                 float[] made = SoundSynth.Samples(cue);
-                Assert.IsTrue(shipped || (made != null && made.Length > 0), cue + ": neither a clip nor a stand-in");
+                Assert.IsTrue(shipped || (made != null && made.Length > 0), cue + ": neither a clip nor a stand-in (a selection, order or jingle has no stand-in: it needs a clip)");
                 if (made != null) foreach (float v in made) Assert.IsTrue(v >= -1f && v <= 1f && !float.IsNaN(v), cue + ": a sample outside [-1, 1]");
             }
         }

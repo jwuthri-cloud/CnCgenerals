@@ -1,4 +1,4 @@
-# Sound pass 1: system, cues and shortlist
+# Sound passes 1 and 2: system, cues and shortlist
 
 The developer decided sound is in (docs/design/milestone-1.md, section 7). This page lists how the sound works, every
 cue and where it comes from, and the candidate files. The developer approved all 16 downloads on 2026-12-13.
@@ -103,59 +103,152 @@ orders now sound like what was clicked, by **sound class**, and are rate-limited
 
 ## Shipped clips
 
-38 clips, 5.4 MB as committed (16-bit mono WAV, music as downloaded; Unity compresses them to Vorbis on import, set by
-`unity/Assets/Rts/Editor/SoundImport.cs`). Each is in `unity/Assets/Rts/Audio/Resources/Rts/Sounds/` with a
-byte-identical copy and a ledger entry under `public/assets/models/sounds/` (`node tools/check-assets.mjs`;
-`SoundTests.EveryShippedSoundHasALedgerEntry` checks the hashes). The clips were cut from the downloads with local
-ffmpeg and numpy; nothing from a download was run.
+77 clips, 12.1 MB as committed (16-bit mono WAV, the wind at 22.05 kHz, music as downloaded; Unity compresses them to
+Vorbis on import, set by `unity/Assets/Rts/Editor/SoundImport.cs`). Each is in `unity/Assets/Rts/Audio/Resources/Rts/Sounds/`
+with a byte-identical copy and a ledger entry under `public/assets/models/sounds/` (`node tools/check-assets.mjs`;
+`SoundTests.EveryShippedSoundHasALedgerEntry` checks the hashes). Pass 2 clips were cut, layered, pitched and faded from
+the approved downloads with local ffmpeg and numpy; the ledger's `changes` field says how for each. Nothing from a
+download was run. Licences: CC-BY-3.0 25, CC-BY-4.0 26, CC0-1.0 26.
 
 **Licence note:** the Gunshot Sounds page says CC0, but the pack's own `creativecommons.txt` says CC-BY 3.0
 (Vincent Sevedge, 2009). The ledger follows CC-BY 3.0.
 
-CC-BY credits: Vincent Sevedge (Tabasco), KuraiWolf, dklon, Hansjörg Malthaner, needforbleed.
+CC-BY credits: AntumDeluge, from a recording by InspectorJ (Freesound); Charlotte Duckett, edited by Iwan Gabovitch (qubodup); Hansjörg Malthaner; JoBrodie; Kresiek The Furry; KuraiWolf; LFA; Land Rover Defender Tunisie (YouTube); Michel Baradari (apollo-music.de); Vincent Sevedge (Tabasco on OpenGameArt); Work With Sounds / Konrad Gutkowski; Work With Sounds / Technical Museum of Slovenia; Work With Sounds / Torsten Nilsson; Work With Sounds / Werstas; congusbongus, from footstep-concrete.wav by swuing (Freesound); dklon; qubodup.
 
 | Cue | Clip | From | Licence (author) |
 |---|---|---|---|
-| FireBullet | `FireBullet/sks-1.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
-| FireBullet | `FireBullet/sks-2.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
-| FireBullet | `FireBullet/sks-3.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
-| FireBullet | `FireBullet/mosin-1.wav` | Gunshot Sounds: mosin.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
-| FireFlak | `FireFlak/lmg-1.wav` | Light Machine Gun: lmg_fire01.mp3 | CC-BY-4.0 (KuraiWolf) |
-| FireCannon | `FireCannon/cannon-1.wav` | Battle at Sea: cannon_fire_1.ogg | CC0-1.0 (Thimras) |
-| FireCannon | `FireCannon/cannon-2.wav` | 25 CC0 bang / firework SFX: cannon_02.ogg | CC0-1.0 (rubberduck) |
-| FireRocket | `FireRocket/missile-1.wav` | Missile Sound: missile.wav | CC0-1.0 (mikeask) |
-| FireBlast | `FireBlast/bang-1.wav` | 25 CC0 bang / firework SFX: bang_01.ogg | CC0-1.0 (rubberduck) |
-| FireBlast | `FireBlast/bang-6.wav` | 25 CC0 bang / firework SFX: bang_06.ogg | CC0-1.0 (rubberduck) |
-| ImpactBullet | `ImpactBullet/hit-1.wav` | Various sound effects: snd_bullethit.wav | CC0-1.0 (Spring Spring) |
-| ImpactBullet | `ImpactBullet/crackle-1.wav` | Various sound effects: snd_bulletcrackle.wav | CC0-1.0 (Spring Spring) |
-| ImpactShell | `ImpactShell/wall-1.wav` | Battle at Sea: cannon_hit_wall_no_splash.ogg | CC0-1.0 (Thimras) |
-| ImpactShell | `ImpactShell/boom-3.wav` | Boom Pack 1: boom3.wav | CC-BY-3.0 (dklon) |
+| AttackHelicopter | `AttackHelicopter/rotor-1.wav` | Chinook helicopter flying over Greenwich in London; Stepper motor pack 1: nema17_10mm.wav | CC-BY-3.0 (JoBrodie; dklon) |
+| AttackInfantry | `AttackInfantry/weapon-1.wav` | Equipment clicks II: equipmentclicks.wav; Footsteps on different surfaces: boots | CC-BY-3.0 (LFA; congusbongus, from footstep-concrete.wav by swuing (Freesound)) |
+| AttackInfantry | `AttackInfantry/weapon-2.wav` | Equipment clicks II: equipmentclicks.wav; Footsteps on different surfaces: boots | CC-BY-3.0 (LFA; congusbongus, from footstep-concrete.wav by swuing (Freesound)) |
+| AttackJet | `AttackJet/pass-1.wav` | WWS Saab J35D Draken passing two times | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| AttackTank | `AttackTank/servo-1.wav` | Stepper motor pack 1: nema17_10mm.wav; 7 mechanical clicks and buzzes; WWS Bedia diesel locomotive idling | CC-BY-4.0 (dklon; qubodup; Work With Sounds / Technical Museum of Slovenia) |
+| AttackTank | `AttackTank/servo-2.wav` | Stepper motor pack 1: nema17_10mm.wav; 7 mechanical clicks and buzzes; WWS Bedia diesel locomotive idling | CC-BY-4.0 (dklon; qubodup; Work With Sounds / Technical Museum of Slovenia) |
+| AttackVehicle | `AttackVehicle/rev-servo-1.wav` | Land Rover Defender - engine and exhaust sound; Stepper motor pack 1: nema17_10mm.wav | CC-BY-3.0 (Land Rover Defender Tunisie (YouTube); dklon) |
+| BuildDone | `BuildDone/press-1.wav` | WWS Pressing | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| BuildDone | `BuildDone/slam-1.wav` | 100 CC0 metal and wood SFX: metal_slam_01.ogg | CC0-1.0 (rubberduck) |
+| BuildStart | `BuildStart/hammer-1.wav` | 100 CC0 metal and wood SFX: hammer_01.ogg | CC0-1.0 (rubberduck) |
+| BuildStart | `BuildStart/press-1.wav` | WWS Pressing | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| Click | `Click/switch-1.wav` | 51 UI sound effects (buttons, switches and clicks) | CC0-1.0 (Kenney (kenney.nl)) |
+| Click | `Click/switch-2.wav` | 51 UI sound effects (buttons, switches and clicks) | CC0-1.0 (Kenney (kenney.nl)) |
+| Defeat | `Defeat/deep-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| Denied | `Denied/dum-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| Denied | `Denied/negative-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| ExplodeLarge | `ExplodeLarge/big-1.wav` | Big low frequency explosion boom: hjm-big_explosion_3.wav | CC-BY-4.0 (Hansjörg Malthaner) |
+| ExplodeLarge | `ExplodeLarge/boom-7.wav` | Boom Pack 1: boom7.wav | CC-BY-3.0 (dklon) |
+| ExplodeLarge | `ExplodeLarge/metal-1.wav` | Tiny naval battle sounds set | CC0-1.0 (qubodup (Iwan Gabovitch), from US military recordings) |
 | ExplodeSmall | `ExplodeSmall/boom-1.wav` | Boom Pack 1: boom1.wav | CC-BY-3.0 (dklon) |
 | ExplodeSmall | `ExplodeSmall/boom-4.wav` | Boom Pack 1: boom4.wav | CC-BY-3.0 (dklon) |
 | ExplodeSmall | `ExplodeSmall/boom-6.wav` | Boom Pack 1: boom6.wav | CC-BY-3.0 (dklon) |
-| ExplodeLarge | `ExplodeLarge/big-1.wav` | Big low frequency explosion boom: hjm-big_explosion_3.wav | CC-BY-4.0 (Hansjörg Malthaner) |
-| ExplodeLarge | `ExplodeLarge/boom-7.wav` | Boom Pack 1: boom7.wav | CC-BY-3.0 (dklon) |
-| Click | `Click/click-1.wav` | Interface Sounds: click_001.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Click | `Click/tick-4.wav` | Interface Sounds: tick_004.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Denied | `Denied/error-4.wav` | Interface Sounds: error_004.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Denied | `Denied/error-8.wav` | Interface Sounds: error_008.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Select | `Select/key-1.wav` | Transmission: transmissionStart.wav | CC-BY-3.0 (needforbleed) |
-| AckMove | `AckMove/static-1.wav` | Misc/menu sci-fi sounds: walkie static.wav | CC0-1.0 (HaelDB) |
-| AckAttack | `AckAttack/squelch-1.wav` | Transmission: transmissionEnd.wav | CC-BY-3.0 (needforbleed) |
-| BuildStart | `BuildStart/slam-1.wav` | 100 CC0 metal and wood SFX: metal_slam_01.ogg | CC0-1.0 (rubberduck) |
-| BuildStart | `BuildStart/hammer-1.wav` | 100 CC0 metal and wood SFX: hammer_01.ogg | CC0-1.0 (rubberduck) |
-| BuildDone | `BuildDone/hit-11.wav` | Music Jingles: jingles_HIT11.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| UnitReady | `UnitReady/hit-1.wav` | Music Jingles: jingles_HIT01.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| ResearchDone | `ResearchDone/hit-3.wav` | Music Jingles: jingles_HIT03.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| PointTaken | `PointTaken/hit-9.wav` | Music Jingles: jingles_HIT09.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| PointLost | `PointLost/hit-10.wav` | Music Jingles: jingles_HIT10.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Victory | `Victory/hit-15.wav` | Music Jingles: jingles_HIT15.ogg | CC0-1.0 (Kenney (kenney.nl)) |
-| Defeat | `Defeat/hit-5.wav` | Music Jingles: jingles_HIT05.ogg | CC0-1.0 (Kenney (kenney.nl)) |
+| ExplodeSmall | `ExplodeSmall/debris-1.wav` | Mechanical explosion | CC0-1.0 (Spring Spring) |
+| FireBlast | `FireBlast/bang-1.wav` | 25 CC0 bang / firework SFX: bang_01.ogg | CC0-1.0 (rubberduck) |
+| FireBlast | `FireBlast/thump-1.wav` | Muffled distant explosion | CC0-1.0 (Nenad Simic) |
+| FireBullet | `FireBullet/rifle-1.wav` | Chaingun, pistol, rifle, shotgun shots | CC-BY-3.0 (Michel Baradari (apollo-music.de)) |
+| FireBullet | `FireBullet/rifle-2.wav` | Chaingun, pistol, rifle, shotgun shots | CC-BY-3.0 (Michel Baradari (apollo-music.de)) |
+| FireBullet | `FireBullet/sks-1.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireBullet | `FireBullet/sks-2.wav` | Gunshot Sounds: sks.wav | CC-BY-3.0 (Vincent Sevedge (Tabasco on OpenGameArt)) |
+| FireCannon | `FireCannon/cannon-1.wav` | Battle at Sea: cannon_fire_1.ogg | CC0-1.0 (Thimras) |
+| FireCannon | `FireCannon/gun-1.wav` | Tiny naval battle sounds set | CC0-1.0 (qubodup (Iwan Gabovitch), from US military recordings) |
+| FireCannon | `FireCannon/gun-2.wav` | Tiny naval battle sounds set | CC0-1.0 (qubodup (Iwan Gabovitch), from US military recordings) |
+| FireFlak | `FireFlak/chaingun-1.wav` | Chaingun, pistol, rifle, shotgun shots | CC-BY-3.0 (Michel Baradari (apollo-music.de)) |
+| FireFlak | `FireFlak/lmg-1.wav` | Light Machine Gun: lmg_fire01.mp3 | CC-BY-4.0 (KuraiWolf) |
+| FireRocket | `FireRocket/missile-1.wav` | Missile Sound: missile.wav | CC0-1.0 (mikeask) |
+| ImpactBullet | `ImpactBullet/crackle-1.wav` | Various sound effects: snd_bulletcrackle.wav | CC0-1.0 (Spring Spring) |
+| ImpactBullet | `ImpactBullet/hit-1.wav` | Various sound effects: snd_bullethit.wav | CC0-1.0 (Spring Spring) |
+| ImpactShell | `ImpactShell/boom-3.wav` | Boom Pack 1: boom3.wav | CC-BY-3.0 (dklon) |
+| ImpactShell | `ImpactShell/wall-1.wav` | Battle at Sea: cannon_hit_wall_no_splash.ogg | CC0-1.0 (Thimras) |
 | LowPower | `LowPower/alarm-1.wav` | Short alarm: alarm_0.ogg | CC0-1.0 (yd) |
-| Wind | `Wind/wind-1.wav` | Wind: Wind.ogg | CC0-1.0 (IgnasD) |
+| MoveHarvester | `MoveHarvester/rev-1.wav` | WWS Komatsu 941 harvester | CC-BY-4.0 (Work With Sounds / Werstas) |
+| MoveHelicopter | `MoveHelicopter/rotor-1.wav` | Chinook helicopter flying over Greenwich in London | CC0-1.0 (JoBrodie) |
+| MoveInfantry | `MoveInfantry/roger-1.wav` | Female soldier voice; Footsteps on different surfaces: boots | CC-BY-3.0 (Charlotte Duckett, edited by Iwan Gabovitch (qubodup); congusbongus, from footstep-concrete.wav by swuing (Freesound)) |
+| MoveInfantry | `MoveInfantry/roger-2.wav` | Female soldier voice; Footsteps on different surfaces: boots | CC-BY-3.0 (Charlotte Duckett, edited by Iwan Gabovitch (qubodup); congusbongus, from footstep-concrete.wav by swuing (Freesound)) |
+| MoveJet | `MoveJet/pass-1.wav` | WWS Saab J35D Draken passing two times | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| MoveTank | `MoveTank/rev-1.wav` | WWS Bedia diesel locomotive idling; 7 mechanical clicks and buzzes | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia; qubodup) |
+| MoveTank | `MoveTank/rev-2.wav` | WWS Bedia diesel locomotive idling; 7 mechanical clicks and buzzes | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia; qubodup) |
+| MoveVehicle | `MoveVehicle/rev-1.wav` | Land Rover Defender - engine and exhaust sound | CC-BY-3.0 (Land Rover Defender Tunisie (YouTube)) |
+| MoveVehicle | `MoveVehicle/rev-2.wav` | Land Rover Defender - engine and exhaust sound | CC-BY-3.0 (Land Rover Defender Tunisie (YouTube)) |
 | Music | `Music/emptycity.ogg` | EmptyCity background music: EmptyCity.ogg | CC0-1.0 (yd) |
+| PointLost | `PointLost/low-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| PointTaken | `PointTaken/ding-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| ResearchDone | `ResearchDone/terminal-1.wav` | WWS UPS - uninterruptible power supply | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| SelectAirfield | `SelectAirfield/distant-jet-1.wav` | WWS Saab J35D Draken passing two times | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| SelectBarracks | `SelectBarracks/boots-1.wav` | Footsteps on different surfaces: boots; Equipment clicks II: equipmentclicks.wav | CC-BY-3.0 (congusbongus, from footstep-concrete.wav by swuing (Freesound); LFA) |
+| SelectDefence | `SelectDefence/servo-1.wav` | Stepper motor pack 1: nema17_10mm.wav; 7 mechanical clicks and buzzes | CC-BY-3.0 (dklon; qubodup) |
+| SelectFactory | `SelectFactory/press-1.wav` | WWS Pressing | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectFactory | `SelectFactory/press-2.wav` | WWS Pressing | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectHQ | `SelectHQ/ops-1.wav` | WWS Teleprinter typing; Radio noise 1: radio_noise_loop.wav | CC-BY-4.0 (Work With Sounds / Konrad Gutkowski; Kresiek The Furry) |
+| SelectHQ | `SelectHQ/ops-2.wav` | WWS Teleprinter typing; Radio noise 1: radio_noise_loop.wav | CC-BY-4.0 (Work With Sounds / Konrad Gutkowski; Kresiek The Furry) |
+| SelectHarvester | `SelectHarvester/diesel-1.wav` | WWS Komatsu 941 harvester | CC-BY-4.0 (Work With Sounds / Werstas) |
+| SelectHarvester | `SelectHarvester/diesel-2.wav` | WWS Komatsu 941 harvester | CC-BY-4.0 (Work With Sounds / Werstas) |
+| SelectHelicopter | `SelectHelicopter/rotor-1.wav` | Chinook helicopter flying over Greenwich in London | CC0-1.0 (JoBrodie) |
+| SelectHelicopter | `SelectHelicopter/rotor-2.wav` | Chinook helicopter flying over Greenwich in London | CC0-1.0 (JoBrodie) |
+| SelectIncome | `SelectIncome/pump-1.wav` | WWS Pneumatic pump | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectInfantry | `SelectInfantry/ready-1.wav` | Female soldier voice; Equipment clicks II: equipmentclicks.wav | CC-BY-3.0 (Charlotte Duckett, edited by Iwan Gabovitch (qubodup); LFA) |
+| SelectInfantry | `SelectInfantry/ready-2.wav` | Female soldier voice; Equipment clicks II: equipmentclicks.wav | CC-BY-3.0 (Charlotte Duckett, edited by Iwan Gabovitch (qubodup); LFA) |
+| SelectJet | `SelectJet/whine-1.wav` | WWS Saab J35D Draken passing two times | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| SelectPower | `SelectPower/hum-1.wav` | WWS UPS - uninterruptible power supply | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| SelectSuperweapon | `SelectSuperweapon/siren-1.wav` | WWS Hand crank siren | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectTank | `SelectTank/diesel-1.wav` | WWS Bedia diesel locomotive idling | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectTank | `SelectTank/diesel-2.wav` | WWS Bedia diesel locomotive idling | CC-BY-4.0 (Work With Sounds / Technical Museum of Slovenia) |
+| SelectTech | `SelectTech/terminal-1.wav` | WWS UPS - uninterruptible power supply | CC-BY-4.0 (Work With Sounds / Torsten Nilsson) |
+| SelectVehicle | `SelectVehicle/idle-1.wav` | Land Rover Defender - engine and exhaust sound | CC-BY-3.0 (Land Rover Defender Tunisie (YouTube)) |
+| SelectVehicle | `SelectVehicle/idle-2.wav` | Land Rover Defender - engine and exhaust sound | CC-BY-3.0 (Land Rover Defender Tunisie (YouTube)) |
+| Victory | `Victory/chimes-1.wav` | UI sound effects: button clicks, user feedback, notifications | CC0-1.0 (Robin Lamb) |
+| Wind | `Wind/desert-1.wav` | Wind loop: wind-01 | CC-BY-3.0 (AntumDeluge, from a recording by InspectorJ (Freesound)) |
 
-## Shortlist
+## Shortlist (pass 2, the developer approved all 26 downloads on 2026-12-13)
+
+Sources read on 2026-12-13. Every file answers a direct download with no account (checked with a HEAD request before the yes). Total download: about 30 MB; only short trimmed mono clips ship (estimate: under 6 MB). Each download
+goes to its own new empty folder under `assets/incoming/` (git-ignored); 7z archives are listed and extracted with the
+system `bsdtar`; cutting uses local ffmpeg and numpy; nothing from a download is run. Raw downloads were deleted after cutting.
+Work With Sounds (WWS) files on Wikimedia Commons are real industrial and vehicle recordings.
+
+**Voice:** no good male soldier acknowledgements exist under CC0 or CC-BY (the best set, VoiceBosch "Radio soldier",
+is CC-BY-SA). V1 and V2 are auditions only: a line ships only if it is neutral and sounds grounded. Otherwise infantry
+use gear, boots and breath (option a), or the developer records lines (option b).
+
+| # | For cues | Page | File or pack | Licence (author) | Size |
+|---|---|---|---|---|---|
+| A1 | SelectInfantry, MoveInfantry, SelectBarracks (boots on gravel and concrete) | https://opengameart.org/content/footsteps-on-different-surfaces | `footsteps_0.zip` | CC-BY 3.0 (congusbongus; source credits in the pack) | 415 KB |
+| A2 | SelectInfantry, AttackInfantry (gear and weapon handling) | https://opengameart.org/content/equipment-clicks-ii | `equipmentclicks.wav` | CC0 (LFA) | 499 KB |
+| A3 | MoveInfantry (leather and cloth movement) | https://opengameart.org/content/footsteps-leather-cloth-armor | `footsteps.zip` | CC0, chosen of a dual licence (HaelDB) | 88 KB |
+| B1 | SelectVehicle, MoveVehicle (light 4x4 start-up and revs) | https://commons.wikimedia.org/wiki/File:Land_Rover_Defender_-_engine_and_exhaust_sound_(YouTube_7xkpPsM_DWM).opus | the `.opus` file | CC-BY 3.0 (Land Rover Defender Tunisie); a YouTube track: checked by ear for music or speech before use | 840 KB |
+| B2 | SelectTank, MoveTank (heavy diesel idle and rev) | https://commons.wikimedia.org/wiki/File:WWS_Bediadiesellocomotiveidling.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 551 KB |
+| B3 | AttackTank, AttackVehicle, SelectDefence (turret servo: motor whine, pitched down) | https://opengameart.org/content/stepper-motor-pack-1 | `nema17_10mm.wav` | CC-BY 3.0 (dklon) | 1.0 MB |
+| B4 | AttackTank, SelectDefence (servo buzz and lock clicks) | https://opengameart.org/content/7-mechanical-clicks-and-buzzes | `mechanical.7z` | CC0 (qubodup) | 1.4 MB |
+| C1 | SelectHelicopter, MoveHelicopter, AttackHelicopter (real military rotor) | https://commons.wikimedia.org/wiki/File:Chinook_helicopter_flying_over_Greenwich_in_London.ogg | the `.ogg` file | CC0 (JoBrodie) | 752 KB |
+| C2 | SelectJet, MoveJet, AttackJet, SelectAirfield (real fighter jet passing) | https://commons.wikimedia.org/wiki/File:WWS_SaabJ35DDraken8211passingtwotimes.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds / Torsten Nilsson) | 719 KB |
+| D1 | SelectHarvester, MoveHarvester (forestry harvester: heavy diesel and hydraulics) | https://commons.wikimedia.org/wiki/File:WWS_Komatsu941Harvester.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds / Werstas) | 1.2 MB |
+| E1 | SelectHQ (teleprinter: an ops room) | https://commons.wikimedia.org/wiki/File:WWS_Teleprintertyping.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 1.5 MB |
+| E2 | SelectHQ, PointTaken, PointLost (scanner static under the teleprinter) | https://opengameart.org/content/radio-noise-1 | `radio_noise_loop.wav` | CC0 | 1.8 MB |
+| E3 | SelectFactory, BuildStart, BuildDone (hydraulic forging press) | https://commons.wikimedia.org/wiki/File:WWS_Pressing.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 760 KB |
+| E4 | SelectPower (steady electrical hum) | https://commons.wikimedia.org/wiki/File:WWS_UPS8211uninterruptiblepowersupply.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 1.8 MB |
+| E5 | SelectTech, ResearchDone (computer beeps) | https://opengameart.org/content/9-sci-fi-computer-sounds-and-beeps | `sci-fi_computer_beeps.7z` | CC-BY 3.0 (Michel Baradari) | 1.3 MB |
+| E6 | SelectSuperweapon (wind-up siren, low part only) | https://commons.wikimedia.org/wiki/File:WWS_Handcranksiren.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 887 KB |
+| E7 | SelectIncome (rhythmic pump) | https://commons.wikimedia.org/wiki/File:WWS_Pneumaticpump.ogg | the `.ogg` file | CC-BY 4.0 (Work With Sounds) | 1.0 MB |
+| F1 | FireBullet, FireFlak (punchy rifle and chaingun shots) | https://opengameart.org/content/chaingun-pistol-rifle-shotgun-shots | `shots.7z` | CC-BY 3.0 (Michel Baradari) | 639 KB |
+| F2 | FireCannon (big gun from US military footage) | https://opengameart.org/content/tiny-naval-battle-sounds-set | `qubodup-NavalBattleSoundSet-cc0_0.7z` | CC0 (qubodup) | 4.5 MB |
+| F3 | ExplodeSmall, ExplodeLarge (explosion with metal debris) | https://opengameart.org/content/mechanical-explosion | `mechanical_explosion.wav` | CC0 | 522 KB |
+| F4 | FireBlast (distant thump: mortar, artillery) | https://opengameart.org/content/muffled-distant-explosion | `NenadSimic - Muffled Distant Explosion.wav` | CC0 (Nenad Simic) | 908 KB |
+| G1 | Wind (hand-edited seamless loop) | https://opengameart.org/content/wind-loop | `wind-01_0.ogg` | CC-BY 3.0 (AntumDeluge, from InspectorJ: both credited) | 570 KB |
+| H1 | Click, Denied (recorded switches and clicks) | https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks | `UI_SFX_Set.zip` | CC0 (Kenney) | 1.4 MB |
+| H2 | ResearchDone, PointTaken, Victory, Defeat (soft instrument tones) | https://opengameart.org/content/ui-sound-effects-button-clicks-user-feedback-notifications | `ui_ogg.zip` | CC0 (Robin Lamb) | 231 KB |
+| V1 | Audition only: infantry voice (radio-processed male unit lines, lines not listed on the page) | https://opengameart.org/content/sci-fi-rts-war-unit-sounds | `qubodup-rts_warsounds_v2.7z` | CC0 (qubodup) | 2.4 MB |
+| V2 | Audition only: infantry voice ("Ready", "Roger", "Copy", "Affirmative", "On my way"; female) | https://opengameart.org/content/female-soldier-voice | `cduckett-SoldierVoice.7z` | CC-BY 3.0, chosen of a dual licence (Charlotte Duckett) | 1.8 MB |
+
+**What came of it:** E5 holds arcade game effects (boing, teleport, flag pick-up) despite its name, so it ships nothing:
+the tech building gets the UPS hum with three quiet terminal beeps made in code. V1 is sci-fi ship and artillery
+lines, so it ships nothing. From V2 only the neutral radio takes "Ready" (select) and "Roger" (move) ship, layered over
+gear and boots; infantry attack orders are weapon handling and a step, without a voice. The tank's tracks are faint
+mechanical clicks under the diesel (no track recording exists under CC0/CC-BY).
+
+Direct links: OpenGameArt files are `https://opengameart.org/sites/default/files/<file>`; Commons files are
+`https://upload.wikimedia.org/wikipedia/commons/<hash path>/<file>` as linked from each file page.
+
+**No CC0/CC-BY source found:** male voice lines, tank track clank, radar antenna rotation, a drill-sergeant shout, ops-room
+chatter with voices, a real mortar firing, a dry tank cannon (F2 is a naval gun, shaped down). Left out: CC-BY-SA and
+GPL-only packs, the 194 MB Free Firearm Sound Library, public-domain marks not stated as CC0.
+
+## Shortlist (pass 1, downloaded and approved 2026-12-13)
 
 Sources read on 2026-12-13. Every one downloads directly, without an account. Licences were read on each page.
 Sizes are the download sizes; only short trimmed mono clips ship (estimate: under 4 MB in all). Downloads go to
