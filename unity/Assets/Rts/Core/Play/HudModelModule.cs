@@ -126,8 +126,17 @@ namespace Rts.Play
             return HOTKEYS[position];
         }
 
+        /// What the player pays now for the type: the snapshot's cost after production learning, else the list price.
+        private static int CostOf(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, int typeIndex)
+        {
+            int at = player * unitTypes.Length + typeIndex;
+            // TS: snapshot.unitCosts?.[at] ?? buildOf(...).cost (an index past the end is undefined).
+            if (snapshot.unitCosts != null && at < snapshot.unitCosts.Length) return snapshot.unitCosts[at];
+            return BuildOf(unitTypes, typeIndex).cost;
+        }
+
         /// `reason`: a ButtonReason text or null.
-        private static ButtonState Button(UnitTypeDef[] unitTypes, int typeIndex, int position, string reason, string[] missing)
+        private static ButtonState Button(UnitTypeDef[] unitTypes, int typeIndex, int position, int cost, string reason, string[] missing)
         {
             UnitTypeDef unitType = TypeAt(unitTypes, typeIndex);
             BuildDef build = BuildOf(unitTypes, typeIndex);
@@ -138,7 +147,7 @@ namespace Rts.Play
                 typeIndex = typeIndex,
                 id = unitType.id,
                 label = LabelOf(unitType),
-                cost = build.cost,
+                cost = cost,
                 seconds = (int)JsNumber.Ceil((double)build.ticks / TICKS_PER_SECOND),
                 hotkey = HotkeyAt(position),
                 enabled = reason == null,
@@ -178,8 +187,9 @@ namespace Rts.Play
                 if (unitType.structure == null || unitType.build == null) continue;
                 if (faction != null && unitType.faction != null && unitType.faction.Value != faction.Value) continue;
                 string[] missing = MissingLabels(unitType.build, owned, unitTypes);
-                string reason = missing.Length > 0 ? "requires" : credits < unitType.build.cost ? "credits" : null;
-                buttons.Add(Button(unitTypes, typeIndex, buttons.Count, reason, missing));
+                int cost = CostOf(snapshot, player, unitTypes, typeIndex);
+                string reason = missing.Length > 0 ? "requires" : credits < cost ? "credits" : null;
+                buttons.Add(Button(unitTypes, typeIndex, buttons.Count, cost, reason, missing));
             }
             return buttons;
         }
@@ -223,12 +233,13 @@ namespace Rts.Play
                 int typeIndex = produces[position];
                 BuildDef build = BuildOf(unitTypes, typeIndex);
                 string[] missing = MissingLabels(build, owned, unitTypes);
+                int cost = CostOf(snapshot, player, unitTypes, typeIndex);
                 string reason = null;
                 if (missing.Length > 0) reason = "requires";
-                else if (credits < build.cost) reason = "credits";
+                else if (credits < cost) reason = "credits";
                 else if (queueFull) reason = "queue-full";
                 else if (atCap) reason = "unit-cap";
-                buttons.Add(Button(unitTypes, typeIndex, position, reason, missing));
+                buttons.Add(Button(unitTypes, typeIndex, position, cost, reason, missing));
             }
             return buttons;
         }

@@ -51,6 +51,7 @@ namespace Rts.Play
                 rejected = Js.Copy(world.rejected),
                 defeated = Js.Copy(world.defeated),
                 resourceAmount = Js.Copy(world.resourceAmount),
+                unitCosts = UnitCostsOf(session),
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
             };
@@ -61,6 +62,20 @@ namespace Rts.Play
             }
             WriteVision(world, snapshot.vision);
             return snapshot;
+        }
+
+        /// What each type costs each player now, types numbers per player.
+        private static int[] UnitCostsOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int types = world.config.unitTypes.Length;
+            int[] costs = new int[players * types];
+            for (int p = 0; p < players; p++)
+            {
+                for (int t = 0; t < types; t++) costs[p * types + t] = UnitCost(world, p, t);
+            }
+            return costs;
         }
 
         /// The remembered structures of every player, MEMORY_FIELDS numbers each.
