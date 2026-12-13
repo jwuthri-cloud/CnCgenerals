@@ -453,6 +453,7 @@ namespace Rts.Tests.Play
                 for (int i = 0; i < 40 && boot.app != null; i++) yield return null;
                 Picture(run, "scripted-armies.png");
             }
+            if (boot.app != null && run.fault == null) yield return ZoomPictures();
             if (boot.app != null && run.fault == null)
             {
                 // Milestone-1 slice 6: a Research Lab of the person (put in by the test: the script builds none), selected,
@@ -1487,6 +1488,38 @@ namespace Rts.Tests.Play
             camera.SetRadius(watchRadius);
             camera.WritePose(pose);
             boot.ApplyPose(pose);
+        }
+
+        /// The person's base at the start zoom with the one-time controls hint (zoom-default.png), at the closest zoom
+        /// (zoom-closest.png) and at the farthest (zoom-farthest.png). Not listed: view only. The camera is put back.
+        private IEnumerator ZoomPictures()
+        {
+            Snapshot snapshot = boot.app.view.latest;
+            int hq = -1;
+            for (int row = 0; row < snapshot.count && hq < 0; row++)
+            {
+                if (snapshot.owner[row] == boot.app.viewer && boot.app.unitTypes[snapshot.typeIndex[row]].structure != null) hq = row;
+            }
+            if (hq < 0) yield break;
+            double x = snapshot.x[hq] / (double)ConstantsModule.FP_ONE, z = snapshot.y[hq] / (double)ConstantsModule.FP_ONE;
+            MatchCamera camera = boot.app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            boot.app.hud.ShowHint(MatchBoot.CONTROLS_HINT);
+            string[] names = { "zoom-default.png", "zoom-closest.png", "zoom-farthest.png" };
+            double[] radii = { MatchBoot.LOOK_START_RADIUS, MatchCamera.MIN_RADIUS, MatchCamera.MAX_RADIUS };
+            for (int i = 0; i < names.Length && boot.app != null; i++)
+            {
+                camera.LookAt(x, z);
+                camera.SetRadius(radii[i]);
+                // Two frames: the hint fades in and the HUD lays out for the new view.
+                for (int f = 0; f < (i == 0 ? 40 : 2) && boot.app != null; f++) yield return null;
+                if (boot.app == null) yield break;
+                FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), names[i]));
+            }
+            if (boot.app == null) yield break;
+            boot.app.hud.ShowHint(null);
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
         }
 
         /// A start base and its nearest capture point, at a middle zoom (the barrier ring opens at the point), into

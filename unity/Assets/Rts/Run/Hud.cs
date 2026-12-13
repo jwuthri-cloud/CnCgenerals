@@ -96,6 +96,15 @@ namespace Rts.Run
         private const string KEY_PLAY_AGAIN = "play-again";
         private const string ACTION_SPEED = "speed";
         private const string ACTION_PAUSE = "pause";
+        private const string ACTION_ZOOM_IN = "zoom-in";    // new: the zoom buttons on the minimap panel
+        private const string ACTION_ZOOM_OUT = "zoom-out";
+        private const string KEY_ZOOM_IN = "zoom-in";
+        private const string KEY_ZOOM_OUT = "zoom-out";
+        /// new: the one-time hint of the controls (ShowHint): it fades in, stays, and fades out over this time.
+        public const double HINT_MS = 7000;
+        private const double HINT_FADE_MS = 600;
+        private string hintText;
+        private double hintStartMs = double.NaN;
         private const string ACTION_RECALL_GROUP = "recall-group";
         private static readonly string[] ASSIGN_HINTS = { "Ctrl 1 to assign", "Ctrl 2 to assign", "Ctrl 3 to assign", "Ctrl 4 to assign", "Ctrl 5 to assign", "Ctrl 6 to assign", "Ctrl 7 to assign", "Ctrl 8 to assign", "Ctrl 9 to assign" };
         private static readonly string[] KEY_ARMIES = { "army:1", "army:2", "army:3", "army:4", "army:5", "army:6", "army:7", "army:8", "army:9" };
@@ -385,6 +394,7 @@ namespace Rts.Run
             if (deps.controller != null) LayOutCommandBar(clientWidth);
             if (deps.controller != null) PlacementTip();
             LayOutMessages(clientWidth);
+            LayOutHint(clientWidth);
             if (endResult != null) LayOutEnd(clientWidth);
             if (dragShown) DragBox(dragLeft, dragTop, dragRight, dragBottom);
             // The status line shows only an error; the end screen tells the result.
@@ -931,10 +941,14 @@ namespace Rts.Run
         // --- Actions -------------------------------------------------------------------------------
 
         /// The click of a button: top-bar.ts:50-60, end-screen.ts:22, command-bar.ts:61-71.
+        private const double ZOOM_BUTTON = 24;
+
         private void Run(string action, int speed, string typeId)
         {
             switch (action)
             {
+                case ACTION_ZOOM_IN: (deps.camera as MatchCamera)?.ZoomStep(-1); return;
+                case ACTION_ZOOM_OUT: (deps.camera as MatchCamera)?.ZoomStep(1); return;
                 case ACTION_SPEED: deps.setSpeed(speed); return;
                 case ACTION_PAUSE: deps.setPaused(!deps.paused()); return;
                 case ACTION_NEW_MATCH: deps.newMatch(); return;
@@ -1285,7 +1299,11 @@ namespace Rts.Run
             minimapX = EDGE + 12;
             minimapY = top + DOCK_HEIGHT - 12 - side;
             Label(minimapX, top + 14, side / 2, "Tactical", HudAlign.MiddleLeft);
-            AddText(minimapX + side / 2, top + 6, side / 2, 16, INK_DIM, cameraText, FONT_TINY, true, HudAlign.MiddleRight, false);
+            // new: zoom out and in, right of the grid reference (the wheel, a trackpad and - / = do the same).
+            double zoomX = minimapX + side - 2 * ZOOM_BUTTON;
+            KeyButton(KEY_ZOOM_OUT, ACTION_ZOOM_OUT, zoomX, top + 4, ZOOM_BUTTON - 2, 20, "-", false, FONT_BUTTON);
+            KeyButton(KEY_ZOOM_IN, ACTION_ZOOM_IN, zoomX + ZOOM_BUTTON, top + 4, ZOOM_BUTTON - 2, 20, "+", false, FONT_BUTTON);
+            AddText(minimapX + side / 2 - 2 * ZOOM_BUTTON - 4, top + 6, side / 2, 16, INK_DIM, cameraText, FONT_TINY, true, HudAlign.MiddleRight, false);
             minimapLayout.size = side;
             AddRect(minimapX - 1, minimapY - 1, side + 2, side + 2, 0x000000B0);
             if (power != null && !power.minimap)
@@ -1371,6 +1389,38 @@ namespace Rts.Run
                 AddRect(x + 1, y + 7, 2, FEED_HEIGHT - 14, RED);
                 AddText(x + 14, y, FEED_WIDTH - 24, FEED_HEIGHT, INK, messages.TextAt(i), FONT_VALUE, true, HudAlign.MiddleLeft, false);
             }
+        }
+
+        /// new: shows `text` once, centred under the top bar, from the next Build for HINT_MS. Null hides it.
+        public void ShowHint(string text)
+        {
+            hintText = text;
+            hintStartMs = double.NaN;
+        }
+
+        /// Whether the hint shows in the last Build.
+        public bool hintShown
+        {
+            get { return hintText != null; }
+        }
+
+        private void LayOutHint(double clientWidth)
+        {
+            if (hintText == null) return;
+            if (double.IsNaN(hintStartMs)) hintStartMs = nowMs;
+            double age = nowMs - hintStartMs;
+            if (age >= HINT_MS)
+            {
+                hintText = null;
+                return;
+            }
+            double alpha = Min(1, Min(age / HINT_FADE_MS, (HINT_MS - age) / HINT_FADE_MS));
+            const double width = 560, height = 40;
+            double x = (clientWidth - width) / 2, y = 120;
+            Motion(0, 8 * (1 - alpha), alpha);
+            GlassPanel(x, y, width, height, null, true);
+            AddText(x, y, width, height, INK, hintText, FONT_VALUE, true, HudAlign.MiddleCenter, false);
+            Still();
         }
 
         /// The selection panel right of the minimap and the command card at the bottom right, with the mode hint and

@@ -59,12 +59,27 @@ namespace Rts.Game
 
         /// The look: a high, wide battlefield view, the classic strategy camera. The eye 52 degrees above the ground
         /// (the browser: 50) with a 38 degree field of view (the browser: 46): the sides of buildings and vehicles still
-        /// show, and a whole base and the ground around it fit on screen. The person's start radius 44 (the browser:
-        /// 45); the watch view 72 (was 88), close enough that tanks read at a glance.
+        /// show, and a whole base and the ground around it fit on screen. The person's start radius 32 (the browser:
+        /// 45; was 44, too far to read units at 1920 x 1080): the base and its units read, the wheel goes out to 95.
+        /// H and Space come back to it. The watch view 72 (was 88), close enough that tanks read at a glance.
         public const double LOOK_BETA_DEGREES = 52;
         public const double LOOK_FOV_DEGREES = 38;
-        public const double LOOK_START_RADIUS = 44;
+        public const double LOOK_START_RADIUS = 32;
         public const double LOOK_WATCH_RADIUS = 72;
+
+        /// The one-time hint of the camera controls at the start of the person's first match.
+        public const string CONTROLS_HINT = "Scroll or + / - to zoom   \u00B7   Middle drag to turn   \u00B7   H for your base";
+        /// PlayerPrefs key: 1 once the hint has shown.
+        public const string CONTROLS_HINT_SEEN = "rts.hint.controls";
+
+        /// True the first time only (it marks the hint as seen in PlayerPrefs).
+        public static bool TakeControlsHint()
+        {
+            if (PlayerPrefs.GetInt(CONTROLS_HINT_SEEN, 0) == 1) return false;
+            PlayerPrefs.SetInt(CONTROLS_HINT_SEEN, 1);
+            PlayerPrefs.Save();
+            return true;
+        }
 
         private const string ROOT_NAME = "Match";
         private const string CAMERA_NAME = "Match Camera";
@@ -390,12 +405,15 @@ namespace Rts.Game
             try
             {
                 app.camera.SetLens(LOOK_BETA_DEGREES * Math.PI / 180, LOOK_FOV_DEGREES * Math.PI / 180);
-                app.camera.SetRadius(app.viewer.HasValue ? LOOK_START_RADIUS : LOOK_WATCH_RADIUS);
+                app.camera.homeRadius = app.viewer.HasValue ? LOOK_START_RADIUS : LOOK_WATCH_RADIUS;
+                app.camera.SetRadius(app.camera.homeRadius);
             }
             catch (Exception error)
             {
                 LogError("MatchBoot: the look could not set the camera radius. " + error);
             }
+            // The camera controls, once, at the start of the person's first match (not in tests or batch runs).
+            if (app.viewer.HasValue && app.hud != null && inputSource == null && !Application.isBatchMode && TakeControlsHint()) app.hud.ShowHint(CONTROLS_HINT);
         }
 
         /// "Play again": the views and the root of the old match go, a new root and a new MatchApp come.

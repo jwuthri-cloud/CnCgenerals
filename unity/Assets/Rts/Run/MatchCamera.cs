@@ -50,6 +50,16 @@ namespace Rts.Run
         /// a middle-button drag. The heading is view only: the simulation never reads it.
         public const double SPIN_SPEED = 1.6;
         public const double TURN_PER_CLIENT_UNIT = 0.006;
+        /// new (Unity only): the smooth zoom of the person's inputs (ZoomSmooth, ZoomStep, SetZoomHold, ZoomHome).
+        /// The radius eases to a goal with this time constant, so a wheel notch glides and a trackpad's many small
+        /// values give a proportional, even zoom. Zoom and Update keep the browser's instant zoom for the oracle.
+        public const double ZOOM_EASE_MS = 80;
+        /// The most wheel pixels ZoomSmooth takes in one call (one frame): three notches.
+        public const double ZOOM_FRAME_LIMIT_PIXELS = 3 * WHEEL_TICK_PIXELS;
+        /// Notches per second while a zoom key is held.
+        public const double KEY_ZOOM_NOTCHES_PER_SECOND = 6;
+        /// The radius that ZoomHome (H, Space) goes back to. MatchBoot sets the look's start radius.
+        public double homeRadius = START_RADIUS;
 
         /// JavaScript's Number.EPSILON (camera.ts:60). Not double.Epsilon, which is 4.9e-324.
         private const double NUMBER_EPSILON = 2.220446049250313e-16;
@@ -67,6 +77,10 @@ namespace Rts.Run
         private double wheelPixels;
         private double heading_;    // new: radians added to FIXED_ALPHA; 0 = the browser's fixed view
         private double spin;        // new: the held turn input, in [-1, 1]
+        private double zoomGoal;    // new: the radius the smooth zoom eases to; = radius_ when no zoom is under way
+        private int zoomHold;       // new: the held zoom keys, -1 in, 1 out
+        private bool anchored;      // new: the smooth zoom keeps the ground under (anchorX, anchorY) still
+        private double anchorX, anchorY;
         // The view of the current target, radius and angles: the eye and three unit axes.
         private double eyeX, eyeY, eyeZ;
         private double forwardX, forwardY, forwardZ;
@@ -84,6 +98,7 @@ namespace Rts.Run
             this.ground = ground;
             SetViewport(clientWidth);
             radius_ = START_RADIUS;
+            zoomGoal = START_RADIUS;
             // Real division: an odd side gives a half tile (camera.ts:31).
             MoveTarget(ground.width / 2.0, ground.height / 2.0);
         }
@@ -184,7 +199,14 @@ namespace Rts.Run
         {
             if (!IsFinite(dtMs) || dtMs < 0) throw new SimException("camera: the time step must be finite and >= 0, got " + dtMs);
             radius_ = ZoomedRadius(radius_, wheelPixels);
+            if (wheelPixels != 0) { zoomGoal = radius_; anchored = false; }
             wheelPixels = 0;
+            if (zoomHold != 0)
+            {
+                zoomGoal = ZoomedRadius(zoomGoal, zoomHold * KEY_ZOOM_NOTCHES_PER_SECOND * WHEEL_TICK_PIXELS * dtMs / 1000);
+                anchored = false;
+            }
+            if (zoomGoal != radius_) EaseZoom(dtMs);
             if (spin != 0) heading_ = Wrap(heading_ + spin * SPIN_SPEED * dtMs / 1000);
             Refresh();
             double step = (PAN_SPEED_PER_RADIUS * panSpeedScale * radius_ * dtMs) / 1000;
@@ -262,7 +284,65 @@ namespace Rts.Run
         {
             if (!(radius >= MIN_RADIUS && radius <= MAX_RADIUS)) throw new SimException("camera: the radius must be in [" + MIN_RADIUS + ", " + MAX_RADIUS + "], got " + radius);
             radius_ = radius;
+            zoomGoal = radius;
+            anchored = false;
             Refresh();
+        }
+
+        /// new: the radius the smooth zoom is easing to (the radius itself when no zoom is under way).
+        public double zoomGoalRadius
+        {
+            get { return zoomGoal; }
+        }
+
+        /// new: smooth zoom by `pixels` wheel pixels (positive = out), fractions welcome: a trackpad's small values
+        /// zoom in proportion. At most ZOOM_FRAME_LIMIT_PIXELS a call. With atPointer, the ground under the client
+        /// point (clientX, clientY) stays under it while the radius eases: the zoom goes towards the pointer.
+        public void ZoomSmooth(double pixels, bool atPointer, double clientX, double clientY)
+        {
+            if (!IsFinite(pixels) || !IsFinite(clientX) || !IsFinite(clientY)) throw new SimException("camera: invalid smooth zoom " + pixels + " at (" + clientX + ", " + clientY + ")");
+            zoomGoal = ZoomedRadius(zoomGoal, Min(ZOOM_FRAME_LIMIT_PIXELS, Max(-ZOOM_FRAME_LIMIT_PIXELS, pixels)));
+            anchored = atPointer;
+            anchorX = clientX;
+            anchorY = clientY;
+        }
+
+        /// new: smooth zoom by whole notches about the middle of the view (the HUD buttons): negative = in.
+        public void ZoomStep(int notches)
+        {
+            zoomGoal = ZoomedRadius(zoomGoal, notches * WHEEL_TICK_PIXELS);
+            anchored = false;
+        }
+
+        /// new: the held zoom keys: -1 zooms in, 1 out, 0 stops. It stays until the next call.
+        public void SetZoomHold(int direction)
+        {
+            if (direction < -1 || direction > 1) throw new SimException("camera: zoom hold must be -1, 0 or 1, got " + direction);
+            zoomHold = direction;
+        }
+
+        /// new: eases back to homeRadius, about the middle of the view.
+        public void ZoomHome()
+        {
+            zoomGoal = Min(MAX_RADIUS, Max(MIN_RADIUS, homeRadius));
+            anchored = false;
+        }
+
+        /// The radius moves towards zoomGoal; with an anchor, the target then moves so that the ground under the
+        /// anchor stays put (two picks per frame, only while a zoom is under way).
+        private void EaseZoom(double dtMs)
+        {
+            double next = radius_ + (zoomGoal - radius_) * (1 - Exp(-dtMs / ZOOM_EASE_MS));
+            if (Abs(zoomGoal - next) < 0.005) next = zoomGoal;
+            GroundPoint before = anchored ? GroundAt(anchorX, anchorY) : null;
+            radius_ = next;
+            Refresh();
+            if (before != null)
+            {
+                GroundPoint after = GroundAt(anchorX, anchorY);
+                if (after != null) MoveTarget(target_.x + before.x - after.x, target_.z + before.z - after.z);
+            }
+            if (radius_ == zoomGoal) anchored = false;
         }
 
         /// Writes every field of the pose for the engine.

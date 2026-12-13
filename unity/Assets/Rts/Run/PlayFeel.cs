@@ -9,6 +9,17 @@ namespace Rts.Run
 {
     public static class PlayFeel
     {
+        /// The held zoom keys: = or numpad + zoom in (-1), - or numpad - zoom out (1), by key position. Not with
+        /// Ctrl or Cmd (the system's and the editor's own zoom keys). No command-bar letter uses them.
+        public static int ZoomKeys(InputFrame frame)
+        {
+            if (frame.ctrl || frame.meta) return 0;
+            int direction = 0;
+            if (frame.IsHeld("Equal") || frame.IsHeld("NumpadAdd")) direction -= 1;
+            if (frame.IsHeld("Minus") || frame.IsHeld("NumpadSubtract")) direction += 1;
+            return direction;
+        }
+
         /// Esc cancels a mode first, then clears the selection; only with nothing to cancel does it open the pause menu.
         public static bool EscOpensPause(string modeKind, string selectionKind)
         {

@@ -205,7 +205,7 @@ The controls are those of the browser build, with the Unity build's own addition
 | Escape, or right click | Cancels the attack move, patrol, guard or force-fire mode, the placing or the targeting. With none of them, Escape clears the selection; with nothing selected, it opens the pause menu |
 | Ctrl and 1 to 9 | Stores the selection as a group. Cmd works too, but not in the Unity editor on a Mac (see below) |
 | 1 to 9 | Selects the group. The same digit twice quickly centres the camera on it. With nothing selected, the panel lists the groups; a click selects one |
-| H or Space | Centres the camera on your base |
+| H or Space | Centres the camera on your base and goes back to the start zoom |
 | F3 | Centres the camera on the selection |
 | Backspace | Moves the camera to the last alert that has a place. A click on an alert does the same for that alert |
 | Arrow keys | Pan the camera, relative to the screen |
@@ -213,7 +213,9 @@ The controls are those of the browser build, with the Unity build's own addition
 | Middle drag | Turns the view about the point it looks at |
 | Comma and Period, or PageDown and PageUp, or Alt with Left and Right | Turn the view left and right while held |
 | Home, or a double middle click | Turns the view back to the default heading |
-| Mouse wheel | Zooms |
+| Mouse wheel, or two fingers up and down on a trackpad or Magic Mouse | Zooms towards the pointer, smoothly; a trackpad zooms in proportion to the swipe. Over a HUD panel it zooms about the middle of the view |
+| = or numpad +, - or numpad - | Zoom in and out while held (not with Ctrl or Cmd) |
+| The - and + buttons at the top right of the minimap | Zoom out and in by one step |
 | P | Pause on or off |
 | F | Full screen on or off |
 | Minimap | Left click or drag moves the camera. Right click sends the selected units there |
@@ -229,7 +231,9 @@ On a Mac:
 
 - Use Ctrl, not Cmd, for the groups and for Ctrl and A. Ctrl and right click (force fire) works with Cmd too. In the editor, Cmd with a digit can open a window of the editor, and Cmd and A is the editor's Select All.
 - A right click on a trackpad is the "secondary click" of the system settings, by default a click with two fingers.
-- The zoom should follow the scroll direction of the system ("natural scrolling"), as the browser build does on the same machine. If it goes the other way, that is item 22 of [open-risks.md](open-risks.md): say so with the report. On a trackpad the zoom speed is not tuned yet.
+- Zoom with two fingers up and down on the trackpad (or one finger on a Magic Mouse), with = and -, or with the - + buttons on the minimap. A pinch does not zoom: the Input System gives Unity no pinch gesture on macOS.
+- The zoom should follow the scroll direction of the system ("natural scrolling"), as the browser build does on the same machine. If it goes the other way, that is item 22 of [open-risks.md](open-risks.md): say so with the report. The first five scroll values of a run go to the log (`InputReader: scroll y ...`, in the Console or Player.log): send them with a report on the trackpad zoom speed.
+- The first match shows a hint of the camera controls for a few seconds; it does not show again (PlayerPrefs key `rts.hint.controls`; delete it to see the hint again).
 - Pan with the arrow keys alone. Ctrl with an arrow key or a digit can be a shortcut of Mission Control (System Settings > Keyboard > Keyboard Shortcuts).
 
 ## How to replace a model
