@@ -45,7 +45,7 @@ namespace Rts.Run
         public string key;      // "panel:top", "panel:power", "panel:minimap", "panel:command", "panel:selection", "panel:end", "speed:1",
                                 // "speed:2", "speed:4", "speed:8", "speed:max", "pause", "minimap", "attack-move", "stop",
                                 // "build:<typeId>", "train:<typeId>", "play-again"
-        public string action;   // null (a panel only blocks), "speed", "pause", "minimap", "attack-move", "stop", "build", "train", "new-match"
+        public string action;   // null (a panel only blocks), "speed", "pause", "minimap", "attack-move", "stop", "build", "train", "unqueue", "new-match"
         public double x, y, width, height;
         public bool enabled;    // false for a disabled grid button; true otherwise
         public int speed;       // action "speed": 1, 2, 4, 8 or ProtocolModule.SPEED_MAX; 0 otherwise

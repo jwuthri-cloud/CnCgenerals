@@ -581,6 +581,18 @@ namespace Rts.Play
             if (enabled) deps.send(new PlayerIntent { type = "train", structure = RefAt(snapshot, row), typeIndex = typeIndex });
         }
 
+        /// Cancels entry `slot` of the selected structure's queue; its cost comes back in full.
+        public void CancelEntry(int slot)
+        {
+            int row = SelectedStructureRow();
+            if (row < 0) return;
+            Snapshot snapshot = RequireLatest();
+            if (slot >= 0 && slot < snapshot.queueLength[row])
+            {
+                deps.send(new PlayerIntent { type = "cancel", structure = RefAt(snapshot, row), slot = slot });
+            }
+        }
+
         /// Leaves the mode; in idle mode clears the selection.
         public void Cancel()
         {

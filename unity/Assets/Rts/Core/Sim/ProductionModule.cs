@@ -35,6 +35,31 @@ namespace Rts.Sim
             if (!TryTrain(state, command)) state.rejected[command.player] += 1;
         }
 
+        /// Runs a cancel command: entry `slot` of an own structure's queue leaves it and its paid cost
+        /// comes back. Cancelling the entry in production starts the next one. An empty slot is rejected.
+        public static void ExecuteCancel(WorldState state, Command command)
+        {
+            int player = command.player;
+            int s = command.structure;
+            int slot = command.slot;
+            int length = state.queueLength[s];
+            if (state.alive[s] != 1 || state.owner[s] != player || slot >= length)
+            {
+                state.rejected[player] += 1;
+                return;
+            }
+            int first = s * QUEUE_LIMIT;
+            state.credits[player] += state.queuePaid[first + slot];
+            // JS: copyWithin(first + slot, first + slot + 1, first + length), a copy to the left.
+            for (int k = first + slot; k < first + length - 1; k++)
+            {
+                state.queueType[k] = state.queueType[k + 1];
+                state.queuePaid[k] = state.queuePaid[k + 1];
+            }
+            state.queueLength[s] = (byte)(length - 1);
+            if (slot == 0) state.queueTimer[s] = length > 1 ? EntryTicks(state, state.queueType[first]) : 0;
+        }
+
         /// The first failed check of section 4.4, in its order, or null when all pass. Shared by the
         /// build command and buildRefusal, so that the answer and the command cannot differ.
         public static string BuildCheck(WorldState state, int player, int typeIndex, int tileX, int tileY)
@@ -107,8 +132,10 @@ namespace Rts.Sim
             int structure = command.structure;
             int typeIndex = command.typeIndex;
             if (TrainCheck(state, player, structure, typeIndex) != null) return false;
-            state.credits[player] -= TrainCost(state, player, typeIndex);
+            int cost = TrainCost(state, player, typeIndex);
+            state.credits[player] -= cost;
             int length = state.queueLength[structure];
+            state.queuePaid[structure * QUEUE_LIMIT + length] = cost;
             // typeIndex <= 65534 (validated by the command), so the ushort store never wraps.
             state.queueType[structure * QUEUE_LIMIT + length] = (ushort)typeIndex;
             // length + 1 <= QUEUE_LIMIT.
@@ -246,6 +273,7 @@ namespace Rts.Sim
             for (int k = 0; k < length; k++)
             {
                 queueType[first + k] = queueType[first + 1 + k];
+                state.queuePaid[first + k] = state.queuePaid[first + 1 + k];
             }
             state.queueLength[s] = (byte)length; // length is in [0, 4]
             queueTimer[s] = length > 0 ? EntryTicks(state, queueType[first]) : 0;

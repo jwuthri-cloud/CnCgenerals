@@ -171,7 +171,7 @@ namespace Rts.Sim
         public SeepTile[] oilSeeps; // tiles where only an onSeep structure may stand; default: none; TS optional: null = undefined
     }
 
-    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand. `type` says which fields are used.
+    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | CancelCommand. `type` says which fields are used.
     /// CaptureCommand: orders infantry units to capture point `point` (an index into config.capturePoints).
     /// Command: an order for units. BuildCommand: places a structure; (tileX, tileY) is the top-left
     /// tile of its footprint. TrainCommand: adds one unit of `typeIndex` to the production queue of
@@ -181,15 +181,16 @@ namespace Rts.Sim
         public int tick; // tick at which the command runs; must be >= world.tick
         public int player;
         public int seq; // per-player sequence number, for a total order
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture"
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel"
         public int[] units; // move, attackMove, stop, capture: entity indices; dead or foreign units are ignored; null for build and train
         public int x; // move, attackMove: fixed point goal (ignored for "stop"); 0 for stop
         public int y;
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY;
-        public int structure; // train: entity index of the producing structure
+        public int structure; // train, cancel: entity index of the producing structure
         public int point; // capture: index into config.capturePoints
+        public int slot; // cancel: index into the queue of `structure`, 0 = the entry in production
     }
 
     /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;

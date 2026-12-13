@@ -581,6 +581,19 @@ test('train does nothing without a valid structure selection or with a disabled 
   assert.throws(() => harness().controller.train(-1), /unknown type index/);
 });
 
+test('cancelEntry sends a cancel intent for a filled slot of the selected own structure only', () => {
+  const queued = baseEntities().map((e) => (e.id === 1 ? { ...e, queue: [RIFLE, ROCKET] } : e));
+  const h = harness({ entities: queued });
+  h.controller.cancelEntry(1);
+  assert.deepEqual(h.sent, [], 'no selection');
+  h.controller.leftClick(entity(OWN_BARRACKS), false);
+  h.controller.cancelEntry(2);
+  h.controller.cancelEntry(-1);
+  assert.deepEqual(h.sent, [], 'empty slot');
+  h.controller.cancelEntry(1);
+  assert.deepEqual(h.sent, [{ type: 'cancel', structure: ref(1), slot: 1 }]);
+});
+
 // --- Other -------------------------------------------------------------------------------------
 
 test('cancel in idle mode clears the selection', () => {

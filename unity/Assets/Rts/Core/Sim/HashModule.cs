@@ -128,6 +128,11 @@ namespace Rts.Sim
                     h = MixWord(h, command.structure);
                     h = MixWord(h, command.typeIndex);
                 }
+                else if (command.type == "cancel")
+                {
+                    h = MixWord(h, command.structure);
+                    h = MixWord(h, command.slot);
+                }
                 else if (command.type == "capture")
                 {
                     h = MixWord(h, command.point);

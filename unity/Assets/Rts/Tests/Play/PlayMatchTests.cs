@@ -241,7 +241,6 @@ namespace Rts.Tests.Play
                     break;
                 }
             }
-
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
             run.details.AddNumber("tick", end.tick);
@@ -393,6 +392,41 @@ namespace Rts.Tests.Play
                         Snapshot latest = boot.app.view.latest;
                         int labRow = RowOfEntity(latest, lab);
                         if (labRow >= 0) CloseupPicture(run, "research-progress.png", latest.x[labRow] / (double)ConstantsModule.FP_ONE, latest.y[labRow] / (double)ConstantsModule.FP_ONE);
+                        // Cancel with a full refund: a second research joins the queue; a right click on its
+                        // button takes it out of the queue, and the 1000 paid drops under the credits as "+1000".
+                        boot.app.controller.Train(boot.app.unitTypes.Length + IndexOfUpgrade("usa_long_range_optics"));
+                        for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+                        latest = boot.app == null ? null : boot.app.view.latest;
+                        labRow = latest == null ? -1 : RowOfEntity(latest, lab);
+                        HudRegion optics = boot.app == null ? null : boot.app.hud.FindRegion("train:usa_long_range_optics");
+                        if (labRow < 0 || optics == null || latest.queueLength[labRow] < 1) run.Fail("no research waits in the Research Lab to cancel");
+                        else
+                        {
+                            int queued = latest.queueLength[labRow];
+                            int credits = latest.credits[boot.app.viewer ?? 0];
+                            double cx = optics.x + optics.width / 2, cy = optics.y + optics.height / 2;
+                            boot.app.hud.PointerDown(MatchInput.RIGHT_BUTTON, cx, cy);
+                            boot.app.hud.PointerUp(MatchInput.RIGHT_BUTTON, cx, cy);
+                            for (int i = 0; i < 8 && boot.app != null; i++) yield return null;
+                            Picture(run, "cancel-refund.png");
+                            latest = boot.app == null ? null : boot.app.view.latest;
+                            labRow = latest == null ? -1 : RowOfEntity(latest, lab);
+                            if (labRow < 0 || latest.queueLength[labRow] != queued - 1) run.Fail("a right click on a queued research button did not cancel it");
+                            else if (latest.credits[boot.app.viewer ?? 0] - credits < 1000) run.Fail("the cancelled research did not refund its 1000 credits");
+                        }
+                        if (boot.app != null && run.fault == null && boot.app.seeps != null && boot.app.seeps.Length >= 2)
+                        {
+                            // The oil seep look: the two seeps nearest the person's first structure, one bare and one under an
+                            // Oil Well that the test puts there (after the oracle checks: the match is free). View only.
+                            int[] near = NearestSeeps(boot.app);
+                            Rts.Matches.MatchMapPlayer bare = boot.app.seeps[near[0]], under = boot.app.seeps[near[1]];
+                            WorldState world = WorldOf(boot.app);
+                            try { StructuresModule.SpawnStructure(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_oil_well"), boot.app.viewer ?? 0, under.tileX, under.tileY); }
+                            catch (SimException e) { run.details.AddText("oilWell", e.Message); } // a structure stands there already
+                            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+                            if (boot.app != null) CloseupPicture(run, "oil-seep.png", bare.tileX + 0.5, bare.tileY + 0.5);
+                            if (boot.app != null) CloseupPicture(run, "oil-seep-well.png", under.tileX + 1, under.tileY + 1);
+                        }
                     }
                 }
             }
@@ -795,6 +829,30 @@ namespace Rts.Tests.Play
                 return -1;
             }
             return -1;
+        }
+
+        /// The indices of the oil seeps in order of distance from the person's first structure.
+        private static int[] NearestSeeps(MatchApp app)
+        {
+            WorldState world = WorldOf(app);
+            int player = app.viewer ?? 0;
+            double hx = 0, hz = 0;
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || world.owner[i] != player || world.config.unitTypes[world.typeIndex[i]].structure == null) continue;
+                hx = world.x[i] / (double)ConstantsModule.FP_ONE;
+                hz = world.y[i] / (double)ConstantsModule.FP_ONE;
+                break;
+            }
+            int[] order = new int[app.seeps.Length];
+            for (int k = 0; k < order.Length; k++) order[k] = k;
+            Array.Sort(order, (a, b) =>
+            {
+                double da = Math.Pow(app.seeps[a].tileX - hx, 2) + Math.Pow(app.seeps[a].tileY - hz, 2);
+                double db = Math.Pow(app.seeps[b].tileX - hx, 2) + Math.Pow(app.seeps[b].tileY - hz, 2);
+                return da.CompareTo(db);
+            });
+            return order;
         }
 
         private static int RowOfEntity(Snapshot snapshot, int entity)

@@ -2,7 +2,7 @@
 // construction and production step.
 import { EXIT_RING_LIMIT, FP_ONE, FP_SHIFT, NO_TILE, QUEUE_LIMIT } from './constants.ts';
 import { advanceConstruction, isCompleteStructure, isPlaceable, nearestRingTile, placeStructure } from './structures.ts';
-import type { BuildCommand, BuildRefusal, TrainCommand, TrainRefusal, World } from './types.ts';
+import type { BuildCommand, BuildRefusal, CancelCommand, TrainCommand, TrainRefusal, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
@@ -22,6 +22,25 @@ export function executeBuild(state: WorldState, command: BuildCommand): void {
 /** Runs a train command; a failed check drops it and counts it in `rejected`. */
 export function executeTrain(state: WorldState, command: TrainCommand): void {
   if (!tryTrain(state, command)) state.rejected[command.player] += 1;
+}
+
+/**
+ * Runs a cancel command: entry `slot` of an own structure's queue leaves it and its paid cost
+ * comes back. Cancelling the entry in production starts the next one. An empty slot is rejected.
+ */
+export function executeCancel(state: WorldState, command: CancelCommand): void {
+  const { player, structure: s, slot } = command;
+  const length = state.queueLength[s];
+  if (state.alive[s] !== 1 || state.owner[s] !== player || slot >= length) {
+    state.rejected[player] += 1;
+    return;
+  }
+  const first = s * QUEUE_LIMIT;
+  state.credits[player] += state.queuePaid[first + slot];
+  state.queueType.copyWithin(first + slot, first + slot + 1, first + length);
+  state.queuePaid.copyWithin(first + slot, first + slot + 1, first + length);
+  state.queueLength[s] = length - 1;
+  if (slot === 0) state.queueTimer[s] = length > 1 ? entryTicks(state, state.queueType[first]) : 0;
 }
 
 /**
@@ -93,9 +112,11 @@ function entryTicks(state: WorldState, entry: number): number {
 function tryTrain(state: WorldState, command: TrainCommand): boolean {
   const { player, structure, typeIndex } = command;
   if (trainCheck(state, player, structure, typeIndex) !== null) return false;
-  state.credits[player] -= trainCost(state, player, typeIndex);
+  const cost = trainCost(state, player, typeIndex);
+  state.credits[player] -= cost;
   const length = state.queueLength[structure];
   state.queueType[structure * QUEUE_LIMIT + length] = typeIndex;
+  state.queuePaid[structure * QUEUE_LIMIT + length] = cost;
   state.queueLength[structure] = length + 1;
   if (length === 0) state.queueTimer[structure] = entryTicks(state, typeIndex);
   return true;
@@ -201,6 +222,7 @@ function advanceQueue(state: WorldState, s: number): void {
   }
   const length = state.queueLength[s] - 1;
   queueType.copyWithin(first, first + 1, first + 1 + length);
+  state.queuePaid.copyWithin(first, first + 1, first + 1 + length);
   state.queueLength[s] = length;
   queueTimer[s] = length > 0 ? entryTicks(state, queueType[first]) : 0;
 }

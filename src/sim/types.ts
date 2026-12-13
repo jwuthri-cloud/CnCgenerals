@@ -195,7 +195,20 @@ export type CaptureCommand = {
   point: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand;
+/**
+ * Removes entry `slot` of the production queue of `structure` and refunds what was paid for it
+ * (milestone-1: "full refund on cancel"). A cancelled research makes the upgrade available again.
+ */
+export type CancelCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'cancel';
+  structure: number;
+  slot: number; // 0 = the entry in production
+};
+
+export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | CancelCommand;
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {
