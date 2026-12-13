@@ -41,6 +41,12 @@ namespace Rts.Game
         private int deathsRead;
         private bool disposed;
 
+        // Sound hooks (MatchAudio); null = silent. A shot: the unit's type index and the muzzle. An impact: the shot kind
+        // (0 bullet, 1 rocket, 2 shell) and the ground point. A death: the place, the size and whether it was a structure.
+        public Action<int, Vector3> shotSound;
+        public Action<int, Vector3> impactSound;
+        public Action<Vector3, float, bool> blastSound;
+
         public FxView(Transform parent, Rts.Play.Heightfield ground)
         {
             if (parent == null) throw new InvalidOperationException("FxView: the parent transform is null.");
@@ -70,7 +76,9 @@ namespace Rts.Game
                 for (; deathsRead < output.deaths.Count; deathsRead++)
                 {
                     DeathEvent d = output.deaths[deathsRead];
-                    Explode(new Vector3((float)d.x, (float)ground.HeightAt(d.x, d.z), (float)d.z), (float)d.size, d.structure);
+                    Vector3 at = new Vector3((float)d.x, (float)ground.HeightAt(d.x, d.z), (float)d.z);
+                    Explode(at, (float)d.size, d.structure);
+                    if (blastSound != null) blastSound(at, (float)d.size, d.structure);
                 }
             }
             if (output.units != null) Fire(output.units, output.structures, dt);
@@ -337,6 +345,7 @@ namespace Rts.Game
                 bool hasTarget = FindTarget(units, structures, i, basePos, dir, out target);
                 if (!hasTarget) target = basePos + dir * 8f;
                 Shoot(kind, muzzle, dir, target);
+                if (shotSound != null) shotSound(units.typeIndex[i], muzzle);
             }
             // Forget units that stopped attacking.
             if (cooldowns.Count > seen.Count)
@@ -414,7 +423,9 @@ namespace Rts.Game
                 float move = shot.speed * dt;
                 if (move >= distance)
                 {
-                    Impact(new Vector3(shot.target.x, (float)ground.HeightAt(shot.target.x, shot.target.z), shot.target.z), shot.kind == 0 ? 0.35f : shot.kind == 1 ? 0.8f : 1f, shot.kind != 0);
+                    Vector3 hit = new Vector3(shot.target.x, (float)ground.HeightAt(shot.target.x, shot.target.z), shot.target.z);
+                    Impact(hit, shot.kind == 0 ? 0.35f : shot.kind == 1 ? 0.8f : 1f, shot.kind != 0);
+                    if (impactSound != null) impactSound(shot.kind, hit);
                     shots.RemoveAt(i);
                     continue;
                 }

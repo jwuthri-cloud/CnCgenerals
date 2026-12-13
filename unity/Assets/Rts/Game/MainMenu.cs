@@ -27,6 +27,7 @@ namespace Rts.Game
             backgroundObject.transform.SetParent(transform, false);
             background = backgroundObject.AddComponent<MatchBoot>();
             background.hud = false;
+            background.sound = false;
             background.inputBlocked = true;
             background.options = new MatchBootOptions
             {
