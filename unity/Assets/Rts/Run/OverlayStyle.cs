@@ -51,15 +51,16 @@ namespace Rts.Run
         public const double UNIT_BAR_BORDER = 0.05; // new (health-bars.ts:24 has 0.06)
         public const double BAR_BACKING_GREY = 0.05; // new: darker (health-bars.ts:25, structures.ts:54 have 0.08)
         // Veterancy marks (milestone-1 section 3.4, new in slice 7): one gold stripe per level, stacked at the left end of a
-        // unit's bar place on a dark backing; a gold square behind them for PROMOTION_GLOW_TICKS after a promotion.
-        public static readonly double[] RANK_GOLD = { 0.96, 0.78, 0.30 };
+        // unit's bar place on a dark backing; a gold frame round them for PROMOTION_GLOW_TICKS after a promotion,
+        // PROMOTION_GLOW_GROW wider and PROMOTION_GLOW_GROW / 3 taller than the backing at first, shrinking onto it.
+        public static readonly double[] RANK_GOLD = { 0.98, 0.72, 0.12 };
         public const double RANK_STRIPE_WIDTH = 0.32; // world units
         public const double RANK_STRIPE_THICKNESS = 0.07;
         public const double RANK_STRIPE_STEP = 0.11; // centre to centre
         public const double RANK_GAP = 0.08; // between the stripes and the bar's left end
         public const double RANK_BACKING_BORDER = 0.05;
         public const int PROMOTION_GLOW_TICKS = 45; // 1.5 s
-        public const double PROMOTION_GLOW_SIZE = 0.75; // world units at the promotion, shrinking to the backing
+        public const double PROMOTION_GLOW_GROW = 0.3; // world units
         public const double BAR_BLUE = 0.08; // health-bars.ts:154, structures.ts:157
         public const float BAR_WIDTH_INFANTRY = 0.9f, BAR_WIDTH_SCOUT = 1.5f, BAR_WIDTH_TANK = 1.9f, BAR_WIDTH_HARVESTER = 1.7f; // health-bars.ts:38-42
         // Infantry 1.0, not the 1.4 of health-bars.ts: the Unity soldiers are 0.7 tiles tall (heightTiles), not 1.3,

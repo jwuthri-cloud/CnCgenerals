@@ -405,8 +405,8 @@ namespace Rts.Tests.Play
             }
             if (boot.app != null && run.fault == null)
             {
-                // Milestone-1 slice 7: the person's first three armed units promoted by the test (Proven, Seasoned, Ace;
-                // the script fights too little for a level), the Proven one selected: its rank stripes, the promotion
+                // Milestone-1 slice 7: three armed units of the person's faction put in by the test next to its first
+                // structure and promoted (Proven, Seasoned, Ace; the script keeps no armed unit), the Proven one selected: its rank stripes, the promotion
                 // glow and the "Veterancy" line of the selection panel. After the oracle checks: the match is free.
                 int veteran = PromoteUnits(boot.app);
                 for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
@@ -419,7 +419,7 @@ namespace Rts.Tests.Play
                     int now = RowOfEntity(latest, veteran);
                     if (now >= 0) CloseupPicture(run, "veteran-panel.png", latest.x[now] / (double)ConstantsModule.FP_ONE, latest.y[now] / (double)ConstantsModule.FP_ONE);
                 }
-                else run.Fail("the test found no armed unit of the person to promote");
+                else run.Fail("the test could not put in the units to promote");
             }
 
             FrameOutput end = boot.lastOutput;
@@ -822,22 +822,55 @@ namespace Rts.Tests.Play
             return -1;
         }
 
-        /// The person's first three live armed units get the XP of Proven, Seasoned and Ace (VeterancyModule.GainXp: with
-        /// the promotion heal). Returns the entity index of the Proven one, or -1 when the person has no armed unit.
+        /// Three armed unit types of the person's faction (the id prefix of its first structure), spawned in a row 4 tiles
+        /// south of that structure with the XP of Proven, Seasoned and Ace (VeterancyModule.GainXp: with the promotion
+        /// heal). Returns the entity index of the Proven one, or -1 when the person has no structure or no such type.
         private static int PromoteUnits(MatchApp app)
         {
             WorldState world = WorldOf(app);
             int player = app.viewer ?? 0;
-            int[] multiples = { 3, 1, 6 };
-            int first = -1, k = 0;
-            for (int i = 0; i < world.highWater && k < multiples.Length; i++)
+            UnitTypeDef[] types = world.config.unitTypes;
+            for (int s = 0; s < world.highWater; s++)
             {
-                if (world.owner[i] != player || !VeterancyModule.IsLiveArmedUnit(world, i)) continue;
-                VeterancyModule.GainXp(world, i, world.types.buildCost[world.typeIndex[i]] * multiples[k] - world.xp[i]);
-                if (k == 0) first = i;
-                k += 1;
+                if (world.alive[s] != 1 || world.owner[s] != player || types[world.typeIndex[s]].structure == null) continue;
+                string id = types[world.typeIndex[s]].id;
+                string prefix = id.Substring(0, id.IndexOf('_') + 1);
+                int[] multiples = { 3, 1, 6 };
+                int first = -1, k = 0;
+                for (int t = 0; t < types.Length && k < multiples.Length; t++)
+                {
+                    if (!types[t].id.StartsWith(prefix, StringComparison.Ordinal) || types[t].structure != null || types[t].weapon == null) continue;
+                    if (!FreeTileNear(world, world.x[s] / ConstantsModule.FP_ONE + (k - 1) * 2, world.y[s] / ConstantsModule.FP_ONE + 4, out int x, out int y)) return -1;
+                    int unit = WorldModule.SpawnUnit(world, t, player, x, y);
+                    VeterancyModule.GainXp(world, unit, world.types.buildCost[t] * multiples[k]);
+                    if (k == 0) first = unit;
+                    k += 1;
+                }
+                return first;
             }
-            return first;
+            return -1;
+        }
+
+        /// The centre (fixed point) of the passable tile nearest (by rings) to tile (tx, ty), within 8 tiles.
+        private static bool FreeTileNear(WorldState world, int tx, int ty, out int x, out int y)
+        {
+            for (int ring = 0; ring <= 8; ring++)
+            {
+                for (int dy = -ring; dy <= ring; dy++)
+                {
+                    for (int dx = -ring; dx <= ring; dx++)
+                    {
+                        int cx = tx + dx, cy = ty + dy;
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring || cx < 0 || cy < 0 || cx >= world.map.width || cy >= world.map.height) continue;
+                        if (world.ground.passable[cy * world.map.width + cx] != 1) continue;
+                        x = cx * ConstantsModule.FP_ONE + ConstantsModule.FP_ONE / 2;
+                        y = cy * ConstantsModule.FP_ONE + ConstantsModule.FP_ONE / 2;
+                        return true;
+                    }
+                }
+            }
+            x = y = 0;
+            return false;
         }
 
         /// A unit at `least` veterancy level or more in the latest snapshot: its centre.

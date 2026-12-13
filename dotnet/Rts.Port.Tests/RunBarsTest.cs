@@ -43,7 +43,7 @@ namespace Rts.Port.Tests
             Guard(report, "bars: rank marks", CheckRanks);
         }
 
-        /// Slice 7: one gold stripe per veterancy level on a dark backing; a promotion adds a gold square behind them
+        /// Slice 7: one gold stripe per veterancy level on a dark backing; a promotion adds a gold frame behind them
         /// for PROMOTION_GLOW_TICKS; level 0 and hand-made snapshots without levels draw nothing.
         private static void CheckRanks(Report report)
         {

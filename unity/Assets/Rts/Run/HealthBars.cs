@@ -139,7 +139,7 @@ namespace Rts.Run
         private readonly Dictionary<int, (uint serial, int tick)> promoted = new Dictionary<int, (uint serial, int tick)>();
 
         /// Veterancy marks of the drawn units of view.latest at level 1 to 3, in row order: one gold stripe per level at
-        /// the left end of the unit's bar place, on a dark backing; a gold square behind them shortly after a promotion
+        /// the left end of the unit's bar place, on a dark backing; a gold frame round them shortly after a promotion
         /// (a level above the previous snapshot's). Nothing when view.latest is null or has no levels.
         public void Ranks(MatchView view, Sight sight, double alpha, Heightfield ground, MarkList out_)
         {
@@ -178,9 +178,9 @@ namespace Rts.Run
                     int age = latest.tick - at.tick;
                     if (age < OverlayStyle.PROMOTION_GLOW_TICKS)
                     {
-                        double glow = backing + (OverlayStyle.PROMOTION_GLOW_SIZE - backing) * (1 - (double)age / OverlayStyle.PROMOTION_GLOW_TICKS);
+                        double grow = OverlayStyle.PROMOTION_GLOW_GROW * (1 - (double)age / OverlayStyle.PROMOTION_GLOW_TICKS);
                         double[] gold = OverlayStyle.RANK_GOLD;
-                        AddQuad(out_, markX, centreY, markZ, shift, glow, glow, gold[0], gold[1], gold[2]);
+                        AddQuad(out_, markX, centreY, markZ, shift, backing + grow, stackHeight + OverlayStyle.RANK_BACKING_BORDER + grow / 3, gold[0], gold[1], gold[2]);
                     }
                 }
                 AddQuad(out_, markX, centreY, markZ, shift, backing, stackHeight + OverlayStyle.RANK_BACKING_BORDER,
