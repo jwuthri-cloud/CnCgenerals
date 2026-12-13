@@ -190,6 +190,8 @@ Made with Codex (`gpt-6.3-astra`) in Blender, ledger licence `own`, one kit per 
   [codex-paris-haussmann](../art/codex-paris-haussmann/README.md)), river (7, [codex-paris-river](../art/codex-paris-river/README.md)),
   street props (14, [codex-paris-street](../art/codex-paris-street/README.md)), landmarks (5,
   [codex-paris-landmarks](../art/codex-paris-landmarks/README.md)). Shared plan: [paris-kit-plan.md](../art/briefs/paris-kit-plan.md).
+  The plane trees (revision 3) use about 300 leaf cards each, cut out by a PNG alpha mask (glTF `MASK`, cutoff 0.5), so the
+  crowns have open, broken edges and cast dappled shadows. The city view still builds in about 0.2 s in the editor.
 - **City placer** (`unity/Assets/Rts/Game/CityView.cs`): reads `layout.json` (copied next to the map files under
   StreamingAssets) and places 5,623 pieces by rule: corners and facades on every street-facing block edge, roofs inside,
   quay walls and corners on the river, one bridge per deck, the landmarks on their footprints, trees around squares and
