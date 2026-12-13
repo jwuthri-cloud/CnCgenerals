@@ -127,7 +127,8 @@ namespace Rts.Play
                     return;
                 case "train":
                     ValidateRef(world, intent.structure, "intent.structure");
-                    RequireInteger(intent.typeIndex, 0, world.config.unitTypes.Length - 1, "intent.typeIndex");
+                    // From unitTypes.length on: the research of an upgrade (section 3.3).
+                    RequireInteger(intent.typeIndex, 0, world.config.unitTypes.Length + (world.config.upgrades?.Length ?? 0) - 1, "intent.typeIndex");
                     return;
                 case "capture":
                     ValidateUnitRefs(world, intent.units);

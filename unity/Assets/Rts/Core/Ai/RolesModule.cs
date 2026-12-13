@@ -101,6 +101,14 @@ namespace Rts.Ai
             {
                 throw new SimException("computer player: defence type " + plan.defence + " is not a buildable structure");
             }
+            if (!IsType(types, plan.income) || types[plan.income].structure?.income == null || types[plan.income].build == null)
+            {
+                throw new SimException("computer player: income type " + plan.income + " is not a buildable income building");
+            }
+            if (!IsType(types, plan.tech) || types[plan.tech].structure == null || !Includes(buildOrder, plan.tech))
+            {
+                throw new SimException("computer player: tech type " + plan.tech + " is not a structure of the build order");
+            }
             byte[] trainsPower = new byte[typeCount];
             for (int t = 0; t < typeCount; t++)
             {
@@ -138,7 +146,20 @@ namespace Rts.Ai
                 powerMargin = powerMargin,
                 defence = plan.defence,
                 defenceCount = plan.defenceCount,
+                tech = plan.tech,
+                upgradeOrder = plan.upgradeOrder,
+                income = plan.income,
+                incomeCount = plan.incomeCount,
+                onSeep = OnSeep(types),
             };
+        }
+
+        /// TS: Uint8Array.from(types, (def) => (def.structure?.income?.onSeep === true ? 1 : 0)).
+        private static byte[] OnSeep(UnitTypeDef[] types)
+        {
+            byte[] onSeep = new byte[types.Length];
+            for (int t = 0; t < types.Length; t++) onSeep[t] = (byte)(types[t].structure?.income?.onSeep == true ? 1 : 0);
+            return onSeep;
         }
 
         /// TS: types[t]?.x: an index outside the list reads undefined.
@@ -185,5 +206,13 @@ namespace Rts.Ai
         /// The defence built once the build order is complete, and how many; -1 and 0 for none.
         public int defence;
         public int defenceCount;
+        /// The tech building (in the build order) and the upgrades it researches, in the order to research them.
+        public int tech;
+        public int[] upgradeOrder;
+        /// The income building, built up to incomeCount times once the build order is complete.
+        public int income;
+        public int incomeCount;
+        /// 1 for a structure that stands on an oil seep.
+        public byte[] onSeep;
     }
 }

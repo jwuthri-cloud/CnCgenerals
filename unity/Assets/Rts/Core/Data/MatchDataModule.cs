@@ -33,7 +33,16 @@ namespace Rts.Data
 
         private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "factions" };
         private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
-        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "ai" };
+        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "tech", "upgrades", "income", "ai" };
+        private static readonly string[] UPGRADE_KEYS = { "id", "name", "text", "cost", "ticks", "stat", "amount", "applies", "to" };
+        private static readonly string[] UPGRADE_STATS = { "max_hp", "damage", "speed", "range", "sight", "power", "harvest", "repair_cap" };
+        // Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
+        // aircraft, units of named armour classes, types whose weapon has a named damage type, or the player.
+        private static readonly string[] UPGRADE_APPLIES = { "types", "units", "vehicles", "vehicles_and_aircraft", "armor_classes", "damage_types", "player" };
+        private static readonly string[] INCOME_KEYS = { "structure", "credits", "perMinute", "cap", "bountyPercent", "onSeep" };
+        private const string AIR_CLASS = "air";
+        private const int MAX_UPGRADE_AMOUNT = 1000;
+        private const int MAX_INCOME = 10000;
         private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "power" };
         // The power model of a faction (section 2.1) and the keys of each (TS: POWER_MODEL_KEYS).
         private static readonly string[] POWER_MODELS = { "grace", "surplus", "none", "mobile" };
@@ -56,7 +65,7 @@ namespace Rts.Data
         private static readonly string[] HARVESTER_KEYS = { "capacity", "gatherTicks" };
         private static readonly string[] REPAIR_KEYS = { "range", "hpPerSecond", "targets" };
         private static readonly string[] BUILD_KEYS = { "cost", "ticks", "requires" };
-        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix", "power", "defence", "defenceCount" };
+        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix", "power", "defence", "defenceCount", "upgrades", "incomeCount" };
         private static readonly string[] DROP_OFF_RULES = { "listed", "any_structure" };
         private static readonly string[] REPAIR_TARGETS = { "all", "one" };
         private const string INFANTRY_CLASS = "infantry";
@@ -362,8 +371,88 @@ namespace Rts.Data
             }
         }
 
+        /// TS: type RawUpgrade.
+        private sealed class RawUpgrade
+        {
+            public UpgradeDef def;
+            public string name;
+            public string text;
+        }
+
+        /// The types (local indices) an upgrade's applies and to name.
+        private static int[] UpgradeTypes(string applies, JsonValue to, string path, UnitTypeDef[] local, string[] typeIds, TypeNames names)
+        {
+            int air = IndexOf(names.armorClasses, AIR_CLASS);
+            List<int> found = new List<int>();
+            if (applies == "types") return ExpectIdList(to, path, typeIds);
+            if (applies == "armor_classes")
+            {
+                int[] classes = ExpectIdList(to, path, names.armorClasses);
+                for (int t = 0; t < local.Length; t++) if (local[t].structure == null && Includes(classes, local[t].armorClass)) found.Add(t);
+                return found.ToArray();
+            }
+            if (applies == "damage_types")
+            {
+                int[] damageTypes = ExpectIdList(to, path, names.damageTypes);
+                for (int t = 0; t < local.Length; t++) if (local[t].weapon != null && Includes(damageTypes, local[t].weapon.damageType)) found.Add(t);
+                return found.ToArray();
+            }
+            if (ExpectIdList(to, path, new string[0]).Length != 0) throw Fail(path, "expected [] with applies \"" + applies + "\"");
+            for (int t = 0; t < local.Length; t++)
+            {
+                bool isUnit = local[t].structure == null;
+                bool vehicle = local[t].vehicle == true;
+                if (applies == "units" ? isUnit : applies == "vehicles" ? vehicle : applies == "vehicles_and_aircraft" && (vehicle || (isUnit && local[t].armorClass == air))) found.Add(t);
+            }
+            return found.ToArray();
+        }
+
+        private static RawUpgrade ValidateUpgrade(JsonValue value, string path, string factionId, UnitTypeDef[] local, string[] typeIds, TypeNames names)
+        {
+            JsonValue raw = ExpectRecord(value, path, UPGRADE_KEYS);
+            string id = ExpectName(raw.Get("id"), path + ".id");
+            if (!id.StartsWith(factionId + "_", StringComparison.Ordinal)) throw Fail(path + ".id", "expected an id that starts with \"" + factionId + "_\"");
+            string stat = UPGRADE_STATS[ExpectNameIndex(raw.Get("stat"), path + ".stat", UPGRADE_STATS)];
+            string applies = UPGRADE_APPLIES[ExpectNameIndex(raw.Get("applies"), path + ".applies", UPGRADE_APPLIES)];
+            bool playerStat = stat == "harvest" || stat == "repair_cap";
+            if (playerStat != (applies == "player")) throw Fail(path + ".applies", "stat \"" + stat + "\" " + (playerStat ? "needs" : "cannot use") + " applies \"player\"");
+            int[] types = UpgradeTypes(applies, raw.Get("to"), path + ".to", local, typeIds, names);
+            if (!playerStat && types.Length == 0) throw Fail(path + ".to", "the upgrade changes no type of its faction");
+            bool fixedPoint = stat == "range" || stat == "sight";
+            UpgradeDef def = new UpgradeDef
+            {
+                id = id,
+                cost = ExpectInteger(raw.Get("cost"), path + ".cost", 0, MAX_COST),
+                ticks = ExpectInteger(raw.Get("ticks"), path + ".ticks", 1, MAX_BUILD_TICKS),
+                stat = stat,
+                amount = ExpectInteger(raw.Get("amount"), path + ".amount", 1, fixedPoint ? MAX_DISTANCE : MAX_UPGRADE_AMOUNT),
+                types = types,
+            };
+            return new RawUpgrade { def = def, name = ExpectText(raw.Get("name"), path + ".name"), text = ExpectText(raw.Get("text"), path + ".text") };
+        }
+
+        private static int ValidateIncome(JsonValue value, string path, UnitTypeDef[] local, string[] typeIds)
+        {
+            JsonValue raw = ExpectRecord(value, path, INCOME_KEYS);
+            int t = ExpectNameIndex(raw.Get("structure"), path + ".structure", typeIds);
+            StructureDef structure = local[t].structure;
+            if (structure == null || structure.survival != false) throw Fail(path + ".structure", typeIds[t] + " must be a structure that does not count for survival");
+            int credits = ExpectInteger(raw.Get("credits"), path + ".credits", 1, MAX_INCOME);
+            IncomeDef income = new IncomeDef
+            {
+                credits = credits,
+                perMinute = ExpectInteger(raw.Get("perMinute"), path + ".perMinute", 0, MAX_INCOME),
+                cap = ExpectInteger(raw.Get("cap"), path + ".cap", credits, MAX_INCOME),
+                bountyPercent = ExpectInteger(raw.Get("bountyPercent"), path + ".bountyPercent", 0, 100),
+                onSeep = ExpectBoolean(raw.Get("onSeep"), path + ".onSeep"),
+            };
+            if ((income.perMinute == 0) != (income.cap == credits)) throw Fail(path + ".cap", "a pay that grows needs a cap above credits, and only such a pay");
+            structure.income = income;
+            return t;
+        }
+
         private static FactionData ValidateFaction(JsonValue value, string path, TypeNames names, int offset, int faction, List<string> usedIds,
-            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight)
+            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight, int upgradeOffset, List<RawUpgrade> allUpgrades)
         {
             JsonValue raw = ExpectRecord(value, path, FACTION_KEYS);
             string id = ExpectName(raw.Get("id"), path + ".id");
@@ -391,6 +480,25 @@ namespace Rts.Data
             for (int i = 0; i < entries.Count; i++) local[i] = ValidateType(entries[i], path + ".types[" + i + "]", names, typeIds, faction, anyStructureDropOff, out localNames[i]);
             CheckFactionReferences(local, path);
             ApplyPowerModel(power, local, typeIds, path);
+            int tech = ExpectNameIndex(raw.Get("tech"), path + ".tech", typeIds);
+            if (local[tech].structure == null || local[tech].structure.survival != true || local[tech].structure.produces.Length != 0)
+            {
+                throw Fail(path + ".tech", typeIds[tech] + " must be a structure that counts for survival and trains nothing");
+            }
+            List<JsonValue> upgradeEntries = ExpectNonEmptyArray(raw.Get("upgrades"), path + ".upgrades");
+            RawUpgrade[] upgrades = new RawUpgrade[upgradeEntries.Count];
+            for (int u = 0; u < upgrades.Length; u++) upgrades[u] = ValidateUpgrade(upgradeEntries[u], path + ".upgrades[" + u + "]", id, local, typeIds, names);
+            string[] upgradeIds = new string[upgrades.Length];
+            for (int u = 0; u < upgrades.Length; u++)
+            {
+                upgradeIds[u] = upgrades[u].def.id;
+                if (usedIds.Contains(upgradeIds[u])) throw Fail(path + ".upgrades[" + u + "].id", "duplicate id \"" + upgradeIds[u] + "\"");
+                usedIds.Add(upgradeIds[u]);
+            }
+            int[] researches = new int[upgrades.Length];
+            for (int u = 0; u < upgrades.Length; u++) researches[u] = upgradeOffset + u;
+            local[tech].structure.researches = researches;
+            int income = ValidateIncome(raw.Get("income"), path + ".income", local, typeIds);
 
             JsonValue start = ExpectRecord(raw.Get("start"), path + ".start", FACTION_START_KEYS);
             int startStructure = ExpectNameIndex(start.Get("structure"), path + ".start.structure", typeIds);
@@ -432,6 +540,9 @@ namespace Rts.Data
                 throw Fail(path + ".ai.defence", typeIds[defence] + " is not a structure with a weapon");
             }
             int defenceCount = ExpectInteger(ai.Get("defenceCount"), path + ".ai.defenceCount", defence == -1 ? 0 : 1, defence == -1 ? 0 : MAX_DEFENCES);
+            int[] upgradeOrder = ExpectIdList(ai.Get("upgrades"), path + ".ai.upgrades", upgradeIds);
+            for (int k = 0; k < upgradeOrder.Length; k++) upgradeOrder[k] += upgradeOffset;
+            int incomeCount = ExpectInteger(ai.Get("incomeCount"), path + ".ai.incomeCount", 0, MAX_DEFENCES);
 
             // Shift the local indices to indices of the whole type list.
             int[] types = new int[local.Length];
@@ -448,6 +559,13 @@ namespace Rts.Data
                 typeNames.Add(localNames[t]);
             }
             for (int k = 0; k < buildOrder.Length; k++) buildOrder[k] += offset;
+            foreach (RawUpgrade upgrade in upgrades)
+            {
+                for (int k = 0; k < upgrade.def.types.Length; k++) upgrade.def.types[k] += offset;
+                allUpgrades.Add(upgrade);
+            }
+            int[] factionUpgrades = new int[upgrades.Length];
+            for (int u = 0; u < upgrades.Length; u++) factionUpgrades[u] = upgradeOffset + u;
             return new FactionData
             {
                 id = id,
@@ -460,6 +578,11 @@ namespace Rts.Data
                 powerSource = powerSource == -1 ? -1 : powerSource + offset,
                 defence = defence == -1 ? -1 : defence + offset,
                 defenceCount = defenceCount,
+                tech = tech + offset,
+                upgrades = factionUpgrades,
+                income = income + offset,
+                incomeCount = incomeCount,
+                upgradeOrder = upgradeOrder,
             };
         }
 
@@ -491,12 +614,13 @@ namespace Rts.Data
             List<string> factionIds = new List<string>();
             List<UnitTypeDef> unitTypes = new List<UnitTypeDef>();
             List<string> typeNames = new List<string>();
+            List<RawUpgrade> upgrades = new List<RawUpgrade>();
             List<JsonValue> entries = ExpectNonEmptyArray(data.Get("factions"), "factions");
             FactionData[] factions = new FactionData[entries.Count];
             int[][] localWeights = new int[entries.Count][];
             for (int f = 0; f < entries.Count; f++)
             {
-                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f]);
+                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f], upgrades.Count, upgrades);
                 if (factionIds.Contains(factions[f].id)) throw Fail("factions[" + f + "].id", "duplicate faction id \"" + factions[f].id + "\"");
                 factionIds.Add(factions[f].id);
             }
@@ -515,7 +639,24 @@ namespace Rts.Data
                 start = start,
                 factions = factions,
                 typeNames = typeNames.ToArray(),
+                upgrades = UpgradeField(upgrades),
+                upgradeNames = UpgradeTextField(upgrades, false),
+                upgradeTexts = UpgradeTextField(upgrades, true),
             };
+        }
+
+        private static UpgradeDef[] UpgradeField(List<RawUpgrade> upgrades)
+        {
+            UpgradeDef[] defs = new UpgradeDef[upgrades.Count];
+            for (int u = 0; u < defs.Length; u++) defs[u] = upgrades[u].def;
+            return defs;
+        }
+
+        private static string[] UpgradeTextField(List<RawUpgrade> upgrades, bool text)
+        {
+            string[] values = new string[upgrades.Count];
+            for (int u = 0; u < values.Length; u++) values[u] = text ? upgrades[u].text : upgrades[u].name;
+            return values;
         }
 
         // Must stay textually AFTER the key arrays and RAW_MATCH_DATA: C# runs static initializers in text order.
@@ -525,6 +666,7 @@ namespace Rts.Data
         public static readonly MatchStart MATCH_START = MATCH_DATA.start;
         public static readonly FactionData[] MATCH_FACTIONS = MATCH_DATA.factions;
         public static readonly string[] MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
+        public static readonly UpgradeDef[] MATCH_UPGRADES = MATCH_DATA.upgrades;
         /// The faction ids in data order: "usa", "china", "soviet", "iraq".
         public static readonly string[] FACTION_IDS = FactionIds();
         /// The faction of every player when a match names none.
@@ -586,6 +728,15 @@ namespace Rts.Data
         /// The defence it builds once its build order is complete, and how many; -1 and 0 for none.
         public int defence;
         public int defenceCount;
+        /// The tech building, which researches every upgrade of the faction (section 3.3).
+        public int tech;
+        /// The faction's upgrades, as indices of MatchData.upgrades, in file order.
+        public int[] upgrades;
+        /// The income building (section 3.10); the computer player builds up to incomeCount of them.
+        public int income;
+        public int incomeCount;
+        /// The upgrades the computer player researches, in order (indices of MatchData.upgrades).
+        public int[] upgradeOrder;
     }
 
     /// TS: MatchData = UnitData & { start, factions, typeNames }. Its own sealed class with the fields of UnitData
@@ -600,6 +751,10 @@ namespace Rts.Data
         public FactionData[] factions;
         /// The name shown for each type, by type index.
         public string[] typeNames;
+        /// Every faction's upgrades, faction by faction, and the name and exact effect text of each.
+        public UpgradeDef[] upgrades;
+        public string[] upgradeNames;
+        public string[] upgradeTexts;
     }
 
     /// TS: type Names (not exported).

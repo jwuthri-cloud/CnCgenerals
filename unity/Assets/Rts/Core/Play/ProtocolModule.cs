@@ -91,6 +91,12 @@ namespace Rts.Play
         /// Int32Array, optional: what each type costs each player now (production learning included); player p's
         /// costs start at p * types. Null in hand-made snapshots; then the HUD shows the list price.
         public int[] unitCosts;
+        /// Uint8Array, optional: research of each upgrade of the match data by each player (RESEARCH_NONE,
+        /// RESEARCH_QUEUED or RESEARCH_DONE of UpgradesModule); player p's start at p * upgrades. Null in
+        /// hand-made snapshots; then nothing is researched.
+        public byte[] upgrades;
+        /// Int32Array, optional: max hit points of each row with its owner's upgrades. Null in hand-made snapshots; then the type's.
+        public int[] maxHp;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array

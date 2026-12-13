@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.PowerModule;
 using static Rts.Sim.TargetingModule;
@@ -46,7 +47,7 @@ namespace Rts.Sim
                 int dy = y[victim] - y[i];
                 // The squared distance passes 2^31: long products.
                 long d = (long)dx * dx + (long)dy * dy;
-                if (d > ReachSq(state, types.range[type], victim))
+                if (d > ReachSq(state, RangeOf(state, i), victim))
                 {
                     engagement[i] = (byte)ENGAGE_CHASE;
                     continue;
@@ -88,18 +89,18 @@ namespace Rts.Sim
         private static void Hit(WorldState state, int shooter, int victim)
         {
             // hp > 0 and damage <= 1e9: the difference stays above -1e9.
-            state.hp[victim] -= ShotDamage(state, state.typeIndex[shooter], state.typeIndex[victim]);
+            state.hp[victim] -= ShotDamage(state, shooter, state.typeIndex[victim]);
             state.lastCombatTick[victim] = state.tick;
             if (state.hp[victim] <= 0) state.killer[victim] = shooter;
         }
 
         /// damage times armorTable[damageType][armorClass] percent, truncated, at least 1.
-        private static int ShotDamage(WorldState state, int shooterType, int victimType)
+        private static int ShotDamage(WorldState state, int shooter, int victimType)
         {
             UnitTypeTable types = state.types;
-            int percent = state.armorPercent[types.damageType[shooterType] * state.armorClasses + types.armorClass[victimType]];
+            int percent = state.armorPercent[types.damageType[state.typeIndex[shooter]] * state.armorClasses + types.armorClass[victimType]];
             // damage <= 1e6 and percent <= 1e5: the product passes 2^31, so long; the quotient (<= 1e9) fits an int.
-            return (int)Js.Max(1L, DivTrunc((long)types.damage[shooterType] * percent, 100));
+            return (int)Js.Max(1L, DivTrunc((long)DamageOf(state, shooter) * percent, 100));
         }
     }
 }

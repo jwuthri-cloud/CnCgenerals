@@ -303,7 +303,7 @@ namespace Rts.Play
                         seq = head.seq,
                         type = "train",
                         structure = (int)ExpectInteger(command.Get("structure"), path + ".structure", 0, world.capacity - 1),
-                        typeIndex = (int)ExpectInteger(command.Get("typeIndex"), path + ".typeIndex", 0, lastType),
+                        typeIndex = (int)ExpectInteger(command.Get("typeIndex"), path + ".typeIndex", 0, lastType + (world.config.upgrades?.Length ?? 0)),
                     };
                 case "capture":
                     return new Command

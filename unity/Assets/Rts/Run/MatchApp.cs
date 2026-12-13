@@ -34,6 +34,7 @@ namespace Rts.Run
         public Hud hud { get; }
         public MatchFeed feed { get; }          // null when the feed failed at start
         public PointFeed points { get; }        // the capture points as the viewer sees them; null when the feed failed at start
+        public Rts.Matches.MatchMapPlayer[] seeps { get; } // the map's oil seeps (section 3.10): public map data, drawn as stains
 
         /// The pointer's cursor at client point (x, y): "select", "move", "attack", "capture", "build" or "blocked". Over the HUD,
         /// in watch mode or with nothing to order: "select".
@@ -144,6 +145,7 @@ namespace Rts.Run
                 // shows full at any percent.
                 feed = new MatchFeed(view, sight, ground, unitTypes, Rts.Matches.SetupModule.ScaleResources(loaded.matchMap.resources, config.resourcePercent));
                 points = new PointFeed(ground);
+                seeps = loaded.matchMap.seeps;
             }
             catch (Exception error)
             {

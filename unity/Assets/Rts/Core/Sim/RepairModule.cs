@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 
 namespace Rts.Sim
 {
@@ -43,7 +44,7 @@ namespace Rts.Sim
             for (int j = 0; j < state.highWater; j++)
             {
                 if (j == r || state.alive[j] != 1 || state.owner[j] != state.owner[r] || types.isVehicle[state.typeIndex[j]] != 1) continue;
-                int maxHp = types.maxHp[state.typeIndex[j]];
+                int maxHp = MaxHpOf(state, state.owner[j], state.typeIndex[j]);
                 if (state.hp[j] <= 0 || state.hp[j] >= maxHp) continue;
                 int dx = state.x[j] - state.x[r];
                 int dy = state.y[j] - state.y[r];
@@ -56,16 +57,17 @@ namespace Rts.Sim
                     bestDistSq = d;
                 }
             }
-            if (best != NO_ENTITY) Heal(state, best, amount, types.maxHp[state.typeIndex[best]]);
+            if (best != NO_ENTITY) Heal(state, best, amount, MaxHpOf(state, state.owner[best], state.typeIndex[best]));
         }
 
         private static void FieldRepair(WorldState state, int i)
         {
             FactionDef faction = state.playerFaction[state.owner[i]];
-            if (faction.fieldRepairCapPercent == 0 || state.tick - state.lastCombatTick[i] < faction.fieldRepairDelayTicks) return;
-            int maxHp = state.types.maxHp[state.typeIndex[i]];
+            int capPercent = RepairCapOf(state, state.owner[i]);
+            if (capPercent == 0 || state.tick - state.lastCombatTick[i] < faction.fieldRepairDelayTicks) return;
+            int maxHp = MaxHpOf(state, state.owner[i], state.typeIndex[i]);
             // maxHp <= 2^31 - 1 and percent <= 100: long products; the quotients fit an int.
-            int cap = (int)((long)maxHp * faction.fieldRepairCapPercent / 100);
+            int cap = (int)((long)maxHp * capPercent / 100);
             if (state.hp[i] >= cap) return;
             Heal(state, i, (int)Js.Max(1L, (long)maxHp * faction.fieldRepairPercentPerSecond / 100), cap);
         }

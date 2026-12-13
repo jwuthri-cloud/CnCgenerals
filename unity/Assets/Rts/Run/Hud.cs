@@ -8,6 +8,7 @@ using System.Globalization;
 using Rts.Sim;
 using Rts.Play;
 using Rts.Matches;
+using Rts.Data;
 using static Rts.Play.JsNumber;
 using static Rts.Run.HudStyle;
 
@@ -299,6 +300,9 @@ namespace Rts.Run
                 if (id == null) throw new SimException("match HUD: unit type " + i + " has no id");
                 typeIndexById[id] = i;
             }
+            // A research button's id is an upgrade's; its code is types + u (section 3.3).
+            UpgradeDef[] upgrades = MatchDataModule.MATCH_DATA.upgrades;
+            for (int u = 0; u < upgrades.Length; u++) typeIndexById[upgrades[u].id] = deps.unitTypes.Length + u;
 
             cameraNames = new string[deps.unitTypes.Length];
             weakLines = new string[deps.unitTypes.Length];
@@ -654,7 +658,7 @@ namespace Rts.Run
             {
                 int type = snapshot.typeIndex[rows[i]];
                 selectedTypes.Add(type);
-                selectedHealth.Add(Max(0, Min(1, snapshot.hp[rows[i]] / (double)Js.Max(1, deps.unitTypes[type].maxHp))));
+                selectedHealth.Add(Max(0, Min(1, snapshot.hp[rows[i]] / (double)Js.Max(1, HudModelModule.MaxHpOf(snapshot, rows[i], deps.unitTypes[type])))));
             }
             int structureRow = controller.selectionKind == "structure" && rows.Length == 1 ? rows[0] : -1;
             panel = rows.Length == 0 ? HudTextModule.EMPTY_PANEL : PanelOf(snapshot, rows, structureRow);
@@ -685,7 +689,7 @@ namespace Rts.Run
                     if (row < 0) continue;
                     count++;
                     int type = snapshot.typeIndex[row];
-                    health += Max(0, Min(1, snapshot.hp[row] / (double)Js.Max(1, deps.unitTypes[type].maxHp)));
+                    health += Max(0, Min(1, snapshot.hp[row] / (double)Js.Max(1, HudModelModule.MaxHpOf(snapshot, row, deps.unitTypes[type]))));
                     int seen;
                     armyTypeCounts.TryGetValue(type, out seen);
                     armyTypeCounts[type] = ++seen;
@@ -1548,7 +1552,10 @@ namespace Rts.Run
                 if (i < queue.entries.Count)
                 {
                     AddSkin(qx, cy - 12, cell, cell, i == 0 ? FACE_HOVER : FACE, HudSkin.Facet);
-                    AddImage(qx + 1, cy - 11, cell - 2, cell - 2, ICON_PREFIX + deps.unitTypes[queue.entries[i].typeIndex].id, WHITE);
+                    int entry = queue.entries[i].typeIndex;
+                    // A research entry (types + u) has no model to picture: its name instead (slice 6).
+                    if (entry >= deps.unitTypes.Length) AddText(qx + 2, cy - 10, cell - 4, cell - 4, INK, queue.entries[i].label.ToUpperInvariant(), FONT_TINY, true, HudAlign.MiddleCenter, true);
+                    else AddImage(qx + 1, cy - 11, cell - 2, cell - 2, ICON_PREFIX + deps.unitTypes[entry].id, WHITE);
                     if (i == 0)
                     {
                         AddSweep(qx + 1, cy - 11, cell - 2, cell - 2, 1 - progress);
@@ -1703,9 +1710,11 @@ namespace Rts.Run
             if (entry.typeId != null)
             {
                 double lift = 2 * light;
-                AddImage(x + 1, y + 1 - lift, s - 2, s - 2, ICON_PREFIX + entry.typeId, entry.enabled ? Mix(0xD4D4D4FF, WHITE, light) : 0x60636AA0);
+                // A research button (slice 6) names an upgrade, which has no model to picture: its name instead.
+                if (IsUpgradeId(entry.typeId)) AddText(x + 4, y + 4 - lift, s - 8, s - 30, entry.enabled ? Mix(INK_DIM, INK, light) : INK_FAINT, entry.label.ToUpperInvariant(), FONT_TINY, true, HudAlign.MiddleCenter, true);
+                else AddImage(x + 1, y + 1 - lift, s - 2, s - 2, ICON_PREFIX + entry.typeId, entry.enabled ? Mix(0xD4D4D4FF, WHITE, light) : 0x60636AA0);
                 int queued = QueuedCount(entry);
-                if (queued > 0 && deps.unitTypes[queue.entries[0].typeIndex].id == entry.typeId)
+                if (queued > 0 && EntryId(queue.entries[0].typeIndex) == entry.typeId)
                 {
                     double progress = Max(0, Min(1, queue.progress));
                     AddSweep(x + 1, y + 1, s - 2, s - 2, 1 - progress);
@@ -1760,9 +1769,22 @@ namespace Rts.Run
             int count = 0;
             for (int i = 0; i < queue.entries.Count; i++)
             {
-                if (deps.unitTypes[queue.entries[i].typeIndex].id == entry.typeId) count++;
+                if (EntryId(queue.entries[i].typeIndex) == entry.typeId) count++;
             }
             return count;
+        }
+
+        private static bool IsUpgradeId(string id)
+        {
+            foreach (UpgradeDef upgrade in MatchDataModule.MATCH_DATA.upgrades) if (upgrade.id == id) return true;
+            return false;
+        }
+
+        /// The id of a queue entry: a unit type's, or for types + u the id of upgrade u (section 3.3).
+        private string EntryId(int entry)
+        {
+            int types = deps.unitTypes.Length;
+            return entry < types ? deps.unitTypes[entry].id : MatchDataModule.MATCH_DATA.upgrades[entry - types].id;
         }
 
         /// The tooltip of a command button, a glass card above the command card with its right edge at `right` and its
@@ -1819,10 +1841,17 @@ namespace Rts.Run
             return string.Join(", ", names);
         }
 
+        /// A research button's id is an upgrade's: its role is the upgrade's exact effect text (section 3.3).
         private static string RoleOf(string typeId)
         {
             string role;
-            return typeId != null && TYPE_ROLES.TryGetValue(typeId, out role) ? role : "";
+            if (typeId != null && TYPE_ROLES.TryGetValue(typeId, out role)) return role;
+            UpgradeDef[] upgrades = MatchDataModule.MATCH_DATA.upgrades;
+            for (int u = 0; u < upgrades.Length; u++)
+            {
+                if (upgrades[u].id == typeId) return MatchDataModule.MATCH_DATA.upgradeTexts[u];
+            }
+            return "";
         }
 
         /// The cost part of a detail "<cost> · <seconds> s".

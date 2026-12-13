@@ -62,6 +62,8 @@ namespace Rts.Game
         private LineRenderer[] ringBacks;
         private uint[] colourNow;
         private bool disposed;
+        private readonly System.Collections.Generic.List<GameObject> seepMarks = new System.Collections.Generic.List<GameObject>();
+        private Material seepMaterial;
 
         public PointViews(Transform parent)
         {
@@ -108,10 +110,33 @@ namespace Rts.Game
             }
         }
 
+        /// Oil seeps (section 3.10): a dark, flat stain over the 2 x 2 tiles of each seep, so a USA player sees where an
+        /// Oil Well can stand (the build ghost covers one seep tile). Made once; null or empty draws nothing.
+        public void ShowSeeps(Rts.Matches.MatchMapPlayer[] seeps, Rts.Play.Heightfield ground)
+        {
+            if (disposed || seepMarks.Count > 0 || seeps == null || seeps.Length == 0 || ground == null) return;
+            seepMaterial = MatchResources.CopyMaterial(MatchMaterials.SLAB);
+            seepMaterial.SetColor(MatchMaterials.LIT_BASE_COLOR, new Color(0.07f, 0.06f, 0.05f));
+            foreach (Rts.Matches.MatchMapPlayer seep in seeps)
+            {
+                GameObject stain = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.Destroy(stain.GetComponent<Collider>());
+                stain.name = "oil seep " + seep.tileX.ToString(CultureInfo.InvariantCulture) + "," + seep.tileY.ToString(CultureInfo.InvariantCulture);
+                stain.transform.SetParent(parent, false);
+                float x = seep.tileX + 0.5f, z = seep.tileY + 0.5f;
+                stain.transform.position = new Vector3(x, (float)ground.HeightAt(x, z) + 0.03f, z);
+                stain.transform.localScale = new Vector3(1.7f, 0.02f, 1.7f);
+                stain.GetComponent<Renderer>().sharedMaterial = seepMaterial;
+                seepMarks.Add(stain);
+            }
+        }
+
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
+            foreach (GameObject stain in seepMarks) WorldViewParts.DestroyIfAlive(stain);
+            WorldViewParts.DestroyIfAlive(seepMaterial);
             if (roots != null) for (int k = 0; k < roots.Length; k++) WorldViewParts.DestroyIfAlive(roots[k]);
             if (teamMaterials != null) for (int k = 0; k < teamMaterials.Length; k++) WorldViewParts.DestroyIfAlive(teamMaterials[k]);
             WorldViewParts.DestroyIfAlive(concrete);

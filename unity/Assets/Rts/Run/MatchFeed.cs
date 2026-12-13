@@ -426,7 +426,8 @@ namespace Rts.Run
             units.aimRadians[entry] = aim;
             units.clip[entry] = ClipOf(state);
             units.clipPhase[entry] = SlotPhase(id); // instancing.ts:174-180, by entity id (new in the Unity build)
-            units.health[entry] = HealthOf(latest.hp[row], unitTypes[typeIndex].maxHp);
+            // The snapshot's max hit points carry the owner's upgrades (section 3.3).
+            units.health[entry] = HealthOf(latest.hp[row], HudModelModule.MaxHpOf(latest, row, unitTypes[typeIndex]));
         }
 
         /// feed.ts:112-119, between interpolated positions: from the unit to its target; the facing when it has no

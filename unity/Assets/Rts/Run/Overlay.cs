@@ -112,7 +112,7 @@ namespace Rts.Run
             orderMarkers.Update(input.stepMs, ground, marks);
             effects.Update(input.stepMs, input.view, input.sight, ground, drawEffects ? marks : hiddenMarks);
             hiddenMarks.Clear();
-            healthBars.Structures(input.sight.structures, ground, marks);
+            healthBars.Structures(input.sight.structures, ground, marks, input.view.latest);
             healthBars.Units(input.view, input.sight, input.alpha, ground, marks, controller != null ? controller.selection : null);
             healthBars.Ineffective(input.view, input.sight, input.alpha, ground, Rts.Data.MatchDataModule.MATCH_ARMOR_TABLE, marks);
             OverlayGeometry.Append(batch, marks, ground, input.camera);

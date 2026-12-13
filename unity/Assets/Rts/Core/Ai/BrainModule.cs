@@ -148,6 +148,7 @@ namespace Rts.Ai
             };
             BuildStructures(state, turn);
             TrainHarvesters(state, turn);
+            Research(state, turn);
             TrainArmy(state, turn);
             ScoutEnemyStart(state, turn);
             CapturePoints(state, turn);
@@ -239,11 +240,13 @@ namespace Rts.Ai
             throw new SimException("computer player " + player + ": owns no structure when it first thinks");
         }
 
-        /// The faction's army weight of each type times the doctrine's weight of its producer's place in the build order.
+        /// The faction's army weight of each type times the doctrine's weight of its producer's place in
+        /// the build order; "vehicles" favours the last producer of the order (the tech building trains nothing).
         private static int[] DoctrineWeights(string doctrine, Roles roles)
         {
             int[] weights = new int[roles.typeCount];
-            int last = roles.buildOrder.Length - 1;
+            int last = 0;
+            for (int t = 0; t < roles.typeCount; t++) last = Js.Max(last, roles.category[t]);
             for (int t = 0; t < roles.typeCount; t++)
             {
                 int category = roles.category[t];
@@ -333,8 +336,56 @@ namespace Rts.Ai
                 return;
             }
             int next = NextInBuildOrder(roles, scan);
-            if (next != NONE) TryBuild(state, turn, next);
-            else if (state.launched && roles.defence != NONE && scan.liveOfType[roles.defence] < roles.defenceCount) TryBuild(state, turn, roles.defence);
+            if (next != NONE)
+            {
+                TryBuild(state, turn, next);
+                return;
+            }
+            // Income buildings once the build order stands (section 3.10), then the defences once it has attacked.
+            if (scan.liveOfType[roles.income] < roles.incomeCount && TryBuild(state, turn, roles.income)) return;
+            if (state.launched && roles.defence != NONE && scan.liveOfType[roles.defence] < roles.defenceCount) TryBuild(state, turn, roles.defence);
+        }
+
+        // ---- Rule 3: upgrades ----
+
+        /// The first upgrade of the faction's order that the player has not researched (it may be queued); NONE when all are done.
+        private static int NextUpgrade(BrainState state, Turn turn)
+        {
+            // A world made without upgrades (tests) researches nothing.
+            if (turn.world.config.upgrades == null) return NONE;
+            foreach (int u in turn.bound.roles.upgradeOrder)
+            {
+                if (UpgradesModule.ResearchState(turn.world, state.player, u) != UpgradesModule.RESEARCH_DONE) return u;
+            }
+            return NONE;
+        }
+
+        /// One research at a time, in the faction's order, in a complete tech building, once it can pay.
+        private static void Research(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int u = NextUpgrade(state, turn);
+            if (u == NONE || scan.completeOfType[roles.tech] == 0 || UpgradesModule.ResearchState(turn.world, state.player, u) == UpgradesModule.RESEARCH_QUEUED) return;
+            int cost = turn.world.config.upgrades[u].cost;
+            if (turn.budget < cost) return;
+            int lab = ShortestQueue(turn, (structureType) => structureType == roles.tech, QUEUE_LIMIT);
+            if (lab == NONE) return;
+            Send(state, turn, new Command { tick = turn.world.tick, player = state.player, seq = state.seq, type = "train", structure = lab, typeIndex = roles.typeCount + u });
+            turn.budget -= cost;
+            scan.queueLength[lab] += 1;
+        }
+
+        /// What the army keeps back: the next structure of the build order, else the next upgrade to start.
+        private static int ReserveFor(BrainState state, Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int next = NextInBuildOrder(roles, scan);
+            if (next != NONE) return roles.cost[next];
+            int u = NextUpgrade(state, turn);
+            if (u == NONE || UpgradesModule.ResearchState(turn.world, state.player, u) == UpgradesModule.RESEARCH_QUEUED) return 0;
+            return turn.world.config.upgrades[u].cost;
         }
 
         /// Builds the power structure, or trains the power unit (Iraq's Generator Truck, which stays parked where it appears).
@@ -359,7 +410,10 @@ namespace Rts.Ai
             byte[] blocked = turn.bound.blocked;
             int cost = roles.cost[typeIndex];
             if (turn.budget < cost || !RequirementsMet(roles, scan, typeIndex)) return false;
-            int site = FindSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
+            int site =
+                roles.onSeep[typeIndex] == 1
+                    ? FindSeepSite(turn.world, state.player, roles, typeIndex, scan.anchor)
+                    : FindSite(turn.world, state.player, roles, typeIndex, scan.anchor, blocked);
             if (site == NO_SITE) return false;
             int width = turn.world.config.map.width;
             // JS: Math.floor(site / width); both sides are non-negative here, so C# '/' gives the same.
@@ -432,16 +486,15 @@ namespace Rts.Ai
 
         /// While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
         /// unit picked by the doctrine weights, keeping back the cost of the next structure of the
-        /// build order. A pick that cannot be paid yet is kept for the next think, so cheap units do
-        /// not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
+        /// build order or of the next upgrade (ReserveFor). A pick that cannot be paid yet is kept for
+        /// the next think, so cheap units do not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
         /// player spends what it has left on what it can afford.
         private static void TrainArmy(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
             bool broke = scan.resourcesLeft == 0 && scan.cargo == 0;
-            int next = NextInBuildOrder(roles, scan);
-            int reserve = next == NONE || broke ? 0 : roles.cost[next];
+            int reserve = broke ? 0 : ReserveFor(state, turn);
             List<int> candidates = new List<int>();
             while (UnderUnitCap(turn))
             {

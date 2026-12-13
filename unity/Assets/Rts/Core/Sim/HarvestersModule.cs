@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.FlowfieldModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.StructuresModule;
@@ -160,7 +161,7 @@ namespace Rts.Sim
                     int player = state.owner[i];
                     // Credits are 32-bit: they stop at the largest value instead of wrapping.
                     // long: credits + cargo can pass 2^31; the cast after the clamp is exact.
-                    state.credits[player] = (int)Min((long)ConstantsModule.INT32_MAX,(long)state.credits[player] + state.cargo[i]);
+                    state.credits[player] = (int)Min((long)ConstantsModule.INT32_MAX,(long)state.credits[player] + DeliveryOf(state, player, state.cargo[i]));
                     state.cargo[i] = 0;
                 }
             }

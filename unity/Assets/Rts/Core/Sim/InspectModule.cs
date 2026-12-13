@@ -30,13 +30,13 @@ namespace Rts.Sim
         /// Why a train command with these arguments would be rejected if it ran now: the first failed
         /// check of match-spec section 4.5, or null. Arguments are checked like those of issueCommand.
         /// TS: TrainRefusal | null; the refusal is a string ("defeated", "structure", "not-produced",
-        /// "requires", "credits", "queue-full", "unit-cap").
+        /// "researched", "researching", "requires", "credits", "queue-full", "unit-cap").
         public static string TrainRefusal(WorldState world, int player, int structure, int typeIndex)
         {
             WorldState state = ToState(world);
             RequirePlayer(state, player, "trainRefusal");
             RequireEntity(state, structure, "trainRefusal structure");
-            RequireTypeIndex(state, typeIndex, "trainRefusal");
+            RequireInt(typeIndex, 0, state.config.unitTypes.Length + state.upgradeCount - 1, "trainRefusal typeIndex");
             return TrainCheck(state, player, structure, typeIndex);
         }
 

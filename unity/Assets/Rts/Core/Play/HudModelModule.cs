@@ -27,8 +27,8 @@ namespace Rts.Play
             return labels;
         }
 
-        /// Hotkeys of the buttons by their position in a list.
-        private static readonly string[] HOTKEYS = { "Z", "X", "C", "V", "B", "N" };
+        /// Hotkeys of the buttons by their position in a list (the Unity HUD's POSITION_HOTKEYS).
+        private static readonly string[] HOTKEYS = { "Z", "X", "C", "V", "B", "N", "M", "Q", "W", "E", "R", "T", "Y" };
         /// Ring diameter as a multiple of the unit's body radius.
         private const double RING_SCALE = 2.6;
 
@@ -225,6 +225,13 @@ namespace Rts.Play
             int credits = snapshot.credits[player];
             bool queueFull = snapshot.queueLength[structureRow] >= QUEUE_LIMIT;
             bool atCap = UnitsTowardCap(snapshot, player, unitTypes) >= maxUnitsPerPlayer;
+            int[] researches = structure.researches ?? new int[0];
+            if (researches.Length > 0)
+            {
+                List<ButtonState> research = new List<ButtonState>();
+                for (int position = 0; position < researches.Length; position++) research.Add(ResearchButton(snapshot, player, unitTypes, researches[position], position, queueFull));
+                return research;
+            }
             // TS: structure.produces.map((typeIndex, position) => ...)
             int[] produces = structure.produces;
             List<ButtonState> buttons = new List<ButtonState>();
@@ -244,6 +251,60 @@ namespace Rts.Play
             return buttons;
         }
 
+        /// A research button of a tech building (section 3.3): the upgrade's name, cost, time and exact
+        /// effect text; disabled when researched, queued, too dear or the queue is full, in that order.
+        private static ButtonState ResearchButton(Snapshot snapshot, int player, UnitTypeDef[] unitTypes, int u, int position, bool queueFull)
+        {
+            UpgradeDef[] upgrades = Rts.Data.MatchDataModule.MATCH_DATA.upgrades;
+            if (u < 0 || u >= upgrades.Length) throw new SimException("hud: unknown upgrade " + u);
+            UpgradeDef upgrade = upgrades[u];
+            int at = player * upgrades.Length + u;
+            // TS: snapshot.upgrades?.[at] ?? RESEARCH_NONE.
+            int research = snapshot.upgrades != null && at < snapshot.upgrades.Length ? snapshot.upgrades[at] : UpgradesModule.RESEARCH_NONE;
+            string reason = null;
+            if (research == UpgradesModule.RESEARCH_DONE) reason = "researched";
+            else if (research == UpgradesModule.RESEARCH_QUEUED) reason = "researching";
+            else if (snapshot.credits[player] < upgrade.cost) reason = "credits";
+            else if (queueFull) reason = "queue-full";
+            return new ButtonState
+            {
+                typeIndex = unitTypes.Length + u,
+                id = upgrade.id,
+                label = Rts.Data.MatchDataModule.MATCH_DATA.upgradeNames[u],
+                cost = upgrade.cost,
+                seconds = (int)JsNumber.Ceil((double)upgrade.ticks / TICKS_PER_SECOND),
+                hotkey = HotkeyAt(position),
+                enabled = reason == null,
+                reason = reason,
+                missing = new string[0],
+                effect = Rts.Data.MatchDataModule.MATCH_DATA.upgradeTexts[u],
+            };
+        }
+
+        /// Label of a queue entry: a unit type, or types + u for the research of upgrade u.
+        private static string EntryLabel(UnitTypeDef[] unitTypes, int entry)
+        {
+            if (entry < unitTypes.Length) return LabelOf(TypeAt(unitTypes, entry));
+            int u = entry - unitTypes.Length;
+            if (u >= Rts.Data.MatchDataModule.MATCH_DATA.upgrades.Length) throw new SimException("hud: unknown queue entry " + entry);
+            return Rts.Data.MatchDataModule.MATCH_DATA.upgradeNames[u];
+        }
+
+        /// Ticks of a queue entry: a unit type's build ticks, or an upgrade's research ticks.
+        private static int EntryTicks(UnitTypeDef[] unitTypes, int entry)
+        {
+            if (entry < unitTypes.Length) return BuildOf(unitTypes, entry).ticks;
+            int u = entry - unitTypes.Length;
+            if (u >= Rts.Data.MatchDataModule.MATCH_DATA.upgrades.Length) throw new SimException("hud: unknown queue entry " + entry);
+            return Rts.Data.MatchDataModule.MATCH_DATA.upgrades[u].ticks;
+        }
+
+        /// Max hit points of a row: the snapshot's (with upgrades), else the type's.
+        public static int MaxHpOf(Snapshot snapshot, int row, UnitTypeDef unitType)
+        {
+            return snapshot.maxHp != null && row < snapshot.maxHp.Length ? snapshot.maxHp[row] : unitType.maxHp;
+        }
+
         public static QueueView QueueOf(Snapshot snapshot, int structureRow, UnitTypeDef[] unitTypes)
         {
             CheckRow(snapshot, structureRow);
@@ -252,7 +313,7 @@ namespace Rts.Play
             for (int slot = 0; slot < length; slot++)
             {
                 int typeIndex = snapshot.queueTypes[structureRow * QUEUE_LIMIT + slot];
-                entries.Add(new QueueEntry { typeIndex = typeIndex, label = LabelOf(TypeAt(unitTypes, typeIndex)) });
+                entries.Add(new QueueEntry { typeIndex = typeIndex, label = EntryLabel(unitTypes, typeIndex) });
             }
             if (entries.Count == 0) return new QueueView { entries = entries, progress = 0, waiting = false };
             int ticksLeft = snapshot.queueTicksLeft[structureRow];
@@ -260,7 +321,7 @@ namespace Rts.Play
             {
                 entries = entries,
                 // Real division: 1 - 63 / 210 is 0.7.
-                progress = 1 - (double)ticksLeft / BuildOf(unitTypes, entries[0].typeIndex).ticks,
+                progress = 1 - (double)ticksLeft / EntryTicks(unitTypes, entries[0].typeIndex),
                 waiting = ticksLeft == 0,
             };
         }
@@ -286,7 +347,7 @@ namespace Rts.Play
             return new SelectionSingle
             {
                 hp = snapshot.hp[row],
-                maxHp = unitType.maxHp,
+                maxHp = MaxHpOf(snapshot, row, unitType),
                 cargo = unitType.harvester == null ? null : new SelectionCargo { carried = snapshot.cargo[row], capacity = unitType.harvester.capacity },
                 // Real division; BuildOf only for a structure under construction.
                 construction = constructionLeft > 0 ? 1 - (double)constructionLeft / BuildOf(unitTypes, snapshot.typeIndex[row]).ticks : (double?)null,
@@ -314,7 +375,7 @@ namespace Rts.Play
                 }
                 group.count += 1;
                 group.hp += snapshot.hp[row];
-                group.maxHp += unitType.maxHp;
+                group.maxHp += MaxHpOf(snapshot, row, unitType);
             }
             // TS: [...byType.values()].sort((a, b) => a.typeIndex - b.typeIndex)
             Js.StableSort(groups, (a, b) => Js.Compare(a.typeIndex, b.typeIndex));

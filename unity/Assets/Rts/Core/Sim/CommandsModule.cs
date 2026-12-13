@@ -95,7 +95,8 @@ namespace Rts.Sim
         private static Command ValidateTrain(WorldState state, Command command, int tick, int player, int seq)
         {
             int structure = RequireInt(command.structure, 0, state.capacity - 1, "command.structure");
-            int typeIndex = RequireInt(command.typeIndex, 0, state.config.unitTypes.Length - 1, "command.typeIndex");
+            // Codes from unitTypes.length on research an upgrade (section 3.3).
+            int typeIndex = RequireInt(command.typeIndex, 0, state.config.unitTypes.Length + state.upgradeCount - 1, "command.typeIndex");
             return new Command { tick = tick, player = player, seq = seq, type = "train", structure = structure, typeIndex = typeIndex };
         }
 

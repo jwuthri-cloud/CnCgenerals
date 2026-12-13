@@ -6,7 +6,7 @@
 //   CommandType  = "move" | "attackMove" | "stop"
 //   BuildRefusal = "defeated" | "not-buildable" | "requires" | "credits" | "placement"
 //     (why a build command would fail now: the first failed check of match-spec section 4.4, in that order)
-//   TrainRefusal = "defeated" | "structure" | "not-produced" | "requires" | "credits" | "queue-full" | "unit-cap"
+//   TrainRefusal = "defeated" | "structure" | "not-produced" | "researched" | "requires" | "credits" | "queue-full" | "unit-cap"
 //     (why a train command would fail now: the first failed check of match-spec section 4.5, in that order)
 using System;
 using System.Collections.Generic;
@@ -41,9 +41,40 @@ namespace Rts.Sim
         public int[] produces; // type indices this structure can train
         public bool? survival; // counts for survival (milestone-1 section 3.9); TS optional, default true
         public bool? powered; // its weapon fires only while its owner's power is on (section 3.1); default false
+        public IncomeDef income; // an income building (section 3.10); TS optional: null = undefined
+        public int[] researches; // a tech building: indices into config.upgrades it researches (section 3.3); TS optional: null = undefined
     }
 
     /// Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew).
+    /// An income building (milestone-1 section 3.10): pays its owner every INCOME_TICKS while complete.
+    public sealed class IncomeDef
+    {
+        public int credits; // per payment, before the owner's contracts bonus
+        public int perMinute; // added to each payment for every full minute since completion ...
+        public int cap; // ... up to this payment (credits when perMinute is 0)
+        public int bountyPercent; // while complete: its owner gets this percent of the cost of each enemy unit it destroys
+        public bool onSeep; // only on an oil seep, and only it may stand on one
+    }
+
+    /// A player-wide upgrade (milestone-1 section 3.3), as UpgradeDef of src/sim/types.ts. stat is one of
+    /// "max_hp", "damage", "speed", "range", "sight", "power", "harvest", "repair_cap".
+    public sealed class UpgradeDef
+    {
+        public string id; // unique name, for tools only
+        public int cost;
+        public int ticks;
+        public string stat;
+        public int amount;
+        public int[] types; // type indices it changes; empty for a player stat
+    }
+
+    /// An oil seep tile (section 3.10).
+    public sealed class SeepTile
+    {
+        public int tileX;
+        public int tileY;
+    }
+
     public sealed class RepairDef
     {
         public int range; // fixed point, centre to centre
@@ -136,6 +167,8 @@ namespace Rts.Sim
         public FactionDef[] factions; // with playerFactions; default: no faction mechanisms; TS optional: null = undefined
         public int[] playerFactions; // faction index per player; TS optional: null = undefined
         public CapturePoint[] capturePoints; // default: none; TS optional: null = undefined
+        public UpgradeDef[] upgrades; // default: none; TS optional: null = undefined
+        public SeepTile[] oilSeeps; // tiles where only an onSeep structure may stand; default: none; TS optional: null = undefined
     }
 
     /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand. `type` says which fields are used.

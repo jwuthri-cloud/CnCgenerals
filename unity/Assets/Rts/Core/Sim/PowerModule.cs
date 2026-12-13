@@ -3,6 +3,7 @@
 // and its switch-offs. Tick step 2, before construction and production.
 using System;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
 
@@ -56,7 +57,7 @@ namespace Rts.Sim
             {
                 if (alive[i] != 1) continue;
                 int type = typeIndex[i];
-                int power = types.power[type];
+                int power = PowerOf(state, i);
                 if (power == 0) continue;
                 int p = owner[i];
                 if (types.isStructure[type] == 1)

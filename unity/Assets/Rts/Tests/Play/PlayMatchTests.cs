@@ -165,6 +165,8 @@ namespace Rts.Tests.Play
             bool defenceDone = false;
             // The capture points (milestone-1 slice 5): a point being captured with its ring, and an owned point.
             bool captureDone = false, ownedDone = false;
+            // The research progress (milestone-1 slice 6): the first tech building at least a quarter into an upgrade.
+            bool researchDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
@@ -176,6 +178,11 @@ namespace Rts.Tests.Play
                         CloseupPicture(run, "capture.png", output.points.x[k], output.points.z[k]);
                         captureDone = true;
                     }
+                }
+                if (!researchDone && boot.app != null && ResearchSpot(boot.app, 0.25, out double rx, out double rz))
+                {
+                    CloseupPicture(run, "research.png", rx, rz);
+                    researchDone = true;
                 }
                 if (!ownedDone && boot.app != null && output.points != null)
                 {
@@ -267,6 +274,7 @@ namespace Rts.Tests.Play
             // MatchBoot counts its frames after each Update, so inside Update number k the clock reads k * FRAME_MS.
             Begin(ScriptedPerson.Config(), () => boot.frames * ScriptedPerson.FRAME_MS,
                 (app, last) => script.done ? idle(app, last) : script.Next(app, last));
+            // The research buttons picture (slice 6) moves the pointer after the script: it sets `idle` again.
             for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
 
             int[] pictureTicks = ScriptedPerson.PICTURE_TICKS;
@@ -359,6 +367,34 @@ namespace Rts.Tests.Play
                 controller.Cancel();
                 for (int i = 0; i < 40 && boot.app != null; i++) yield return null;
                 Picture(run, "scripted-armies.png");
+            }
+            if (boot.app != null && run.fault == null)
+            {
+                // Milestone-1 slice 6: a Research Lab of the person (put in by the test: the script builds none), selected,
+                // with the pointer on its first research button: the buttons and the tooltip with the exact effect text.
+                // Then the research starts and the lab shows its progress. After the oracle checks: the match is free.
+                int lab = PlaceResearchLab(boot.app);
+                for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+                int row = boot.app == null ? -1 : RowOfEntity(boot.app.view.latest, lab);
+                if (row >= 0)
+                {
+                    boot.app.controller.LeftClick(new Hit { kind = "entity", row = row }, false);
+                    for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+                    HudRegion button = boot.app == null ? null : boot.app.hud.FindRegion("train:usa_smart_grid");
+                    if (button == null) run.Fail("the selected Research Lab shows no research button train:usa_smart_grid");
+                    else
+                    {
+                        idle = PointerInput(button.x + button.width / 2, button.y + button.height / 2);
+                        for (int i = 0; i < 30 && boot.app != null; i++) yield return null;
+                        Picture(run, "research-buttons.png");
+                        boot.app.controller.Train(boot.app.unitTypes.Length + IndexOfUpgrade("usa_smart_grid"));
+                        idle = EmptyInput();
+                        for (int i = 0; i < 240 && boot.app != null; i++) yield return null;
+                        Snapshot latest = boot.app.view.latest;
+                        int labRow = RowOfEntity(latest, lab);
+                        if (labRow >= 0) CloseupPicture(run, "research-progress.png", latest.x[labRow] / (double)ConstantsModule.FP_ONE, latest.y[labRow] / (double)ConstantsModule.FP_ONE);
+                    }
+                }
             }
 
             FrameOutput end = boot.lastOutput;
@@ -702,6 +738,91 @@ namespace Rts.Tests.Play
                 frame.SetScreen(WIDTH, HEIGHT);
                 return frame;
             };
+        }
+
+        /// An input of the frames to come: the screen, and the pointer still at client point (x, y).
+        private static MatchInputSource PointerInput(double x, double y)
+        {
+            InputFrame frame = new InputFrame();
+            return (app, last) =>
+            {
+                frame.Clear();
+                frame.SetScreen(WIDTH, HEIGHT);
+                frame.SetPointerFromScreen(x * HEIGHT / InputFrame.CLIENT_HEIGHT, HEIGHT - y * HEIGHT / InputFrame.CLIENT_HEIGHT);
+                return frame;
+            };
+        }
+
+        private static int IndexOfUpgrade(string id)
+        {
+            UpgradeDef[] upgrades = Rts.Data.MatchDataModule.MATCH_DATA.upgrades;
+            for (int u = 0; u < upgrades.Length; u++) if (upgrades[u].id == id) return u;
+            throw new InvalidOperationException("no upgrade " + id);
+        }
+
+        /// The simulation world of the app's runner. Test only: the runner keeps it private.
+        private static WorldState WorldOf(MatchApp app)
+        {
+            const System.Reflection.BindingFlags PRIVATE = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            object runner = typeof(MatchApp).GetField("runner", PRIVATE).GetValue(app);
+            Session session = (Session)typeof(MatchRunner).GetField("session", PRIVATE).GetValue(runner);
+            return session.world;
+        }
+
+        /// A complete Research Lab of the person on the first free site near its first structure, and credits for every
+        /// upgrade. Returns its entity index, or -1 when no site is free.
+        private static int PlaceResearchLab(MatchApp app)
+        {
+            WorldState world = WorldOf(app);
+            int player = app.viewer ?? 0;
+            int lab = Rts.Data.MatchDataModule.MatchTypeIndex("usa_research_lab");
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || world.owner[i] != player || world.config.unitTypes[world.typeIndex[i]].structure == null) continue;
+                int cx = world.x[i] / ConstantsModule.FP_ONE, cy = world.y[i] / ConstantsModule.FP_ONE;
+                for (int ring = 4; ring <= 12; ring++)
+                {
+                    for (int dy = -ring; dy <= ring; dy++)
+                    {
+                        for (int dx = -ring; dx <= ring; dx++)
+                        {
+                            if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring || !StructuresModule.CanPlaceStructure(world, player, lab, cx + dx, cy + dy)) continue;
+                            world.credits[player] = Math.Max(world.credits[player], 6000);
+                            return StructuresModule.SpawnStructure(world, lab, player, cx + dx, cy + dy);
+                        }
+                    }
+                }
+                return -1;
+            }
+            return -1;
+        }
+
+        private static int RowOfEntity(Snapshot snapshot, int entity)
+        {
+            if (snapshot == null || entity < 0) return -1;
+            for (int row = 0; row < snapshot.count; row++) if (snapshot.id[row] == entity) return row;
+            return -1;
+        }
+
+        /// A structure in view whose first queue entry is a research (types + u) at least `least` done: its centre.
+        private static bool ResearchSpot(MatchApp app, double least, out double x, out double z)
+        {
+            x = z = 0;
+            Snapshot s = app.view.latest;
+            if (s == null) return false;
+            int types = app.unitTypes.Length;
+            for (int row = 0; row < s.count; row++)
+            {
+                if (s.queueLength[row] == 0) continue;
+                int u = s.queueTypes[row * ConstantsModule.QUEUE_LIMIT] - types;
+                if (u < 0) continue;
+                double progress = 1 - s.queueTicksLeft[row] / (double)Rts.Data.MatchDataModule.MATCH_DATA.upgrades[u].ticks;
+                if (progress < least) continue;
+                x = s.x[row] / (double)ConstantsModule.FP_ONE;
+                z = s.y[row] / (double)ConstantsModule.FP_ONE;
+                return true;
+            }
+            return false;
         }
 
         /// World units between a tank and a structure for the close-up during the match.

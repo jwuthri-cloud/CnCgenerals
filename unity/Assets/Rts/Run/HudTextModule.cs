@@ -147,6 +147,7 @@ namespace Rts.Run
                 (action == "build" ? "Build" : "Train") + " " + button.label + (hotkey == null ? "" : " [" + hotkey + "]"),
                 cost + " credits, " + seconds + " s",
             };
+            if (button.effect != null) titleParts.Add(button.effect);
             if (reason != null) titleParts.Add(reason);
             return new GridEntry
             {
@@ -177,6 +178,8 @@ namespace Rts.Run
                     return "Needs " + string.Join(", ", button.missing);
                 case "queue-full": return "Queue is full";
                 case "unit-cap": return "Unit limit reached";
+                case "researched": return "Researched";
+                case "researching": return "Researching";
                 case null: throw new SimException("button " + button.id + " is disabled without a reason");
                 default: throw new SimException("button " + button.id + " has an unknown reason \"" + button.reason + "\"");
             }

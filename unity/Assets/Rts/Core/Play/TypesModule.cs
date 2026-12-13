@@ -22,7 +22,7 @@ namespace Rts.Play
     // TS string unions (no C# type, they stay `string` with the same texts):
     //   MarkerKind   = "move" | "attack"
     //   Notice       = "rejected" | "cannot-place" (short messages for the player)
-    //   ButtonReason = "credits" | "requires" | "queue-full" | "unit-cap"
+    //   ButtonReason = "credits" | "requires" | "queue-full" | "unit-cap" | "researched" | "researching"
     //   Controller['selectionKind'] = "none" | "units" | "structure"
     //
     // Objects with methods are declared next to the function that makes them (as WorldState lives in WorldModule.cs);
@@ -181,6 +181,7 @@ namespace Rts.Play
         public bool enabled;
         public string reason; // ButtonReason text: why the button is disabled; null when enabled
         public string[] missing; // labels of the required structures the player does not own, for reason "requires"
+        public string effect; // a research button (typeIndex = types + upgrade): the exact effect text (section 3.3); TS optional: null = undefined
     }
 
     /// TS: the anonymous entry type of QueueView.entries.

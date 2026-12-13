@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.DirectionsModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.SpatialModule;
@@ -168,7 +169,7 @@ namespace Rts.Sim
                 ClearOrder(state, i);
                 return;
             }
-            int step = AxisStep(direction, state.types.speed[state.typeIndex[i]]);
+            int step = AxisStep(direction, SpeedOf(state, i));
             state.deltaX[i] = DIR_DX[direction] * step;
             state.deltaY[i] = DIR_DY[direction] * step;
             // At most 7 * 128 = 896: fits a Uint16Array without a wrap.
@@ -178,7 +179,7 @@ namespace Rts.Sim
         /// Plans a straight move along (dx, dy), whose length is `distance` (> 0), at most `speed` long, and faces it.
         private static void SteerAlong(WorldState state, int i, int dx, int dy, int distance)
         {
-            int step = Js.Min(state.types.speed[state.typeIndex[i]], distance);
+            int step = Js.Min(SpeedOf(state, i), distance);
             // long: dx * step can reach (2^22 - 1) * 512, close to 2^31. The quotient's size is at most step.
             state.deltaX[i] = (int)DivTrunc((long)dx * step, distance);
             state.deltaY[i] = (int)DivTrunc((long)dy * step, distance);

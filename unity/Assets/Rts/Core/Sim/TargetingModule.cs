@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.SpatialModule;
 using static Rts.Sim.PowerModule;
@@ -53,7 +54,7 @@ namespace Rts.Sim
                     SetTarget(state, i, NO_ENTITY);
                     continue;
                 }
-                int sight = AcquireReach(state, type);
+                int sight = AcquireReach(state, i);
                 int ignored = ignoredTarget[i];
                 if (ignored != NO_ENTITY && DistSq(x[i], y[i], x[ignored], y[ignored]) > ReachSq(state, sight, ignored))
                 {
@@ -71,9 +72,9 @@ namespace Rts.Sim
         }
 
         /// How far the type looks for targets: its weapon range when indirect, else its sight.
-        private static int AcquireReach(WorldState state, int type)
+        private static int AcquireReach(WorldState state, int i)
         {
-            return state.types.indirect[type] == 1 ? state.types.range[type] : state.types.sight[type];
+            return state.types.indirect[state.typeIndex[i]] == 1 ? RangeOf(state, i) : SightOf(state, i);
         }
 
         /// A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now.
@@ -105,8 +106,8 @@ namespace Rts.Sim
             int layers = grid.layers;
             byte[] layerOf = grid.layerOf;
             int type = typeIndex[i];
-            int sight = AcquireReach(state, type);
-            int range = types.range[type];
+            int sight = AcquireReach(state, i);
+            int range = RangeOf(state, i);
             int targets = types.targets[type];
             bool indirect = types.indirect[type] == 1;
             int ignored = state.ignoredTarget[i];

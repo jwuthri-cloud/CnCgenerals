@@ -54,6 +54,8 @@ namespace Rts.Play
                 defeated = Js.Copy(world.defeated),
                 resourceAmount = Js.Copy(world.resourceAmount),
                 unitCosts = UnitCostsOf(session),
+                upgrades = UpgradesOf(session),
+                maxHp = new int[count],
                 vision = new byte[world.credits.Length * world.config.map.width * world.config.map.height],
                 memory = MemoryOf(session),
                 power = PowerOf(session),
@@ -107,6 +109,20 @@ namespace Rts.Play
                 points[at + 6] = s.captor;
             }
             return points;
+        }
+
+        /// The research state of every upgrade for every player, upgrades numbers per player.
+        private static byte[] UpgradesOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int count = world.config.upgrades?.Length ?? 0;
+            byte[] states = new byte[players * count];
+            for (int p = 0; p < players; p++)
+            {
+                for (int u = 0; u < count; u++) states[p * count + u] = (byte)UpgradesModule.ResearchState(world, p, u);
+            }
+            return states;
         }
 
         /// What each type costs each player now, types numbers per player.
@@ -167,6 +183,7 @@ namespace Rts.Play
             snapshot.y[row] = world.y[i];
             snapshot.facing[row] = world.facing[i];
             snapshot.hp[row] = world.hp[i];
+            snapshot.maxHp[row] = UpgradesModule.EntityMaxHp(world, i);
             snapshot.targetRow[row] = TargetRowOf(world.tick, i, EntityTarget(world, i), rowOf);
             snapshot.constructionLeft[row] = world.constructionLeft[i];
             snapshot.cargo[row] = world.cargo[i];

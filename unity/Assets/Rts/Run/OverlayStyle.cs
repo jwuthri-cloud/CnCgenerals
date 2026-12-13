@@ -80,6 +80,7 @@ namespace Rts.Run
         public const double INEFFECTIVE_BAR_HEIGHT = 0.07;
         public static readonly double[] INEFFECTIVE_COLOR = { 0.86, 0.33, 0.27 };
         public static readonly double[] PROGRESS_COLOR = { 0.94, 0.65, 0.23 }; // new: the HUD amber (structures.ts:58 is yellow)
+        public static readonly double[] RESEARCH_COLOR = { 0.36, 0.78, 1.0 }; // new (slice 6): the research of an upgrade, cyan
         // particles.ts and play-page.ts (kept), and the look of the first version (new)
         public const int EFFECT_SLOTS = 8; // play-page.ts:53
         public const double RELOCATE_INTERVAL_MS = 250; // particles.ts:19
@@ -108,7 +109,8 @@ namespace Rts.Run
 
         /// The top of a structure's built-in model above its base at full size, world units: the `height` of each
         /// model of src/render/match/structure-models.ts, by role: every faction's headquarters, infantry building
-        /// (first of its build order), vehicle building (second), power structure and defence. The bars of a structure sit above it.
+        /// (first of its build order), vehicle building (second), power structure and defence, tech building (as the vehicle
+        /// building) and income building (as the power structure). The bars of a structure sit above it.
         /// Throws for any other id.
         public static double StructureModelHeight(string typeId)
         {
@@ -120,6 +122,8 @@ namespace Rts.Run
                 if (types[faction.buildOrder[1]].id == typeId) return 2.15; // buildFactory
                 if (faction.powerSource != -1 && types[faction.powerSource].structure != null && types[faction.powerSource].id == typeId) return 1.9; // buildPower
                 if (faction.defence != -1 && types[faction.defence].id == typeId) return 0.9; // buildDefence
+                if (types[faction.tech].id == typeId) return 2.15; // the tech building: buildFactory
+                if (types[faction.income].id == typeId) return 1.9; // the income building: buildPower
             }
             throw new SimException("overlay style: no model height for the type id \"" + typeId + "\"");
         }

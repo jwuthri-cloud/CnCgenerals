@@ -491,7 +491,11 @@ namespace Rts.Game
             if (resourceViews == null && output.resources != null) resourceViews = new ResourceViews(root.transform, cityLayout != null);
             if (resourceViews != null) resourceViews.Apply(output.resources);
             if (pointViews == null && output.points != null && output.points.count > 0) pointViews = new PointViews(root.transform);
-            if (pointViews != null) pointViews.Apply(output.points);
+            if (pointViews != null)
+            {
+                pointViews.Apply(output.points);
+                pointViews.ShowSeeps(app.seeps, app.ground);
+            }
         }
 
         private void ApplyOverlay(FrameOutput output)

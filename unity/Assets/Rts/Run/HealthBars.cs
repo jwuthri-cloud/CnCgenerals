@@ -112,7 +112,7 @@ namespace Rts.Run
             {
                 int typeIndex = TypeIndexOf(latest, row);
                 if (unitTypes[typeIndex].structure != null || sight.drawn[row] != 1) continue;
-                int hpByte = HpByte(latest.hp[row], unitTypes[typeIndex].maxHp);
+                int hpByte = HpByte(latest.hp[row], HudModelModule.MaxHpOf(latest, row, unitTypes[typeIndex]));
                 // health-bars.ts:60-62 hasHealthBar(hp, always): a damaged unit, or one of `always` (the selection).
                 if (!(hpByte > 0 && (hpByte < OverlayStyle.FULL_HP || Always(latest, row, always)))) continue;
                 double x = FeedCoordinate(latest.x[row]);
@@ -135,8 +135,9 @@ namespace Rts.Run
             }
         }
 
-        /// Bars of sight.structures, in list order (hit points, then progress).
-        public void Structures(List<SeenStructure> structures, Heightfield ground, MarkList out_)
+        /// Bars of sight.structures, in list order (hit points, then progress). With `latest` (new in slice 6), a
+        /// structure in view that researches an upgrade shows the research progress in the progress bar's place, cyan.
+        public void Structures(List<SeenStructure> structures, Heightfield ground, MarkList out_, Snapshot latest = null)
         {
             if (structures == null || ground == null || out_ == null) throw new SimException("health bars: Structures needs a list, a ground and a mark list");
             Func<double, double, double> groundHeight = HeightAtOf(ground);
@@ -170,6 +171,12 @@ namespace Rts.Run
                 {
                     double[] colour = OverlayStyle.PROGRESS_COLOR;
                     AddStructureBar(out_, centerX, barY - OverlayStyle.PROGRESS_BAR_DROP, centerZ, barWidth, progress, colour[0], colour[1], colour[2]);
+                }
+                double research = building ? -1 : ResearchProgress(structure, latest);
+                if (research >= 0)
+                {
+                    double[] colour = OverlayStyle.RESEARCH_COLOR;
+                    AddStructureBar(out_, centerX, barY - OverlayStyle.PROGRESS_BAR_DROP, centerZ, barWidth, research, colour[0], colour[1], colour[2]);
                 }
             }
         }
@@ -231,6 +238,18 @@ namespace Rts.Run
             {
                 if (tops[t] > 0f && unitTypes[t].structure != null) modelHeights[t] = tops[t];
             }
+        }
+
+        /// The progress of the research in the structure's queue (its first entry is types + u), 0 to 1; -1 when it
+        /// researches nothing, is not in view, or there is no snapshot.
+        private double ResearchProgress(SeenStructure structure, Snapshot latest)
+        {
+            if (latest == null || !structure.current || structure.row < 0 || structure.row >= latest.count) return -1;
+            if (latest.queueLength[structure.row] == 0) return -1;
+            int u = latest.queueTypes[structure.row * QUEUE_LIMIT] - unitTypes.Length;
+            if (u < 0) return -1;
+            int ticks = Rts.Data.MatchDataModule.MATCH_DATA.upgrades[u].ticks;
+            return Min(1, Max(0, 1 - (double)latest.queueTicksLeft[structure.row] / ticks));
         }
 
         private static double ConstructionProgress(SeenStructure structure, UnitTypeDef type)

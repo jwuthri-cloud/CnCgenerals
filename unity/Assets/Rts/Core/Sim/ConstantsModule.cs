@@ -138,5 +138,13 @@ namespace Rts.Sim
         public const int PUMP_INCOME_TICKS = 2 * TICKS_PER_SECOND;
         public const int PUMP_FIRST_BONUS = 300; // once per point, to the first player who captures it
         public const int RADAR_SIGHT = 14 * FP_ONE;
+
+        // Income buildings (milestone-1 section 3.10) pay every INCOME_TICKS; the Crypto Farm counts full minutes.
+        public const int INCOME_TICKS = 2 * TICKS_PER_SECOND;
+        public const int INCOME_MINUTE_TICKS = 60 * TICKS_PER_SECOND;
+        public const int MAX_OIL_SEEPS = 64;
+        // Upgrades (milestone-1 section 3.3).
+        public const int MAX_UPGRADES = 64;
+        public const int MAX_UPGRADE_AMOUNT = 1000;
     }
 }

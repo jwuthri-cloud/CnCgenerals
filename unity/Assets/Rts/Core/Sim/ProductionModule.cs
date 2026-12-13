@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.StructuresModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
 
@@ -54,6 +55,8 @@ namespace Rts.Sim
             UnitTypeTable types = state.types;
             if (state.defeated[player] == 1) return "defeated";
             if (!IsCompleteStructure(state, structure) || state.owner[structure] != player) return "structure";
+            int typeCount = types.buildCost.Length;
+            if (typeIndex >= typeCount) return ResearchCheck(state, player, structure, typeIndex - typeCount);
             if (!Includes(types.produces[state.typeIndex[structure]], typeIndex) || types.buildable[typeIndex] != 1) return "not-produced";
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
             if (state.credits[player] < TrainCost(state, player, typeIndex)) return "credits";
@@ -78,6 +81,25 @@ namespace Rts.Sim
             return true;
         }
 
+        /// Research of upgrade u (section 3.3), after the defeat and structure checks: the structure
+        /// researches it, the player has not researched or queued it, can pay, and the queue has room.
+        private static string ResearchCheck(WorldState state, int player, int structure, int u)
+        {
+            if (!Includes(state.types.researches[state.typeIndex[structure]], u)) return "not-produced";
+            int research = ResearchStateOf(state, player, u);
+            if (research != RESEARCH_NONE) return research == RESEARCH_QUEUED ? "researching" : "researched";
+            if (state.credits[player] < state.config.upgrades[u].cost) return "credits";
+            if (state.queueLength[structure] >= QUEUE_LIMIT) return "queue-full";
+            return null;
+        }
+
+        /// Ticks of a queue entry: a unit's build ticks, or an upgrade's research ticks.
+        private static int EntryTicks(WorldState state, int entry)
+        {
+            int typeCount = state.types.buildTicks.Length;
+            return entry < typeCount ? state.types.buildTicks[entry] : state.config.upgrades[entry - typeCount].ticks;
+        }
+
         /// The checks of section 4.5; on success the cost is paid and the entry joins the queue.
         private static bool TryTrain(WorldState state, Command command)
         {
@@ -85,14 +107,13 @@ namespace Rts.Sim
             int structure = command.structure;
             int typeIndex = command.typeIndex;
             if (TrainCheck(state, player, structure, typeIndex) != null) return false;
-            UnitTypeTable types = state.types;
             state.credits[player] -= TrainCost(state, player, typeIndex);
             int length = state.queueLength[structure];
             // typeIndex <= 65534 (validated by the command), so the ushort store never wraps.
             state.queueType[structure * QUEUE_LIMIT + length] = (ushort)typeIndex;
             // length + 1 <= QUEUE_LIMIT.
             state.queueLength[structure] = (byte)(length + 1);
-            if (length == 0) state.queueTimer[structure] = types.buildTicks[typeIndex];
+            if (length == 0) state.queueTimer[structure] = EntryTicks(state, typeIndex);
             return true;
         }
 
@@ -108,6 +129,8 @@ namespace Rts.Sim
         /// learningPercent off for each learningEvery units of the type trained, at most learningMaxPercent off.
         public static int TrainCost(WorldState state, int player, int typeIndex)
         {
+            int typeCount = state.types.buildCost.Length;
+            if (typeIndex >= typeCount) return state.config.upgrades[typeIndex - typeCount].cost;
             int cost = state.types.buildCost[typeIndex];
             FactionDef faction = state.playerFaction[player];
             if (faction.learningEvery == 0) return cost;
@@ -195,16 +218,26 @@ namespace Rts.Sim
             ushort[] queueType = state.queueType;
             int[] queueTimer = state.queueTimer;
             if (queueTimer[s] > 0) queueTimer[s] -= 1;
-            if (queueTimer[s] > 0 || !HasFreeIndex(state)) return;
-            int tile = ExitTile(state, s);
-            if (tile == NO_TILE) return;
+            if (queueTimer[s] > 0) return;
             int first = s * QUEUE_LIMIT;
-            int width = state.ground.width;
-            int half = FP_ONE >> 1;
-            // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
             int owner = state.owner[s];
-            AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
-            state.trained[owner * state.types.buildCost.Length + queueType[first]] += 1;
+            int typeCount = state.types.buildCost.Length;
+            if (queueType[first] >= typeCount)
+            {
+                // A research entry: the upgrade takes effect, no unit appears.
+                CompleteResearch(state, owner, queueType[first] - typeCount);
+            }
+            else
+            {
+                if (!HasFreeIndex(state)) return;
+                int tile = ExitTile(state, s);
+                if (tile == NO_TILE) return;
+                int width = state.ground.width;
+                int half = FP_ONE >> 1;
+                // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
+                AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+                state.trained[owner * typeCount + queueType[first]] += 1;
+            }
             int length = state.queueLength[s] - 1;
             // JS: queueType.copyWithin(first, first + 1, first + 1 + length), a copy to the left.
             // The slot first + length keeps its stale value, as in the TypeScript.
@@ -213,7 +246,7 @@ namespace Rts.Sim
                 queueType[first + k] = queueType[first + 1 + k];
             }
             state.queueLength[s] = (byte)length; // length is in [0, 4]
-            queueTimer[s] = length > 0 ? state.types.buildTicks[queueType[first]] : 0;
+            queueTimer[s] = length > 0 ? EntryTicks(state, queueType[first]) : 0;
         }
 
         /// Of the free tiles at Chebyshev distance 1 from the footprint, the one nearest to the centre

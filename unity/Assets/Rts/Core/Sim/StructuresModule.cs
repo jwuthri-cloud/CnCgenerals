@@ -37,9 +37,10 @@ namespace Rts.Sim
             return IsPlaceable(state, player, typeIndex, tileX, tileY);
         }
 
-        /// canPlaceStructure without the input checks.
+        /// canPlaceStructure without the input checks. An onSeep structure needs an oil seep under its footprint (section 3.10).
         public static bool IsPlaceable(WorldState state, int player, int typeIndex, int tileX, int tileY)
         {
+            if (state.types.onSeep[typeIndex] == 1 && !CoversSeep(state, typeIndex, tileX, tileY)) return false;
             // The && order matters: IsInBuildRange shifts tileX, which is safe only after
             // IsFootprintFree has proved the footprint inside the map.
             return IsFootprintFree(state, typeIndex, tileX, tileY) && IsInBuildRange(state, player, typeIndex, tileX, tileY);
@@ -102,6 +103,8 @@ namespace Rts.Sim
             long gain = FloorDiv((long)growth * (done + 1), (long)ticks) - FloorDiv((long)growth * done, (long)ticks);
             // gain is in [0, growth]: the cast is exact.
             state.hp[i] += (int)gain;
+            // An income building counts its minutes from completion (IncomeModule).
+            if (state.constructionLeft[i] == 0 && state.types.incomeCredits[type] > 0) state.stillSince[i] = state.tick;
         }
 
         /// The structure is alive and complete.
@@ -158,6 +161,26 @@ namespace Rts.Sim
 
         /// The footprint is inside the map, has no blocked tile, no resource node, no capture point and
         /// no live unit whose centre is on it.
+        private static bool CoversSeep(WorldState state, int typeIndex, int tileX, int tileY)
+        {
+            int width = state.map.width;
+            int height = state.map.height;
+            int side = state.types.footprint[typeIndex];
+            // long: tileX may be any int (canPlaceStructure), and tileX + side must not overflow.
+            long top = Js.Max(0L, (long)tileY);
+            long bottom = Js.Min((long)height, (long)tileY + side);
+            long left = Js.Max(0L, (long)tileX);
+            long right = Js.Min((long)width, (long)tileX + side);
+            for (long ty = top; ty < bottom; ty++)
+            {
+                for (long tx = left; tx < right; tx++)
+                {
+                    if (state.seepAtTile[ty * width + tx] == 1) return true;
+                }
+            }
+            return false;
+        }
+
         private static bool IsFootprintFree(WorldState state, int typeIndex, int tileX, int tileY)
         {
             int width = state.ground.width;
@@ -172,6 +195,7 @@ namespace Rts.Sim
                 {
                     int tile = ty * width + tx;
                     if (passable[tile] != 1 || state.nodeAtTile[tile] != NO_NODE) return false;
+                    if (state.seepAtTile[tile] == 1 && state.types.onSeep[typeIndex] != 1) return false;
                 }
             }
             for (int k = 0; k < state.pointCount; k++)

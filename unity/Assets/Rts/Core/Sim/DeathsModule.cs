@@ -52,6 +52,16 @@ namespace Rts.Sim
                 state.credits[player] = (int)Js.Min((long)INT32_MAX, (long)state.credits[player] + DivTrunc((long)cost * refund, 100));
             }
             int killer = state.killer[victim];
+            // Trade Bazaar share (section 3.10): the killer's owner gets its bounty percent of an enemy unit's cost.
+            if (killer != NO_ENTITY && types.isStructure[victimType] != 1 && IsEnemy(state, state.owner[killer], state.owner[victim]))
+            {
+                int share0 = IncomeModule.BountyPercent(state, state.owner[killer]);
+                if (share0 > 0)
+                {
+                    int p = state.owner[killer];
+                    state.credits[p] = (int)Js.Min((long)INT32_MAX, (long)state.credits[p] + DivTrunc((long)cost * share0, 100));
+                }
+            }
             if (killer == NO_ENTITY || !IsLiveArmedUnit(state, killer)) return;
             int xp = state.constructionLeft[victim] > 0 ? 0 : cost;
             state.xp[killer] = (int)Js.Min((long)INT32_MAX, (long)state.xp[killer] + xp);
@@ -66,6 +76,11 @@ namespace Rts.Sim
                 int dy = state.y[j] - state.y[victim];
                 if ((long)dx * dx + (long)dy * dy <= radiusSq) state.xp[j] = (int)Js.Min((long)INT32_MAX, (long)state.xp[j] + share);
             }
+        }
+
+        private static bool IsEnemy(WorldState state, int a, int b)
+        {
+            return state.config.playerTeams[a] != state.config.playerTeams[b];
         }
 
         private static bool IsLiveArmedUnit(WorldState state, int i)

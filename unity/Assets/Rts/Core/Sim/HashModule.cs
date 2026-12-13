@@ -70,6 +70,7 @@ namespace Rts.Sim
                 h = MixWord(h, state.powerDeficitTicks[p]);
             }
             for (int k = 0; k < state.trained.Length; k++) h = MixWord(h, state.trained[k]);
+            for (int k = 0; k < state.researched.Length; k++) h = MixWord(h, state.researched[k]);
             for (int n = 0; n < state.resourceCount; n++) h = MixWord(h, state.resourceAmount[n]);
             for (int k = 0; k < state.pointCount; k++)
             {

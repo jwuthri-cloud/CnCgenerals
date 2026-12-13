@@ -79,6 +79,8 @@ namespace Rts.Matches
                 factions = mechanisms,
                 playerFactions = playerFactions,
                 capturePoints = matchMap.points,
+                upgrades = MATCH_UPGRADES,
+                oilSeeps = SeepTiles(matchMap.seeps),
             });
             // Every start structure is placed before any harvester, so no harvester can stand on
             // the footprint of a structure that is placed later.
@@ -103,6 +105,14 @@ namespace Rts.Matches
                 }
             }
             return world;
+        }
+
+        /// TS passes matchMap.seeps ({ tileX, tileY }[]) as is; C# copies it into the simulation's SeepTile.
+        private static SeepTile[] SeepTiles(MatchMapPlayer[] seeps)
+        {
+            SeepTile[] tiles = new SeepTile[seeps.Length];
+            for (int k = 0; k < seeps.Length; k++) tiles[k] = new SeepTile { tileX = seeps[k].tileX, tileY = seeps[k].tileY };
+            return tiles;
         }
 
         /// The nodes with the amounts of the setting; throws when percent is not in [MIN, MAX].

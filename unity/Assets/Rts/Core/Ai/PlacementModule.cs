@@ -58,6 +58,46 @@ namespace Rts.Ai
             return offsets.ToArray();
         }
 
+        /// A site for a structure that stands on an oil seep (milestone-1 section 3.10, rule 3 of 3.8):
+        /// the seeps nearest to the anchor first (ties to the lower tile index on the near half of the map,
+        /// to the higher one on the far half), and for each the footprints that cover it, mirrored on the
+        /// far half; the first that canPlaceStructure accepts. NO_SITE when there is none.
+        public static int FindSeepSite(WorldState world, int player, Roles roles, int typeIndex, int anchor)
+        {
+            int width = world.config.map.width;
+            int height = world.config.map.height;
+            SeepTile[] seeps = world.config.oilSeeps ?? new SeepTile[0];
+            int side = roles.footprint[typeIndex];
+            bool far = SymmetryModule.IsFarPoint(world.x[anchor], world.y[anchor], width, height);
+            // TS: seeps.map(...).sort((a, b) => a.d - b.d || tile order): a total order, so any sort gives the same list.
+            List<int> order = new List<int>();
+            for (int k = 0; k < seeps.Length; k++) order.Add(k);
+            long[] d = new long[seeps.Length];
+            int[] tile = new int[seeps.Length];
+            for (int k = 0; k < seeps.Length; k++)
+            {
+                long dx = (long)seeps[k].tileX * FP_ONE + HALF_TILE - world.x[anchor];
+                long dy = (long)seeps[k].tileY * FP_ONE + HALF_TILE - world.y[anchor];
+                d[k] = dx * dx + dy * dy;
+                tile[k] = seeps[k].tileY * width + seeps[k].tileX;
+            }
+            order.Sort((a, b) => d[a] != d[b] ? d[a].CompareTo(d[b]) : far ? tile[b].CompareTo(tile[a]) : tile[a].CompareTo(tile[b]));
+            foreach (int k in order)
+            {
+                SeepTile seep = seeps[k];
+                for (int m = 0; m < side * side; m++)
+                {
+                    int dx = m % side;
+                    int dy = m / side;
+                    int tileX = far ? seep.tileX - (side - 1) + dx : seep.tileX - dx;
+                    int tileY = far ? seep.tileY - (side - 1) + dy : seep.tileY - dy;
+                    if (tileX < 0 || tileY < 0) continue;
+                    if (CanPlaceStructure(world, player, typeIndex, tileX, tileY)) return tileY * width + tileX;
+                }
+            }
+            return NO_SITE;
+        }
+
         /// The first site of the spiral around structure `anchor` where `typeIndex` can be built,
         /// as the tile index of the footprint's top-left tile; NO_SITE when there is none.
         /// `blocked` is scratch space of width * height bytes.

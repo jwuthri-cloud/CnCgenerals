@@ -54,6 +54,13 @@ namespace Rts.Sim
             }
             if (config.resources != null) ValidateResources(config.resources, config.map);
             if (config.capturePoints != null) ValidateCapturePoints(config.capturePoints, config.map);
+            // Without upgrades in the config, a structure's researches name nothing that can be researched.
+            if (config.upgrades != null)
+            {
+                ValidateUpgrades(config.upgrades, config.unitTypes);
+                ValidateResearches(config.unitTypes, config.upgrades.Length);
+            }
+            if (config.oilSeeps != null) ValidateSeeps(config.oilSeeps, config.map);
             if (config.startCredits.HasValue) RequireInt(config.startCredits.Value, 0, MAX_START_CREDITS, "config.startCredits");
             if (config.maxUnitsPerPlayer.HasValue)
             {
@@ -181,9 +188,92 @@ namespace Rts.Sim
             // TS: typeof structure.dropOff !== 'boolean' throws. A C# bool field is always a boolean: no check.
             // The same for structure.survival and structure.powered (bool?).
             if (structure.powered == true && type.weapon == null) throw new SimException(label + ".structure.powered needs a weapon");
+            if (structure.income != null) ValidateIncome(structure.income, label + ".structure.income");
             RequireInt(type.speed, 0, 0, label + ".speed (a structure does not move)");
             int radius = (footprint * FP_ONE) >> 1; // footprint <= 8: at most 4096
             RequireInt(type.radius, radius, radius, label + ".radius (footprint * 512 for a structure)");
+        }
+
+        private static void ValidateIncome(IncomeDef income, string label)
+        {
+            RequireObject(income, label);
+            int credits = RequireInt(income.credits, 1, MAX_BUILD_COST, label + ".credits");
+            RequireInt(income.perMinute, 0, MAX_BUILD_COST, label + ".perMinute");
+            RequireInt(income.cap, credits, MAX_BUILD_COST, label + ".cap");
+            RequireInt(income.bountyPercent, 0, 100, label + ".bountyPercent");
+            // TS: typeof income.onSeep !== 'boolean' throws. A C# bool is always a boolean: no check.
+        }
+
+        private static readonly string[] UPGRADE_STATS = { "max_hp", "damage", "speed", "range", "sight", "power", "harvest", "repair_cap" };
+
+        /// At most MAX_UPGRADES upgrades. A per-type stat names distinct types, at least one: max_hp and
+        /// speed only units, damage and range only types with a weapon, power only types with power. A
+        /// player stat (harvest, repair_cap) names none.
+        private static void ValidateUpgrades(UpgradeDef[] upgrades, UnitTypeDef[] types)
+        {
+            if (upgrades.Length > MAX_UPGRADES) throw new SimException("config.upgrades must be an array of at most " + MAX_UPGRADES + " upgrades");
+            for (int u = 0; u < upgrades.Length; u++)
+            {
+                UpgradeDef upgrade = upgrades[u];
+                string label = "config.upgrades[" + u + "]";
+                RequireObject(upgrade, label);
+                if (upgrade.id == null || upgrade.id.Length == 0) throw new SimException(label + ".id must be a non-empty string");
+                RequireInt(upgrade.cost, 0, MAX_BUILD_COST, label + ".cost");
+                RequireInt(upgrade.ticks, 1, MAX_BUILD_TICKS, label + ".ticks");
+                if (IndexOf(UPGRADE_STATS, upgrade.stat) < 0) throw new SimException(label + ".stat must be one of " + string.Join(", ", UPGRADE_STATS));
+                RequireInt(upgrade.amount, 1, upgrade.stat == "range" || upgrade.stat == "sight" ? MAX_MAP_SIDE << 10 : MAX_UPGRADE_AMOUNT, label + ".amount");
+                int[] list = RequireIndexList(upgrade.types, label + ".types");
+                bool playerStat = upgrade.stat == "harvest" || upgrade.stat == "repair_cap";
+                if (playerStat != (list.Length == 0)) throw new SimException(label + ".types: " + (playerStat ? "a player stat names no type" : "expected at least one type"));
+                for (int k = 0; k < list.Length; k++)
+                {
+                    int t = RequireInt(list[k], 0, types.Length - 1, label + ".types[" + k + "]");
+                    if (IndexOf(list, list[k]) != k) throw new SimException(label + ".types lists type " + t + " twice");
+                    UnitTypeDef type = types[t];
+                    bool fits =
+                        upgrade.stat == "max_hp" || upgrade.stat == "speed"
+                            ? type.structure == null
+                            : upgrade.stat == "damage" || upgrade.stat == "range"
+                                ? type.weapon != null
+                                : upgrade.stat == "power"
+                                    ? (type.power ?? 0) != 0
+                                    : true;
+                    if (!fits) throw new SimException(label + ".types[" + k + "]: type " + t + " has no " + upgrade.stat + " that the upgrade can change");
+                }
+            }
+        }
+
+        /// A structure's researches name distinct upgrades.
+        private static void ValidateResearches(UnitTypeDef[] types, int upgradeCount)
+        {
+            for (int t = 0; t < types.Length; t++)
+            {
+                int[] researches = types[t].structure?.researches;
+                if (researches == null) continue;
+                string label = "config.unitTypes[" + t + "].structure.researches";
+                for (int k = 0; k < researches.Length; k++)
+                {
+                    RequireInt(researches[k], 0, upgradeCount - 1, label + "[" + k + "]");
+                    if (IndexOf(researches, researches[k]) != k) throw new SimException(label + " lists upgrade " + researches[k] + " twice");
+                }
+            }
+        }
+
+        /// At most MAX_OIL_SEEPS seeps on tiles of the map, one per tile.
+        private static void ValidateSeeps(SeepTile[] seeps, MapData map)
+        {
+            if (seeps.Length > MAX_OIL_SEEPS) throw new SimException("config.oilSeeps must be an array of at most " + MAX_OIL_SEEPS + " seeps");
+            byte[] used = new byte[map.width * map.height];
+            for (int k = 0; k < seeps.Length; k++)
+            {
+                string label = "config.oilSeeps[" + k + "]";
+                RequireObject(seeps[k], label);
+                int tileX = RequireInt(seeps[k].tileX, 0, map.width - 1, label + ".tileX");
+                int tileY = RequireInt(seeps[k].tileY, 0, map.height - 1, label + ".tileY");
+                int tile = tileY * map.width + tileX;
+                if (used[tile] == 1) throw new SimException(label + " shares the tile (" + tileX + ", " + tileY + ") with another seep");
+                used[tile] = 1;
+            }
         }
 
         private static void ValidateHarvester(UnitTypeDef type, HarvesterDef harvester, string label)

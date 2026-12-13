@@ -34,6 +34,9 @@ namespace Rts.Sim
             UnitTypeTable types = BuildTypeTable(own.unitTypes);
             ResourceNode[] resources = own.resources ?? new ResourceNode[0];
             CapturePoint[] points = own.capturePoints ?? new CapturePoint[0];
+            UpgradeDef[] upgrades = own.upgrades ?? new UpgradeDef[0];
+            SeepTile[] seeps = own.oilSeeps ?? new SeepTile[0];
+            int typeSlots = players * own.unitTypes.Length;
             int startCredits = own.startCredits ?? 0;
             FactionDef[] factions = own.factions ?? new FactionDef[0];
             int[] playerFactionIndex = new int[players];
@@ -112,7 +115,15 @@ namespace Rts.Sim
                 armorPercent = armorPercent,
                 armorClasses = own.armorTable[0].Length,
                 playerCount = players,
-                matchRules = types.anyStructure || types.anyHarvester || types.anyPower || resources.Length > 0 || points.Length > 0 || startCredits > 0 || factions.Length > 0,
+                matchRules =
+                    types.anyStructure ||
+                    types.anyHarvester ||
+                    types.anyPower ||
+                    resources.Length > 0 ||
+                    points.Length > 0 ||
+                    startCredits > 0 ||
+                    factions.Length > 0 ||
+                    upgrades.Length > 0,
                 order = new byte[capacity],
                 goalX = new int[capacity],
                 goalY = new int[capacity],
@@ -144,6 +155,17 @@ namespace Rts.Sim
                 ownedStructure = new byte[players],
                 liveStructures = new int[players],
                 nodeAtTile = NodeTileIndex(map, resources),
+                upgradeCount = upgrades.Length,
+                researched = new byte[players * upgrades.Length],
+                bonusHp = new int[typeSlots],
+                bonusDamage = new int[typeSlots],
+                bonusSpeed = new int[typeSlots],
+                bonusRange = new int[typeSlots],
+                bonusSight = new int[typeSlots],
+                bonusPower = new int[typeSlots],
+                bonusHarvest = new int[players],
+                bonusRepairCap = new int[players],
+                seepAtTile = SeepTileIndex(map, seeps),
                 pointKind = pointKind,
                 pointTileX = pointTileX,
                 pointTileY = pointTileY,
@@ -230,6 +252,22 @@ namespace Rts.Sim
                 }
                 copy.capturePoints = points;
             }
+            if (config.upgrades != null)
+            {
+                UpgradeDef[] upgrades = new UpgradeDef[config.upgrades.Length];
+                for (int u = 0; u < upgrades.Length; u++)
+                {
+                    UpgradeDef def = config.upgrades[u];
+                    upgrades[u] = new UpgradeDef { id = def.id, cost = def.cost, ticks = def.ticks, stat = def.stat, amount = def.amount, types = Js.Copy(def.types) };
+                }
+                copy.upgrades = upgrades;
+            }
+            if (config.oilSeeps != null)
+            {
+                SeepTile[] seeps = new SeepTile[config.oilSeeps.Length];
+                for (int k = 0; k < seeps.Length; k++) seeps[k] = new SeepTile { tileX = config.oilSeeps[k].tileX, tileY = config.oilSeeps[k].tileY };
+                copy.oilSeeps = seeps;
+            }
             return copy;
         }
 
@@ -278,7 +316,20 @@ namespace Rts.Sim
 
         private static StructureDef CopyStructure(StructureDef def)
         {
-            return new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces), survival = def.survival, powered = def.powered };
+            StructureDef copy = new StructureDef { footprint = def.footprint, dropOff = def.dropOff, produces = Js.Copy(def.produces), survival = def.survival, powered = def.powered };
+            if (def.income != null)
+            {
+                copy.income = new IncomeDef
+                {
+                    credits = def.income.credits,
+                    perMinute = def.income.perMinute,
+                    cap = def.income.cap,
+                    bountyPercent = def.income.bountyPercent,
+                    onSeep = def.income.onSeep,
+                };
+            }
+            if (def.researches != null) copy.researches = Js.Copy(def.researches);
+            return copy;
         }
 
         private static FactionDef CopyFaction(FactionDef f)
@@ -315,6 +366,13 @@ namespace Rts.Sim
         private static ResourceNode CopyResourceNode(ResourceNode node)
         {
             return new ResourceNode { tileX = node.tileX, tileY = node.tileY, amount = node.amount };
+        }
+
+        private static byte[] SeepTileIndex(MapData map, SeepTile[] seeps)
+        {
+            byte[] index = new byte[map.width * map.height];
+            foreach (SeepTile seep in seeps) index[seep.tileY * map.width + seep.tileX] = 1;
+            return index;
         }
 
         private static int[] NodeTileIndex(MapData map, ResourceNode[] resources)
@@ -382,6 +440,11 @@ namespace Rts.Sim
                 buildable = new byte[count],
                 buildCost = new int[count],
                 buildTicks = new int[count],
+                incomeCredits = new int[count],
+                incomePerMinute = new int[count],
+                incomeCap = new int[count],
+                incomeBounty = new int[count],
+                onSeep = new byte[count],
             };
             int maxRadius = 0;
             int maxEdgeRadius = 0;
@@ -423,6 +486,15 @@ namespace Rts.Sim
                     table.powered[t] = (byte)(def.structure.powered == true ? 1 : 0);
                     table.edgeRadius[t] = def.radius;
                     maxEdgeRadius = Js.Max(maxEdgeRadius, def.radius);
+                    IncomeDef income = def.structure.income;
+                    if (income != null)
+                    {
+                        table.incomeCredits[t] = income.credits;
+                        table.incomePerMinute[t] = income.perMinute;
+                        table.incomeCap[t] = income.cap;
+                        table.incomeBounty[t] = income.bountyPercent;
+                        table.onSeep[t] = (byte)(income.onSeep ? 1 : 0);
+                    }
                 }
                 else
                 {
@@ -456,6 +528,12 @@ namespace Rts.Sim
             bool anyPower = false;
             for (int t = 0; t < count; t++) if (table.power[t] != 0) anyPower = true;
             table.anyPower = anyPower;
+            bool anyIncome = false;
+            for (int t = 0; t < count; t++) if (types[t].structure?.income != null) anyIncome = true;
+            table.anyIncome = anyIncome;
+            int[][] researches = new int[count][];
+            for (int t = 0; t < count; t++) researches[t] = types[t].structure?.researches ?? NO_TYPES;
+            table.researches = researches;
             return table;
         }
 
@@ -520,7 +598,8 @@ namespace Rts.Sim
             state.x[index] = x;
             state.y[index] = y;
             state.facing[index] = 0;
-            state.hp[index] = state.types.maxHp[typeIndex];
+            // Max hit points with the owner's upgrades (UpgradesModule.MaxHpOf).
+            state.hp[index] = (state.types.maxHp[typeIndex] * (100 + state.bonusHp[owner * state.types.maxHp.Length + typeIndex])) / 100;
             state.state[index] = (byte)STATE_IDLE;
             state.order[index] = (byte)ORDER_NONE;
             state.goalX[index] = 0;
@@ -664,6 +743,15 @@ namespace Rts.Sim
         public bool anyStructure;
         public bool anyHarvester;
         public bool anyPower;
+        // Income buildings (section 3.10); 0 for other types.
+        public int[] incomeCredits;
+        public int[] incomePerMinute;
+        public int[] incomeCap;
+        public int[] incomeBounty;
+        public byte[] onSeep;
+        public bool anyIncome;
+        /// Per structure type: the upgrades it researches.
+        public int[][] researches;
     }
 
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
@@ -774,6 +862,20 @@ namespace Rts.Sim
         public int[] liveStructures;
         /// Per tile: the resource node on it, or NO_NODE.
         public int[] nodeAtTile;
+        // Upgrades (upgrades.ts): per player and upgrade, 1 once researched; the bonus channel per
+        // player and type (at player * typeCount + type) and per player; all follow from researched.
+        public int upgradeCount;
+        public byte[] researched;
+        public int[] bonusHp; // percent
+        public int[] bonusDamage; // percent
+        public int[] bonusSpeed; // percent
+        public int[] bonusRange; // fixed point
+        public int[] bonusSight; // fixed point
+        public int[] bonusPower; // supply
+        public int[] bonusHarvest; // per player, percent
+        public int[] bonusRepairCap; // per player, percent points
+        /// Per tile: 1 on an oil seep.
+        public byte[] seepAtTile;
         // Private per-point fields (capture.ts).
         public int[] pointKind;
         public int[] pointTileX;

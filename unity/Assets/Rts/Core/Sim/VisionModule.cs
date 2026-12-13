@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
 using static Rts.Sim.WorldModule;
 
@@ -30,7 +31,7 @@ namespace Rts.Sim
                 if (state.alive[i] != 1) continue;
                 int type = state.typeIndex[i];
                 if (state.types.isStructure[type] == 1 && state.constructionLeft[i] != 0) continue;
-                Reveal(state, state.owner[i] * area, state.x[i], state.y[i], state.types.sight[type] + state.types.edgeRadius[type]);
+                Reveal(state, state.owner[i] * area, state.x[i], state.y[i], SightOf(state, i) + state.types.edgeRadius[type]);
             }
             // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
             for (int k = 0; k < state.pointCount; k++)
