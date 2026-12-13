@@ -19,7 +19,9 @@ namespace Rts.Sim
         /// is measured to its edge. A structure under construction does not fire, nor does a powered structure without power (section 3.1). A target nearer than
         /// the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
         /// every entity of another player within the splash radius of the target (to its edge) whose
-        /// armour class its target flag allows, by ascending index (milestone-1 section 3.2).
+        /// armour class its target flag allows, by ascending index (milestone-1 section 3.2). A jet fires
+        /// only while its clip holds a shot, and each shot takes one (section 3.5); a docked jet is inside
+        /// its building, so no splash reaches it.
         public static void ResolveCombat(WorldState state)
         {
             byte[] alive = state.alive;
@@ -56,6 +58,11 @@ namespace Rts.Sim
                 // AngleOf gives 0..1023: no wrap in the ushort store.
                 if (dx != 0 || dy != 0) facing[i] = (ushort)AngleOf(dx, dy);
                 if (cooldown[i] != 0 || hp[victim] <= 0 || TooClose(state, type, victim, d)) continue;
+                if (types.isJet[type] == 1)
+                {
+                    if (state.ammo[i] == 0) continue;
+                    state.ammo[i] -= 1;
+                }
                 Hit(state, i, victim);
                 cooldown[i] = types.cooldownTicks[type];
                 state.lastCombatTick[i] = state.tick;
@@ -72,15 +79,27 @@ namespace Rts.Sim
 
         private static void Splash(WorldState state, int shooter, int centre)
         {
+            SplashAround(state, shooter, state.x[centre], state.y[centre], centre);
+        }
+
+        /// A bomb of a bomb run (section 3.5): the bomber's splash around the point (x, y), with no centre target.
+        public static void BlastAt(WorldState state, int shooter, int x, int y)
+        {
+            SplashAround(state, shooter, x, y, NO_ENTITY);
+        }
+
+        /// Hits every live entity of another player but `skip` within the shooter's splash of (cx, cy), by ascending index.
+        private static void SplashAround(WorldState state, int shooter, int cx, int cy, int skip)
+        {
             UnitTypeTable types = state.types;
             int radius = types.splash[state.typeIndex[shooter]];
             int mask = types.targets[state.typeIndex[shooter]];
             for (int j = 0; j < state.highWater; j++)
             {
-                if (j == centre || state.alive[j] != 1 || state.hp[j] <= 0 || state.owner[j] == state.owner[shooter]) continue;
+                if (j == skip || state.alive[j] != 1 || state.hp[j] <= 0 || state.owner[j] == state.owner[shooter] || state.airState[j] == AIR_DOCKED) continue;
                 if (((mask >> types.armorClass[state.typeIndex[j]]) & 1) == 0) continue;
-                int dx = state.x[j] - state.x[centre];
-                int dy = state.y[j] - state.y[centre];
+                int dx = state.x[j] - cx;
+                int dy = state.y[j] - cy;
                 if ((long)dx * dx + (long)dy * dy <= ReachSq(state, radius, j)) Hit(state, shooter, j);
             }
         }

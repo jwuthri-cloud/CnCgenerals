@@ -40,10 +40,10 @@ namespace Rts.Port.Tests
         // and slice 3 again (a watched match plays the oracle pairing, USA against China; it was 12006, 1, 1639972452),
         // and slice 4 again (power grid and defences; it was 7501, 1, 2388238927), and slice 5 again (capture points;
         // it was 16130, 0, 2079118892), and slice 6 again (tech buildings, upgrades and income buildings; it was
-        // 12830, 0, 318444209): docs/unity/round-log.md.
-        private const int WATCH_END_TICK = 10168;
+        // 12830, 0, 318444209), and slice 8 again (aircraft and anti-air; it was 10168, 1, 1454028605): docs/unity/round-log.md.
+        private const int WATCH_END_TICK = 15420;
         private const int WATCH_WINNER = 1;
-        private const uint WATCH_FINAL_HASH = 1454028605u;
+        private const uint WATCH_FINAL_HASH = 738378162u;
         // The placement probe of the controller run (app.mjs: PLACE_X, PLACE_Z, PLACE_TYPE): a barracks there has its
         // top-left tile at (17, 20), which passes at tick 0; the swapped tile (20, 17) holds a harvester.
         private const double PLACE_X = 18.5;

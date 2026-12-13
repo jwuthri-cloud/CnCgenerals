@@ -22,7 +22,7 @@ namespace Rts.Play
     // TS string unions (no C# type, they stay `string` with the same texts):
     //   MarkerKind   = "move" | "attack"
     //   Notice       = "rejected" | "cannot-place" (short messages for the player)
-    //   ButtonReason = "credits" | "requires" | "queue-full" | "unit-cap" | "researched" | "researching"
+    //   ButtonReason = "credits" | "requires" | "pads-full" | "queue-full" | "unit-cap" | "researched" | "researching"
     //   Controller['selectionKind'] = "none" | "units" | "structure"
     //
     // Objects with methods are declared next to the function that makes them (as WorldState lives in WorldModule.cs);

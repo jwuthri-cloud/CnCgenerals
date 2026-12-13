@@ -38,6 +38,16 @@ namespace Rts.Game
         public Transform[] spinners = new Transform[0];
         public Vector3[] spinAxes = new Vector3[0];
         public float[] spinDegrees = new float[0];
+        /// An aircraft's landing gear (shown only near the ground); null when the model has none.
+        public GameObject gear;
+        /// An air building's jet pads, Pad1 first: where its docked jets park. Empty for every other model.
+        public Transform[] pads = new Transform[0];
+
+        /// Shows the landing gear only near the ground.
+        public void ShowGear(bool down)
+        {
+            if (gear != null && gear.activeSelf != down) gear.SetActive(down);
+        }
 
         private MaterialPropertyBlock block;
         private Quaternion[] spinRest;

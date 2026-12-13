@@ -58,10 +58,15 @@ namespace Rts.Data
         private static readonly string[] SHARED_LESSONS_KEYS = { "percent", "radius" };
         private static readonly string[] FACTION_START_KEYS = { "structure", "harvester" };
         private static readonly string[] TYPE_KEYS =
-            { "id", "name", "armorClass", "maxHp", "radius", "speed", "sight", "weapon", "structure", "harvester", "repair", "build" };
+            { "id", "name", "armorClass", "maxHp", "radius", "speed", "sight", "weapon", "structure", "harvester", "repair", "air", "build" };
         private static readonly string[] WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks", "minRange", "splash", "indirect" };
         private static readonly string[] BASE_WEAPON_KEYS = { "damage", "damageType", "targets", "range", "cooldownTicks" };
-        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "survival", "produces", "power", "powered" };
+        private static readonly string[] STRUCTURE_KEYS = { "footprint", "dropOff", "survival", "produces", "power", "powered", "pads" };
+        // An aircraft (section 3.5): a helicopter, or a jet with a clip, a rearm time and, for a bomb run, the bomb spacing.
+        private static readonly string[] AIR_KEYS = { "kind", "clip", "rearmTicks", "runSpacing" };
+        private static readonly string[] AIR_KINDS = { "helicopter", "jet" };
+        private const int MAX_PADS = 16;
+        private const int MAX_CLIP = 100;
         private static readonly string[] HARVESTER_KEYS = { "capacity", "gatherTicks" };
         private static readonly string[] REPAIR_KEYS = { "range", "hpPerSecond", "targets" };
         private static readonly string[] BUILD_KEYS = { "cost", "ticks", "requires" };
@@ -201,13 +206,32 @@ namespace Rts.Data
             JsonValue raw = ExpectRecord(value, path, STRUCTURE_KEYS);
             // With the faction's 'any_structure' rule every structure is a drop-off, so the structure leaves it to the faction.
             if (anyStructureDropOff && !IsNull(raw.Get("dropOff"))) throw Fail(path + ".dropOff", "the faction makes every structure a drop-off; expected null");
-            return new StructureDef
+            StructureDef structure = new StructureDef
             {
                 footprint = ExpectInteger(raw.Get("footprint"), path + ".footprint", 1, MAX_FOOTPRINT),
                 dropOff = anyStructureDropOff ? true : ExpectBoolean(raw.Get("dropOff"), path + ".dropOff"),
                 produces = ExpectIdList(raw.Get("produces"), path + ".produces", typeIds),
                 survival = ExpectBoolean(raw.Get("survival"), path + ".survival"),
                 powered = ExpectBoolean(raw.Get("powered"), path + ".powered"),
+            };
+            int pads = ExpectInteger(raw.Get("pads"), path + ".pads", 0, MAX_PADS);
+            if (pads > 0) structure.pads = pads;
+            return structure;
+        }
+
+        /// A helicopter has no clip, rearm time or bomb run; a jet has a clip and a rearm time.
+        private static AirDef ValidateAir(JsonValue value, string path)
+        {
+            if (IsNull(value)) return null;
+            JsonValue raw = ExpectRecord(value, path, AIR_KEYS);
+            bool jet = AIR_KINDS[ExpectNameIndex(raw.Get("kind"), path + ".kind", AIR_KINDS)] == "jet";
+            int j = jet ? 1 : 0;
+            return new AirDef
+            {
+                jet = jet,
+                clip = ExpectInteger(raw.Get("clip"), path + ".clip", j, j * MAX_CLIP),
+                rearmTicks = ExpectInteger(raw.Get("rearmTicks"), path + ".rearmTicks", j, j * MAX_TICKS),
+                runSpacing = ExpectInteger(raw.Get("runSpacing"), path + ".runSpacing", 0, j * MAX_RADIUS),
             };
         }
 
@@ -246,10 +270,14 @@ namespace Rts.Data
             StructureDef structure = ValidateStructure(raw.Get("structure"), path + ".structure", typeIds, anyStructureDropOff);
             HarvesterDef harvester = ValidateHarvester(raw.Get("harvester"), path + ".harvester");
             RepairDef repair = ValidateRepair(raw.Get("repair"), path + ".repair");
+            AirDef air = ValidateAir(raw.Get("air"), path + ".air");
             WeaponDef weapon = ValidateFactionWeapon(raw.Get("weapon"), path + ".weapon", names);
             int armorClass = ExpectNameIndex(raw.Get("armorClass"), path + ".armorClass", names.armorClasses);
             bool isStructureClass = names.armorClasses[armorClass] == STRUCTURE_CLASS;
             if ((structure != null) != isStructureClass) throw Fail(path + ".armorClass", "a structure, and only a structure, has the armour class \"structure\"");
+            bool isAirClass = names.armorClasses[armorClass] == AIR_CLASS;
+            if ((air != null) != isAirClass) throw Fail(path + ".armorClass", "an aircraft, and only an aircraft, has the armour class \"air\"");
+            if (air != null && air.runSpacing > 0 && (weapon == null || weapon.splash == 0)) throw Fail(path + ".air.runSpacing", "a bomb run needs a splash weapon");
             UnitTypeDef def = new UnitTypeDef
             {
                 id = ExpectName(raw.Get("id"), path + ".id"),
@@ -280,8 +308,10 @@ namespace Rts.Data
                 if (weapon != null && weapon.range != def.sight) throw Fail(path + ".sight", "a structure with a weapon sees exactly its range " + weapon.range);
                 if (structure.powered != true) structure.powered = null;
             }
-            if (structure == null && names.armorClasses[armorClass] != INFANTRY_CLASS) def.vehicle = true;
+            // Aircraft are not vehicles: no repair unit, recovery or vehicle upgrade reaches them (section 3.3 names aircraft apart).
+            if (structure == null && names.armorClasses[armorClass] != INFANTRY_CLASS && air == null) def.vehicle = true;
             if (repair != null) def.repair = repair;
+            if (air != null) def.air = air;
             if (structure != null) def.structure = structure;
             if (harvester != null) def.harvester = harvester;
             def.build = ValidateBuild(raw.Get("build"), path + ".build", typeIds);
@@ -324,6 +354,11 @@ namespace Rts.Data
                     {
                         int t = produces[j];
                         if (types[t].structure != null) throw Fail(path + ".types[" + i + "].structure.produces[" + j + "]", types[t].id + " is a structure");
+                        // A jet owns a pad of the building that trains it (section 3.5).
+                        if (types[t].air != null && types[t].air.jet && (types[i].structure.pads ?? 0) == 0)
+                        {
+                            throw Fail(path + ".types[" + i + "].structure.produces[" + j + "]", types[t].id + " is a jet; a structure with no pads cannot train it");
+                        }
                         produced[t] = 1;
                     }
                 }

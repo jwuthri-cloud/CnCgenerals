@@ -151,7 +151,16 @@ namespace Rts.Ai
                 income = plan.income,
                 incomeCount = plan.incomeCount,
                 onSeep = OnSeep(types),
+                clip = ClipOf(types),
             };
+        }
+
+        /// TS: Int32Array.from(types, (def) => (def.air?.jet === true ? def.air.clip : 0)).
+        private static int[] ClipOf(UnitTypeDef[] types)
+        {
+            int[] clip = new int[types.Length];
+            for (int t = 0; t < types.Length; t++) clip[t] = types[t].air != null && types[t].air.jet ? types[t].air.clip : 0;
+            return clip;
         }
 
         /// TS: Uint8Array.from(types, (def) => (def.structure?.income?.onSeep === true ? 1 : 0)).
@@ -214,5 +223,7 @@ namespace Rts.Ai
         public int incomeCount;
         /// 1 for a structure that stands on an oil seep.
         public byte[] onSeep;
+        /// Per type: a jet's clip (section 3.5); 0 for every other type.
+        public int[] clip;
     }
 }

@@ -1,7 +1,9 @@
 // Port of src/sim/movement.ts (docs/unity/port-conventions.md).
 // Movement (tick step 8): plan each unit's move, add separation pushes computed from the
 // positions at the start of the step, then apply all moves without entering blocked tiles.
-// Structures never move and take no part in separation.
+// Structures never move and take no part in separation. Aircraft (milestone-1 section 3.5) fly
+// straight on the air layer: no flow field, no blocked tiles, and only other aircraft push them;
+// a docked jet stands still on its pad and takes no part in separation.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -12,6 +14,7 @@ using static Rts.Sim.IntmathModule;
 using static Rts.Sim.SpatialModule;
 using static Rts.Sim.SymmetryModule;
 using static Rts.Sim.WorldModule;
+using static Rts.Sim.AirModule;
 
 namespace Rts.Sim
 {
@@ -22,6 +25,8 @@ namespace Rts.Sim
         private const int SLIDE_BOTH = 1;
         private const int SLIDE_X = 2;
         private const int SLIDE_Y = 3;
+        // Scratch for the point a returning jet flies to.
+        private static readonly int[] returnTo = new int[2];
 
         public static void MoveUnits(WorldState state)
         {
@@ -59,6 +64,11 @@ namespace Rts.Sim
                     PlanStructure(state, i);
                     continue;
                 }
+                if (state.airState[i] == AIR_DOCKED || state.airState[i] == AIR_RETURNING)
+                {
+                    PlanJetHome(state, i);
+                    continue;
+                }
                 if (order[i] != ORDER_NONE)
                 {
                     int radius = arriveRadius[i];
@@ -86,6 +96,23 @@ namespace Rts.Sim
             }
         }
 
+        /// A docked jet stands still; a returning one flies straight to its pad (AirModule), and docks there.
+        private static void PlanJetHome(WorldState state, int i)
+        {
+            state.chaseBest[i] = NO_CHASE;
+            state.chaseStall[i] = 0;
+            if (state.airState[i] == AIR_DOCKED || !ReturnPoint(state, i, returnTo))
+            {
+                state.state[i] = (byte)STATE_IDLE;
+                return;
+            }
+            int dx = returnTo[0] - state.x[i];
+            int dy = returnTo[1] - state.y[i];
+            // long: the sum of squares reaches about 2^45.
+            if (dx != 0 || dy != 0) SteerAlong(state, i, dx, dy, Isqrt((long)dx * dx + (long)dy * dy));
+            state.state[i] = (byte)STATE_MOVING;
+        }
+
         /// Plans a straight move toward the target in sight. Returns false when the unit follows its
         /// order instead: when it has an order and terrain blocks any part of the straight move (the
         /// order's flow field leads around obstacles), or when it gave up the target after
@@ -102,7 +129,7 @@ namespace Rts.Sim
             int distance = Isqrt((long)dx * dx + (long)dy * dy);
             if (!KeepChasing(state, i, distance)) return false;
             SteerAlong(state, i, dx, dy, distance);
-            if (state.order[i] == ORDER_NONE || IsClear(state, i)) return true;
+            if (state.order[i] == ORDER_NONE || state.types.isAir[state.typeIndex[i]] == 1 || IsClear(state, i)) return true;
             state.deltaX[i] = 0;
             state.deltaY[i] = 0;
             return false;
@@ -154,7 +181,8 @@ namespace Rts.Sim
             int[] y = state.y;
             int slot = fieldSlot[i];
             int tile = TileOf(state, x[i], y[i]);
-            if (tile == flow.goalTiles[slot])
+            // An aircraft's order has no flow field: it heads straight for the goal point.
+            if (state.types.isAir[state.typeIndex[i]] == 1 || tile == flow.goalTiles[slot])
             {
                 int dx = state.goalX[i] - x[i];
                 int dy = state.goalY[i] - y[i];
@@ -217,10 +245,12 @@ namespace Rts.Sim
             // JS: pushX.fill(0, 0, highWater), pushY.fill(0, 0, highWater)
             for (int k = 0; k < highWater; k++) pushX[k] = 0;
             for (int k = 0; k < highWater; k++) pushY[k] = 0;
+            byte[] airState = state.airState;
             for (int i = 0; i < highWater; i++)
             {
-                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1) continue;
+                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1 || airState[i] == AIR_DOCKED) continue;
                 int radius = types.radius[typeIndex[i]];
+                int air = types.isAir[typeIndex[i]];
                 int reach = radius + types.maxRadius;
                 int px = x[i];
                 int py = y[i];
@@ -235,7 +265,7 @@ namespace Rts.Sim
                         for (int k = bucketStart[cell]; k < bucketStart[cell + 1]; k++)
                         {
                             int j = entities[k];
-                            if (j <= i) continue;
+                            if (j <= i || types.isAir[typeIndex[j]] != air || airState[j] == AIR_DOCKED) continue;
                             int minDistance = radius + types.radius[typeIndex[j]];
                             int dx = px - x[j];
                             int dy = py - y[j];
@@ -271,7 +301,7 @@ namespace Rts.Sim
             }
             for (int i = 0; i < highWater; i++)
             {
-                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1) continue;
+                if (alive[i] != 1 || types.isStructure[typeIndex[i]] == 1 || airState[i] == AIR_DOCKED) continue;
                 deltaX[i] += ClampPush(pushX[i]);
                 deltaY[i] += ClampPush(pushY[i]);
             }
@@ -298,12 +328,23 @@ namespace Rts.Sim
             int[] deltaX = state.deltaX;
             int[] deltaY = state.deltaY;
             MapData ground = state.ground;
+            UnitTypeTable types = state.types;
+            ushort[] typeIndex = state.typeIndex;
+            int lengthX = state.map.width << FP_SHIFT;
+            int lengthY = state.map.height << FP_SHIFT;
             for (int i = 0; i < state.highWater; i++)
             {
                 if (alive[i] != 1) continue;
                 int dx = deltaX[i];
                 int dy = deltaY[i];
                 if (dx == 0 && dy == 0) continue;
+                if (types.isAir[typeIndex[i]] == 1)
+                {
+                    // The air layer: any point strictly inside the map, each axis on its own.
+                    if (x[i] + dx > 0 && x[i] + dx < lengthX) x[i] += dx;
+                    if (y[i] + dy > 0 && y[i] + dy < lengthY) y[i] += dy;
+                    continue;
+                }
                 int kind = SlideKind(ground, x[i], y[i], dx, dy);
                 if (kind == SLIDE_BOTH || kind == SLIDE_X) x[i] += dx;
                 if (kind == SLIDE_BOTH || kind == SLIDE_Y) y[i] += dy;

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
+using static Rts.Sim.AirModule;
 using static Rts.Sim.CaptureModule;
 using static Rts.Sim.CommandsModule;
 using static Rts.Sim.CombatModule;
@@ -43,6 +44,7 @@ namespace Rts.Sim
             RebuildGrid(state.acquisitionGrid, alive, typeIndex, owner, x, y, state.highWater);
             AcquireTargets(state);
             ResolveCombat(state);
+            AdvanceAir(state);
             MoveUnits(state);
             RemoveDead(state);
             ApplyRepairs(state);

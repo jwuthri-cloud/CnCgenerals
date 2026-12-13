@@ -148,6 +148,7 @@ namespace Rts.Sim
                 // A unit only supplies power (a parked generator); a structure supplies or demands it.
                 if (type.power != null) RequireInt(type.power.Value, type.structure == null ? 0 : -MAX_POWER, MAX_POWER, label + ".power");
                 if (type.repair != null) ValidateRepair(type, type.repair, label);
+                if (type.air != null) ValidateAir(type, type.air, label);
                 if (type.structure != null)
                 {
                     ValidateStructure(type, type.structure, label);
@@ -189,9 +190,27 @@ namespace Rts.Sim
             // The same for structure.survival and structure.powered (bool?).
             if (structure.powered == true && type.weapon == null) throw new SimException(label + ".structure.powered needs a weapon");
             if (structure.income != null) ValidateIncome(structure.income, label + ".structure.income");
+            if (structure.pads != null) RequireInt(structure.pads.Value, 0, MAX_PADS, label + ".structure.pads");
             RequireInt(type.speed, 0, 0, label + ".speed (a structure does not move)");
             int radius = (footprint * FP_ONE) >> 1; // footprint <= 8: at most 4096
             RequireInt(type.radius, radius, radius, label + ".radius (footprint * 512 for a structure)");
+        }
+
+        /// An aircraft (section 3.5) is a unit. A helicopter has no clip, rearm time or run; a jet has a clip
+        /// of 1 to MAX_CLIP and a rearm time; a run needs a jet with a splash weapon.
+        private static void ValidateAir(UnitTypeDef type, AirDef air, string label)
+        {
+            RequireObject(air, label + ".air");
+            if (type.structure != null || type.harvester != null) throw new SimException(label + ".air: an aircraft is a unit, not a structure or a harvester");
+            // TS: typeof air.jet !== 'boolean' throws. A C# bool is always a boolean: no check.
+            int jet = air.jet ? 1 : 0;
+            RequireInt(air.clip, jet, jet * MAX_CLIP, label + ".air.clip");
+            RequireInt(air.rearmTicks, jet, jet * MAX_BUILD_TICKS, label + ".air.rearmTicks");
+            RequireInt(air.runSpacing, 0, jet * MAX_RADIUS, label + ".air.runSpacing");
+            if (air.runSpacing > 0 && (type.weapon == null || (type.weapon.splash ?? 0) == 0))
+            {
+                throw new SimException(label + ".air.runSpacing: a bomb run needs a splash weapon");
+            }
         }
 
         private static void ValidateIncome(IncomeDef income, string label)

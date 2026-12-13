@@ -167,9 +167,31 @@ namespace Rts.Tests.Play
             bool captureDone = false, ownedDone = false;
             // The research progress (milestone-1 slice 6): the first tech building at least a quarter into an upgrade.
             bool researchDone = false;
+            // Aircraft (milestone-1 slice 8): a helicopter in flight, banked; two jets on the pads of one building; an
+            // anti-air unit on the ground firing at an aircraft.
+            bool flightDone = false, padsDone = false, antiAirDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
+                if (boot.app != null && output.units != null)
+                {
+                    double ax, az;
+                    if (!flightDone && BankedHelicopterSpot(output, out ax, out az))
+                    {
+                        CloseupPicture(run, "air-flight.png", ax, az);
+                        flightDone = true;
+                    }
+                    if (!padsDone && JetsOnPadsSpot(output, out ax, out az))
+                    {
+                        CloseupPicture(run, "air-pads.png", ax, az);
+                        padsDone = true;
+                    }
+                    if (!antiAirDone && AntiAirSpot(boot.app, out ax, out az))
+                    {
+                        CloseupPicture(run, "air-antiair.png", ax, az);
+                        antiAirDone = true;
+                    }
+                }
                 if (!captureDone && boot.app != null && output.points != null)
                 {
                     for (int k = 0; k < output.points.count && !captureDone; k++)
@@ -802,6 +824,63 @@ namespace Rts.Tests.Play
             if (snapshot == null || entity < 0) return -1;
             for (int row = 0; row < snapshot.count; row++) if (snapshot.id[row] == entity) return row;
             return -1;
+        }
+
+        /// A helicopter in flight (at its full height) and banked by more than about 8 degrees: its ground point.
+        private static bool BankedHelicopterSpot(FrameOutput output, out double x, out double z)
+        {
+            x = z = 0;
+            FeedUnits units = output.units;
+            for (int i = 0; i < units.count; i++)
+            {
+                UnitTypeDef type = Rts.Data.MatchDataModule.MATCH_UNIT_TYPES[units.typeIndex[i]];
+                if (type.air == null || type.air.jet || units.altitude[i] < AirPose.HELICOPTER_HEIGHT * 0.9) continue;
+                // q = yaw * bank: the length of the (x, z) part is |sin(bank / 2)|.
+                double tilt = System.Math.Sqrt(units.rotX[i] * units.rotX[i] + units.rotZ[i] * units.rotZ[i]);
+                if (tilt < 0.07) continue;
+                x = units.x[i];
+                z = units.z[i];
+                return true;
+            }
+            return false;
+        }
+
+        /// Two or more jets parked (on the ground) on the pads of one air building: the building's centre.
+        private static bool JetsOnPadsSpot(FrameOutput output, out double x, out double z)
+        {
+            x = z = 0;
+            FeedUnits units = output.units;
+            FeedStructures structures = output.structures;
+            if (structures == null) return false;
+            for (int j = 0; j < structures.count; j++)
+            {
+                if (!structures.current[j]) continue;
+                int parked = 0;
+                for (int i = 0; i < units.count; i++) if (units.padHost[i] == structures.key[j] && units.altitude[i] == 0) parked++;
+                if (parked < 2) continue;
+                x = structures.x[j];
+                z = structures.z[j];
+                return true;
+            }
+            return false;
+        }
+
+        /// A ground unit or defence firing at an aircraft (both in the latest snapshot): the middle of the pair.
+        private static bool AntiAirSpot(MatchApp app, out double x, out double z)
+        {
+            x = z = 0;
+            Snapshot s = app.view.latest;
+            if (s == null) return false;
+            for (int row = 0; row < s.count; row++)
+            {
+                int target = s.targetRow[row];
+                if (target < 0 || s.state[row] != ConstantsModule.STATE_ATTACKING) continue;
+                if (app.unitTypes[s.typeIndex[row]].air != null || app.unitTypes[s.typeIndex[target]].air == null) continue;
+                x = (s.x[row] + s.x[target]) / 2.0 / ConstantsModule.FP_ONE;
+                z = (s.y[row] + s.y[target]) / 2.0 / ConstantsModule.FP_ONE;
+                return true;
+            }
+            return false;
         }
 
         /// A structure in view whose first queue entry is a research (types + u) at least `least` done: its centre.

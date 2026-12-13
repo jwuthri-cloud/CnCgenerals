@@ -241,19 +241,19 @@ namespace Rts.Ai
         }
 
         /// The faction's army weight of each type times the doctrine's weight of its producer's place in
-        /// the build order; "vehicles" favours the last producer of the order (the tech building trains nothing).
+        /// the build order; "infantry" favours the first producer of the order, "vehicles" the second (the
+        /// vehicle building; the tech building trains nothing and the air building comes last).
         private static int[] DoctrineWeights(string doctrine, Roles roles)
         {
             int[] weights = new int[roles.typeCount];
-            int last = 0;
-            for (int t = 0; t < roles.typeCount; t++) last = Js.Max(last, roles.category[t]);
+            const int vehicles = 1;
             for (int t = 0; t < roles.typeCount; t++)
             {
                 int category = roles.category[t];
                 if (category == NONE) continue;
                 int doctrineWeight = PLAIN_WEIGHT;
                 if (doctrine == "mixed") doctrineWeight = MIXED_WEIGHT;
-                else if (doctrine == "infantry" ? category == 0 : category == last) doctrineWeight = FAVOURED_WEIGHT;
+                else if (doctrine == "infantry" ? category == 0 : category == vehicles) doctrineWeight = FAVOURED_WEIGHT;
                 // Both factors are at most 100: the product fits an int.
                 weights[t] = doctrineWeight * roles.armyWeight[t];
             }
@@ -454,13 +454,19 @@ namespace Rts.Ai
         /// The own complete structure accepted by `accepts` with the shortest queue below `limit`; ties to the lower index.
         private static int ShortestQueue(Turn turn, Func<int, bool> accepts, int limit)
         {
+            return ShortestQueue(turn, (structureType, structure) => accepts(structureType), limit);
+        }
+
+        /// TS: accepts(structureType, structure); the overload above is the one-argument form.
+        private static int ShortestQueue(Turn turn, Func<int, int, bool> accepts, int limit)
+        {
             WorldState world = turn.world;
             WorldScan scan = turn.bound.scan;
             int best = NONE;
             for (int k = 0; k < scan.structureCount; k++)
             {
                 int s = scan.structures[k];
-                if (world.constructionLeft[s] != 0 || !accepts(world.typeIndex[s]) || scan.queueLength[s] >= limit) continue;
+                if (world.constructionLeft[s] != 0 || !accepts(world.typeIndex[s], s) || scan.queueLength[s] >= limit) continue;
                 if (best == NONE || scan.queueLength[s] < scan.queueLength[best]) best = s;
             }
             return best;
@@ -515,7 +521,10 @@ namespace Rts.Ai
                     pick = WeightedPick(state, turn, affordable);
                 }
                 // The producer is never NONE: pick comes from candidates, which pass the same filter.
-                int producer = ShortestQueue(turn, structureType => Js.Includes(roles.trainsCombat[structureType], pick), ARMY_QUEUE_TARGET);
+                int producer = ShortestQueue(
+                    turn,
+                    (structureType, s) => Js.Includes(roles.trainsCombat[structureType], pick) && HasPadFor(turn, s, pick),
+                    ARMY_QUEUE_TARGET);
                 Train(state, turn, producer, pick);
                 state.pendingPick = NONE;
             }
@@ -535,10 +544,19 @@ namespace Rts.Ai
                 if (world.constructionLeft[s] != 0 || scan.queueLength[s] >= ARMY_QUEUE_TARGET) continue;
                 foreach (int t in roles.trainsCombat[world.typeIndex[s]])
                 {
-                    if (!out_.Contains(t) && RequirementsMet(roles, scan, t)) out_.Add(t);
+                    if (!out_.Contains(t) && RequirementsMet(roles, scan, t) && HasPadFor(turn, s, t)) out_.Add(t);
                 }
             }
             Js.StableSort(out_, (a, b) => Js.Compare(a, b));
+        }
+
+        /// A jet needs a free pad of its building (section 3.5): the pads free in the world, less the
+        /// entries this think already added to the queue (counted as jets, to be safe). Other types always fit.
+        private static bool HasPadFor(Turn turn, int s, int typeIndex)
+        {
+            if (turn.bound.roles.clip[typeIndex] == 0) return true;
+            int added = turn.bound.scan.queueLength[s] - ProductionModule.ProductionQueueLength(turn.world, s);
+            return AirModule.FreePads(turn.world, s) - added > 0;
         }
 
         private static int WeightedPick(BrainState state, Turn turn, List<int> candidates)

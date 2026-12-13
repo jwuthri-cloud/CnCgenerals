@@ -246,6 +246,8 @@ namespace Rts.Play
                 int cost = CostOf(snapshot, player, unitTypes, typeIndex);
                 string reason = null;
                 if (missing.Length > 0) reason = "requires";
+                // A jet needs a free pad of this building (section 3.5); a hand-made snapshot without pads has none to check.
+                else if (TypeAt(unitTypes, typeIndex).air != null && TypeAt(unitTypes, typeIndex).air.jet && snapshot.freePads != null && snapshot.freePads[structureRow] == 0) reason = "pads-full";
                 else if (credits < cost) reason = "credits";
                 else if (queueFull) reason = "queue-full";
                 else if (atCap) reason = "unit-cap";

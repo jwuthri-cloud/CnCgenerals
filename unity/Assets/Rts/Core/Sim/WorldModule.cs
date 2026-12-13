@@ -108,6 +108,10 @@ namespace Rts.Sim
                 pointProgress = new int[points.Length],
                 pointCaptor = Js.Filled(points.Length, NO_ENTITY),
                 capturePoint = Js.Filled(capacity, NO_POINT),
+                airState = new byte[capacity],
+                ammo = new int[capacity],
+                home = Js.Filled(capacity, NO_ENTITY),
+                pad = Js.Filled(capacity, NO_PAD),
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -119,6 +123,7 @@ namespace Rts.Sim
                     types.anyStructure ||
                     types.anyHarvester ||
                     types.anyPower ||
+                    types.anyAir ||
                     resources.Length > 0 ||
                     points.Length > 0 ||
                     startCredits > 0 ||
@@ -146,6 +151,10 @@ namespace Rts.Sim
                 stillSince = new int[capacity],
                 lastCombatTick = new int[capacity],
                 killer = Js.Filled(capacity, NO_ENTITY),
+                rearmTimer = new int[capacity],
+                running = new byte[capacity],
+                runStepX = new int[capacity],
+                runStepY = new int[capacity],
                 playerFaction = playerFaction,
                 playerFactionIndex = playerFactionIndex,
                 // players <= 255 and types <= 65535: below 2^24.
@@ -308,6 +317,7 @@ namespace Rts.Sim
             if (def.vehicle != null) copy.vehicle = def.vehicle;
             if (def.power != null) copy.power = def.power;
             if (def.repair != null) copy.repair = new RepairDef { range = def.repair.range, hpPerSecond = def.repair.hpPerSecond, single = def.repair.single };
+            if (def.air != null) copy.air = new AirDef { jet = def.air.jet, clip = def.air.clip, rearmTicks = def.air.rearmTicks, runSpacing = def.air.runSpacing };
             if (def.structure != null) copy.structure = CopyStructure(def.structure);
             if (def.harvester != null) copy.harvester = CopyHarvester(def.harvester);
             if (def.build != null) copy.build = CopyBuild(def.build);
@@ -329,6 +339,7 @@ namespace Rts.Sim
                 };
             }
             if (def.researches != null) copy.researches = Js.Copy(def.researches);
+            if (def.pads != null) copy.pads = def.pads;
             return copy;
         }
 
@@ -445,6 +456,12 @@ namespace Rts.Sim
                 incomeCap = new int[count],
                 incomeBounty = new int[count],
                 onSeep = new byte[count],
+                isAir = new byte[count],
+                isJet = new byte[count],
+                clip = new int[count],
+                rearmTicks = new int[count],
+                runSpacing = new int[count],
+                pads = new int[count],
             };
             int maxRadius = 0;
             int maxEdgeRadius = 0;
@@ -482,6 +499,7 @@ namespace Rts.Sim
                     table.isStructure[t] = 1;
                     table.footprint[t] = def.structure.footprint;
                     table.isDropOff[t] = (byte)(def.structure.dropOff ? 1 : 0);
+                    table.pads[t] = def.structure.pads ?? 0;
                     table.survival[t] = (byte)(def.structure.survival == false ? 0 : 1);
                     table.powered[t] = (byte)(def.structure.powered == true ? 1 : 0);
                     table.edgeRadius[t] = def.radius;
@@ -499,6 +517,14 @@ namespace Rts.Sim
                 else
                 {
                     maxRadius = Js.Max(maxRadius, def.radius);
+                }
+                if (def.air != null)
+                {
+                    table.isAir[t] = 1;
+                    table.isJet[t] = (byte)(def.air.jet ? 1 : 0);
+                    table.clip[t] = def.air.clip;
+                    table.rearmTicks[t] = def.air.rearmTicks;
+                    table.runSpacing[t] = def.air.runSpacing;
                 }
                 if (def.harvester != null)
                 {
@@ -534,6 +560,7 @@ namespace Rts.Sim
             int[][] researches = new int[count][];
             for (int t = 0; t < count; t++) researches[t] = types[t].structure?.researches ?? NO_TYPES;
             table.researches = researches;
+            table.anyAir = Js.Includes(table.isAir, 1);
             return table;
         }
 
@@ -625,6 +652,15 @@ namespace Rts.Sim
             state.lastCombatTick[index] = state.tick;
             state.killer[index] = NO_ENTITY;
             state.capturePoint[index] = NO_POINT;
+            bool jet = state.types.isJet[typeIndex] == 1;
+            state.airState[index] = (byte)(jet ? AIR_FLYING : AIR_NONE);
+            state.ammo[index] = state.types.clip[typeIndex];
+            state.home[index] = NO_ENTITY;
+            state.pad[index] = NO_PAD;
+            state.rearmTimer[index] = 0;
+            state.running[index] = 0;
+            state.runStepX[index] = 0;
+            state.runStepY[index] = 0;
             return index;
         }
 
@@ -668,7 +704,8 @@ namespace Rts.Sim
         public static void SetOrder(WorldState state, int i, int order, int slot, int goalX, int goalY, int arriveRadius)
         {
             ClearOrder(state, i);
-            AddFieldRef(state.flow, slot);
+            // An aircraft's order has no flow field (it flies straight, section 3.5).
+            if (slot != NO_FIELD) AddFieldRef(state.flow, slot);
             // order is ORDER_MOVE or ORDER_ATTACK_MOVE: no wrap.
             state.order[i] = (byte)order;
             state.fieldSlot[i] = slot;
@@ -752,6 +789,14 @@ namespace Rts.Sim
         public bool anyIncome;
         /// Per structure type: the upgrades it researches.
         public int[][] researches;
+        // Aircraft (section 3.5); 0 for other types.
+        public byte[] isAir;
+        public byte[] isJet;
+        public int[] clip;
+        public int[] rearmTicks;
+        public int[] runSpacing;
+        public int[] pads; // per structure type: jet pads
+        public bool anyAir;
     }
 
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
@@ -794,6 +839,11 @@ namespace Rts.Sim
         public int[] pointProgress; // capture ticks so far of the current captor
         public int[] pointCaptor; // entity index of the unit capturing it now, or NO_ENTITY
         public int[] capturePoint; // per entity: the point it is ordered to capture, or NO_POINT (-1)
+        // Jets (milestone-1 section 3.5, AirModule), per entity; AIR_NONE (0), NO_ENTITY and NO_PAD for other entities.
+        public byte[] airState; // AIR_FLYING, AIR_RETURNING or AIR_DOCKED
+        public int[] ammo; // shots (or bombs) left in the clip
+        public int[] home; // the air building whose pad the jet owns, or NO_ENTITY
+        public int[] pad; // the pad of `home` it owns, or NO_PAD (-1)
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -845,6 +895,11 @@ namespace Rts.Sim
         public int[] lastCombatTick;
         /// Per-tick scratch: the entity whose hit brought this one to 0 hit points this tick, or NO_ENTITY.
         public int[] killer;
+        // Jets (AirModule): ticks on the pad toward the next round, 1 while on a bomb run, and the run's step per bomb.
+        public int[] rearmTimer;
+        public byte[] running;
+        public int[] runStepX;
+        public int[] runStepY;
         // Private per-player fields.
         /// Faction mechanisms of each player (all 0 without factions).
         public FactionDef[] playerFaction;
