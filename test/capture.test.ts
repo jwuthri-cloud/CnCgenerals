@@ -241,3 +241,11 @@ test('rule 6: later, it retakes a point it owned and lost, even far from its bas
   const retakes = log.slice(from).filter(({ command }) => command.player === 0).map(({ command }) => (command.type === 'capture' ? command.point : -1));
   assert.deepEqual(retakes.toSorted(), [0, 1]);
 });
+
+test('the Unity copy of spike-crossing (StreamingAssets) equals maps/: the game plays the same points', () => {
+  for (const file of ['map.json', 'entities.json']) {
+    const source = readFileSync(join(import.meta.dirname, '..', 'maps', 'spike-crossing', file));
+    const copy = readFileSync(join(import.meta.dirname, '..', 'unity', 'Assets', 'StreamingAssets', 'Maps', 'spike-crossing', file));
+    assert.ok(source.equals(copy), `${file} differs; copy maps/spike-crossing/${file} to unity/Assets/StreamingAssets/Maps/spike-crossing/`);
+  }
+});
