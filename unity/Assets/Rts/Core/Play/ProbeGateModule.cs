@@ -45,7 +45,7 @@ namespace Rts.Play
         public void Scheduled(PlayerIntent intent, int tick)
         {
             CheckTick(tick);
-            if (intent.type != "build" && intent.type != "train") return;
+            if (intent.type != "build" && intent.type != "train" && intent.type != "cancel") return;
             if (tick < waitingTick) throw new SimException("probe gate: tick " + tick + " is before the last scheduled tick " + waitingTick);
             waitingTick = tick;
         }

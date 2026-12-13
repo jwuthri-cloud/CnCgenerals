@@ -320,7 +320,7 @@ test('one harvester: hit points and cargo', () => {
   const summary: SelectionSummary = {
     title: 'Harvester',
     groups: [{ typeIndex: 3, label: 'Harvester', count: 1, hp: 150, maxHp: 300 }],
-    single: { hp: 150, maxHp: 300, cargo: { carried: 125, capacity: 250 }, construction: null },
+    single: { hp: 150, maxHp: 300, level: 0, levelName: '', cargo: { carried: 125, capacity: 250 }, construction: null },
   };
   assert.deepEqual(panelContent(summary, null).lines.map((line) => [line.label, line.value, line.bar]), [
     ['Health', '150 / 300', 0.5],

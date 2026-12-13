@@ -63,5 +63,63 @@
       "tileY": 84,
       "amount": 20000
     }
+  ],
+  "points": [
+    {
+      "kind": "pump",
+      "tileX": 36,
+      "tileY": 28
+    },
+    {
+      "kind": "radar",
+      "tileX": 82,
+      "tileY": 56
+    },
+    {
+      "kind": "pump",
+      "tileX": 114,
+      "tileY": 75
+    },
+    {
+      "kind": "pump",
+      "tileX": 36,
+      "tileY": 131
+    },
+    {
+      "kind": "radar",
+      "tileX": 82,
+      "tileY": 103
+    },
+    {
+      "kind": "pump",
+      "tileX": 114,
+      "tileY": 84
+    }
+  ],
+  "seeps": [
+    {
+      "tileX": 22,
+      "tileY": 18
+    },
+    {
+      "tileX": 18,
+      "tileY": 22
+    },
+    {
+      "tileX": 131,
+      "tileY": 74
+    },
+    {
+      "tileX": 22,
+      "tileY": 141
+    },
+    {
+      "tileX": 18,
+      "tileY": 137
+    },
+    {
+      "tileX": 131,
+      "tileY": 85
+    }
   ]
 }

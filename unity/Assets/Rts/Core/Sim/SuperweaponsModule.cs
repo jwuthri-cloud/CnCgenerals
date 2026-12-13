@@ -190,7 +190,7 @@ namespace Rts.Sim
 
         /// SW_AIM_REINFORCE: the units appear one by one on the exit tile of the anchor (the production rule),
         /// while the anchor stands, the player is under its unit cap and the world has room. Each arrives
-        /// with XP equal to its cost: Seasoned (section 3.4).
+        /// with XP equal to its cost: Seasoned (section 3.4), at the full max HP of that level.
         private static void Reinforce(WorldState state, int player, int anchor, SuperweaponDef sw)
         {
             if (anchor == NO_ANCHOR || state.alive[anchor] != 1 || state.owner[anchor] != player) return;
@@ -204,8 +204,7 @@ namespace Rts.Sim
                 int tile = ExitTile(state, anchor);
                 if (tile == NO_TILE) return;
                 int i = AddEntity(state, type, player, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
-                // TODO(slice 7): Seasoned comes from XP = 1x own cost; check the level bonus once veterancy is merged.
-                state.xp[i] = state.types.buildCost[type];
+                VeterancyModule.GainXp(state, i, state.types.buildCost[type]); // level 1, at its full raised max HP
             }
         }
 

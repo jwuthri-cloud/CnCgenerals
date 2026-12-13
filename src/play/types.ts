@@ -185,6 +185,10 @@ export type Controller = {
   /** `onScreen`: rows of the viewer's units that are on screen now. */
   doubleClick(hit: Hit, onScreen: readonly number[]): void;
   boxSelect(rows: readonly number[], shift: boolean): void;
+  /**
+   * In a mode: leaves it. Units selected: move, attack or capture (never a rally). A production
+   * structure selected: a hit on the ground sets its rally point; a hit on an entity does nothing.
+   */
   rightClick(hit: Hit): void;
   pointerMove(hit: Hit): void;
   startAttackMove(): void;
@@ -194,6 +198,8 @@ export type Controller = {
   startTargeting(): void;
   /** Queues one unit at the selected structure. */
   train(typeIndex: number): void;
+  /** Cancels entry `slot` of the selected structure's queue; its cost comes back in full. */
+  cancelEntry(slot: number): void;
   /** Leaves the mode; in idle mode clears the selection. */
   cancel(): void;
   assignGroup(group: number): void;
@@ -286,6 +292,9 @@ export type SelectionSummary = {
   single: null | {
     hp: number;
     maxHp: number;
+    /** Veterancy level 0 to 3, and its name ('' at level 0). */
+    level: number;
+    levelName: string;
     /** Harvester: credits carried and capacity. */
     cargo: { carried: number; capacity: number } | null;
     /** Structure under construction: 0 to 1; null when complete or not a structure. */

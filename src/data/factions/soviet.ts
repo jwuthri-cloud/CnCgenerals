@@ -13,6 +13,8 @@ export const RAW_SOVIET = {
     fieldRepair: { capPercent: 50, delayTicks: 150, percentPerSecond: 2 },
     recoveryRefundPercent: 0,
     contractsPercent: 0,
+    // Hardening: units gain XP from damage they survive; one full health bar is half a level 1 (section 3.4).
+    hardeningPercent: 50,
     sharedLessons: null,
     // No power layer: every structure has its own generator, so none supplies or demands power.
     power: { model: 'none' },

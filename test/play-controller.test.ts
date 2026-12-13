@@ -290,13 +290,36 @@ test('orders need a unit selection', () => {
   h.controller.startAttackMove();
   assert.equal(h.controller.mode.kind, 'idle');
   h.controller.leftClick(entity(OWN_BARRACKS), false);
-  h.controller.rightClick(ground(5, 5));
   h.controller.stop();
   h.controller.orderTo(5, 5);
   h.controller.startAttackMove();
   assert.equal(h.controller.mode.kind, 'idle');
   assert.deepEqual(h.sent, []);
   assert.deepEqual(h.markers, []);
+});
+
+test('a right-click on the ground with a production structure selected sets its rally point', () => {
+  const h = harness();
+  h.controller.leftClick(entity(OWN_BARRACKS), false);
+  h.controller.rightClick(ground(5.5, 20.25));
+  assert.deepEqual(h.sent, [{ type: 'rally', structure: ref(OWN_BARRACKS), x: 5632, y: 20736 }]);
+  assert.deepEqual(h.markers, [[5.5, 20.25, 'move']]);
+});
+
+test('no rally on an entity or with units selected', () => {
+  const h = harness();
+  h.controller.leftClick(entity(OWN_BARRACKS), false);
+  // An enemy or an own entity under the pointer: no rally (a structure cannot attack or capture).
+  h.controller.rightClick(entity(ENEMY_RIFLE));
+  h.controller.rightClick(entity(RIFLE_A));
+  h.controller.rightClick(NONE);
+  // Units selected: a right-click on an enemy attacks, never a rally.
+  h.controller.leftClick(entity(RIFLE_A), false);
+  h.controller.rightClick(entity(ENEMY_RIFLE));
+  assert.deepEqual(
+    h.sent.map((intent) => intent.type),
+    ['attackMove'],
+  );
 });
 
 test('positions are floored to fixed point and clamped to the map', () => {
@@ -579,6 +602,19 @@ test('train does nothing without a valid structure selection or with a disabled 
     assert.deepEqual(h.sent, [], c.name);
   }
   assert.throws(() => harness().controller.train(-1), /unknown type index/);
+});
+
+test('cancelEntry sends a cancel intent for a filled slot of the selected own structure only', () => {
+  const queued = baseEntities().map((e) => (e.id === 1 ? { ...e, queue: [RIFLE, ROCKET] } : e));
+  const h = harness({ entities: queued });
+  h.controller.cancelEntry(1);
+  assert.deepEqual(h.sent, [], 'no selection');
+  h.controller.leftClick(entity(OWN_BARRACKS), false);
+  h.controller.cancelEntry(2);
+  h.controller.cancelEntry(-1);
+  assert.deepEqual(h.sent, [], 'empty slot');
+  h.controller.cancelEntry(1);
+  assert.deepEqual(h.sent, [{ type: 'cancel', structure: ref(1), slot: 1 }]);
 });
 
 // --- Other -------------------------------------------------------------------------------------

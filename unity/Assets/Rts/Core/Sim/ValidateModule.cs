@@ -459,6 +459,7 @@ namespace Rts.Sim
                 RequireInt(faction.refundPercent, 0, 100, label + ".refundPercent");
                 RequireInt(faction.sharedXpPercent, 0, 100, label + ".sharedXpPercent");
                 RequireInt(faction.sharedXpRadius, 0, MAX_MAP_SIDE << 10, label + ".sharedXpRadius");
+                RequireInt(faction.hardeningPercent, 0, 100, label + ".hardeningPercent");
                 RequireInt(faction.powerGraceTicks, 0, INT32_MAX, label + ".powerGraceTicks");
                 RequireInt(faction.powerSurplusPercent, 0, 1000, label + ".powerSurplusPercent");
                 RequireInt(faction.powerSurplusSpeed, 0, 1000, label + ".powerSurplusSpeed");

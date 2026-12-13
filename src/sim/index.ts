@@ -4,6 +4,7 @@ export {
   FP_SHIFT,
   NEUTRAL,
   NO_POINT,
+  NO_RALLY,
   POINT_PUMP,
   POINT_RADAR,
   POWER_BLACKOUT,
@@ -27,6 +28,7 @@ export type {
   BuildCommand,
   BuildDef,
   BuildRefusal,
+  CancelCommand,
   CaptureCommand,
   CapturePoint,
   Command,
@@ -34,6 +36,7 @@ export type {
   FactionDef,
   HarvesterDef,
   MapData,
+  RallyCommand,
   RepairDef,
   ResourceNode,
   SimConfig,
@@ -65,6 +68,6 @@ export { powerLevel, powerStatus, superweaponCountdownRuns } from './power.ts';
 export { fireRefusal, superweaponCharge, superweaponStrikes } from './superweapons.ts';
 export type { PowerStatus } from './power.ts';
 export { pointStatus } from './capture.ts';
-export { RESEARCH_DONE, RESEARCH_NONE, RESEARCH_QUEUED, entityMaxHp, researchState } from './upgrades.ts';
+export { RESEARCH_DONE, RESEARCH_NONE, RESEARCH_QUEUED, entityLevel, entityMaxHp, researchState } from './upgrades.ts';
 export type { PointStatus } from './capture.ts';
 export { entitySerials, rememberedStructures, seesEntity, updateVision, visionAt, writeVision } from './vision.ts';

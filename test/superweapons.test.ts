@@ -13,6 +13,8 @@ import {
   buildRefusal,
   canPlaceStructure,
   createWorld,
+  entityLevel,
+  entityMaxHp,
   issueCommand,
   rememberedStructures,
   spawnStructure,
@@ -269,8 +271,26 @@ test('Reserve Depot: 3 Cavalry Tanks, 2 Launcher Crews and 1 Air Defence Truck a
   assert.equal(capped.w.highWater - first, 3, 'units over the cap are not created');
 });
 
-// TODO(slice 7): unskip once veterancy is in refs/heads/unity; the Reserve Depot's units must be level 1 (Seasoned) with its +15% HP.
-test.skip('Reserve Depot units arrive at veterancy level 1 (Seasoned) with its bonus', () => {});
+test('Reserve Depot units arrive at veterancy level 1 (Seasoned) with its +15% max HP, at full health', () => {
+  const w = world(['iraq', 'usa'], {});
+  spawnStructure(w, T('iraq_headquarters'), 0, 2, 2);
+  const post = spawnStructure(w, T('iraq_forward_post'), 0, 20, 20);
+  const depot = spawnStructure(w, T('iraq_reserve_depot'), 0, 2, 8);
+  spawnUnit(w, T('iraq_generator_truck'), 0, at(10), at(3));
+  spawnUnit(w, T('iraq_generator_truck'), 0, at(11), at(3));
+  spawnStructure(w, T('usa_headquarters'), 1, 40, 40);
+  charge(w, depot, FIRST + 200);
+  const before = w.highWater;
+  fire(w, 0, depot, w.x[post], w.y[post]);
+  steps(w, WARNING + 1);
+  assert.equal(w.highWater - before, 6);
+  for (let i = before; i < w.highWater; i++) {
+    const base = MATCH_UNIT_TYPES[w.typeIndex[i]].maxHp;
+    assert.equal(entityLevel(w, i), 1, `${MATCH_UNIT_TYPES[w.typeIndex[i]].id} is Seasoned`);
+    assert.equal(entityMaxHp(w, i), Math.trunc((base * 115) / 100));
+    assert.equal(w.hp[i], entityMaxHp(w, i), 'arrives at full health');
+  }
+});
 
 test('a superweapon is public: every player sees its footprint from the moment it is placed, and its countdown', () => {
   const w = world(['china', 'usa'], { credits: 10_000 });

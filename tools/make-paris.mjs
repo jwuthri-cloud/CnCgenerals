@@ -111,11 +111,20 @@ const RESOURCES_SOUTH = [
   { tileX: 90, tileY: 52, amount: 16_000 }, // Esplanade des Invalides, the forward field (mirror: Tuileries)
   { tileX: 104, tileY: 75, amount: 20_000 }, // Île de la Cité, south of the parvis (mirror: north of it)
 ];
-/** Capture points of design section 3.7, for slice 5: placed here so the greybox can show them. */
+/** Capture points of design section 3.7: 1 Pump Station near the base, 1 Radar Mast and 1 Pump Station in the middle. */
 const CAPTURE_SOUTH = [
-  { kind: 'Pump Station', near: 'Eiffel Tower', tileX: 44, tileY: 30 },
+  { kind: 'Pump Station', near: 'Eiffel Tower', tileX: 36, tileY: 28 }, // 22.6 tiles from the HQ centre: inside the AI's 25-tile reach
   { kind: 'Radar Mast', near: 'Invalides dome', tileX: 82, tileY: 56 },
   { kind: 'Pump Station', near: 'Notre-Dame', tileX: 114, tileY: 75 },
+];
+/** The map-file kind of each capture point kind. */
+const POINT_KINDS = { 'Pump Station': 'pump', 'Radar Mast': 'radar' };
+/** Oil seeps of design section 3.10: 2 in the base site (as spike-crossing, 8 and 4 tiles off the headquarters'
+ * corner) and 1 on Île Saint-Louis, south of its block; the mirror gives the right bank's and the island's other. */
+const SEEPS_SOUTH = [
+  { tileX: 22, tileY: 18 },
+  { tileX: 18, tileY: 22 },
+  { tileX: 131, tileY: 74 },
 ];
 
 // ---- grid helpers
@@ -355,6 +364,8 @@ function main() {
     maxSlope: MAX_SLOPE,
     players: [HQ, { tileX: HQ.tileX, tileY: SIZE - HQ.tileY - 4 }],
     resources: [...RESOURCES_SOUTH, ...RESOURCES_SOUTH.map(mirrorEntry)],
+    points: [...CAPTURE_SOUTH, ...CAPTURE_SOUTH.map(mirrorEntry)].map(({ kind, tileX, tileY }) => ({ kind: POINT_KINDS[kind], tileX, tileY })),
+    seeps: [...SEEPS_SOUTH, ...SEEPS_SOUTH.map(mirrorEntry)],
   };
   const dir = join(mapsDir, NAME);
   mkdirSync(dir, { recursive: true });

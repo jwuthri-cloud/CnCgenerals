@@ -193,15 +193,16 @@ namespace Rts.Port.Tests
         private static SelectionSingle ParseSingle(string text)
         {
             if (text == "null") return null;
-            string[] f = Fields(text, ':', 4);
+            // hp:maxHp:level:levelName:cargo:construction (level and its name new in slice 7).
+            string[] f = Fields(text, ':', 6);
             SelectionCargo cargo = null;
-            if (f[2] != "null")
+            if (f[4] != "null")
             {
-                string[] c = Fields(f[2], '+', 2);
+                string[] c = Fields(f[4], '+', 2);
                 cargo = new SelectionCargo { carried = Lines.Int(c[0]), capacity = Lines.Int(c[1]) };
             }
-            double? construction = f[3] == "null" ? (double?)null : Lines.Real(f[3]);
-            return new SelectionSingle { hp = Lines.Int(f[0]), maxHp = Lines.Int(f[1]), cargo = cargo, construction = construction };
+            double? construction = f[5] == "null" ? (double?)null : Lines.Real(f[5]);
+            return new SelectionSingle { hp = Lines.Int(f[0]), maxHp = Lines.Int(f[1]), level = Lines.Int(f[2]), levelName = f[3], cargo = cargo, construction = construction };
         }
 
         /// "null" or entries/progress/waiting; entries typeIndex:label joined by ";", "-" when empty.

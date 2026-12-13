@@ -1,11 +1,12 @@
 // The match setup screen: the match settings a person picks before the match, "Resources per deposit"
-// (src/match/setup.ts, Rts.Matches.SetupModule) and the faction of each side (milestone-1 slice 3). It sits next to
+// (src/match/setup.ts, Rts.Matches.SetupModule), the faction of each side (milestone-1 slice 3) and the map (every
+// folder of StreamingAssets/Maps). It sits next to
 // a disabled MatchBoot in the match scene; Start match hands MatchBoot the config (the Inspector values plus the
 // chosen percent and factions), enables it and removes the screen. Glass-HUD look (Rts.Run.HudStyle): a dark panel,
 // Barlow Condensed, one amber accent.
 // Mouse and keys: < and > (or the arrow keys) step 10%, a preset picks its value, a faction key picks a faction
-// (F and G step the player's and the enemy's), the superweapons key (or W) turns the match option on or off
-// (milestone-1 section 3.6), Start match (or Enter) starts.
+// (F and G step the player's and the enemy's), a map key picks a map (M steps it), the superweapons key beside the
+// maps (or W) turns the match option on or off (milestone-1 section 3.6), Start match (or Enter) starts.
 using System;
 using System.Globalization;
 using Rts.Matches;
@@ -24,7 +25,7 @@ namespace Rts.Game
         public const int STEP = 10;
         /// The amounts of maps/spike-crossing at 100%: near a base and in the middle.
         private const int NEAR_AMOUNT = 12000, MIDDLE_AMOUNT = 20000;
-        private const float CLIENT_HEIGHT = 1080f, PANEL_WIDTH = 720f, PANEL_HEIGHT = 640f;
+        private const float CLIENT_HEIGHT = 1080f, PANEL_WIDTH = 720f, PANEL_HEIGHT = 740f;
         private const string FONT_PATH = "Rts/Fonts/BarlowCondensed-";
 
         /// null: the screen. A test sets a render target right after AddComponent; MatchBoot gets it too.
@@ -36,6 +37,9 @@ namespace Rts.Game
         /// The match option `superweapons`: on unless the person turns it off.
         public bool superweapons { get; private set; }
         public Camera screenCamera { get; private set; }
+        /// The maps on the screen (MatchResources.MapNames, at most four) and the chosen one, an index of maps.
+        public string[] maps { get; private set; }
+        public int mapIndex { get; private set; }
 
         private MatchBoot boot;
         private GameObject canvasObject;
@@ -49,6 +53,8 @@ namespace Rts.Game
         private readonly float[][] presetBoxes = new float[4][];
         private readonly Image[] factionFaces = new Image[4], enemyFaces = new Image[4];
         private readonly float[][] factionBoxes = new float[4][], enemyBoxes = new float[4][];
+        private Image[] mapFaces;
+        private float[][] mapBoxes;
         private Font medium, semiBold, bold;
 
         private void Start()
@@ -60,6 +66,12 @@ namespace Rts.Game
             faction = FactionOf(boot.faction);
             enemyFaction = FactionOf(boot.enemyFaction);
             superweapons = boot.superweapons;
+            string[] found = MatchResources.MapNames();
+            if (Array.IndexOf(found, boot.map) < 0) found = new[] { boot.map };
+            // ponytail: four map keys fit the panel; a paged list when there are more maps.
+            if (found.Length > 4) Array.Resize(ref found, 4);
+            maps = found;
+            mapIndex = Math.Max(0, Array.IndexOf(maps, boot.map));
             medium = LoadFont("Medium");
             semiBold = LoadFont("SemiBold");
             bold = LoadFont("Bold");
@@ -94,32 +106,41 @@ namespace Rts.Game
 
             Quad("panel", 0, 0, PANEL_WIDTH, PANEL_HEIGHT, HudStyle.FACE_OFF);
             Quad("accent", 0, PANEL_HEIGHT / 2 - 2, PANEL_WIDTH, 4, HudStyle.ACCENT);
-            Label("title", 0, 265, 600, 60, "SKIRMISH", bold, 54, HudStyle.INK);
-            Label("label", 0, 210, 600, 30, "RESOURCES PER DEPOSIT", semiBold, 24, HudStyle.INK_DIM);
-            lessBox = Key("less", -190, 135, 70, 70, "<", out _);
-            moreBox = Key("more", 190, 135, 70, 70, ">", out _);
-            valueText = Label("value", 0, 135, 260, 90, "", bold, 84, HudStyle.ACCENT_TEXT);
-            amountsText = Label("amounts", 0, 72, 600, 30, "", medium, 22, HudStyle.INK_DIM);
+            Label("title", 0, 315, 600, 60, "SKIRMISH", bold, 54, HudStyle.INK);
+            Label("map-label", 0, 262, 600, 30, "MAP", semiBold, 24, HudStyle.INK_DIM);
+            mapFaces = new Image[maps.Length];
+            mapBoxes = new float[maps.Length][];
+            for (int i = 0; i < maps.Length; i++)
+            {
+                float x = (i - (maps.Length - 1) / 2f) * 160;
+                mapBoxes[i] = Key("map-" + maps[i], x, 218, 148, 46, MapTitle(maps[i]), out mapFaces[i]);
+            }
+            Label("label", 0, 160, 600, 30, "RESOURCES PER DEPOSIT", semiBold, 24, HudStyle.INK_DIM);
+            lessBox = Key("less", -190, 85, 70, 70, "<", out _);
+            moreBox = Key("more", 190, 85, 70, 70, ">", out _);
+            valueText = Label("value", 0, 85, 260, 90, "", bold, 84, HudStyle.ACCENT_TEXT);
+            amountsText = Label("amounts", 0, 22, 600, 30, "", medium, 22, HudStyle.INK_DIM);
             for (int i = 0; i < PRESETS.Length; i++)
             {
                 float x = -240 + 160 * i;
-                presetBoxes[i] = Key("preset-" + PRESETS[i], x, 10, 148, 46, PRESET_NAMES[i] + "  " + PRESETS[i] + "%", out presetFaces[i]);
+                presetBoxes[i] = Key("preset-" + PRESETS[i], x, -40, 148, 46, PRESET_NAMES[i] + "  " + PRESETS[i] + "%", out presetFaces[i]);
             }
-            Label("faction-label", 0, -45, 600, 30, "YOUR FACTION", semiBold, 24, HudStyle.INK_DIM);
-            Label("enemy-label", 0, -135, 600, 30, "ENEMY FACTION", semiBold, 24, HudStyle.INK_DIM);
+            Label("faction-label", 0, -95, 600, 30, "YOUR FACTION", semiBold, 24, HudStyle.INK_DIM);
+            Label("enemy-label", 0, -185, 600, 30, "ENEMY FACTION", semiBold, 24, HudStyle.INK_DIM);
             for (int i = 0; i < FactionCount(); i++)
             {
                 float x = -240 + 160 * i;
                 string factionName = Rts.Data.MatchDataModule.MATCH_FACTIONS[i].name.ToUpperInvariant();
-                factionBoxes[i] = Key("faction-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -85, 148, 46, factionName, out factionFaces[i]);
-                enemyBoxes[i] = Key("enemy-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -175, 148, 46, factionName, out enemyFaces[i]);
+                factionBoxes[i] = Key("faction-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -135, 148, 46, factionName, out factionFaces[i]);
+                enemyBoxes[i] = Key("enemy-" + Rts.Data.MatchDataModule.FACTION_IDS[i], x, -225, 148, 46, factionName, out enemyFaces[i]);
             }
-            superweaponBox = Key("superweapons", 250, 265, 196, 40, "", out superweaponFace);
-            superweaponText = Label("superweapons-text", 250, 265, 196, 40, "", semiBold, 20, HudStyle.INK);
-            startBox = new[] { 0f, -250f, 130f, 28f };
-            Quad("start", 0, -250, 260, 56, HudStyle.ACCENT);
-            Label("start-text", 0, -250, 260, 56, "START MATCH", bold, 30, 0x0A0C0EFF);
-            hintText = Label("hint", 0, -298, 680, 26, "", medium, 18, HudStyle.INK_FAINT);
+            // The superweapons option beside the map keys, on the MAP label's line.
+            superweaponBox = Key("superweapons", 250, 262, 196, 36, "", out superweaponFace);
+            superweaponText = Label("superweapons-text", 250, 262, 196, 36, "", semiBold, 20, HudStyle.INK);
+            startBox = new[] { 0f, -300f, 130f, 28f };
+            Quad("start", 0, -300, 260, 56, HudStyle.ACCENT);
+            Label("start-text", 0, -300, 260, 56, "START MATCH", bold, 30, 0x0A0C0EFF);
+            hintText = Label("hint", 0, -348, 680, 26, "", medium, 18, HudStyle.INK_FAINT);
             Show();
         }
 
@@ -133,6 +154,7 @@ namespace Rts.Game
                 if (keys[UnityEngine.InputSystem.Key.RightArrow].wasPressedThisFrame) SetPercent(percent + STEP);
                 if (keys[UnityEngine.InputSystem.Key.F].wasPressedThisFrame) SetFaction((faction + 1) % FactionCount());
                 if (keys[UnityEngine.InputSystem.Key.G].wasPressedThisFrame) SetEnemyFaction((enemyFaction + 1) % FactionCount());
+                if (keys[UnityEngine.InputSystem.Key.M].wasPressedThisFrame) SetMap((mapIndex + 1) % maps.Length);
                 if (keys[UnityEngine.InputSystem.Key.W].wasPressedThisFrame) SetSuperweapons(!superweapons);
                 if (keys[UnityEngine.InputSystem.Key.Enter].wasPressedThisFrame) StartMatch();
             }
@@ -149,6 +171,7 @@ namespace Rts.Game
             else
             {
                 for (int i = 0; i < PRESETS.Length; i++) if (Inside(presetBoxes[i], px, py)) SetPercent(PRESETS[i]);
+                for (int i = 0; i < maps.Length; i++) if (Inside(mapBoxes[i], px, py)) SetMap(i);
                 for (int i = 0; i < FactionCount(); i++)
                 {
                     if (Inside(factionBoxes[i], px, py)) SetFaction(i);
@@ -191,6 +214,19 @@ namespace Rts.Game
             if (canvasObject != null) Show();
         }
 
+        /// Picks the map (an index of maps, clamped) and shows it.
+        public void SetMap(int index)
+        {
+            mapIndex = Math.Min(maps.Length - 1, Math.Max(0, index));
+            if (canvasObject != null) Show();
+        }
+
+        /// The readable name of a map folder: "spike-crossing" is "SPIKE CROSSING".
+        public static string MapTitle(string mapName)
+        {
+            return mapName.Replace('-', ' ').ToUpperInvariant();
+        }
+
         private static bool Inside(float[] box, float x, float y)
         {
             return Math.Abs(x - box[0]) <= box[2] && Math.Abs(y - box[1]) <= box[3];
@@ -203,7 +239,7 @@ namespace Rts.Game
             if (canvasObject != null) Show();
         }
 
-        /// Gives MatchBoot the config of its Inspector values with the chosen percent, enables it and removes the screen.
+        /// Gives MatchBoot the config of its Inspector values with the chosen map, percent and factions, enables it and removes the screen.
         /// A value that MatchConfig refuses stays on the screen as the hint.
         public void StartMatch()
         {
@@ -211,7 +247,7 @@ namespace Rts.Game
             try
             {
                 string[] factions = { Rts.Data.MatchDataModule.FACTION_IDS[faction], Rts.Data.MatchDataModule.FACTION_IDS[enemyFaction] };
-                config = MatchConfig.Create(boot.seed, boot.map, boot.watch, boot.speed, null, percent, factions, superweapons);
+                config = MatchConfig.Create(boot.seed, maps[mapIndex], boot.watch, boot.speed, null, percent, factions, superweapons);
             }
             catch (Exception error)
             {
@@ -237,6 +273,7 @@ namespace Rts.Game
             amountsText.text = "NEAR A BASE  " + scaled[0].amount.ToString("N0", CultureInfo.InvariantCulture) + "      MIDDLE  " + scaled[1].amount.ToString("N0", CultureInfo.InvariantCulture)
                 + (percent == SetupModule.RESOURCE_PERCENT_DEFAULT ? "      (THE MAP'S AMOUNTS)" : "");
             for (int i = 0; i < PRESETS.Length; i++) presetFaces[i].color = Rgba(PRESETS[i] == percent ? HudStyle.FACE_HOVER : HudStyle.FACE);
+            for (int i = 0; i < maps.Length; i++) mapFaces[i].color = Rgba(i == mapIndex ? HudStyle.FACE_HOVER : HudStyle.FACE);
             for (int i = 0; i < FactionCount(); i++)
             {
                 factionFaces[i].color = Rgba(i == faction ? HudStyle.FACE_HOVER : HudStyle.FACE);
@@ -244,7 +281,7 @@ namespace Rts.Game
             }
             superweaponText.text = superweapons ? "SUPERWEAPONS  ON" : "SUPERWEAPONS  OFF";
             superweaponFace.color = Rgba(superweapons ? HudStyle.FACE_HOVER : HudStyle.FACE);
-            hintText.text = "< >  OR  ARROW KEYS  " + STEP + "%    F / G  FACTIONS    W  SUPERWEAPONS    ENTER  START";
+            hintText.text = "< >  " + STEP + "%    F / G  FACTIONS    M  MAP    W  SUPERWEAPONS    ENTER  START";
         }
 
         /// A dark backdrop: a vertical fade with a warm glow under the panel, smooth enough to read as cinematic.

@@ -48,7 +48,7 @@ namespace Rts.Data
         private const string AIR_CLASS = "air";
         private const int MAX_UPGRADE_AMOUNT = 1000;
         private const int MAX_INCOME = 10000;
-        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "power" };
+        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "hardeningPercent", "power" };
         // The power model of a faction (section 2.1) and the keys of each (TS: POWER_MODEL_KEYS).
         private static readonly string[] POWER_MODELS = { "grace", "surplus", "none", "mobile" };
         private static readonly string[][] POWER_MODEL_KEYS =
@@ -164,6 +164,7 @@ namespace Rts.Data
                 refundPercent = ExpectInteger(raw.Get("recoveryRefundPercent"), path + ".recoveryRefundPercent", 0, 100),
                 sharedXpPercent = lessons == null ? 0 : ExpectInteger(lessons.Get("percent"), path + ".sharedLessons.percent", 1, 100),
                 sharedXpRadius = lessons == null ? 0 : ExpectInteger(lessons.Get("radius"), path + ".sharedLessons.radius", 1, MAX_DISTANCE),
+                hardeningPercent = ExpectInteger(raw.Get("hardeningPercent"), path + ".hardeningPercent", 0, 100),
                 powerGraceTicks = powerFields.powerGraceTicks,
                 powerSurplusPercent = powerFields.powerSurplusPercent,
                 powerSurplusSpeed = powerFields.powerSurplusSpeed,

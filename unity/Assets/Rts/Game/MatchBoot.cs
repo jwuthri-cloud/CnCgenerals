@@ -248,9 +248,15 @@ namespace Rts.Game
                     + Screen.width + " x " + Screen.height + ", MSAA " + QualitySettings.antiAliasing + "/" + UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.name
                     + ", quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + ", dpi " + Screen.dpi);
             }
-            if (inputSource == null && input.pointerInside)
+            if (inputSource == null)
             {
-                try { MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY)); } catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
+                try
+                {
+                    // The cursor is drawn at the frame's own pointer point: the one that the click and the hover ring pick at.
+                    if (input.pointerInside && input.focused) MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY), input.pointerX, input.pointerY);
+                    else MatchCursors.Hide();
+                }
+                catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
             }
             for (int i = 0; i < output.newErrors.Count; i++) LogError(output.newErrors[i].Text());
 
@@ -300,6 +306,7 @@ namespace Rts.Game
 
         private void OnDestroy()
         {
+            if (inputSource == null) MatchCursors.Dispose();
             DisposeViews();
             if (root != null) Destroy(root);
             if (sunObject != null) Destroy(sunObject);
@@ -398,6 +405,7 @@ namespace Rts.Game
         {
             LogError("MatchBoot: " + what + ", so the match stops. " + error);
             app = null;
+            if (inputSource == null) MatchCursors.Hide();
         }
 
         /// The input of this frame: from the source of the options, else from the reader. When the input view is
@@ -486,6 +494,7 @@ namespace Rts.Game
             {
                 entityViews.Apply(output.units, output.structures, output.animationSeconds);
                 app.SetStructureTops(entityViews.structureTop);
+                app.SetUnitSizes(entityViews.unitRadius, entityViews.unitHeight);
             }
         }
 

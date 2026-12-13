@@ -1,58 +1,161 @@
 // The pointer cursors of a match, drawn in code (original art, nothing loaded): select, move, attack, capture,
 // build, blocked and target (a superweapon's aim). MatchBoot shows the kind that MatchApp.CursorKind gives for the pointer each frame.
+//
+// The game draws the cursor itself, on a canvas over everything, at the very client point that the frame picks at;
+// the system cursor is hidden while the pointer is over the match. A hardware cursor (Cursor.SetCursor) is drawn
+// by the system from its own pointer position, and on a Retina Mac its size and hotspot go through the backing
+// scale and the Game view's zoom, which Unity's own pointer does not: the tip could sit away from the click.
+// Drawn here, the hotspot is the pick point by construction, and the cursor scales with the screen like the HUD.
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
+using Rts.Run;
 
 namespace Rts.Game
 {
     public static class MatchCursors
     {
+        /// The side of the drawing, in shape units: a reticle's centre is at (16, 16).
         private const int SIDE = 32;
+        /// Texels per shape unit: the texture is drawn at twice the side, so that it stays sharp on large screens.
+        private const int TEXELS = 2;
+        /// The side of the cursor on the screen, client units (a screen InputFrame.CLIENT_HEIGHT units high).
+        public const float SIZE = 32;
+        private const int SORTING_ORDER = 32000;
         private static readonly Color Ink = new Color(0.97f, 0.95f, 0.90f), Rim = new Color(0.06f, 0.06f, 0.07f);
         private static readonly Color Amber = new Color(0.94f, 0.65f, 0.23f), Green = new Color(0.45f, 0.86f, 0.45f), Red = new Color(0.94f, 0.33f, 0.27f);
         private static readonly Color Teal = new Color(0.36f, 0.84f, 0.88f);
         private static readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+        private static GameObject canvasObject;
+        private static RawImage image;
         private static string shown;
 
-        /// Sets the cursor when the kind changes. Unknown kinds show the select arrow.
-        public static void Show(string kind)
+        /// The core tip of the arrow, shape units. Its dark rim reaches about 2 units further up and left, so the
+        /// visible tip, and the hotspot, is at (ARROW_HOTSPOT, ARROW_HOTSPOT).
+        private const float TIP = 3f, ARROW_HOTSPOT = 1f;
+
+        /// The point of a kind that the click acts at, in shape units from the top left of the drawing: the visible
+        /// tip of the arrow, the centre of a reticle.
+        public static Vector2 Hotspot(string kind)
         {
-            if (kind == shown) return;
-            shown = kind;
+            return kind == "select" || !IsKnown(kind) ? new Vector2(ARROW_HOTSPOT, ARROW_HOTSPOT) : new Vector2(SIDE / 2f, SIDE / 2f);
+        }
+
+        /// The texture of a kind (made once). Unknown kinds give the select arrow.
+        public static Texture2D TextureOf(string kind)
+        {
+            if (!IsKnown(kind)) kind = "select";
             Texture2D texture;
-            if (!textures.TryGetValue(kind, out texture))
+            if (!textures.TryGetValue(kind, out texture) || texture == null)
             {
                 texture = Draw(kind);
                 textures[kind] = texture;
             }
-            Vector2 hotspot = kind == "select" ? new Vector2(2, 2) : new Vector2(SIDE / 2, SIDE / 2);
-            Cursor.SetCursor(texture, hotspot, CursorMode.Auto);
+            return texture;
+        }
+
+        /// While the cursor shows: its hotspot in screen pixels (origin at the bottom left) and its side in pixels.
+        public static bool ShownAt(out Vector2 hotspotPixels, out float sidePixels)
+        {
+            hotspotPixels = Vector2.zero;
+            sidePixels = 0;
+            if (image == null || !image.enabled) return false;
+            hotspotPixels = image.rectTransform.position;
+            sidePixels = image.rectTransform.rect.width * image.canvas.scaleFactor;
+            return true;
+        }
+
+        /// Shows the cursor of `kind` with its hotspot at client point (clientX, clientY) and hides the system cursor.
+        public static void Show(string kind, double clientX, double clientY)
+        {
+            if (image == null) Make();
+            if (!IsKnown(kind)) kind = "select";
+            if (kind != shown)
+            {
+                shown = kind;
+                image.texture = TextureOf(kind);
+                Vector2 hotspot = Hotspot(kind);
+                image.rectTransform.pivot = new Vector2(hotspot.x / SIDE, 1f - hotspot.y / SIDE);
+            }
+            image.rectTransform.anchoredPosition = new Vector2((float)clientX, -(float)clientY);
+            image.enabled = true;
+            Cursor.visible = false;
+        }
+
+        /// Hides the drawn cursor and gives the pointer back to the system cursor (the pointer left the match).
+        public static void Hide()
+        {
+            if (image != null) image.enabled = false;
+            Cursor.visible = true;
+        }
+
+        /// Destroys the canvas and gives the pointer back to the system cursor. MatchBoot calls it when it ends.
+        public static void Dispose()
+        {
+            if (canvasObject != null) Object.Destroy(canvasObject);
+            canvasObject = null;
+            image = null;
+            shown = null;
+            Cursor.visible = true;
+        }
+
+        private static bool IsKnown(string kind)
+        {
+            return kind == "select" || kind == "move" || kind == "attack" || kind == "capture" || kind == "build" || kind == "blocked";
+        }
+
+        /// A screen-space canvas over everything, laid out in client units like the HUD (CanvasScaler on the height).
+        private static void Make()
+        {
+            // A hardware cursor of an earlier build of the game may still be set.
+            Cursor.SetCursor(null, Vector2.zero, CursorMode.Auto);
+            canvasObject = new GameObject("MatchCursor", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            Canvas canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = SORTING_ORDER;
+            canvas.pixelPerfect = false;
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, (float)InputFrame.CLIENT_HEIGHT);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 1f;
+            GameObject imageObject = new GameObject("Cursor", typeof(RectTransform), typeof(RawImage));
+            imageObject.transform.SetParent(canvasObject.transform, false);
+            image = imageObject.GetComponent<RawImage>();
+            image.raycastTarget = false;
+            RectTransform rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.sizeDelta = new Vector2(SIZE, SIZE);
+            image.enabled = false;
+            shown = null;
         }
 
         /// Each pixel takes the shape's coverage at its centre, from a signed distance (negative inside): a one-pixel
         /// soft edge, a dark rim behind a light core.
         private static Texture2D Draw(string kind)
         {
-            Texture2D texture = new Texture2D(SIDE, SIDE, TextureFormat.RGBA32, false);
+            const int texels = SIDE * TEXELS;
+            Texture2D texture = new Texture2D(texels, texels, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Bilinear;
-            Color32[] pixels = new Color32[SIDE * SIDE];
-            for (int py = 0; py < SIDE; py++)
+            texture.wrapMode = TextureWrapMode.Clamp;
+            Color32[] pixels = new Color32[texels * texels];
+            for (int py = 0; py < texels; py++)
             {
-                for (int px = 0; px < SIDE; px++)
+                for (int px = 0; px < texels; px++)
                 {
-                    // x right, y down from the top left: the texture's row 0 is the bottom, so flip.
-                    float x = px + 0.5f, y = SIDE - 1 - py + 0.5f;
+                    // x right, y down from the top left, in shape units: the texture's row 0 is the bottom, so flip.
+                    float x = (px + 0.5f) / TEXELS, y = (texels - 1 - py + 0.5f) / TEXELS;
                     Color core;
                     float d = Shape(kind, x, y, out core);
                     float rim = Mathf.Clamp01(1.5f - (d - 1.6f));
                     float fill = Mathf.Clamp01(0.5f - d);
                     Color c = Color.Lerp(Rim, core, fill / Mathf.Max(rim, 0.001f));
                     c.a = Mathf.Max(rim * 0.85f, fill);
-                    pixels[py * SIDE + px] = c;
+                    pixels[py * texels + px] = c;
                 }
             }
             texture.SetPixels32(pixels);
-            texture.Apply(false, true);
+            texture.Apply(false, false);
             return texture;
         }
 
@@ -125,13 +228,13 @@ namespace Rts.Game
                 default:
                 {
                     core = Ink;
-                    // An arrow: the tip at (2, 2), the edges down and to the right, a short tail.
-                    float a = Mathf.Max(-(x - 2f), -(y - 2f));
-                    float edge = (y - 2f) * 0.45f - (x - 2f);
-                    float edge2 = (x - 2f) * 0.45f - (y - 2f);
-                    float diag = ((x - 2f) + (y - 2f)) / 1.4142f - 17f;
+                    // An arrow: the core tip at (TIP, TIP), the edges down and to the right, a short tail.
+                    float a = Mathf.Max(-(x - TIP), -(y - TIP));
+                    float edge = (y - TIP) * 0.45f - (x - TIP);
+                    float edge2 = (x - TIP) * 0.45f - (y - TIP);
+                    float diag = ((x - TIP) + (y - TIP)) / 1.4142f - 17f;
                     float head = Mathf.Max(Mathf.Max(edge, edge2), diag) * 0.9f;
-                    float tail = Mathf.Max(Mathf.Abs(((x - 2f) - (y - 2f)) / 1.4142f) - 2f, Mathf.Abs(((x - 2f) + (y - 2f)) / 1.4142f - 19f) - 6f);
+                    float tail = Mathf.Max(Mathf.Abs(((x - TIP) - (y - TIP)) / 1.4142f) - 2f, Mathf.Abs(((x - TIP) + (y - TIP)) / 1.4142f - 19f) - 6f);
                     return Mathf.Max(Mathf.Min(head, tail), a);
                 }
             }

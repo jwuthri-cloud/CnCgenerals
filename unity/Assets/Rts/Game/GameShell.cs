@@ -187,7 +187,7 @@ namespace Rts.Game
             paused = true;
             boot.app.SetPaused(true);
             boot.inputBlocked = true;
-            MatchCursors.Show(MatchApp.CURSOR_SELECT);
+            MatchCursors.Hide(); // the menu takes the system cursor
             PauseMenu();
         }
 
@@ -235,7 +235,7 @@ namespace Rts.Game
             endShown = true;
             boot.hud = false;
             boot.inputBlocked = true;
-            MatchCursors.Show(MatchApp.CURSOR_SELECT);
+            MatchCursors.Hide(); // the menu takes the system cursor
             MatchApp app = boot.app;
             string key = HudTextModule.EndResultKey(result, app.viewer);
             uint titleColor = key == "victory" ? HudStyle.GOLD : key == "defeat" ? HudStyle.RED : HudStyle.INK;

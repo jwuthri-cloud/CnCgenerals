@@ -102,6 +102,7 @@ export type FactionDef = {
   refundPercent: number; // a destroyed vehicle returns this percent of its cost
   sharedXpPercent: number; // kill XP: other own armed units near the victim gain this percent of it ...
   sharedXpRadius: number; // ... within this distance (fixed point) of the victim
+  hardeningPercent: number; // a unit gains damage taken * cost * this / (100 * max HP) XP (Soviet hardening, section 3.4)
   powerGraceTicks: number; // power (section 3.1): a deficit has no effect for this many ticks
   powerSurplusPercent: number; // supply at this percent of demand or more (supply > 0) ...
   powerSurplusSpeed: number; // ... gives this production speed percent instead of 100; 0 = no surplus rule
@@ -223,6 +224,33 @@ export type CaptureCommand = {
 };
 
 /**
+ * Removes entry `slot` of the production queue of `structure` and refunds what was paid for it
+ * (milestone-1: "full refund on cancel"). A cancelled research makes the upgrade available again.
+ */
+export type CancelCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'cancel';
+  structure: number;
+  slot: number; // 0 = the entry in production
+};
+
+/**
+ * Sets the rally point of `structure` (an entity index of a production structure of the player): a
+ * unit it trains then moves to (x, y), fixed point; a harvester still goes to harvest.
+ */
+export type RallyCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'rally';
+  structure: number;
+  x: number;
+  y: number;
+};
+
+/**
  * Fires superweapon `structure` (an entity index) at the fixed-point point (x, y) (section 3.6).
  * A Reserve Depot's point must lie on an own complete Headquarters or Forward Post.
  */
@@ -236,7 +264,14 @@ export type FireCommand = {
   y: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | FireCommand;
+export type AnyCommand =
+  | Command
+  | BuildCommand
+  | TrainCommand
+  | CaptureCommand
+  | CancelCommand
+  | RallyCommand
+  | FireCommand;
 
 /** A superweapon use under way (section 3.6): public, every player sees its marker. */
 export type SuperweaponStrike = {
@@ -306,5 +341,8 @@ export type World = {
   readonly pointProgress: Int32Array; // capture ticks so far of the current captor
   readonly pointCaptor: Int32Array; // entity index of the unit capturing it now, or NO_ENTITY
   readonly capturePoint: Int32Array; // per entity: the point it is ordered to capture, or NO_POINT (-1)
+  // Rally points: per structure, fixed point; rallyX is NO_RALLY (-1) when it has none.
+  readonly rallyX: Int32Array;
+  readonly rallyY: Int32Array;
   // further fields are private to the simulation
 };

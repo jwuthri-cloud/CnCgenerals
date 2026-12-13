@@ -191,7 +191,7 @@ namespace Rts.Run
         public static readonly PanelContent EMPTY_PANEL = new PanelContent { title = "Nothing selected", lines = new List<PanelLine>() };
 
         /// TS: panelContent (the type PanelContent takes the name). Lines of the selection panel: one per type for
-        /// several entities; hit points, cargo and construction for one entity; then the production queue when
+        /// several entities; hit points, veterancy level (from Seasoned up), cargo and construction for one entity; then the production queue when
         /// `queue` is given (null otherwise).
         public static PanelContent PanelContent_(SelectionSummary summary, QueueView queue)
         {
@@ -222,6 +222,7 @@ namespace Rts.Run
                     bar = Fraction(single.hp, single.maxHp),
                     barKind = "health",
                 });
+                if (single.level > 0) lines.Add(new PanelLine { key = "level", label = "Veterancy", value = single.levelName, bar = null, barKind = null });
                 if (single.cargo != null)
                 {
                     lines.Add(new PanelLine

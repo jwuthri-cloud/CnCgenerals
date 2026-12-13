@@ -7,10 +7,12 @@ import {
   TYPE_LABELS,
   buildButtons,
   formatClock,
+  isHeadquarters,
   playerStats,
   powerView,
   queueOf,
   selectionRings,
+  shownBuildButtons,
   summarize,
   trainButtons,
 } from '../src/play/hud-model.ts';
@@ -78,6 +80,26 @@ test("buildButtons: only the player's faction's structures", () => {
     buildButtons(snapshot, 0, MATCH_UNIT_TYPES).map((b) => b.id),
     ['china_headquarters', 'china_infantry_hall', 'china_vehicle_works', 'china_grid_station', 'china_cannon_tower', 'china_planning_bureau', 'china_coal_mine', 'china_swarm_launcher'],
   );
+});
+
+test('isHeadquarters: the structure that trains the harvester, in every faction', () => {
+  const headquarters = MATCH_UNIT_TYPES.filter((unitType) => isHeadquarters(unitType, MATCH_UNIT_TYPES)).map((unitType) => unitType.id);
+  assert.deepEqual(headquarters, ['usa_headquarters', 'china_headquarters', 'soviet_headquarters', 'iraq_headquarters']);
+});
+
+test('shownBuildButtons: with nothing or the headquarters selected; none for units or another structure', () => {
+  const snapshot = makeSnapshot({
+    credits: [10_000, 0],
+    entities: [structure(0, 0, HQ, 2), structure(1, 0, BARRACKS, 10), unit(2, 0, RIFLE)],
+  });
+  const all = buildButtons(snapshot, 0, MATCH_UNIT_TYPES);
+  assert.equal(all.length, 8);
+  assert.equal(all[7].id, 'usa_glide_strike_silo', 'the superweapon is a headquarters button too (slice 10)');
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'none', -1), all);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 0), all);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', 1), []);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'structure', -1), []);
+  assert.deepEqual(shownBuildButtons(snapshot, 0, MATCH_UNIT_TYPES, 'units', -1), []);
 });
 
 test('buildButtons: one per buildable structure type, ascending, with cost, seconds and hotkeys', () => {
@@ -244,13 +266,13 @@ test('summarize: titles, groups by ascending type, details for one entity', () =
 
   const tank = summarize(snapshot, [1], MATCH_UNIT_TYPES);
   assert.equal(tank.title, 'Strike Tank');
-  assert.deepEqual(tank.single, { hp: 700, maxHp: tankMax, cargo: null, construction: null });
+  assert.deepEqual(tank.single, { hp: 700, maxHp: tankMax, level: 0, levelName: '', cargo: null, construction: null });
 
-  assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 450, cargo: { carried: 120, capacity: 300 }, construction: null });
+  assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 450, level: 0, levelName: '', cargo: { carried: 120, capacity: 300 }, construction: null });
   assert.deepEqual(summarize(snapshot, [0], MATCH_UNIT_TYPES), {
     title: 'Training Ground',
     groups: [{ typeIndex: BARRACKS, label: 'Training Ground', count: 1, hp: 500, maxHp: 1200 }],
-    single: { hp: 500, maxHp: 1200, cargo: null, construction: 1 - 90 / 450 },
+    single: { hp: 500, maxHp: 1200, level: 0, levelName: '', cargo: null, construction: 1 - 90 / 450 },
   });
   assert.equal(summarize(snapshot, [6], MATCH_UNIT_TYPES).single?.construction, null);
   assert.deepEqual(summarize(snapshot, [], MATCH_UNIT_TYPES), { title: '', groups: [], single: null });
@@ -346,4 +368,11 @@ test('summarize reads the max hit points with upgrades from the snapshot', () =>
   const snapshot = makeSnapshot({ credits: [0, 0], entities: [unit(0, 0, TANK, { hp: 500 })] });
   assert.equal(summarize(snapshot, [0], MATCH_UNIT_TYPES).single?.maxHp, MATCH_UNIT_TYPES[TANK].maxHp);
   assert.equal(summarize({ ...snapshot, maxHp: Int32Array.of(552) }, [0], MATCH_UNIT_TYPES).single?.maxHp, 552);
+});
+
+test('summarize names the veterancy level of a single unit from the snapshot', () => {
+  const snapshot = makeSnapshot({ credits: [0, 0], entities: [unit(0, 0, TANK, { hp: 500 })] });
+  assert.deepEqual([summarize(snapshot, [0], MATCH_UNIT_TYPES).single?.level, summarize(snapshot, [0], MATCH_UNIT_TYPES).single?.levelName], [0, '']);
+  const names = [1, 2, 3].map((level) => summarize({ ...snapshot, level: Int32Array.of(level) }, [0], MATCH_UNIT_TYPES).single?.levelName);
+  assert.deepEqual(names, ['Seasoned', 'Proven', 'Ace']);
 });

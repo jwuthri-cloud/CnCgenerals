@@ -4,6 +4,7 @@ import { angleOf, divTrunc } from './intmath.ts';
 import { isPoweredDown } from './power.ts';
 import { reachSq } from './targeting.ts';
 import { damageOf, rangeOf } from './upgrades.ts';
+import { harden } from './veterancy.ts';
 import type { WorldState } from './world.ts';
 
 /**
@@ -61,11 +62,13 @@ function splash(state: WorldState, shooter: number, centre: number): void {
   }
 }
 
-/** One hit: the victim loses the shot's damage; the hit that brings it to 0 names its killer. */
+/** One hit: the victim loses the shot's damage; the hit that brings it to 0 names its killer; a victim that survives may harden. */
 function hit(state: WorldState, shooter: number, victim: number): void {
-  state.hp[victim] -= shotDamage(state, shooter, state.typeIndex[victim]);
+  const damage = shotDamage(state, shooter, state.typeIndex[victim]);
+  state.hp[victim] -= damage;
   state.lastCombatTick[victim] = state.tick;
   if (state.hp[victim] <= 0) state.killer[victim] = shooter;
+  else harden(state, victim, damage);
 }
 
 /** The shooter's damage (with its owner's upgrades) times armorTable[damageType][armorClass] percent, truncated, at least 1. */

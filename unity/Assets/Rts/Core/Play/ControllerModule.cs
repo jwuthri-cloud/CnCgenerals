@@ -283,6 +283,25 @@ namespace Rts.Play
             else SendUnitOrder("move", point, "move");
         }
 
+        /// A ground hit with a production structure selected sets its rally point; an entity hit does not.
+        private void RallyFromIdle(Hit hit)
+        {
+            int row = SelectedStructureRow();
+            if (row < 0 || hit.kind != "ground") return;
+            Snapshot snapshot = RequireLatest();
+            StructureDef structure = TypeOf(snapshot, row).structure;
+            if ((structure == null ? 0 : structure.produces.Length) == 0) return;
+            // Initializer order as the TS literal: structure, x, y. ToFixedPoint throws before anything is sent.
+            deps.send(new PlayerIntent
+            {
+                type = "rally",
+                structure = RefAt(snapshot, row),
+                x = ToFixedPoint(hit.x, map.width),
+                y = ToFixedPoint(hit.z, map.height),
+            });
+            deps.marker(hit.x, hit.z, "move");
+        }
+
         // --- Placement -------------------------------------------------------------------------------
 
         private Mode PlaceMode()
@@ -559,6 +578,7 @@ namespace Rts.Play
                 return;
             }
             if (selectionKind == "units") OrderFromIdle(hit);
+            else if (selectionKind == "structure") RallyFromIdle(hit);
         }
 
         public void PointerMove(Hit hit)
@@ -633,6 +653,18 @@ namespace Rts.Play
                 }
             }
             if (enabled) deps.send(new PlayerIntent { type = "train", structure = RefAt(snapshot, row), typeIndex = typeIndex });
+        }
+
+        /// Cancels entry `slot` of the selected structure's queue; its cost comes back in full.
+        public void CancelEntry(int slot)
+        {
+            int row = SelectedStructureRow();
+            if (row < 0) return;
+            Snapshot snapshot = RequireLatest();
+            if (slot >= 0 && slot < snapshot.queueLength[row])
+            {
+                deps.send(new PlayerIntent { type = "cancel", structure = RefAt(snapshot, row), slot = slot });
+            }
         }
 
         /// Leaves the mode; in idle mode clears the selection.

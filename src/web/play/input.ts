@@ -3,6 +3,8 @@
 // that need no DOM are in input-rules.ts.
 
 import { MATCH_UNIT_TYPES } from '../../data/match-data.ts';
+import { isHeadquarters } from '../../play/hud-model.ts';
+import type { Snapshot } from '../../play/protocol.ts';
 import type { CameraControl, Controller, GroundPoint, Hit, HitTester, MatchView } from '../../play/types.ts';
 import { GRID_REVISION_ATTRIBUTE, GRID_SELECTOR, capturePointer, element } from './dom.ts';
 import {
@@ -191,6 +193,18 @@ export function createInput(deps: InputDeps): { update(): void; dispose(): void 
     if (snapshot === null) return;
     const centre = firstStructureCentre(snapshot, HUMAN_PLAYER, MATCH_UNIT_TYPES);
     if (centre !== null) camera.lookAt(centre.x, centre.z);
+    selectHeadquarters(snapshot);
+  }
+
+  /** H also selects the headquarters, so its structure buttons are one key away from any selection. */
+  function selectHeadquarters(snapshot: Snapshot): void {
+    if (controller === null || controller.mode.kind !== 'idle') return;
+    for (let row = 0; row < snapshot.count; row++) {
+      if (snapshot.owner[row] === HUMAN_PLAYER && isHeadquarters(MATCH_UNIT_TYPES[snapshot.typeIndex[row]], MATCH_UNIT_TYPES)) {
+        controller.leftClick({ kind: 'entity', row }, false);
+        return;
+      }
+    }
   }
 
   function update(): void {

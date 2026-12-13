@@ -224,6 +224,8 @@ namespace Rts.Play
     {
         public int hp;
         public int maxHp;
+        public int level; // veterancy level 0 to 3
+        public string levelName; // its name; "" at level 0
         public SelectionCargo cargo; // harvester: credits carried and capacity; null when not a harvester
         public double? construction; // structure under construction: 0 to 1; null when complete or not a structure
     }

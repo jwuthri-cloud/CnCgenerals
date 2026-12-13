@@ -1,7 +1,7 @@
 // Superweapons (milestone-1 section 3.6): the fire command, the charge and the shots. Tick step 8,
 // after combat and before movement: the charge counts down while the structure is complete and its
 // owner's power is on, then each use under way fires the shots that are due.
-import { FP_SHIFT, INT32_MAX, NO_ANCHOR, NO_ENTITY, NO_TILE, SW_AIM_POINT, SW_AIM_REINFORCE, SW_AIM_UNIT } from './constants.ts';
+import { FP_SHIFT, NO_ANCHOR, NO_ENTITY, NO_TILE, SW_AIM_POINT, SW_AIM_REINFORCE, SW_AIM_UNIT } from './constants.ts';
 import { divTrunc } from './intmath.ts';
 import { nextRandom } from './random.ts';
 import { exitTile, unitsAndQueuedEntries } from './production.ts';
@@ -9,6 +9,7 @@ import { isCompleteStructure } from './structures.ts';
 import { reachSq } from './targeting.ts';
 import type { FireCommand, FireRefusal, SuperweaponDef, SuperweaponStrike, World } from './types.ts';
 import { requireInt } from './validate.ts';
+import { gainXp } from './veterancy.ts';
 import { addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -164,7 +165,7 @@ function hit(state: WorldState, killer: number, victim: number, sw: SuperweaponD
 /**
  * SW_AIM_REINFORCE: the units appear one by one on the exit tile of the anchor (the production rule),
  * while the anchor stands, the player is under its unit cap and the world has room. Each arrives
- * with XP equal to its cost: Seasoned (section 3.4).
+ * with XP equal to its cost: Seasoned (section 3.4), at the full max HP of that level.
  */
 function reinforce(state: WorldState, player: number, anchor: number, sw: SuperweaponDef): void {
   if (anchor === NO_ANCHOR || state.alive[anchor] !== 1 || state.owner[anchor] !== player) return;
@@ -177,8 +178,7 @@ function reinforce(state: WorldState, player: number, anchor: number, sw: Superw
     const tile = exitTile(state, anchor);
     if (tile === NO_TILE) return;
     const i = addEntity(state, type, player, ((tile % width) << FP_SHIFT) + half, (Math.floor(tile / width) << FP_SHIFT) + half);
-    // TODO(slice 7): Seasoned comes from XP = 1x own cost; check the level bonus once veterancy is merged.
-    state.xp[i] = Math.min(INT32_MAX, state.types.buildCost[type]);
+    gainXp(state, i, state.types.buildCost[type]); // level 1, at its full raised max HP
   }
 }
 

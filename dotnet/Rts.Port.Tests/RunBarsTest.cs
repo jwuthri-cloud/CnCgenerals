@@ -40,6 +40,44 @@ namespace Rts.Port.Tests
             Guard(report, "bars: Overlay alpha", CheckOverlayAlpha);
             Guard(report, "bars: ineffective mark", CheckIneffective);
             Guard(report, "bars: weak against", CheckWeakAgainst);
+            Guard(report, "bars: rank marks", CheckRanks);
+        }
+
+        /// Slice 7: one gold stripe per veterancy level on a dark backing; a promotion adds a gold frame behind them
+        /// for PROMOTION_GLOW_TICKS; level 0 and hand-made snapshots without levels draw nothing.
+        private static void CheckRanks(Report report)
+        {
+            UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
+            Heightfield ground = FlatGround(10);
+            HealthBars bars = new HealthBars(types, TableHeights());
+            const string ENTITIES = "0,1,11,0,5632,6656,0,0,480,-1,0,0,0,-;1,1,8,1,8704,6656,0,0,100,-1,0,0,0,-";
+            Snapshot before = Snap(1, "0,0", ENTITIES);
+            Snapshot after = Snap(2, "0,0", ENTITIES);
+            Snapshot later = Snap(2 + OverlayStyle.PROMOTION_GLOW_TICKS, "0,0", ENTITIES);
+            MatchView view = ViewModule.CreateMatchView(1);
+            Sight sight = SightOf(null);
+            MarkList marks = new MarkList(8);
+            view.Push(before, 0);
+            sight.Update(before);
+            bars.Ranks(view, sight, 1, ground, marks);
+            report.Check(marks.count == 0, "bars: no rank marks without levels", marks.count + " marks");
+            before.level = new[] { 1, 0 };
+            after.level = new[] { 2, 0 };
+            later.level = new[] { 2, 0 };
+            bars.Ranks(view, sight, 1, ground, marks);
+            report.Check(marks.count == 2, "bars: level 1 is a backing and one stripe", marks.count + " marks");
+            bool gold = marks.count == 2 && marks.items[1].r == (float)OverlayStyle.RANK_GOLD[0] && marks.items[0].r == (float)OverlayStyle.BAR_BACKING_GREY;
+            report.Check(gold, "bars: the stripe is gold on a dark backing", marks.count > 1 ? MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : "-");
+            marks.Clear();
+            view.Push(after, 33);
+            sight.Update(after);
+            bars.Ranks(view, sight, 1, ground, marks);
+            report.Check(marks.count == 4, "bars: a promotion to level 2 adds the glow, a backing and two stripes", marks.count + " marks");
+            marks.Clear();
+            view.Push(later, 66);
+            sight.Update(later);
+            bars.Ranks(view, sight, 1, ground, marks);
+            report.Check(marks.count == 3, "bars: the glow is gone after PROMOTION_GLOW_TICKS", marks.count + " marks");
         }
 
         // ---------------------------------------------------------------- the oracle

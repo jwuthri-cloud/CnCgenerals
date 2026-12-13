@@ -19,6 +19,8 @@ namespace Rts.Run
         public double alpha;            // MatchView.Alpha of this frame, [0, 1]
         public double stepMs;           // milliseconds since the last frame (MatchApp's step), >= 0
         public CameraPose camera;       // after this frame's camera step
+        public int hoverRow = -1;       // MatchApp.HoverRow: the entity under the pointer gets a faint ring; -1 none
+        public bool hoverHostile;       // the hovered entity is not the viewer's: the ring is red
     }
 
     /// The overlay part. MatchApp makes one, wires AddMarker into ControllerDeps.marker, calls OnSnapshot after each
@@ -78,6 +80,10 @@ namespace Rts.Run
 
         public void SetStructureTops(float[] tops) { healthBars.SetModelTops(tops); }
 
+        /// EntityViews.unitRadius: the hover ring goes around the drawn model.
+        public void SetUnitRadii(float[] radii) { unitRadii = radii; }
+        private float[] unitRadii;
+
         /// BattleEffects.deaths: every death that the viewer saw, oldest first.
         public List<DeathEvent> deaths { get { return effects.deaths; } }
 
@@ -87,7 +93,8 @@ namespace Rts.Run
             effects.OnSnapshot(view, sight);
         }
 
-        /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares, 3 order
+        /// Clears marks and batch, then adds marks in draw order: 1 ghost, 2 selection rings and squares and the rally
+        /// marks of a selected structure, 3 order
         /// markers and superweapon markers, 4 effects, 5 structure bars, 6 unit bars, 7 "ineffective" marks; then OverlayGeometry.Append. Throws on a bad input; the
         /// batch may then be partly filled.
         public void Build(OverlayInput input)
@@ -109,6 +116,8 @@ namespace Rts.Run
                 SelectionMarks.Ghost(SelectionMarks.GhostOf(controller.mode), ground, marks);
                 List<RingItem> rings = HudModelModule.SelectionRings(input.view, controller.selection, unitTypes, input.alpha);
                 SelectionMarks.Rings(rings, ground, marks);
+                SelectionMarks.Rally(controller, input.view, ground, marks);
+                HoverRing(input);
             }
             orderMarkers.Update(input.stepMs, ground, marks);
             // The public 3 s markers of superweapon uses (slice 10).
@@ -117,8 +126,51 @@ namespace Rts.Run
             hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks, input.view.latest);
             healthBars.Units(input.view, input.sight, input.alpha, ground, marks, controller != null ? controller.selection : null);
+            healthBars.Ranks(input.view, input.sight, input.alpha, ground, marks);
             healthBars.Ineffective(input.view, input.sight, input.alpha, ground, Rts.Data.MatchDataModule.MATCH_ARMOR_TABLE, marks);
             OverlayGeometry.Append(batch, marks, ground, input.camera);
+        }
+
+        private readonly List<RingItem> hoverItems = new List<RingItem>(1);
+        private readonly GroundPoint hoverPosition = new GroundPoint();
+        public static readonly double[] HOVER_HOSTILE_COLOR = { 0.94, 0.33, 0.27 };
+        public const double HOVER_ALPHA = 0.7;
+        /// HudModelModule.RING_SCALE (private there) times 1.35: wider than the selection ring.
+        private const double HOVER_RING_SCALE = 2.6 * 1.35;
+        /// The ring's diameter is at least this many times the drawn model's half length, so that it shows around
+        /// a vehicle whose body hides the selection ring.
+        private const double HOVER_AROUND_MODEL = 2.3;
+        /// The hover line is this many times the selection ring's (a share of the diameter).
+        private const double HOVER_LINE = 1.6;
+
+        private double DrawnRadius(int typeIndex)
+        {
+            return unitRadii != null && typeIndex < unitRadii.Length ? unitRadii[typeIndex] : 0;
+        }
+
+        /// The hover ring: the selection ring of the hovered entity, fainter, red for an entity not the viewer's.
+        private void HoverRing(OverlayInput input)
+        {
+            Snapshot snapshot = input.view.latest;
+            int row = input.hoverRow;
+            if (row < 0 || snapshot == null || row >= snapshot.count) return;
+            UnitTypeDef type = unitTypes[snapshot.typeIndex[row]];
+            input.view.PositionOf(row, input.alpha, hoverPosition);
+            hoverItems.Clear();
+            hoverItems.Add(type.structure == null
+                ? new RingItem { x = hoverPosition.x, z = hoverPosition.z, size = Math.Max((HOVER_RING_SCALE * type.radius) / ConstantsModule.FP_ONE, HOVER_AROUND_MODEL * DrawnRadius(snapshot.typeIndex[row])), square = false }
+                : new RingItem { x = hoverPosition.x, z = hoverPosition.z, size = type.structure.footprint, square = true });
+            int first = marks.count;
+            SelectionMarks.Rings(hoverItems, ground, marks);
+            double[] color = input.hoverHostile ? HOVER_HOSTILE_COLOR : OverlayStyle.SELECTION_COLOR;
+            for (int i = first; i < marks.count; i++)
+            {
+                marks.items[i].r = color[0];
+                marks.items[i].g = color[1];
+                marks.items[i].b = color[2];
+                marks.items[i].a = HOVER_ALPHA;
+                if (type.structure == null) marks.items[i].line *= HOVER_LINE;
+            }
         }
     }
 }

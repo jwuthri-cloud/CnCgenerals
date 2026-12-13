@@ -19,8 +19,8 @@ namespace Rts.Sim
         // JS: 4294967295 does not fit an int. Kept to mirror the TypeScript constant; the seq check
         // uses INT32_MAX instead, because Command.seq is an int (conventions 10.3).
         private const long UINT32_MAX = 4294967295L;
-        // The order of the first three fixes their hash codes; build, train, capture and fire came later.
-        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture", "fire" };
+        // The order fixes the hash codes: new types go at the end.
+        private static readonly string[] COMMAND_TYPES = { "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire" };
 
         public static int CommandTypeCode(string type)
         {
@@ -43,7 +43,7 @@ namespace Rts.Sim
             }
             pending.Insert(at, scheduled);
             // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-            if (scheduled.type == "build" || scheduled.type == "train" || scheduled.type == "fire") state.matchRules = true;
+            if (scheduled.type == "build" || scheduled.type == "train" || scheduled.type == "cancel" || scheduled.type == "fire") state.matchRules = true;
         }
 
         private static Command ValidateCommand(WorldState state, Command command)
@@ -67,6 +67,8 @@ namespace Rts.Sim
             if (command.type == "build") return ValidateBuild(state, command, tick, player, seq);
             if (command.type == "train") return ValidateTrain(state, command, tick, player, seq);
             if (command.type == "capture") return ValidateCapture(state, command, tick, player, seq);
+            if (command.type == "cancel") return ValidateCancel(state, command, tick, player, seq);
+            if (command.type == "rally") return ValidateRally(state, command, tick, player, seq);
             if (command.type == "fire") return ValidateFire(state, command, tick, player, seq);
             return ValidateUnitCommand(state, command, tick, player, seq);
         }
@@ -101,12 +103,28 @@ namespace Rts.Sim
             return new Command { tick = tick, player = player, seq = seq, type = "train", structure = structure, typeIndex = typeIndex };
         }
 
+        private static Command ValidateCancel(WorldState state, Command command, int tick, int player, int seq)
+        {
+            int structure = RequireInt(command.structure, 0, state.capacity - 1, "command.structure");
+            int slot = RequireInt(command.slot, 0, QUEUE_LIMIT - 1, "command.slot");
+            return new Command { tick = tick, player = player, seq = seq, type = "cancel", structure = structure, slot = slot };
+        }
+
         private static Command ValidateCapture(WorldState state, Command command, int tick, int player, int seq)
         {
             int[] units = ValidateUnitList(state, command.units);
             if (state.pointCount == 0) throw new SimException("command.point: the world has no capture points");
             int point = RequireInt(command.point, 0, state.pointCount - 1, "command.point");
             return new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = point };
+        }
+
+        private static Command ValidateRally(WorldState state, Command command, int tick, int player, int seq)
+        {
+            MapData map = state.map;
+            int structure = RequireInt(command.structure, 0, state.capacity - 1, "command.structure");
+            int x = RequireInt(command.x, 0, (map.width << FP_SHIFT) - 1, "command.x");
+            int y = RequireInt(command.y, 0, (map.height << FP_SHIFT) - 1, "command.y");
+            return new Command { tick = tick, player = player, seq = seq, type = "rally", structure = structure, x = x, y = y };
         }
 
         private static Command ValidateFire(WorldState state, Command command, int tick, int player, int seq)
@@ -189,6 +207,8 @@ namespace Rts.Sim
         {
             if (command.type == "build") ExecuteBuild(state, command);
             else if (command.type == "train") ExecuteTrain(state, command);
+            else if (command.type == "cancel") ExecuteCancel(state, command);
+            else if (command.type == "rally") ExecuteRally(state, command);
             else if (command.type == "fire") SuperweaponsModule.ExecuteFire(state, command);
             // The units of a defeated player were removed; its unit commands are ignored.
             else if (state.defeated[command.player] == 1) return;
@@ -239,6 +259,27 @@ namespace Rts.Sim
                 state.ignoredTarget[i] = NO_ENTITY;
                 if (order == ORDER_MOVE) SetTarget(state, i, NO_ENTITY);
             }
+        }
+
+        /// Sets the rally point of a live production structure of the player (one that trains units; a
+        /// tech building does not); any other structure, or a defeated player, drops it and counts it in `rejected`.
+        private static void ExecuteRally(WorldState state, Command command)
+        {
+            int s = command.structure;
+            int type = state.typeIndex[s];
+            bool valid =
+                state.defeated[command.player] != 1 &&
+                state.alive[s] == 1 &&
+                state.owner[s] == command.player &&
+                state.types.isStructure[type] == 1 &&
+                state.types.produces[type].Length > 0;
+            if (!valid)
+            {
+                state.rejected[command.player] += 1;
+                return;
+            }
+            state.rallyX[s] = command.x;
+            state.rallyY[s] = command.y;
         }
 
         /// Each infantry unit of the list moves to the point's centre, without fighting on the way, and

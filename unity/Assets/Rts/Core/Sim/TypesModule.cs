@@ -136,6 +136,7 @@ namespace Rts.Sim
         public int refundPercent; // a destroyed vehicle returns this percent of its cost
         public int sharedXpPercent; // kill XP: other own armed units near the victim gain this percent of it ...
         public int sharedXpRadius; // ... within this distance (fixed point) of the victim
+        public int hardeningPercent; // a unit gains damage taken * cost * this / (100 * max HP) XP (Soviet hardening, section 3.4)
         public int powerGraceTicks; // power (section 3.1): a deficit has no effect for this many ticks
         public int powerSurplusPercent; // supply at this percent of demand or more (supply > 0) ...
         public int powerSurplusSpeed; // ... gives this production speed percent instead of 100; 0 = no surplus rule
@@ -213,9 +214,10 @@ namespace Rts.Sim
         public bool? superweapons; // match option (section 3.6): false = no superweapon can be built; default true
     }
 
-    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | FireCommand. `type` says which fields are used.
+    /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | CancelCommand | RallyCommand | FireCommand. `type` says which fields are used.
     /// FireCommand: fires superweapon `structure` (an entity index) at the fixed-point point (x, y) (section 3.6).
     /// CaptureCommand: orders infantry units to capture point `point` (an index into config.capturePoints).
+    /// RallyCommand: sets the rally point (x, y) of production structure `structure`.
     /// Command: an order for units. BuildCommand: places a structure; (tileX, tileY) is the top-left
     /// tile of its footprint. TrainCommand: adds one unit of `typeIndex` to the production queue of
     /// `structure` (an entity index).
@@ -224,15 +226,16 @@ namespace Rts.Sim
         public int tick; // tick at which the command runs; must be >= world.tick
         public int player;
         public int seq; // per-player sequence number, for a total order
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "fire"
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire"
         public int[] units; // move, attackMove, stop, capture: entity indices; dead or foreign units are ignored; null for build and train
-        public int x; // move, attackMove, fire: fixed point goal (ignored for "stop"); 0 for stop
+        public int x; // move, attackMove, rally, fire: fixed point goal (ignored for "stop"); 0 for stop
         public int y;
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY;
-        public int structure; // train: entity index of the producing structure; fire: the superweapon
+        public int structure; // train, cancel, rally: entity index of the producing structure; fire: the superweapon
         public int point; // capture: index into config.capturePoints
+        public int slot; // cancel: index into the queue of `structure`, 0 = the entry in production
     }
 
     /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;

@@ -71,9 +71,9 @@ export type GridEntry = {
 /**
  * The grid, in this order: "Attack move" (A) and "Stop" (S) when units are selected; the train
  * buttons of the selected structure (empty unless it is a complete production structure); then
- * always the build buttons, so that a player can build without dropping the selection. Train and
- * build buttons take their hotkeys from their position among those buttons, so that no letter
- * means two buttons.
+ * the build buttons the selection shows (shownBuildButtons of hud-model.ts: with nothing or the
+ * headquarters selected). Train and build buttons take their hotkeys from their position among
+ * those buttons, so that no letter means two buttons.
  */
 export function commandEntries(
   selectionKind: 'none' | 'units' | 'structure',
@@ -149,8 +149,8 @@ export type PanelContent = { title: string; lines: PanelLine[] };
 export const EMPTY_PANEL: PanelContent = { title: 'Nothing selected', lines: [] };
 
 /**
- * Lines of the selection panel: one per type for several entities; hit points, cargo and
- * construction for one entity; then the production queue when `queue` is given.
+ * Lines of the selection panel: one per type for several entities; hit points, veterancy level
+ * (from Seasoned up), cargo and construction for one entity; then the production queue when `queue` is given.
  */
 export function panelContent(summary: SelectionSummary, queue: QueueView | null): PanelContent {
   const lines: PanelLine[] = [];
@@ -161,6 +161,7 @@ export function panelContent(summary: SelectionSummary, queue: QueueView | null)
     }
   } else {
     lines.push({ key: 'hp', label: 'Health', value: `${single.hp} / ${single.maxHp}`, bar: fraction(single.hp, single.maxHp), barKind: 'health' });
+    if (single.level > 0) lines.push({ key: 'level', label: 'Veterancy', value: single.levelName, bar: null, barKind: null });
     if (single.cargo !== null) {
       lines.push({ key: 'cargo', label: 'Cargo', value: `${single.cargo.carried} / ${single.cargo.capacity}`, bar: fraction(single.cargo.carried, single.cargo.capacity), barKind: 'progress' });
     }

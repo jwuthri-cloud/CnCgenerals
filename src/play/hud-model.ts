@@ -166,6 +166,33 @@ export function buildButtons(snapshot: Snapshot, player: number, unitTypes: read
   return buttons;
 }
 
+/** The headquarters: a structure that trains a harvester (each faction's start structure). */
+export function isHeadquarters(unitType: UnitTypeDef, unitTypes: readonly UnitTypeDef[]): boolean {
+  return unitType.structure?.produces.some((typeIndex) => typeAt(unitTypes, typeIndex).harvester !== undefined) ?? false;
+}
+
+/**
+ * The build buttons the command bar shows for a selection: all of them with nothing selected or
+ * the headquarters selected, none for units or another structure. Milestone 1 has no builder
+ * units: structures go up within the build range, so they belong on the headquarters.
+ * `structureRow` is the selected structure's row when the selection is a structure, else -1.
+ */
+export function shownBuildButtons(
+  snapshot: Snapshot,
+  player: number,
+  unitTypes: readonly UnitTypeDef[],
+  selectionKind: 'none' | 'units' | 'structure',
+  structureRow: number,
+): ButtonState[] {
+  if (selectionKind === 'units') return [];
+  if (selectionKind === 'structure') {
+    if (structureRow < 0) return [];
+    checkRow(snapshot, structureRow);
+    if (!isHeadquarters(typeAt(unitTypes, snapshot.typeIndex[structureRow]), unitTypes)) return [];
+  }
+  return buildButtons(snapshot, player, unitTypes);
+}
+
 /**
  * The player's faction: the faction of the type of its first own row (a player sees all its own
  * entities); undefined when that type carries no faction; null when the player has no entity
@@ -269,6 +296,9 @@ export function queueOf(snapshot: Snapshot, structureRow: number, unitTypes: rea
   };
 }
 
+/** Names of the veterancy levels 0 to 3 (section 3.4); level 0 has none. */
+export const LEVEL_NAMES: readonly string[] = ['', 'Seasoned', 'Proven', 'Ace'];
+
 /** Max hit points of a row: the snapshot's (with upgrades), else the type's. */
 function maxHpOf(snapshot: Snapshot, row: number, unitType: UnitTypeDef): number {
   return snapshot.maxHp?.[row] ?? unitType.maxHp;
@@ -287,6 +317,8 @@ function singleDetails(snapshot: Snapshot, row: number, unitTypes: readonly Unit
   return {
     hp: snapshot.hp[row],
     maxHp: maxHpOf(snapshot, row, unitType),
+    level: snapshot.level?.[row] ?? 0,
+    levelName: LEVEL_NAMES[snapshot.level?.[row] ?? 0],
     cargo: unitType.harvester === undefined ? null : { carried: snapshot.cargo[row], capacity: unitType.harvester.capacity },
     construction: constructionLeft > 0 ? 1 - constructionLeft / buildOf(unitTypes, snapshot.typeIndex[row]).ticks : null,
   };

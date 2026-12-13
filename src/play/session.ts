@@ -7,7 +7,7 @@
 import { MATCH_UNIT_TYPES } from '../data/match-data.ts';
 import type { MatchMap } from '../match/map-file.ts';
 import { createMatch, oraclePairing, type AiFactory, type AiPlayer, type MatchResult } from '../match/match.ts';
-import { FP_SHIFT, entitySerials, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
+import { FP_SHIFT, QUEUE_LIMIT, entitySerials, hashWorld, issueCommand, type AnyCommand, type World } from '../sim/index.ts';
 import { HASH_INTERVAL_TICKS, REPLAY_FORMAT, type EntityRef, type PlayerIntent, type ReplayFile } from './protocol.ts';
 
 export type SessionOptions = {
@@ -103,10 +103,16 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
       case 'train':
         if (!isCurrent(intent.structure)) return null;
         return { ...head, type: 'train', structure: intent.structure.id, typeIndex: intent.typeIndex };
+      case 'cancel':
+        if (!isCurrent(intent.structure)) return null;
+        return { ...head, type: 'cancel', structure: intent.structure.id, slot: intent.slot };
       case 'capture': {
         const units = liveUnitsOf(intent.units, player);
         return units.length === 0 ? null : { ...head, type: 'capture', units, point: intent.point };
       }
+      case 'rally':
+        if (!isCurrent(intent.structure)) return null;
+        return { ...head, type: 'rally', structure: intent.structure.id, x: intent.x, y: intent.y };
       case 'fire':
         if (!isCurrent(intent.structure)) return null;
         return { ...head, type: 'fire', structure: intent.structure.id, x: intent.x, y: intent.y };
@@ -186,7 +192,9 @@ function copySources(sources: Readonly<Record<string, string>>): Record<string, 
 }
 
 function copyCommand(command: AnyCommand): AnyCommand {
-  if (command.type === 'build' || command.type === 'train' || command.type === 'fire') return { ...command };
+  if (command.type === 'build' || command.type === 'train' || command.type === 'cancel' || command.type === 'rally' || command.type === 'fire') {
+    return { ...command };
+  }
   return { ...command, units: command.units.slice() };
 }
 
@@ -216,17 +224,22 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       // From unitTypes.length on: the research of an upgrade (section 3.3).
       requireInteger(intent.typeIndex, 0, world.config.unitTypes.length + (world.config.upgrades?.length ?? 0) - 1, 'intent.typeIndex');
       return;
+    case 'cancel':
+      validateRef(world, intent.structure, 'intent.structure');
+      requireInteger(intent.slot, 0, QUEUE_LIMIT - 1, 'intent.slot');
+      return;
     case 'capture':
       validateUnitRefs(world, intent.units);
       requireInteger(intent.point, 0, world.pointCount - 1, 'intent.point');
       return;
+    case 'rally':
     case 'fire':
       validateRef(world, intent.structure, 'intent.structure');
       requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
       requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
       return;
     default:
-      throw new Error(`intent.type must be move, attackMove, stop, build, train, capture or fire, got ${String((intent as { type: unknown }).type)}`);
+      throw new Error(`intent.type must be move, attackMove, stop, build, train, cancel, capture, rally or fire, got ${String((intent as { type: unknown }).type)}`);
   }
 }
 
