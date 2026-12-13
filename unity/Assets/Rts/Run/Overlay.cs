@@ -114,6 +114,7 @@ namespace Rts.Run
             hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks, input.view.latest);
             healthBars.Units(input.view, input.sight, input.alpha, ground, marks, controller != null ? controller.selection : null);
+            healthBars.Ranks(input.view, input.sight, input.alpha, ground, marks);
             healthBars.Ineffective(input.view, input.sight, input.alpha, ground, Rts.Data.MatchDataModule.MATCH_ARMOR_TABLE, marks);
             OverlayGeometry.Append(batch, marks, ground, input.camera);
         }

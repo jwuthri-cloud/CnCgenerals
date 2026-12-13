@@ -95,6 +95,7 @@ namespace Rts.Sim
         public int refundPercent; // a destroyed vehicle returns this percent of its cost
         public int sharedXpPercent; // kill XP: other own armed units near the victim gain this percent of it ...
         public int sharedXpRadius; // ... within this distance (fixed point) of the victim
+        public int hardeningPercent; // a unit gains damage taken * cost * this / (100 * max HP) XP (Soviet hardening, section 3.4)
         public int powerGraceTicks; // power (section 3.1): a deficit has no effect for this many ticks
         public int powerSurplusPercent; // supply at this percent of demand or more (supply > 0) ...
         public int powerSurplusSpeed; // ... gives this production speed percent instead of 100; 0 = no surplus rule

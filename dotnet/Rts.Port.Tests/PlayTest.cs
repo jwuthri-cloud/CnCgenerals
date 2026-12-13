@@ -620,7 +620,7 @@ namespace Rts.Port.Tests
             {
                 SelectionSingle s = summary.single;
                 string cargo = s.cargo == null ? "null" : N(s.cargo.carried) + ":" + N(s.cargo.capacity);
-                single = N(s.hp) + ":" + N(s.maxHp) + ":" + cargo + ":" + (s.construction.HasValue ? R(s.construction.Value) : "null");
+                single = N(s.hp) + ":" + N(s.maxHp) + ":" + N(s.level) + ":" + s.levelName + ":" + cargo + ":" + (s.construction.HasValue ? R(s.construction.Value) : "null");
             }
             return "title=\"" + summary.title + "\" groups=" + (groups.Count == 0 ? "-" : string.Join(";", groups)) + " single=" + single;
         }
@@ -672,6 +672,7 @@ namespace Rts.Port.Tests
             t.Line(prefix + " unitCosts " + (s.unitCosts == null ? "-" : NumberList(s.unitCosts)));
             t.Line(prefix + " upgrades " + (s.upgrades == null ? "-" : NumberList(s.upgrades)));
             t.Line(prefix + " maxHp " + (s.maxHp == null ? "-" : NumberList(s.maxHp)));
+            t.Line(prefix + " level " + (s.level == null ? "-" : NumberList(s.level)));
             t.Line(prefix + " points " + NumberList(s.points));
         }
 

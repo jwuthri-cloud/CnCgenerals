@@ -2,7 +2,8 @@
 // Upgrades and the bonus channel (milestone-1 section 3.3). A researched upgrade adds its amount
 // to the bonus of each type it names, for its player; every rule that reads a changed number
 // reads it through the functions here. Percent bonuses add up in one channel:
-// final = base * (100 + sum of bonus percents) / 100, truncated.
+// final = base * (100 + sum of bonus percents) / 100, truncated. A unit's veterancy level
+// (section 3.4) adds its percents to the same channel, per entity.
 using System;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.ValidateModule;
@@ -33,11 +34,29 @@ namespace Rts.Sim
             return WithPercent(state.types.maxHp[type], state.bonusHp[Slot(state, player, type)]);
         }
 
-        /// Weapon damage of entity i before armour.
+        /// Veterancy level 0 to 3 of entity i: the levels whose XP (a multiple of its own cost) it has. A type that costs nothing stays at 0.
+        public static int LevelOf(WorldState state, int i)
+        {
+            int cost = state.types.buildCost[state.typeIndex[i]];
+            if (cost == 0) return 0;
+            int level = 0;
+            // cost <= 1e6: cost * 6 fits an int.
+            while (level < VETERANCY_MAX_LEVEL && state.xp[i] >= cost * VETERANCY_XP_MULTIPLES[level]) level += 1;
+            return level;
+        }
+
+        /// Max hit points of entity i with its owner's upgrades and its veterancy level.
+        public static int EntityMaxHpOf(WorldState state, int i)
+        {
+            int type = state.typeIndex[i];
+            return WithPercent(state.types.maxHp[type], state.bonusHp[Slot(state, state.owner[i], type)] + VETERANCY_HP_PERCENT * LevelOf(state, i));
+        }
+
+        /// Weapon damage of entity i before armour, with its owner's upgrades and its veterancy level.
         public static int DamageOf(WorldState state, int i)
         {
             int type = state.typeIndex[i];
-            return WithPercent(state.types.damage[type], state.bonusDamage[Slot(state, state.owner[i], type)]);
+            return WithPercent(state.types.damage[type], state.bonusDamage[Slot(state, state.owner[i], type)] + VETERANCY_DAMAGE_PERCENT * LevelOf(state, i));
         }
 
         public static int SpeedOf(WorldState state, int i)
@@ -100,9 +119,8 @@ namespace Rts.Sim
                 int k = Slot(state, player, type);
                 if (upgrade.stat == "max_hp")
                 {
-                    int before = MaxHpOf(state, player, type);
                     state.bonusHp[k] += amount;
-                    RescaleHp(state, player, type, before, MaxHpOf(state, player, type));
+                    RescaleHp(state, player, type, amount);
                 }
                 else if (upgrade.stat == "damage") state.bonusDamage[k] += amount;
                 else if (upgrade.stat == "speed") state.bonusSpeed[k] += amount;
@@ -112,13 +130,22 @@ namespace Rts.Sim
             }
         }
 
-        private static void RescaleHp(WorldState state, int player, int type, int before, int after)
+        /// Keeps each live unit's health ratio after its max HP bonus grew by `added` percent (its veterancy included).
+        private static void RescaleHp(WorldState state, int player, int type, int added)
         {
             for (int i = 0; i < state.highWater; i++)
             {
                 if (state.alive[i] != 1 || state.owner[i] != player || state.typeIndex[i] != type || state.hp[i] <= 0) continue;
-                state.hp[i] = Js.Max(1, (int)((long)state.hp[i] * after / before));
+                int after = EntityMaxHpOf(state, i);
+                int before = WithPercent(state.types.maxHp[type], state.bonusHp[Slot(state, player, type)] - added + VETERANCY_HP_PERCENT * LevelOf(state, i));
+                RescaleHealth(state, i, before, after);
             }
+        }
+
+        /// hp * after / before, truncated, at least 1.
+        public static void RescaleHealth(WorldState state, int i, int before, int after)
+        {
+            state.hp[i] = Js.Max(1, (int)((long)state.hp[i] * after / before));
         }
 
         /// RESEARCH_DONE, RESEARCH_QUEUED (an entry in a queue of one of the player's structures) or RESEARCH_NONE.
@@ -146,12 +173,20 @@ namespace Rts.Sim
             return ResearchStateOf(state, player, upgrade);
         }
 
-        /// Max hit points of entity i now, with its owner's upgrades.
+        /// Max hit points of entity i now, with its owner's upgrades and its veterancy.
         public static int EntityMaxHp(WorldState world, int i)
         {
             WorldState state = ToState(world);
             RequireInt(i, 0, state.capacity - 1, "entityMaxHp entity");
-            return MaxHpOf(state, state.owner[i], state.typeIndex[i]);
+            return EntityMaxHpOf(state, i);
+        }
+
+        /// Veterancy level of entity i now: 0, or 1 to 3 (Seasoned, Proven, Ace).
+        public static int EntityLevel(WorldState world, int i)
+        {
+            WorldState state = ToState(world);
+            RequireInt(i, 0, state.capacity - 1, "entityLevel entity");
+            return LevelOf(state, i);
         }
     }
 }

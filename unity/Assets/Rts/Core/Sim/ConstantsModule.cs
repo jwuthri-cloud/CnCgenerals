@@ -146,5 +146,13 @@ namespace Rts.Sim
         // Upgrades (milestone-1 section 3.3).
         public const int MAX_UPGRADES = 64;
         public const int MAX_UPGRADE_AMOUNT = 1000;
+        // Unit veterancy (milestone-1 section 3.4). Levels 1 to 3 (Seasoned, Proven, Ace) at these multiples
+        // of the unit's own cost in XP; each level adds to the bonus channel; a promotion heals.
+        public static readonly int[] VETERANCY_XP_MULTIPLES = { 1, 3, 6 };
+        public const int VETERANCY_MAX_LEVEL = 3;
+        public const int VETERANCY_HP_PERCENT = 15; // max HP per level
+        public const int VETERANCY_DAMAGE_PERCENT = 12; // weapon damage per level
+        public const int PROMOTION_HEAL_PERCENT = 25; // of the new max HP, per level gained
+        public const int KILL_XP_LEVEL_PERCENT = 50; // kill XP = victim cost * (100 + this * victim level) / 100
     }
 }

@@ -345,6 +345,7 @@ namespace Rts.Sim
                 refundPercent = f.refundPercent,
                 sharedXpPercent = f.sharedXpPercent,
                 sharedXpRadius = f.sharedXpRadius,
+                hardeningPercent = f.hardeningPercent,
                 powerGraceTicks = f.powerGraceTicks,
                 powerSurplusPercent = f.powerSurplusPercent,
                 powerSurplusSpeed = f.powerSurplusSpeed,

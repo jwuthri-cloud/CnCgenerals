@@ -167,9 +167,16 @@ namespace Rts.Tests.Play
             bool captureDone = false, ownedDone = false;
             // The research progress (milestone-1 slice 6): the first tech building at least a quarter into an upgrade.
             bool researchDone = false;
+            // Veterancy (milestone-1 slice 7): the first unit at level 2 or more, with its rank stripes.
+            bool veteranDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
+                if (!veteranDone && boot.app != null && VeteranSpot(boot.app.view.latest, boot.app.unitTypes, 2, out double vx, out double vz))
+                {
+                    CloseupPicture(run, "veteran.png", vx, vz);
+                    veteranDone = true;
+                }
                 if (!captureDone && boot.app != null && output.points != null)
                 {
                     for (int k = 0; k < output.points.count && !captureDone; k++)
@@ -395,6 +402,24 @@ namespace Rts.Tests.Play
                         if (labRow >= 0) CloseupPicture(run, "research-progress.png", latest.x[labRow] / (double)ConstantsModule.FP_ONE, latest.y[labRow] / (double)ConstantsModule.FP_ONE);
                     }
                 }
+            }
+            if (boot.app != null && run.fault == null)
+            {
+                // Milestone-1 slice 7: the person's first three armed units promoted by the test (Proven, Seasoned, Ace;
+                // the script fights too little for a level), the Proven one selected: its rank stripes, the promotion
+                // glow and the "Veterancy" line of the selection panel. After the oracle checks: the match is free.
+                int veteran = PromoteUnits(boot.app);
+                for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
+                int row = boot.app == null ? -1 : RowOfEntity(boot.app.view.latest, veteran);
+                if (row >= 0)
+                {
+                    boot.app.controller.LeftClick(new Hit { kind = "entity", row = row }, false);
+                    for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
+                    Snapshot latest = boot.app.view.latest;
+                    int now = RowOfEntity(latest, veteran);
+                    if (now >= 0) CloseupPicture(run, "veteran-panel.png", latest.x[now] / (double)ConstantsModule.FP_ONE, latest.y[now] / (double)ConstantsModule.FP_ONE);
+                }
+                else run.Fail("the test found no armed unit of the person to promote");
             }
 
             FrameOutput end = boot.lastOutput;
@@ -795,6 +820,39 @@ namespace Rts.Tests.Play
                 return -1;
             }
             return -1;
+        }
+
+        /// The person's first three live armed units get the XP of Proven, Seasoned and Ace (VeterancyModule.GainXp: with
+        /// the promotion heal). Returns the entity index of the Proven one, or -1 when the person has no armed unit.
+        private static int PromoteUnits(MatchApp app)
+        {
+            WorldState world = WorldOf(app);
+            int player = app.viewer ?? 0;
+            int[] multiples = { 3, 1, 6 };
+            int first = -1, k = 0;
+            for (int i = 0; i < world.highWater && k < multiples.Length; i++)
+            {
+                if (world.owner[i] != player || !VeterancyModule.IsLiveArmedUnit(world, i)) continue;
+                VeterancyModule.GainXp(world, i, world.types.buildCost[world.typeIndex[i]] * multiples[k] - world.xp[i]);
+                if (k == 0) first = i;
+                k += 1;
+            }
+            return first;
+        }
+
+        /// A unit at `least` veterancy level or more in the latest snapshot: its centre.
+        private static bool VeteranSpot(Snapshot s, UnitTypeDef[] types, int least, out double x, out double z)
+        {
+            x = z = 0;
+            if (s == null || s.level == null) return false;
+            for (int row = 0; row < s.count; row++)
+            {
+                if (s.level[row] < least || types[s.typeIndex[row]].structure != null) continue;
+                x = s.x[row] / (double)ConstantsModule.FP_ONE;
+                z = s.y[row] / (double)ConstantsModule.FP_ONE;
+                return true;
+            }
+            return false;
         }
 
         private static int RowOfEntity(Snapshot snapshot, int entity)

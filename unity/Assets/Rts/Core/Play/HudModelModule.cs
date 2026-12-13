@@ -343,6 +343,15 @@ namespace Rts.Play
             return group.count == 1 ? group.label : group.count.ToString(CultureInfo.InvariantCulture) + " " + PluralOf(group.label);
         }
 
+        /// Names of the veterancy levels 0 to 3 (section 3.4); level 0 has none.
+        public static readonly string[] LEVEL_NAMES = { "", "Seasoned", "Proven", "Ace" };
+
+        /// TS: snapshot.level?.[row] ?? 0.
+        public static int LevelAt(Snapshot snapshot, int row)
+        {
+            return snapshot.level != null && row < snapshot.level.Length ? snapshot.level[row] : 0;
+        }
+
         private static SelectionSingle SingleDetails(Snapshot snapshot, int row, UnitTypeDef[] unitTypes)
         {
             UnitTypeDef unitType = TypeAt(unitTypes, snapshot.typeIndex[row]);
@@ -351,6 +360,8 @@ namespace Rts.Play
             {
                 hp = snapshot.hp[row],
                 maxHp = MaxHpOf(snapshot, row, unitType),
+                level = LevelAt(snapshot, row),
+                levelName = LEVEL_NAMES[LevelAt(snapshot, row)],
                 cargo = unitType.harvester == null ? null : new SelectionCargo { carried = snapshot.cargo[row], capacity = unitType.harvester.capacity },
                 // Real division; BuildOf only for a structure under construction.
                 construction = constructionLeft > 0 ? 1 - (double)constructionLeft / BuildOf(unitTypes, snapshot.typeIndex[row]).ticks : (double?)null,

@@ -97,6 +97,8 @@ namespace Rts.Play
         public byte[] upgrades;
         /// Int32Array, optional: max hit points of each row with its owner's upgrades. Null in hand-made snapshots; then the type's.
         public int[] maxHp;
+        /// Int32Array, optional: veterancy level of each row, 0 or 1 to 3. Null in hand-made snapshots; then 0.
+        public int[] level;
         /// Vision of the simulation (VisionModule): per player, width * height codes VISION_UNSEEN,
         /// VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
         public byte[] vision; // Uint8Array
