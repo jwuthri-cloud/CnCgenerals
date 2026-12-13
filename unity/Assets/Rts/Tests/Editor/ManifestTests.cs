@@ -128,9 +128,7 @@ namespace Rts.Tests
         /// the units of milestone-1 slice 3 and slice 4 without a model (as ModelTests.BOX_TYPE_IDS).
         private static readonly string[] PLACEHOLDER_TYPE_IDS =
         {
-            // Milestone-1 slice 4: the power structures, the defences and the Generator Truck.
-            "usa_fuel_cell_array", "usa_missile_battery", "china_grid_station", "china_cannon_tower",
-            "soviet_gun_emplacement", "iraq_gun_post", "iraq_generator_truck",
+            // None left: slice 4's structures and the Generator Truck have their Codex models.
         };
 
         [Test]

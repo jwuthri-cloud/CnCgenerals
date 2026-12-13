@@ -2,9 +2,10 @@
 // colour on it, and a progress ring while a capture runs. It holds no rule: Rts.Run.PointFeed says where each point
 // stands, which owner the viewer knows and how far the ring is filled.
 //
-// Models: Resources/Rts/Points/<MODEL_IDS[kind]> once a Codex art pass makes them (docs/art/briefs/pump-station.md,
-// radar-mast.md); its UnitVisual team slots take the owner's colour. Until then each point is a placeholder of plain
-// boxes, in the placeholder style of the structures, with one box in the owner's colour.
+// Models: Resources/Rts/Points/<MODEL_IDS[kind]>, made by Rts.Editor.ModelPipeline from the Codex models
+// (docs/art/codex-pump-station, codex-radar-mast); its UnitVisual team slots take the owner's colour. Without the
+// prefab a point is a placeholder of plain boxes, in the placeholder style of the structures, with one box in the
+// owner's colour.
 using System.Globalization;
 using Rts.Run;
 using Rts.Sim;
@@ -92,6 +93,7 @@ namespace Rts.Game
             for (int k = 0; k < roots.Length; k++)
             {
                 if (!roots[k].activeSelf) roots[k].SetActive(true);
+                if (visuals[k] != null) visuals[k].Spin(Time.timeSinceLevelLoad); // the Radar Mast's antenna; view only
                 Vector3 at = new Vector3((float)points.x[k], (float)points.y[k], (float)points.z[k]);
                 roots[k].transform.position = at;
                 if (colourNow[k] != points.ownerColour[k])

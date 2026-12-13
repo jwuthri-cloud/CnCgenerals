@@ -51,6 +51,13 @@
     "soviet_aa_gun_track": "soviet-aa-gun-track-codex",
     "soviet_fighting_track": "soviet-fighting-track-codex",
     "iraq_fast_attack_car": "iraq-fast-attack-car-codex",
-    "iraq_wheel_gun": "iraq-wheel-gun-codex"
+    "iraq_wheel_gun": "iraq-wheel-gun-codex",
+    "usa_fuel_cell_array": "usa-fuel-cell-array-codex",
+    "usa_missile_battery": "usa-missile-battery-codex",
+    "china_grid_station": "china-grid-station-codex",
+    "china_cannon_tower": "china-cannon-tower-codex",
+    "soviet_gun_emplacement": "soviet-gun-emplacement-codex",
+    "iraq_gun_post": "iraq-gun-post-codex",
+    "iraq_generator_truck": "iraq-generator-truck-codex"
   }
 }

@@ -101,6 +101,7 @@
       "file": "china-cannon-tower-codex/cannon-tower.glb",
       "lengthTiles": 2,
       "yawDegrees": 0,
+      "turret": "Turret",
       "teamMaterials": ["TeamColor"]
     },
     {
@@ -428,6 +429,7 @@
       "file": "usa-missile-battery-codex/missile-battery.glb",
       "lengthTiles": 2.0,
       "yawDegrees": 0,
+      "turret": "Turret",
       "teamMaterials": ["TeamColor"]
     },
     {
@@ -878,6 +880,27 @@
       "lengthTiles": 2.3,
       "yawDegrees": 0,
       "turret": "Turret",
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "iraq-generator-truck-codex",
+      "file": "iraq-generator-truck-codex/generator-truck.glb",
+      "lengthTiles": 2.0,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "pump-station-codex",
+      "file": "pump-station-codex/pump-station.glb",
+      "lengthTiles": 2.2,
+      "yawDegrees": 0,
+      "teamMaterials": ["TeamColor"]
+    },
+    {
+      "id": "radar-mast-codex",
+      "file": "radar-mast-codex/radar-mast.glb",
+      "lengthTiles": 1.8,
+      "yawDegrees": 0,
       "teamMaterials": ["TeamColor"]
     }
   ]

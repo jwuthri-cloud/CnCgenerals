@@ -40,9 +40,7 @@ namespace Rts.Tests
         // milestone-1 slice 3 and 4 that have no model yet.
         private static readonly string[] BOX_TYPE_IDS =
         {
-            // Milestone-1 slice 4: the power structures, the defences and the Generator Truck.
-            "usa_fuel_cell_array", "usa_missile_battery", "china_grid_station", "china_cannon_tower",
-            "soviet_gun_emplacement", "iraq_gun_post", "iraq_generator_truck",
+            // None left: slice 4's structures and the Generator Truck have their Codex models.
         };
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
