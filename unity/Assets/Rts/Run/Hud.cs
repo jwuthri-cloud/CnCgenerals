@@ -1418,7 +1418,7 @@ namespace Rts.Run
                 Motion(baseX, baseY, baseAlpha);
                 return;
             }
-            RankMarks(right - 52, py + 8);
+            RankMarks(right - 52, py + 8, LevelOfPanel(panel));
             string armour = type.armorClass >= 0 && type.armorClass < ARMOR_NAMES.Length ? ARMOR_NAMES[type.armorClass] : "-";
             double chip = 22 + 6.5 * armour.Length;
             AddSkin(ix, py + 36, chip, 18, 0xFFFFFF16, HudSkin.Chip);
@@ -1441,6 +1441,7 @@ namespace Rts.Run
             {
                 PanelLine line = lines[i];
                 if (line.key.StartsWith("queue", StringComparison.Ordinal)) continue; // the queue strip shows them
+                if (line.key == "level") continue; // the chevrons show it
                 if (ly > py + side - 82) break; // the bottom row needs the room
                 AddText(ix, ly, iw, 16, INK_FAINT, TrackedUpper(line.label), FONT_TINY, true, HudAlign.MiddleLeft, false);
                 Value(right, ly - 3, 20, 7.5, INK, line.value, FONT_VALUE, HudAlign.MiddleRight);
@@ -1498,9 +1499,22 @@ namespace Rts.Run
         }
 
         /// Three rank chevrons. The simulation has no veterancy yet, so all three are off.
-        private void RankMarks(double x, double y)
+        /// Three chevrons, the first `level` of them lit (veterancy, milestone-1 section 3.4); a lit level also names
+        /// itself to their left (Seasoned, Proven, Ace).
+        private void RankMarks(double x, double y, int level)
         {
-            for (int i = 0; i < 3; i++) AddSkin(x + i * 17, y, 15, 12, RANK_OFF, HudSkin.Chevron);
+            for (int i = 0; i < 3; i++) AddSkin(x + i * 17, y, 15, 12, i < level ? ACCENT : RANK_OFF, HudSkin.Chevron);
+            if (level > 0) AddText(x - 104, y - 2, 98, 16, ACCENT_TEXT, TrackedUpper(HudModelModule.LEVEL_NAMES[level]), FONT_TINY, true, HudAlign.MiddleRight, false);
+        }
+
+        /// The veterancy level that the panel's "level" line names; 0 without one.
+        private static int LevelOfPanel(PanelContent panel)
+        {
+            foreach (PanelLine line in panel.lines)
+            {
+                if (line.key == "level") return Js.Max(0, Array.IndexOf(HudModelModule.LEVEL_NAMES, line.value));
+            }
+            return 0;
         }
 
         /// The numbers of a type in one row of cells split by hairlines: damage, range and speed for an armed unit;
