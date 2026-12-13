@@ -40,6 +40,7 @@ namespace Rts.Play
             { "build", new[] { "tick", "player", "seq", "type", "typeIndex", "tileX", "tileY" } },
             { "train", new[] { "tick", "player", "seq", "type", "structure", "typeIndex" } },
             { "capture", new[] { "tick", "player", "seq", "type", "units", "point" } },
+            { "cancel", new[] { "tick", "player", "seq", "type", "structure", "slot" } },
             { "rally", new[] { "tick", "player", "seq", "type", "structure", "x", "y" } },
         };
 
@@ -254,7 +255,7 @@ namespace Rts.Play
                 JsonValue type = ExpectRecord(values[k], path, null).Get("type");
                 if (type == null || type.kind != JsonKind.String || !COMMAND_KEYS.ContainsKey(type.stringValue))
                 {
-                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train, capture or rally, got " + Describe(type));
+                    throw Fail(path + ".type", "expected move, attackMove, stop, build, train, cancel, capture or rally, got " + Describe(type));
                 }
                 JsonValue command = ExpectRecord(values[k], path, COMMAND_KEYS[type.stringValue]);
                 // endTick 0 gives the range [0, -1]: every tick fails, as in the TS.
@@ -305,6 +306,16 @@ namespace Rts.Play
                         type = "train",
                         structure = (int)ExpectInteger(command.Get("structure"), path + ".structure", 0, world.capacity - 1),
                         typeIndex = (int)ExpectInteger(command.Get("typeIndex"), path + ".typeIndex", 0, lastType + (world.config.upgrades?.Length ?? 0)),
+                    };
+                case "cancel":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "cancel",
+                        structure = (int)ExpectInteger(command.Get("structure"), path + ".structure", 0, world.capacity - 1),
+                        slot = (int)ExpectInteger(command.Get("slot"), path + ".slot", 0, QUEUE_LIMIT - 1),
                     };
                 case "capture":
                     return new Command

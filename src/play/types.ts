@@ -191,6 +191,8 @@ export type Controller = {
   startPlacing(typeIndex: number): void;
   /** Queues one unit at the selected structure. */
   train(typeIndex: number): void;
+  /** Cancels entry `slot` of the selected structure's queue; its cost comes back in full. */
+  cancelEntry(slot: number): void;
   /** Leaves the mode; in idle mode clears the selection. */
   cancel(): void;
   assignGroup(group: number): void;

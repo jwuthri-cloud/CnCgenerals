@@ -25,6 +25,7 @@ export type {
   BuildCommand,
   BuildDef,
   BuildRefusal,
+  CancelCommand,
   CaptureCommand,
   CapturePoint,
   Command,

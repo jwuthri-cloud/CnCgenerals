@@ -44,19 +44,20 @@ namespace Rts.Play
         public uint serial; // Uint32 of Snapshot.serial / Session.serial; >= 1 for a live entity
     }
 
-    /// TS: PlayerIntent = move | attackMove | stop | build | train | capture | rally. `type` says which fields are used.
+    /// TS: PlayerIntent = move | attackMove | stop | build | train | cancel | capture | rally. `type` says which fields are used.
     /// What the human player asks for. The session turns it into a Command of the simulation.
     public sealed class PlayerIntent
     {
-        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "rally"
+        public string type; // "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally"
         public EntityRef[] units; // move, attackMove, stop, capture; null for build and train
         public int x; // move, attackMove, rally: fixed point in [0, width * 1024 - 1]; 0 otherwise
         public int y; // move, attackMove, rally: fixed point in [0, height * 1024 - 1]; 0 otherwise
         public int typeIndex; // build, train
         public int tileX; // build: top-left tile of the footprint
         public int tileY; // build
-        public EntityRef structure; // train, rally: the producing structure; null otherwise
+        public EntityRef structure; // train, cancel, rally: the producing structure; null otherwise
         public int point; // capture: index into Snapshot.points
+        public int slot; // cancel: index into the structure's queue
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live

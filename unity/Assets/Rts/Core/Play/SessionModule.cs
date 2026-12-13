@@ -93,8 +93,9 @@ namespace Rts.Play
                 tileY = command.tileY,
                 structure = command.structure,
                 point = command.point,
+                slot = command.slot,
             };
-            if (command.type == "build" || command.type == "train" || command.type == "rally") return copy;
+            if (command.type == "build" || command.type == "train" || command.type == "cancel" || command.type == "rally") return copy;
             copy.units = Js.Copy(command.units);
             return copy;
         }
@@ -130,6 +131,10 @@ namespace Rts.Play
                     // From unitTypes.length on: the research of an upgrade (section 3.3).
                     RequireInteger(intent.typeIndex, 0, world.config.unitTypes.Length + (world.config.upgrades?.Length ?? 0) - 1, "intent.typeIndex");
                     return;
+                case "cancel":
+                    ValidateRef(world, intent.structure, "intent.structure");
+                    RequireInteger(intent.slot, 0, QUEUE_LIMIT - 1, "intent.slot");
+                    return;
                 case "capture":
                     ValidateUnitRefs(world, intent.units);
                     RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
@@ -141,7 +146,7 @@ namespace Rts.Play
                     return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build, train, capture or rally, got " + (intent.type ?? "undefined"));
+                    throw new SimException("intent.type must be move, attackMove, stop, build, train, cancel, capture or rally, got " + (intent.type ?? "undefined"));
             }
         }
 
@@ -268,6 +273,9 @@ namespace Rts.Play
                 case "train":
                     if (!IsCurrent(intent.structure)) return null;
                     return new Command { tick = tick, player = player, seq = seq, type = "train", structure = intent.structure.id, typeIndex = intent.typeIndex };
+                case "cancel":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "cancel", structure = intent.structure.id, slot = intent.slot };
                 case "capture":
                 {
                     int[] units = LiveUnitsOf(intent.units, player);

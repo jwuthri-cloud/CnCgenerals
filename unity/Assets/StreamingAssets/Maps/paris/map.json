@@ -66,9 +66,67 @@
       "amount": 20000
     }
   ],
+  "points": [
+    {
+      "kind": "pump",
+      "tileX": 36,
+      "tileY": 28
+    },
+    {
+      "kind": "radar",
+      "tileX": 82,
+      "tileY": 56
+    },
+    {
+      "kind": "pump",
+      "tileX": 114,
+      "tileY": 75
+    },
+    {
+      "kind": "pump",
+      "tileX": 36,
+      "tileY": 131
+    },
+    {
+      "kind": "radar",
+      "tileX": 82,
+      "tileY": 103
+    },
+    {
+      "kind": "pump",
+      "tileX": 114,
+      "tileY": 84
+    }
+  ],
+  "seeps": [
+    {
+      "tileX": 22,
+      "tileY": 18
+    },
+    {
+      "tileX": 18,
+      "tileY": 22
+    },
+    {
+      "tileX": 131,
+      "tileY": 74
+    },
+    {
+      "tileX": 22,
+      "tileY": 141
+    },
+    {
+      "tileX": 18,
+      "tileY": 137
+    },
+    {
+      "tileX": 131,
+      "tileY": 85
+    }
+  ],
   "sources": {
     "height.png": "5784cc9283dde9a8a8d9cd05f378246119d910045e26d5dcf0957626b2736d12",
     "blend.png": "874f948e28a81e15cc31bf6541ffb2310d83a5d91c3cb3d49282913e7c5d07fc",
-    "entities.json": "60792fb95c00a62cd239f8e3ccbda8013fbc946749106891ed49db8d09ede3ed"
+    "entities.json": "17d6784f81b44988528fa6a2060d570179a80babac7179b2d73104e89284db9d"
   }
 }

@@ -112,6 +112,9 @@ function mixPending(hash: number, state: WorldState): number {
     } else if (command.type === 'train') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.typeIndex);
+    } else if (command.type === 'cancel') {
+      h = mixWord(h, command.structure);
+      h = mixWord(h, command.slot);
     } else if (command.type === 'rally') {
       h = mixWord(h, command.structure);
       h = mixWord(h, command.x);

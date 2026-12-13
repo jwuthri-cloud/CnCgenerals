@@ -161,6 +161,12 @@ The fixes:
 - **Rts > Build and Play** builds a macOS player into `unity/Builds/macOS/Rts.app` (not committed) and opens it. It runs full screen at the screen's own resolution with 4x MSAA, and it is the sharpest way to play. Quit it with Cmd+Q.
 - At frame 30 of a live match, the Console logs the size the camera draws at, the MSAA, the quality level and the screen's dpi. Check it there.
 
+### The cursor and picking
+
+- The game draws the cursor itself, on a canvas over the view, at the exact point that a click picks at. The system cursor is hidden while the pointer is over the match and comes back over menus and outside the view. The cursor is 32 HUD units high, so it scales with the screen like the HUD.
+- What a click picks is `Rts.Run.Picker`, a view rule (the match rules do not change): a unit has a pick circle around its body with a radius of at least 14 HUD units, at any zoom; a structure is picked anywhere on the box of its drawn model, roof included; units come before structures, and the nearest unit to the pointer wins. A drag box takes your units whose pick circle touches it.
+- A faint ring shows what a left click would pick: in the selection colour for your own things, in red for the others. The cursor changes by the same pick.
+
 The settings of the match are on the component `MatchBoot` of the object `Match` in the scene `Assets/Rts/Generated/Scenes/Match.unity`. Select the object and change them in the Inspector:
 
 | Setting | Default | Values |

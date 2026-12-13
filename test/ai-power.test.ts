@@ -65,7 +65,7 @@ test('rule 4 (iraq): Generator Trucks are trained and stay parked where they app
   const truck = matchTypeIndex('iraq_generator_truck');
   const match = checkedMatch(1, ['iraq', 'usa'], (world, command) => {
     if (command.type === 'train') return;
-    if (command.type === 'build' || command.type === 'rally') return;
+    if (command.type === 'build' || command.type === 'rally' || command.type === 'cancel') return;
     for (const u of command.units) assert.notEqual(world.typeIndex[u], truck, `tick ${world.tick}: a truck got a ${command.type} order`);
   });
   let most = 0;

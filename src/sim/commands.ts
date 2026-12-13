@@ -1,18 +1,18 @@
 // Command validation, scheduling and execution (tick step 1).
-import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, NO_POINT, ORDER_ATTACK_MOVE, ORDER_MOVE } from './constants.ts';
+import { FP_ONE, FP_SHIFT, INT32_MAX, NO_ENTITY, NO_POINT, ORDER_ATTACK_MOVE, ORDER_MOVE, QUEUE_LIMIT } from './constants.ts';
 import { acquireField, resolveGoalTile } from './flowfield.ts';
 import { takeHarvesterCommand } from './harvesters.ts';
 import { isqrt } from './intmath.ts';
-import { executeBuild, executeTrain } from './production.ts';
+import { executeBuild, executeCancel, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
-import type { AnyCommand, BuildCommand, CaptureCommand, Command, RallyCommand, TrainCommand, World } from './types.ts';
+import type { AnyCommand, BuildCommand, CancelCommand, CaptureCommand, Command, RallyCommand, TrainCommand, World } from './types.ts';
 import { requireInt } from './validate.ts';
 import { clearOrder, setOrder, setTarget, tileOf, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
 const UINT32_MAX = 4294967295;
 // The order fixes the hash codes: new types go at the end.
-const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture', 'rally'];
+const COMMAND_TYPES: readonly AnyCommand['type'][] = ['move', 'attackMove', 'stop', 'build', 'train', 'capture', 'cancel', 'rally'];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
   return COMMAND_TYPES.indexOf(type);
@@ -31,7 +31,7 @@ export function issueCommand(world: World, command: AnyCommand): void {
   }
   pending.splice(at, 0, scheduled);
   // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-  if (scheduled.type === 'build' || scheduled.type === 'train') state.matchRules = true;
+  if (scheduled.type === 'build' || scheduled.type === 'train' || scheduled.type === 'cancel') state.matchRules = true;
 }
 
 function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
@@ -46,6 +46,7 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   if (command.type === 'build') return validateBuild(state, command, tick, player, seq);
   if (command.type === 'train') return validateTrain(state, command, tick, player, seq);
   if (command.type === 'capture') return validateCapture(state, command, tick, player, seq);
+  if (command.type === 'cancel') return validateCancel(state, command, tick, player, seq);
   if (command.type === 'rally') return validateRally(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
@@ -72,6 +73,12 @@ function validateTrain(state: WorldState, command: TrainCommand, tick: number, p
   // Codes from unitTypes.length on research an upgrade (section 3.3).
   const typeIndex = requireInt(command.typeIndex, 0, state.config.unitTypes.length + state.upgradeCount - 1, 'command.typeIndex');
   return { tick, player, seq, type: 'train', structure, typeIndex };
+}
+
+function validateCancel(state: WorldState, command: CancelCommand, tick: number, player: number, seq: number): CancelCommand {
+  const structure = requireInt(command.structure, 0, state.capacity - 1, 'command.structure');
+  const slot = requireInt(command.slot, 0, QUEUE_LIMIT - 1, 'command.slot');
+  return { tick, player, seq, type: 'cancel', structure, slot };
 }
 
 function validateCapture(state: WorldState, command: CaptureCommand, tick: number, player: number, seq: number): CaptureCommand {
@@ -142,6 +149,7 @@ export function runCommands(state: WorldState): void {
 function executeCommand(state: WorldState, command: AnyCommand): void {
   if (command.type === 'build') executeBuild(state, command);
   else if (command.type === 'train') executeTrain(state, command);
+  else if (command.type === 'cancel') executeCancel(state, command);
   else if (command.type === 'rally') executeRally(state, command);
   // The units of a defeated player were removed; its unit commands are ignored.
   else if (state.defeated[command.player] === 1) return;

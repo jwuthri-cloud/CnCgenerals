@@ -196,6 +196,19 @@ export type CaptureCommand = {
 };
 
 /**
+ * Removes entry `slot` of the production queue of `structure` and refunds what was paid for it
+ * (milestone-1: "full refund on cancel"). A cancelled research makes the upgrade available again.
+ */
+export type CancelCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'cancel';
+  structure: number;
+  slot: number; // 0 = the entry in production
+};
+
+/**
  * Sets the rally point of `structure` (an entity index of a production structure of the player): a
  * unit it trains then moves to (x, y), fixed point; a harvester still goes to harvest.
  */
@@ -209,7 +222,7 @@ export type RallyCommand = {
   y: number;
 };
 
-export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | RallyCommand;
+export type AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | CancelCommand | RallyCommand;
 
 /** An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). */
 export type StructureMemory = {

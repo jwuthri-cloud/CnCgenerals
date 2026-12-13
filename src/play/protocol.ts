@@ -27,6 +27,7 @@ export type PlayerIntent =
   | { type: 'stop'; units: readonly EntityRef[] }
   | { type: 'build'; typeIndex: number; tileX: number; tileY: number } // top-left tile of the footprint
   | { type: 'train'; structure: EntityRef; typeIndex: number }
+  | { type: 'cancel'; structure: EntityRef; slot: number } // slot: index into the structure's queue
   | { type: 'capture'; units: readonly EntityRef[]; point: number } // point: index into Snapshot.points
   | { type: 'rally'; structure: EntityRef; x: number; y: number }; // x, y: fixed point
 
