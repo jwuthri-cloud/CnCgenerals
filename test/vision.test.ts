@@ -190,6 +190,7 @@ function startPoints(map: ReturnType<typeof readMap>): StartPoint[] {
  * exact position: that is how the computer player aims at a structure or a threat.
  */
 function unknownTarget(world: World, player: number, starts: readonly StartPoint[], command: AnyCommand): string | null {
+  if (command.type === 'fire') return unknownFireTarget(world, player, command);
   if (command.type !== 'move' && command.type !== 'attackMove') return null;
   if (starts.some((start) => start.x === command.x && start.y === command.y)) return null; // public map data
   if (rememberedStructures(world, player).some((memory) => memory.x === command.x && memory.y === command.y)) return null;
@@ -203,6 +204,19 @@ function unknownTarget(world: World, player: number, starts: readonly StartPoint
     }
   }
   return null;
+}
+
+/**
+ * A superweapon (milestone-1 section 3.6) aims at an own structure (the Reserve Depot), the
+ * position of a structure the player remembers, or a unit it sees now; else the fault.
+ */
+function unknownFireTarget(world: World, player: number, command: { x: number; y: number }): string | null {
+  if (rememberedStructures(world, player).some((memory) => memory.x === command.x && memory.y === command.y)) return null;
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] !== 1 || world.x[i] !== command.x || world.y[i] !== command.y) continue;
+    if (world.owner[i] === player || seesEntity(world, player, i)) return null;
+  }
+  return `tick ${world.tick}: player ${player} fires at (${command.x}, ${command.y}), which it neither sees nor remembers`;
 }
 
 /** Computer players whose every command is checked by unknownTarget before it is issued. */

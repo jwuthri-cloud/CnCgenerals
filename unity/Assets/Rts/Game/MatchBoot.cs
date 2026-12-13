@@ -79,6 +79,8 @@ namespace Rts.Game
         /// The setting "Resources per deposit", in percent of the map's amounts (10 to 400; 100 = the map's own).
         /// MatchSetupScreen starts at this value.
         public int resourcePercent = Rts.Matches.SetupModule.RESOURCE_PERCENT_DEFAULT;
+        /// The match option `superweapons` (milestone-1 section 3.6); the setup screen can turn it off.
+        public bool superweapons = true;
         /// The factions of player 0 (the person) and player 1, as faction ids ("usa", "china", "soviet", "iraq").
         /// Both empty: the session's default (MatchConfig.factions null). MatchSetupScreen starts at these values.
         public string faction = "";
@@ -141,6 +143,7 @@ namespace Rts.Game
         private static readonly Color HAZE = new Color(0.74f, 0.76f, 0.76f);
         private FxView fxView;
         private MatchAudio matchAudio;
+        private SuperweaponViews superweaponViews;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
         private double lastFrameMs = -1;
@@ -151,7 +154,7 @@ namespace Rts.Game
             {
                 MatchConfig config = options != null && options.config != null
                     ? options.config
-                    : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent, InspectorFactions());
+                    : MatchConfig.Create(seed, map, watch, speed, null, resourcePercent, InspectorFactions(), superweapons);
                 clock = options != null && options.clockMs != null ? options.clockMs : new Func<double>(RealClockMs);
                 target = options != null ? options.target : null;
                 inputSource = options != null ? options.input : null;
@@ -249,9 +252,15 @@ namespace Rts.Game
                     + Screen.width + " x " + Screen.height + ", MSAA " + QualitySettings.antiAliasing + "/" + UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline?.name
                     + ", quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + ", dpi " + Screen.dpi);
             }
-            if (inputSource == null && input.pointerInside)
+            if (inputSource == null)
             {
-                try { MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY)); } catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
+                try
+                {
+                    // The cursor is drawn at the frame's own pointer point: the one that the click and the hover ring pick at.
+                    if (input.pointerInside && input.focused) MatchCursors.Show(app.CursorKind(input.pointerX, input.pointerY), input.pointerX, input.pointerY);
+                    else MatchCursors.Hide();
+                }
+                catch (Exception error) { LogError("MatchBoot: the cursor failed. " + error); }
             }
             for (int i = 0; i < output.newErrors.Count; i++) LogError(output.newErrors[i].Text());
 
@@ -305,6 +314,7 @@ namespace Rts.Game
 
         private void OnDestroy()
         {
+            if (inputSource == null) MatchCursors.Dispose();
             DisposeViews();
             if (root != null) Destroy(root);
             if (sunObject != null) Destroy(sunObject);
@@ -403,6 +413,7 @@ namespace Rts.Game
         {
             LogError("MatchBoot: " + what + ", so the match stops. " + error);
             app = null;
+            if (inputSource == null) MatchCursors.Hide();
         }
 
         /// The input of this frame: from the source of the options, else from the reader. When the input view is
@@ -491,6 +502,7 @@ namespace Rts.Game
             {
                 entityViews.Apply(output.units, output.structures, output.animationSeconds);
                 app.SetStructureTops(entityViews.structureTop);
+                app.SetUnitSizes(entityViews.unitRadius, entityViews.unitHeight);
             }
         }
 
@@ -542,6 +554,9 @@ namespace Rts.Game
             float dt = lastFrameMs < 0 ? 0f : (float)((nowMs - lastFrameMs) / MILLISECONDS_PER_SECOND);
             lastFrameMs = nowMs;
             fxView.Apply(output, matchCamera, dt);
+            // The superweapon animations (slice 10) draw into the same FxView.
+            if (superweaponViews == null) superweaponViews = new SuperweaponViews();
+            superweaponViews.Apply(app.view.latest, entityViews, fxView, app.ground, dt);
             if (propsView != null) fxView.Chimneys(propsView.chimneys, propsView.Shown, dt);
         }
 
@@ -637,6 +652,8 @@ namespace Rts.Game
                     if (fxView != null) fxView.shotSound = null;
                     break;
                 case VIEW_FX:
+                    if (superweaponViews != null) superweaponViews.Dispose();
+                    superweaponViews = null;
                     if (fxView != null) DisposeView(view, fxView.Dispose);
                     fxView = null;
                     lastFrameMs = -1;

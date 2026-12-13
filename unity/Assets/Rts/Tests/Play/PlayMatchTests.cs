@@ -14,6 +14,8 @@
 // 3. The projection of Rts.Run.MatchCamera against Unity's camera: for a grid of client points, the ground
 //    point under it, and points 1 and 3 units above it, must land within half a pixel. The test also checks
 //    the ray of each point, the axes of the camera and its aspect.
+// 4. A watched match on Paris (seed 4, highest speed) for PARIS_TICKS: the map loads and plays without an error, and a
+//    computer player takes a capture point (a picture of it from the game camera).
 //
 // A logged error fails a test. The test counts the logged errors itself and fails at its end, so that a part
 // error does not stop the match: the states file then shows every part that is off. MatchBoot logs every error
@@ -48,6 +50,9 @@ namespace Rts.Tests.Play
         public const int WATCH_TIMEOUT_MS = 900000;      // 15 minutes
         public const int SCRIPTED_TIMEOUT_MS = 1800000;  // 30 minutes
         public const int PROJECTION_TIMEOUT_MS = 300000; // 5 minutes
+        public const string PARIS_MAP = "paris";
+        public const int PARIS_TICKS = 3 * 60 * 30;       // 3 minutes of match: both base pumps are taken by about 1 minute 20
+        public const int PARIS_TIMEOUT_MS = 600000;       // 10 minutes
         public const int WATCH_MAX_FRAMES = 100000;      // a guard; the match needs far fewer frames
         public const int START_MAX_FRAMES = 600;         // frames to wait for the first FrameOutput
         public const double PROJECTION_TOLERANCE_PX = 0.5;
@@ -146,6 +151,12 @@ namespace Rts.Tests.Play
             return Drive(new PlayRun("projection"), ProjectionSteps);
         }
 
+        [UnityTest, Timeout(PARIS_TIMEOUT_MS)]
+        public IEnumerator ParisMatchPlays()
+        {
+            return Drive(new PlayRun("paris"), ParisSteps);
+        }
+
         // ---- test 1
 
         private IEnumerator WatchSteps(PlayRun run)
@@ -155,6 +166,7 @@ namespace Rts.Tests.Play
             for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
             Picture(run, "watch-start.png");
             BasePicture(run);
+            TreePictures();
 
             bool endPicture = false;
             // The close-up: in the first frame with a tank within CLOSEUP_REACH of a structure (or, when the match is over,
@@ -167,9 +179,16 @@ namespace Rts.Tests.Play
             bool captureDone = false, ownedDone = false;
             // The research progress (milestone-1 slice 6): the first tech building at least a quarter into an upgrade.
             bool researchDone = false;
+            // Veterancy (milestone-1 slice 7): the first unit at level 2 or more, with its rank stripes.
+            bool veteranDone = false;
             while (true)
             {
                 FrameOutput output = boot.lastOutput;
+                if (!veteranDone && boot.app != null && VeteranSpot(boot.app.view.latest, boot.app.unitTypes, 2, out double vx, out double vz))
+                {
+                    CloseupPicture(run, "veteran.png", vx, vz);
+                    veteranDone = true;
+                }
                 if (!captureDone && boot.app != null && output.points != null)
                 {
                     for (int k = 0; k < output.points.count && !captureDone; k++)
@@ -241,7 +260,6 @@ namespace Rts.Tests.Play
                     break;
                 }
             }
-
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
             run.details.AddNumber("tick", end.tick);
@@ -262,6 +280,51 @@ namespace Rts.Tests.Play
                 if (!end.over) run.Fail("the runner reported the end, but the last snapshot is not over (tick " + end.tick + ")");
             }
             run.details.AddObject("expected", expected.Json());
+        }
+
+        // ---- test 4
+
+        private IEnumerator ParisSteps(PlayRun run)
+        {
+            MatchConfig config = MatchConfig.Create(WATCH_SEED, PARIS_MAP, true, ProtocolModule.SPEED_MAX, null);
+            Begin(config, null, EmptyInput());
+            for (int waited = 0; WaitingForStart(waited); waited++) yield return null;
+            Picture(run, "paris-start.png");
+            bool ownedDone = false;
+            int points = 0;
+            while (true)
+            {
+                FrameOutput output = boot.lastOutput;
+                if (output.points != null) points = output.points.count;
+                if (!ownedDone && boot.app != null && output.points != null)
+                {
+                    for (int k = 0; k < output.points.count && !ownedDone; k++)
+                    {
+                        if (output.points.owner[k] < 0 || output.points.ringShown[k]) continue;
+                        CloseupPicture(run, "paris-point.png", output.points.x[k], output.points.z[k]);
+                        ownedDone = true;
+                    }
+                }
+                if (output.tick >= PARIS_TICKS || output.over) break;
+                if (boot.frames >= WATCH_MAX_FRAMES)
+                {
+                    run.Fail("Paris did not reach tick " + PARIS_TICKS + " within " + WATCH_MAX_FRAMES + " frames; last tick " + output.tick);
+                    break;
+                }
+                yield return null;
+                if (boot.app == null)
+                {
+                    run.Fail("MatchApp.Frame threw after frame " + output.frame + "; see the log");
+                    break;
+                }
+            }
+            FrameOutput end = boot.lastOutput;
+            run.details.AddNumber("frames", boot.frames);
+            run.details.AddNumber("tick", end.tick);
+            run.details.AddNumber("points", points);
+            run.details.AddBool("pointOwned", ownedDone);
+            if (points != 6) run.Fail("Paris has " + points + " capture points, expected 6");
+            if (!ownedDone) run.Fail("no computer player took a capture point on Paris by tick " + end.tick);
         }
 
         // ---- test 2
@@ -393,6 +456,119 @@ namespace Rts.Tests.Play
                         Snapshot latest = boot.app.view.latest;
                         int labRow = RowOfEntity(latest, lab);
                         if (labRow >= 0) CloseupPicture(run, "research-progress.png", latest.x[labRow] / (double)ConstantsModule.FP_ONE, latest.y[labRow] / (double)ConstantsModule.FP_ONE);
+                        // Cancel with a full refund: a second research joins the queue; a right click on its
+                        // button takes it out of the queue, and the 1000 paid drops under the credits as "+1000".
+                        boot.app.controller.Train(boot.app.unitTypes.Length + IndexOfUpgrade("usa_long_range_optics"));
+                        for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+                        latest = boot.app == null ? null : boot.app.view.latest;
+                        labRow = latest == null ? -1 : RowOfEntity(latest, lab);
+                        HudRegion optics = boot.app == null ? null : boot.app.hud.FindRegion("train:usa_long_range_optics");
+                        if (labRow < 0 || optics == null || latest.queueLength[labRow] < 1) run.Fail("no research waits in the Research Lab to cancel");
+                        else
+                        {
+                            int queued = latest.queueLength[labRow];
+                            int credits = latest.credits[boot.app.viewer ?? 0];
+                            double cx = optics.x + optics.width / 2, cy = optics.y + optics.height / 2;
+                            boot.app.hud.PointerDown(MatchInput.RIGHT_BUTTON, cx, cy);
+                            boot.app.hud.PointerUp(MatchInput.RIGHT_BUTTON, cx, cy);
+                            for (int i = 0; i < 8 && boot.app != null; i++) yield return null;
+                            Picture(run, "cancel-refund.png");
+                            latest = boot.app == null ? null : boot.app.view.latest;
+                            labRow = latest == null ? -1 : RowOfEntity(latest, lab);
+                            if (labRow < 0 || latest.queueLength[labRow] != queued - 1) run.Fail("a right click on a queued research button did not cancel it");
+                            else if (latest.credits[boot.app.viewer ?? 0] - credits < 1000) run.Fail("the cancelled research did not refund its 1000 credits");
+                        }
+                        if (boot.app != null && run.fault == null && boot.app.seeps != null && boot.app.seeps.Length >= 2)
+                        {
+                            // The oil seep look: the two seeps nearest the person's first structure, one bare and one under an
+                            // Oil Well that the test puts there (after the oracle checks: the match is free). View only.
+                            int[] near = NearestSeeps(boot.app);
+                            Rts.Matches.MatchMapPlayer bare = boot.app.seeps[near[0]], under = boot.app.seeps[near[1]];
+                            WorldState world = WorldOf(boot.app);
+                            try { StructuresModule.SpawnStructure(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_oil_well"), boot.app.viewer ?? 0, under.tileX, under.tileY); }
+                            catch (SimException e) { run.details.AddText("oilWell", e.Message); } // a structure stands there already
+                            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+                            if (boot.app != null) CloseupPicture(run, "oil-seep.png", bare.tileX + 0.5, bare.tileY + 0.5);
+                            if (boot.app != null) CloseupPicture(run, "oil-seep-well.png", under.tileX + 1, under.tileY + 1);
+                        }
+                    }
+                }
+            }
+            if (boot.app != null && run.fault == null)
+            {
+                // Milestone-1 slice 7: three armed units of the person's faction put in by the test next to its first
+                // structure and promoted (Proven, Seasoned, Ace; the script keeps no armed unit), the Proven one selected: its rank stripes, the promotion
+                // glow and the "Veterancy" line of the selection panel. After the oracle checks: the match is free.
+                int veteran = PromoteUnits(boot.app);
+                for (int i = 0; i < 3 && boot.app != null; i++) yield return null;
+                int row = boot.app == null ? -1 : RowOfEntity(boot.app.view.latest, veteran);
+                if (row >= 0)
+                {
+                    boot.app.controller.LeftClick(new Hit { kind = "entity", row = row }, false);
+                    for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+                    Snapshot latest = boot.app.view.latest;
+                    int now = RowOfEntity(latest, veteran);
+                    EntityRef[] picked = boot.app.controller.selection;
+                    if (picked.Length != 1 || picked[0].id != veteran) run.Fail("the click did not select the promoted unit");
+                    if (now >= 0) CloseupPicture(run, "veteran-panel.png", latest.x[now] / (double)ConstantsModule.FP_ONE, latest.y[now] / (double)ConstantsModule.FP_ONE);
+                }
+                else run.Fail("the test could not put in the units to promote");
+            }
+
+            if (boot.app != null && run.fault == null) yield return CommandBarAndRally(run);
+
+            if (boot.app != null && run.fault == null)
+            {
+                // Milestone-1 slice 10: a Glide Strike Silo for each side (put in by the test). The enemy's is about to
+                // pass 60 s left: the top bar shows both countdowns and the warning. Then the person's, charged by the
+                // test, fires through the controller at an enemy tank in the person's view: the public 3 s marker, then
+                // the impact.
+                WorldState world = WorldOf(boot.app);
+                int silo = PlaceStructureNear(boot.app, 0, "usa_glide_strike_silo", 5);
+                int enemySilo = PlaceStructureNear(boot.app, 1, "usa_glide_strike_silo", 5);
+                if (silo < 0 || enemySilo < 0) run.Fail("no free site for the two superweapons");
+                else
+                {
+                    world.swCharge[enemySilo] = 60 * ConstantsModule.TICKS_PER_SECOND + 5;
+                    for (int i = 0; i < 40 && boot.app != null; i++) yield return null;
+                    Picture(run, "superweapon-countdowns.png");
+                    world.swCharge[silo] = 0;
+                    for (int i = 0; i < 5 && boot.app != null; i++) yield return null;
+                    int siloRow = boot.app == null ? -1 : RowOfEntity(boot.app.view.latest, silo);
+                    if (siloRow >= 0)
+                    {
+                        Controller controller = boot.app.controller;
+                        controller.LeftClick(new Hit { kind = "entity", row = siloRow }, false);
+                        controller.StartTargeting();
+                        if (controller.mode.kind != "target") run.Fail("the charged Glide Strike Silo does not start the targeting mode: mode " + controller.mode.kind);
+                        else
+                        {
+                            // The aim: 7 tiles from the person's first structure toward the map centre, in its own view (effects
+                            // in the fog are hidden), and an enemy tank put there by the test as the victim.
+                            int home = FirstStructureOf(world, 0);
+                            double hx = world.x[home] / (double)ConstantsModule.FP_ONE, hz = world.y[home] / (double)ConstantsModule.FP_ONE;
+                            double cx = world.map.width / 2.0 - hx, cz = world.map.height / 2.0 - hz, length = Math.Max(1, Math.Sqrt(cx * cx + cz * cz));
+                            double tx = Math.Round(hx + 7 * cx / length) + 0.5, tz = Math.Round(hz + 7 * cz / length) + 0.5;
+                            int victim = WorldModule.SpawnUnit(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_strike_tank"), 1, (int)(tx * ConstantsModule.FP_ONE), (int)(tz * ConstantsModule.FP_ONE));
+                            int hpBefore = world.hp[victim];
+                            // The game camera itself looks at the target for the whole strike: the effects are drawn for it.
+                            MatchCamera camera = boot.app.camera;
+                            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+                            camera.LookAt(tx, tz);
+                            camera.SetRadius(30);
+                            controller.LeftClick(new Hit { kind = "ground", x = tx, z = tz }, false);
+                            int fired = boot.app.view.latest.tick;
+                            for (int i = 0; i < 400 && boot.app != null && boot.app.view.latest.tick < fired + 30; i++) yield return null;
+                            if (boot.app != null) Picture(run, "superweapon-marker.png");
+                            for (int i = 0; i < 600 && boot.app != null && boot.app.view.latest.tick < fired + 130; i++) yield return null;
+                            if (boot.app != null) Picture(run, "superweapon-impact.png");
+                            if (boot.app != null)
+                            {
+                                camera.LookAt(watchX, watchZ);
+                                camera.SetRadius(watchRadius);
+                            }
+                            if (world.alive[victim] == 1 && world.hp[victim] >= hpBefore) run.Fail("the Glide Strike did not hit the enemy tank: hit points " + hpBefore + " -> " + world.hp[victim]);
+                        }
                     }
                 }
             }
@@ -797,6 +973,129 @@ namespace Rts.Tests.Play
             return -1;
         }
 
+        /// A complete structure of `typeId` for `player` on the first free site from `ring` tiles around its first
+        /// structure (slice 10: the superweapons). Returns its entity index, or -1 when no site is free.
+        private static int PlaceStructureNear(MatchApp app, int player, string typeId, int ring0)
+        {
+            WorldState world = WorldOf(app);
+            int type = Rts.Data.MatchDataModule.MatchTypeIndex(typeId);
+            int first = FirstStructureOf(world, player);
+            if (first < 0) return -1;
+            int cx = world.x[first] / ConstantsModule.FP_ONE, cy = world.y[first] / ConstantsModule.FP_ONE;
+            for (int ring = ring0; ring <= 14; ring++)
+            {
+                for (int dy = -ring; dy <= ring; dy++)
+                {
+                    for (int dx = -ring; dx <= ring; dx++)
+                    {
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring || !StructuresModule.CanPlaceStructure(world, player, type, cx + dx, cy + dy)) continue;
+                        return StructuresModule.SpawnStructure(world, type, player, cx + dx, cy + dy);
+                    }
+                }
+            }
+            return -1;
+        }
+
+        /// The player's live structure with the lowest index, or -1.
+        private static int FirstStructureOf(WorldState world, int player)
+        {
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] == 1 && world.owner[i] == player && world.config.unitTypes[world.typeIndex[i]].structure != null) return i;
+            }
+            return -1;
+        }
+
+        /// Three armed unit types of the person's faction (the id prefix of its first structure), spawned in a row 4 tiles
+        /// south of that structure with the XP of Proven, Seasoned and Ace (VeterancyModule.GainXp: with the promotion
+        /// heal). Returns the entity index of the Proven one, or -1 when the person has no structure or no such type.
+        private static int PromoteUnits(MatchApp app)
+        {
+            WorldState world = WorldOf(app);
+            int player = app.viewer ?? 0;
+            UnitTypeDef[] types = world.config.unitTypes;
+            for (int s = 0; s < world.highWater; s++)
+            {
+                if (world.alive[s] != 1 || world.owner[s] != player || types[world.typeIndex[s]].structure == null) continue;
+                string id = types[world.typeIndex[s]].id;
+                string prefix = id.Substring(0, id.IndexOf('_') + 1);
+                int[] multiples = { 3, 1, 6 };
+                int first = -1, k = 0;
+                for (int t = 0; t < types.Length && k < multiples.Length; t++)
+                {
+                    if (!types[t].id.StartsWith(prefix, StringComparison.Ordinal) || types[t].structure != null || types[t].weapon == null) continue;
+                    if (!FreeTileNear(world, world.x[s] / ConstantsModule.FP_ONE + (k - 1) * 2, world.y[s] / ConstantsModule.FP_ONE + 4, out int x, out int y)) return -1;
+                    int unit = WorldModule.SpawnUnit(world, t, player, x, y);
+                    VeterancyModule.GainXp(world, unit, world.types.buildCost[t] * multiples[k]);
+                    if (k == 0) first = unit;
+                    k += 1;
+                }
+                return first;
+            }
+            return -1;
+        }
+
+        /// The centre (fixed point) of the passable tile nearest (by rings) to tile (tx, ty), within 8 tiles.
+        private static bool FreeTileNear(WorldState world, int tx, int ty, out int x, out int y)
+        {
+            for (int ring = 0; ring <= 8; ring++)
+            {
+                for (int dy = -ring; dy <= ring; dy++)
+                {
+                    for (int dx = -ring; dx <= ring; dx++)
+                    {
+                        int cx = tx + dx, cy = ty + dy;
+                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring || cx < 0 || cy < 0 || cx >= world.map.width || cy >= world.map.height) continue;
+                        if (world.ground.passable[cy * world.map.width + cx] != 1) continue;
+                        x = cx * ConstantsModule.FP_ONE + ConstantsModule.FP_ONE / 2;
+                        y = cy * ConstantsModule.FP_ONE + ConstantsModule.FP_ONE / 2;
+                        return true;
+                    }
+                }
+            }
+            x = y = 0;
+            return false;
+        }
+
+        /// A unit at `least` veterancy level or more in the latest snapshot: its centre.
+        private static bool VeteranSpot(Snapshot s, UnitTypeDef[] types, int least, out double x, out double z)
+        {
+            x = z = 0;
+            if (s == null || s.level == null) return false;
+            for (int row = 0; row < s.count; row++)
+            {
+                if (s.level[row] < least || types[s.typeIndex[row]].structure != null) continue;
+                x = s.x[row] / (double)ConstantsModule.FP_ONE;
+                z = s.y[row] / (double)ConstantsModule.FP_ONE;
+                return true;
+            }
+            return false;
+        }
+
+        /// The indices of the oil seeps in order of distance from the person's first structure.
+        private static int[] NearestSeeps(MatchApp app)
+        {
+            WorldState world = WorldOf(app);
+            int player = app.viewer ?? 0;
+            double hx = 0, hz = 0;
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || world.owner[i] != player || world.config.unitTypes[world.typeIndex[i]].structure == null) continue;
+                hx = world.x[i] / (double)ConstantsModule.FP_ONE;
+                hz = world.y[i] / (double)ConstantsModule.FP_ONE;
+                break;
+            }
+            int[] order = new int[app.seeps.Length];
+            for (int k = 0; k < order.Length; k++) order[k] = k;
+            Array.Sort(order, (a, b) =>
+            {
+                double da = Math.Pow(app.seeps[a].tileX - hx, 2) + Math.Pow(app.seeps[a].tileY - hz, 2);
+                double db = Math.Pow(app.seeps[b].tileX - hx, 2) + Math.Pow(app.seeps[b].tileY - hz, 2);
+                return da.CompareTo(db);
+            });
+            return order;
+        }
+
         private static int RowOfEntity(Snapshot snapshot, int entity)
         {
             if (snapshot == null || entity < 0) return -1;
@@ -871,17 +1170,119 @@ namespace Rts.Tests.Play
             return false;
         }
 
-        /// The camera at its closest zoom over (x, z), one picture, and the camera back where it was. View only.
-        private void CloseupPicture(PlayRun run, string name, double x, double z)
+        /// The command bar follows the selection: the person's Training Ground shows only what it trains, the
+        /// Headquarters the structures. A right-click on the ground with the Training Ground selected sets its rally
+        /// point (a flag and a dotted line); a rifleman trained there walks to it. Pictures commandbar-production.png,
+        /// rally.png and commandbar-hq.png.
+        private IEnumerator CommandBarAndRally(PlayRun run)
         {
+            MatchApp app = boot.app;
+            Snapshot latest = app.view.latest;
+            int barracks = -1, headquarters = -1;
+            for (int row = 0; row < latest.count; row++)
+            {
+                if (latest.owner[row] != app.viewer) continue;
+                string id = app.unitTypes[latest.typeIndex[row]].id;
+                if (id == "usa_training_ground" && barracks < 0) barracks = latest.id[row];
+                if (id == "usa_headquarters" && headquarters < 0) headquarters = latest.id[row];
+            }
+            if (barracks < 0 || headquarters < 0)
+            {
+                run.Fail("the person has no Training Ground or no Headquarters for the command bar pictures");
+                yield break;
+            }
+            app.controller.LeftClick(new Hit { kind = "entity", row = RowOfEntity(latest, barracks) }, false);
+            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (app.hud.FindRegion("build:usa_training_ground") != null) run.Fail("the selected Training Ground shows structure buttons");
+            if (app.hud.FindRegion("train:usa_rifleman") == null) run.Fail("the selected Training Ground shows no rifleman button");
+            Picture(run, "commandbar-production.png");
+
+            // The rally point 8 units from the Training Ground, towards the map's centre; then a rifleman walks there.
+            latest = app.view.latest;
+            int barracksRow = RowOfEntity(latest, barracks);
+            if (barracksRow < 0) yield break;
+            double bx = latest.x[barracksRow] / (double)ConstantsModule.FP_ONE, bz = latest.y[barracksRow] / (double)ConstantsModule.FP_ONE;
+            MapData map = WorldOf(app).config.map;
+            double towardX = map.width / 2.0 - bx, towardZ = map.height / 2.0 - bz;
+            double length = Math.Max(1, Math.Sqrt(towardX * towardX + towardZ * towardZ));
+            double rx = bx + 8 * towardX / length, rz = bz + 8 * towardZ / length;
+            app.controller.RightClick(new Hit { kind = "ground", x = rx, z = rz });
+            app.controller.Train(Rts.Data.MatchDataModule.MatchTypeIndex("usa_rifleman"));
+            for (int i = 0; i < 120 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            latest = app.view.latest;
+            barracksRow = RowOfEntity(latest, barracks);
+            if (barracksRow < 0 || latest.rally == null || latest.rally[barracksRow * 2] == ConstantsModule.NO_RALLY)
+            {
+                run.Fail("the Training Ground has no rally point after the right-click");
+            }
+            MatchCamera camera = app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt((bx + rx) / 2, (bz + rz) / 2);
+            camera.SetRadius(22);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            Picture(run, "rally.png");
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+
+            app.controller.LeftClick(new Hit { kind = "entity", row = RowOfEntity(app.view.latest, headquarters) }, false);
+            for (int i = 0; i < 20 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (app.hud.FindRegion("build:usa_training_ground") == null) run.Fail("the selected Headquarters shows no structure buttons");
+            Picture(run, "commandbar-hq.png");
+        }
+
+        /// The camera at its closest zoom over (x, z), one picture, and the camera back where it was. View only.
+        private void CloseupPicture(PlayRun run, string name, double x, double z, double radius = MatchCamera.MIN_RADIUS)
+        {
+            if (boot.app == null) return;
             MatchCamera camera = boot.app.camera;
             double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
             CameraPose pose = new CameraPose();
             camera.LookAt(x, z);
-            camera.SetRadius(MatchCamera.MIN_RADIUS);
+            camera.SetRadius(radius);
             camera.WritePose(pose);
             boot.ApplyPose(pose);
             Picture(run, name);
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+        }
+
+        /// The trees (view only, not listed, so the round does not check them): from the first structure toward the
+        /// nearest map edge, the wood line past the base ring at a middle zoom (trees-base.png) and the edge wood at
+        /// the closest zoom (trees-close.png). The camera is put back.
+        private void TreePictures()
+        {
+            Snapshot start = boot.app.view.latest;
+            if (start == null || start.count == 0) return;
+            double bx = start.x[0] / (double)ConstantsModule.FP_ONE, bz = start.y[0] / (double)ConstantsModule.FP_ONE;
+            double w = boot.app.map.width, h = boot.app.map.height;
+            double[] edge = { bx, w - bx, bz, h - bz };
+            int side = 0;
+            for (int i = 1; i < 4; i++) if (edge[i] < edge[side]) side = i;
+            double dx = side == 0 ? -1 : side == 1 ? 1 : 0, dz = side == 2 ? -1 : side == 3 ? 1 : 0;
+            double toEdge = edge[side];
+            double mid = Math.Min(26, Math.Max(0, toEdge - 6)), wood = Math.Max(0, toEdge - 4);
+            MatchCamera camera = boot.app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt(bx + dx * mid, bz + dz * mid);
+            camera.SetRadius(34);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), "trees-base.png"));
+            camera.LookAt(bx + dx * wood + dz * 6, bz + dz * wood + dx * 6);
+            camera.SetRadius(MatchCamera.MIN_RADIUS);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, Path.Combine(PlayFolder(), "trees-close.png"));
             camera.LookAt(watchX, watchZ);
             camera.SetRadius(watchRadius);
             camera.WritePose(pose);

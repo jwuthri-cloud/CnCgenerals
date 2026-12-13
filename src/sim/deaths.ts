@@ -1,7 +1,8 @@
 // Deaths (tick step 9): remove entities whose hit points reached 0.
-import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
+import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, NO_RALLY, STATE_IDLE } from './constants.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
 import { bountyPercent } from './income.ts';
+import { awardKillXp, isLiveArmedUnit } from './veterancy.ts';
 import { clearOrder, setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -27,14 +28,12 @@ export function removeDead(state: WorldState): void {
 }
 
 /**
- * Milestone-1 section 3.4: the unit that dealt the killing hit, if it is a unit with a weapon and
- * still alive, gains XP equal to the victim's cost (0 for a structure under construction or a type
- * without a build block). When its owner's faction shares lessons, every other own unit with a
- * weapon within sharedXpRadius of the victim gains sharedXpPercent of it, rounded down, by
- * ascending index. A destroyed vehicle returns refundPercent of its cost to its owner (section 2.1).
+ * The unit that dealt the killing hit, if it is a unit with a weapon and still alive, gains the
+ * victim's kill XP, and its faction may share it (veterancy.ts awardKillXp). A destroyed vehicle
+ * returns refundPercent of its cost to its owner (section 2.1).
  */
 function awardDeath(state: WorldState, victim: number): void {
-  const { types, typeIndex, alive, hp, owner } = state;
+  const { types, typeIndex, owner } = state;
   const victimType = typeIndex[victim];
   const cost = types.buildCost[victimType];
   const refund = state.playerFaction[owner[victim]].refundPercent;
@@ -48,33 +47,16 @@ function awardDeath(state: WorldState, victim: number): void {
     const share = bountyPercent(state, owner[killer]);
     if (share > 0) state.credits[owner[killer]] = Math.min(INT32_MAX, state.credits[owner[killer]] + Math.trunc((cost * share) / 100));
   }
-  if (killer === NO_ENTITY || !isLiveArmedUnit(state, killer)) return;
-  const xp = state.constructionLeft[victim] > 0 ? 0 : cost;
-  state.xp[killer] = Math.min(INT32_MAX, state.xp[killer] + xp);
-  const faction = state.playerFaction[owner[killer]];
-  if (faction.sharedXpPercent === 0) return;
-  const share = Math.trunc((xp * faction.sharedXpPercent) / 100);
-  const radiusSq = faction.sharedXpRadius * faction.sharedXpRadius;
-  for (let j = 0; j < state.highWater; j++) {
-    if (j === killer || alive[j] !== 1 || hp[j] <= 0 || owner[j] !== owner[killer] || !isLiveArmedUnit(state, j)) continue;
-    const dx = state.x[j] - state.x[victim];
-    const dy = state.y[j] - state.y[victim];
-    if (dx * dx + dy * dy <= radiusSq) state.xp[j] = Math.min(INT32_MAX, state.xp[j] + share);
-  }
+  if (killer !== NO_ENTITY && isLiveArmedUnit(state, killer)) awardKillXp(state, killer, victim);
 }
 
 function isEnemy(state: WorldState, a: number, b: number): boolean {
   return state.config.playerTeams[a] !== state.config.playerTeams[b];
 }
 
-function isLiveArmedUnit(state: WorldState, i: number): boolean {
-  const type = state.typeIndex[i];
-  return state.alive[i] === 1 && state.hp[i] > 0 && state.types.hasWeapon[type] === 1 && state.types.isStructure[type] !== 1;
-}
-
 /**
  * Removes entity `i` from the world. A structure frees its tiles and loses its production
- * queue without refund. Call clearDanglingReferences after the last removal of a step.
+ * queue without refund and its rally point. Call clearDanglingReferences after the last removal of a step.
  */
 export function freeEntity(state: WorldState, i: number): void {
   if (state.types.isStructure[state.typeIndex[i]] === 1) {
@@ -83,6 +65,8 @@ export function freeEntity(state: WorldState, i: number): void {
     state.constructionLeft[i] = 0;
     state.queueLength[i] = 0;
     state.queueTimer[i] = 0;
+    state.rallyX[i] = NO_RALLY;
+    state.rallyY[i] = 0;
   }
   clearOrder(state, i);
   state.alive[i] = 0;

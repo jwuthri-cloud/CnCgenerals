@@ -43,7 +43,7 @@ namespace Rts.Play
             // sequence: with humanPlayer null the session is exactly the match of createMatch.
             // C#: int == int? is false when humanPlayer is null, as `===` against null in JS.
             AiFactory playerFactory = ai => ai.player == humanPlayer ? IdlePlayer(ai.player) : createAi(ai);
-            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent, factions = factions }, playerFactory);
+            Match match = CreateMatch(new MatchOptions { seed = seed, map = map, maxTicks = maxTicks, resourcePercent = options.resourcePercent, factions = factions, superweapons = options.superweapons }, playerFactory);
             WorldState world = match.world;
             if (world.capacity > MAX_CAPACITY)
             {
@@ -93,8 +93,9 @@ namespace Rts.Play
                 tileY = command.tileY,
                 structure = command.structure,
                 point = command.point,
+                slot = command.slot,
             };
-            if (command.type == "build" || command.type == "train") return copy;
+            if (command.type == "build" || command.type == "train" || command.type == "cancel" || command.type == "rally" || command.type == "fire") return copy;
             copy.units = Js.Copy(command.units);
             return copy;
         }
@@ -130,13 +131,23 @@ namespace Rts.Play
                     // From unitTypes.length on: the research of an upgrade (section 3.3).
                     RequireInteger(intent.typeIndex, 0, world.config.unitTypes.Length + (world.config.upgrades?.Length ?? 0) - 1, "intent.typeIndex");
                     return;
+                case "cancel":
+                    ValidateRef(world, intent.structure, "intent.structure");
+                    RequireInteger(intent.slot, 0, QUEUE_LIMIT - 1, "intent.slot");
+                    return;
                 case "capture":
                     ValidateUnitRefs(world, intent.units);
                     RequireInteger(intent.point, 0, world.pointCount - 1, "intent.point");
                     return;
+                case "rally":
+                case "fire":
+                    ValidateRef(world, intent.structure, "intent.structure");
+                    RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
+                    RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
+                    return;
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
-                    throw new SimException("intent.type must be move, attackMove, stop, build, train or capture, got " + (intent.type ?? "undefined"));
+                    throw new SimException("intent.type must be move, attackMove, stop, build, train, cancel, capture, rally or fire, got " + (intent.type ?? "undefined"));
             }
         }
 
@@ -188,6 +199,8 @@ namespace Rts.Play
         /// plays OraclePairing(seed), so watching seed 4 is the oracle match; a played one every player "usa".
         /// The replay file does not carry it yet.
         public string[] factions;
+        /// The match option `superweapons` (milestone-1 section 3.6); null = on. The replay file does not carry it yet.
+        public bool? superweapons;
     }
 
     /// TS: the object literal of createSession; its closures become methods, the captured state becomes private fields.
@@ -263,11 +276,20 @@ namespace Rts.Play
                 case "train":
                     if (!IsCurrent(intent.structure)) return null;
                     return new Command { tick = tick, player = player, seq = seq, type = "train", structure = intent.structure.id, typeIndex = intent.typeIndex };
+                case "cancel":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "cancel", structure = intent.structure.id, slot = intent.slot };
                 case "capture":
                 {
                     int[] units = LiveUnitsOf(intent.units, player);
                     return units.Length == 0 ? null : new Command { tick = tick, player = player, seq = seq, type = "capture", units = units, point = intent.point };
                 }
+                case "rally":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "rally", structure = intent.structure.id, x = intent.x, y = intent.y };
+                case "fire":
+                    if (!IsCurrent(intent.structure)) return null;
+                    return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = intent.structure.id, x = intent.x, y = intent.y };
                 default:
                     // Unreachable after ValidateIntent; the TS switch has no default.
                     throw new SimException("session: intent.type " + (intent.type ?? "undefined") + " has no command");

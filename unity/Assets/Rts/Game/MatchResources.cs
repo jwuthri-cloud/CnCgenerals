@@ -97,6 +97,21 @@ namespace Rts.Game
             return File.ReadAllBytes(fullPath);
         }
 
+        /// The maps under the streaming assets: every folder of Maps with a map name and a map.json, in ordinal order.
+        public static string[] MapNames()
+        {
+            string folder = Path.Combine(Application.streamingAssetsPath, MapFiles.FOLDER);
+            if (!Directory.Exists(folder)) return new string[0];
+            System.Collections.Generic.List<string> names = new System.Collections.Generic.List<string>();
+            foreach (string path in Directory.GetDirectories(folder))
+            {
+                string name = Path.GetFileName(path);
+                if (Rts.Matches.MapFileModule.IsMapName(name) && File.Exists(Path.Combine(path, MapFiles.FILE_NAMES[0]))) names.Add(name);
+            }
+            names.Sort(StringComparer.Ordinal);
+            return names.ToArray();
+        }
+
         /// The four files of a map. MapFiles.FILE_NAMES lists them in this order:
         /// map.json, height.png, blend.png, entities.json.
         public static MapFileBytes ReadMapFiles(string mapName)

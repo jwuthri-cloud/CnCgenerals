@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.FlowfieldModule;
+using static Rts.Sim.IntmathModule;
 using static Rts.Sim.StructuresModule;
 using static Rts.Sim.UpgradesModule;
 using static Rts.Sim.ValidateModule;
@@ -35,6 +37,31 @@ namespace Rts.Sim
             if (!TryTrain(state, command)) state.rejected[command.player] += 1;
         }
 
+        /// Runs a cancel command: entry `slot` of an own structure's queue leaves it and its paid cost
+        /// comes back. Cancelling the entry in production starts the next one. An empty slot is rejected.
+        public static void ExecuteCancel(WorldState state, Command command)
+        {
+            int player = command.player;
+            int s = command.structure;
+            int slot = command.slot;
+            int length = state.queueLength[s];
+            if (state.alive[s] != 1 || state.owner[s] != player || slot >= length)
+            {
+                state.rejected[player] += 1;
+                return;
+            }
+            int first = s * QUEUE_LIMIT;
+            state.credits[player] += state.queuePaid[first + slot];
+            // JS: copyWithin(first + slot, first + slot + 1, first + length), a copy to the left.
+            for (int k = first + slot; k < first + length - 1; k++)
+            {
+                state.queueType[k] = state.queueType[k + 1];
+                state.queuePaid[k] = state.queuePaid[k + 1];
+            }
+            state.queueLength[s] = (byte)(length - 1);
+            if (slot == 0) state.queueTimer[s] = length > 1 ? EntryTicks(state, state.queueType[first]) : 0;
+        }
+
         /// The first failed check of section 4.4, in its order, or null when all pass. Shared by the
         /// build command and buildRefusal, so that the answer and the command cannot differ.
         public static string BuildCheck(WorldState state, int player, int typeIndex, int tileX, int tileY)
@@ -42,6 +69,12 @@ namespace Rts.Sim
             UnitTypeTable types = state.types;
             if (state.defeated[player] == 1) return "defeated";
             if (types.isStructure[typeIndex] != 1 || types.buildable[typeIndex] != 1 || !IsOwnFaction(state, player, typeIndex)) return "not-buildable";
+            // Superweapons (section 3.6): none with the match option off, and at most one per player.
+            if (types.superweapon[typeIndex] != null)
+            {
+                if (state.config.superweapons == false) return "not-buildable";
+                if (SuperweaponsModule.OwnsSuperweapon(state, player)) return "limit";
+            }
             if (!OwnsRequirements(state, player, typeIndex)) return "requires";
             if (state.credits[player] < types.buildCost[typeIndex]) return "credits";
             if (!IsPlaceable(state, player, typeIndex, tileX, tileY)) return "placement";
@@ -107,8 +140,10 @@ namespace Rts.Sim
             int structure = command.structure;
             int typeIndex = command.typeIndex;
             if (TrainCheck(state, player, structure, typeIndex) != null) return false;
-            state.credits[player] -= TrainCost(state, player, typeIndex);
+            int cost = TrainCost(state, player, typeIndex);
+            state.credits[player] -= cost;
             int length = state.queueLength[structure];
+            state.queuePaid[structure * QUEUE_LIMIT + length] = cost;
             // typeIndex <= 65534 (validated by the command), so the ushort store never wraps.
             state.queueType[structure * QUEUE_LIMIT + length] = (ushort)typeIndex;
             // length + 1 <= QUEUE_LIMIT.
@@ -162,7 +197,7 @@ namespace Rts.Sim
         }
 
         /// Live entities of the player that are not structures, plus the entries in all its queues but research ones.
-        private static int UnitsAndQueuedEntries(WorldState state, int player)
+        public static int UnitsAndQueuedEntries(WorldState state, int player)
         {
             byte[] alive = state.alive;
             byte[] owner = state.owner;
@@ -212,8 +247,8 @@ namespace Rts.Sim
             }
         }
 
-        /// The first entry counts down; at 0 its unit appears, idle, on the exit tile and the next entry
-        /// starts. With no free exit tile, or no free entity index (a full world, which section 4.5
+        /// The first entry counts down; at 0 its unit appears on the exit tile, idle or on its way to the
+        /// structure's rally point (a harvester goes to harvest instead), and the next entry starts. With no free exit tile, or no free entity index (a full world, which section 4.5
         /// does not define), the entry waits at 0 and tries again on the next tick.
         private static void AdvanceQueue(WorldState state, int s)
         {
@@ -237,7 +272,8 @@ namespace Rts.Sim
                 int width = state.ground.width;
                 int half = FP_ONE >> 1;
                 // tile is not NO_TILE here, so it is >= 0 and Math.floor(tile / width) is tile / width.
-                AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+                int unit = AddEntity(state, queueType[first], owner, ((tile % width) << FP_SHIFT) + half, ((tile / width) << FP_SHIFT) + half);
+                if (state.rallyX[s] != NO_RALLY && state.types.isHarvester[queueType[first]] != 1) MoveToRally(state, unit, s);
                 state.trained[owner * typeCount + queueType[first]] += 1;
             }
             int length = state.queueLength[s] - 1;
@@ -246,9 +282,27 @@ namespace Rts.Sim
             for (int k = 0; k < length; k++)
             {
                 queueType[first + k] = queueType[first + 1 + k];
+                state.queuePaid[first + k] = state.queuePaid[first + 1 + k];
             }
             state.queueLength[s] = (byte)length; // length is in [0, 4]
             queueTimer[s] = length > 0 ? EntryTicks(state, queueType[first]) : 0;
+        }
+
+        /// A move order of the new unit to the rally point of structure s, as a move command of a group of
+        /// one gives it (CommandsModule): an impassable rally tile is replaced by the nearest passable one.
+        private static void MoveToRally(WorldState state, int unit, int s)
+        {
+            int x = state.rallyX[s];
+            int y = state.rallyY[s];
+            int width = state.map.width;
+            int requestedTile = TileOf(state, x, y);
+            int goalTile = ResolveGoalTile(state.ground, requestedTile);
+            int half = FP_ONE >> 1;
+            // goalTile >= 0: plain % and / (JS: Math.floor of a division of non-negative values).
+            int goalX = goalTile == requestedTile ? x : ((goalTile % width) << FP_SHIFT) + half;
+            int goalY = goalTile == requestedTile ? y : ((goalTile / width) << FP_SHIFT) + half;
+            int radius = state.types.radius[state.typeIndex[unit]];
+            SetOrder(state, unit, ORDER_MOVE, AcquireField(state.flow, goalTile), goalX, goalY, Js.Max(FP_ONE, Isqrt(2L * radius * radius)));
         }
 
         /// Of the free tiles at Chebyshev distance 1 from the footprint, the one nearest to the centre

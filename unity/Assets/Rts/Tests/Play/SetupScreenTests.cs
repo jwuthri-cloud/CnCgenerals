@@ -1,4 +1,4 @@
-// The match setup screen (Rts.Game.MatchSetupScreen): it shows the setting "Resources per deposit" and the factions,
+// The match setup screen (Rts.Game.MatchSetupScreen): it shows the map, the setting "Resources per deposit" and the factions,
 // a preset and the faction keys change them, and Start match hands MatchBoot a config with those values. Writes unity/Report/play/setup-screen.png (not listed
 // in a states file, so the round does not check it): the picture of the setting for a person.
 using System;
@@ -39,6 +39,12 @@ namespace Rts.Tests.Play
                 if (screen.percent != 100) Assert.Fail("the screen starts at " + screen.percent + "%, expected the Inspector default 100%");
                 screen.SetPercent(50);
                 if (screen.faction != 0 || screen.enemyFaction != 0) Assert.Fail("the screen starts at factions " + screen.faction + ", " + screen.enemyFaction + ", expected 0 (usa) for both");
+                if (Array.IndexOf(screen.maps, "spike-crossing") < 0 || Array.IndexOf(screen.maps, "paris") < 0)
+                {
+                    Assert.Fail("the screen lists the maps " + string.Join(", ", screen.maps) + ", expected spike-crossing and paris");
+                }
+                if (screen.maps[screen.mapIndex] != "spike-crossing") Assert.Fail("the screen starts on " + screen.maps[screen.mapIndex] + ", expected the Inspector default spike-crossing");
+                screen.SetMap(Array.IndexOf(screen.maps, "paris"));
                 screen.SetFaction(2);
                 screen.SetEnemyFaction(1);
                 yield return null;
@@ -51,6 +57,8 @@ namespace Rts.Tests.Play
                 {
                     Assert.Fail("Start match did not give MatchBoot a config with 50%");
                 }
+                if (boot.options.config.mapName != "paris") Assert.Fail("Start match gave MatchBoot the map " + boot.options.config.mapName + ", expected paris");
+                if (boot.options.config.NextMatch().mapName != "paris") Assert.Fail("Play again does not keep the map paris");
                 string[] factions = boot.options.config.factions;
                 if (factions == null || factions.Length != 2 || factions[0] != "soviet" || factions[1] != "china")
                 {

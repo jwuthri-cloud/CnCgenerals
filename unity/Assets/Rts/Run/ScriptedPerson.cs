@@ -195,7 +195,9 @@ namespace Rts.Run
                     ActMove(app);
                     return;
                 case STEP_BUILD_BUTTON:
-                    if (phase == 0) PressRegion(app, BUILD_KEY);
+                    // The build buttons show with nothing or the headquarters selected: Escape drops the harvesters first.
+                    if (phase == 0 && app.hud.FindRegion(BUILD_KEY) == null) frame.AddKeyPressed("Escape");
+                    else if (phase == 0) PressRegion(app, BUILD_KEY);
                     else if (phase == 1) ReleaseLeft();
                     return;
                 case STEP_BUILD_GROUND:

@@ -1,4 +1,5 @@
-// Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3, tech and income of slice 6.
+// Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3, tech and income of slice 6,
+// Forward Post and superweapon of slice 10.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -13,6 +14,7 @@ export const RAW_IRAQ = {
     fieldRepair: null,
     // A destroyed Iraq vehicle returns 25% of its cost (section 2.1).
     recoveryRefundPercent: 25,
+    hardeningPercent: 0,
     contractsPercent: 0,
     // Kill XP: every other own armed unit within 4 tiles of the victim gains 25% of it (section 3.4).
     sharedLessons: { percent: 25, radius: 4 * T },
@@ -238,6 +240,34 @@ export const RAW_IRAQ = {
       repair: null,
       build: { cost: 900, ticks: 390, requires: ['iraq_staff_college'] },
     },
+    {
+      id: 'iraq_forward_post',
+      name: 'Forward Post',
+      armorClass: 'structure',
+      maxHp: 700,
+      radius: 1024,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 2, dropOff: null, survival: false, produces: [], power: -5, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 350, ticks: 300, requires: ['iraq_headquarters'] },
+    },
+    {
+      id: 'iraq_reserve_depot',
+      name: 'Reserve Depot',
+      armorClass: 'structure',
+      maxHp: 2500,
+      radius: 2 * T,
+      speed: 0,
+      sight: 6 * T,
+      weapon: null,
+      structure: { footprint: 4, dropOff: null, survival: true, produces: [], power: -60, powered: false },
+      harvester: null,
+      repair: null,
+      build: { cost: 4500, ticks: 2700, requires: ['iraq_staff_college'] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'iraq_staff_college',
@@ -247,8 +277,23 @@ export const RAW_IRAQ = {
     { id: 'iraq_rangefinders', name: 'Rangefinders', text: 'Cannon weapons +1 tile range', cost: 1200, ticks: 40 * 30, stat: 'range', amount: T, applies: 'damage_types', to: ['cannon'] },
   ],
   income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 15, onSeep: false },
+  // Superweapon (section 3.6): a veteran battle group appears next to an own Headquarters or Forward Post.
+  superweapon: {
+    structure: 'iraq_reserve_depot',
+    aim: 'reinforce',
+    shots: 0,
+    intervalTicks: 0,
+    damage: 0,
+    damageType: null,
+    targets: null,
+    radius: 0,
+    spread: 0,
+    units: ['iraq_cavalry_tank', 'iraq_cavalry_tank', 'iraq_cavalry_tank', 'iraq_launcher_crew', 'iraq_launcher_crew', 'iraq_air_defence_truck'],
+    anchors: ['iraq_headquarters', 'iraq_forward_post'],
+  },
   ai: {
-    buildOrder: ['iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college'],
+    // The Forward Post (section 2.5) is a cheap drop-off and the Reserve Depot's forward target.
+    buildOrder: ['iraq_infantry_camp', 'iraq_motor_pool', 'iraq_forward_post', 'iraq_staff_college'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
     upgrades: ['iraq_high_output_generators', 'iraq_rangefinders', 'iraq_all_terrain_tyres'],
     incomeCount: 1,

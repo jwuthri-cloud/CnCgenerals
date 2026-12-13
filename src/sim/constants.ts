@@ -137,3 +137,19 @@ export const MAX_OIL_SEEPS = 64;
 // Upgrades (milestone-1 section 3.3).
 export const MAX_UPGRADES = 64;
 export const MAX_UPGRADE_AMOUNT = 1000;
+// Superweapons (milestone-1 section 3.6): how a shot picks what it hits.
+export const SW_AIM_POINT = 0;
+export const SW_AIM_UNIT = 1;
+export const SW_AIM_REINFORCE = 2;
+export const NO_ANCHOR = -1;
+// Unit veterancy (milestone-1 section 3.4). Levels 1 to 3 (Seasoned, Proven, Ace) at these multiples
+// of the unit's own cost in XP; each level adds to the bonus channel; a promotion heals.
+export const VETERANCY_XP_MULTIPLES: readonly number[] = [1, 3, 6];
+export const VETERANCY_MAX_LEVEL = 3;
+export const VETERANCY_HP_PERCENT = 15; // max HP per level
+export const VETERANCY_DAMAGE_PERCENT = 12; // weapon damage per level
+export const PROMOTION_HEAL_PERCENT = 25; // of the new max HP, per level gained
+export const KILL_XP_LEVEL_PERCENT = 50; // kill XP = victim cost * (100 + this * victim level) / 100
+
+// A structure without a rally point (RallyCommand).
+export const NO_RALLY = -1;

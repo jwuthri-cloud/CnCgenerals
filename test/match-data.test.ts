@@ -24,7 +24,7 @@ test('the four factions in file order, each with its own types, all on the share
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.types.length),
-    [16, 14, 14, 15],
+    [17, 15, 15, 17],
   );
   MATCH_FACTIONS.forEach((faction, f) => {
     for (const t of faction.types) {
@@ -42,7 +42,7 @@ test('the match constants of section 4: 3,000 credits, a cap of 80, two harveste
   assert.deepEqual(MATCH_START, { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 });
 });
 
-test('each faction starts with its Headquarters and harvester, and builds the infantry, the vehicle, then the tech building', () => {
+test('each faction starts with its Headquarters and harvester, and builds the infantry, the vehicle, then the tech building (Iraq: a Forward Post before it)', () => {
   const ids = (list: readonly number[]) => list.map((t) => MATCH_UNIT_TYPES[t].id);
   assert.deepEqual(
     MATCH_FACTIONS.map((f) => [MATCH_UNIT_TYPES[f.startStructure].id, MATCH_UNIT_TYPES[f.startHarvester].id, ...ids(f.buildOrder)]),
@@ -50,7 +50,7 @@ test('each faction starts with its Headquarters and harvester, and builds the in
       ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab'],
       ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau'],
       ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau'],
-      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college'],
+      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_forward_post', 'iraq_staff_college'],
     ],
   );
 });
@@ -171,6 +171,7 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
     refundPercent: 0,
     sharedXpPercent: 0,
     sharedXpRadius: 0,
+    hardeningPercent: 0,
     powerGraceTicks: 0,
     powerSurplusPercent: 0,
     powerSurplusSpeed: 0,
@@ -182,7 +183,7 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
     [
       { ...off, powerGraceTicks: 600, contractsPercent: 50 },
       { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
-      { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2 },
+      { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2, hardeningPercent: 50 },
       { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
     ],
   );

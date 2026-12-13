@@ -1,6 +1,6 @@
 // When the match worker may answer a placement probe (play-spec section 7, "probe"). A probe
-// asks whether a build would pass now. A build or train command scheduled for the current tick
-// (a build pays and takes tiles, a train pays) runs only in the next step, so an answer given
+// asks whether a build would pass now. A build, train or cancel command scheduled for the current tick
+// (a build pays and takes tiles, a train pays, a cancel refunds) runs only in the next step, so an answer given
 // before that step would describe a world the person has already changed. Such probes wait,
 // and are answered after the step. Unit orders change nothing a probe checks before that step,
 // so they hold no probe. No clock: the worker passes world.tick.
@@ -30,7 +30,7 @@ export function createProbeGate(): ProbeGate {
   return {
     scheduled(intent, tick) {
       checkTick(tick);
-      if (intent.type !== 'build' && intent.type !== 'train') return;
+      if (intent.type !== 'build' && intent.type !== 'train' && intent.type !== 'cancel') return;
       if (tick < waitingTick) throw new Error(`probe gate: tick ${tick} is before the last scheduled tick ${waitingTick}`);
       waitingTick = tick;
     },

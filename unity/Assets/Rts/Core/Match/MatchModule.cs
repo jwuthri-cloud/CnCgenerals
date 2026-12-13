@@ -66,7 +66,7 @@ namespace Rts.Matches
             RequireInteger(maxTicks, 1, MAX_SAFE_INTEGER, "maxTicks");
             uint matchSeed = (uint)seed; // in [0, UINT32_MAX] after the check
             // TS: an absent resourcePercent takes the default of setupMatchWorld.
-            WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT, factions);
+            WorldState world = SetupMatchWorld(matchSeed, map, options.resourcePercent ?? RESOURCE_PERCENT_DEFAULT, factions, options.superweapons ?? true);
             int[] factionOf = PlayerFactionIndices(factions, map.players.Length);
             // Vision of tick 0, so that the first thinks see what the start structures see.
             UpdateVision(world);
@@ -177,6 +177,8 @@ namespace Rts.Matches
         public long maxTicks; // checked in [1, Number.MAX_SAFE_INTEGER]
         /// The setting "Resources per deposit" (SetupModule); null = 100, the map's own amounts.
         public int? resourcePercent;
+        /// The match option of milestone-1 section 3.6; null = on.
+        public bool? superweapons;
         /// The faction id of each player ("usa", "china", "soviet", "iraq"); null = every player "usa".
         public string[] factions;
     }

@@ -33,10 +33,11 @@ namespace Rts.Port.Tests
         // and slice 3 again (four factions; a watched match plays the oracle pairing, USA against China; it was 1, 12006,
         // 1639972452), and slice 4 again (power grid and defences; it was 1, 7501, 2388238927), and slice 5 again (capture
         // points; it was 0, 16130, 2079118892), and slice 6 again (tech buildings, upgrades and income buildings; it
-        // was 0, 12830, 318444209): docs/unity/round-log.md.
+        // was 0, 12830, 318444209), slice 7 again (veterancy; it was 1, 10168, 1454028605), and slice 10 again
+        // (superweapons and the Iraq Forward Post; it was 1, 8987, 1934906261): docs/unity/round-log.md.
         private const int WATCH_WINNER = 1;
-        private const int WATCH_TICKS = 10168;
-        private const uint WATCH_FINAL_HASH = 1454028605;
+        private const int WATCH_TICKS = 10900;
+        private const uint WATCH_FINAL_HASH = 1107208871;
 
         public static void Run(string root, Report report)
         {
@@ -513,8 +514,8 @@ namespace Rts.Port.Tests
             report.Check(last.Count == 3 && ReferenceEquals(last[1].result, result) && ReferenceEquals(last[2].replay, runner.finalReplay),
                 "runner: watched: the events hold the kept objects", EventsText(last));
             ReplayFile replay = runner.finalReplay;
-            // 10168 / 300 = 33 interval hashes; no person, so no command.
-            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 33,
+            // 10900 / 300 = 36 interval hashes; no person, so no command.
+            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 36,
                 "runner: watched: final replay", replay == null ? "null" : ReplayFields(replay));
             Expect(report, "runner: watched: no event after the end", EventsText(runner.Pump(ms)), "-");
             // An intent after the end is ignored before anything else, even in a watched match.

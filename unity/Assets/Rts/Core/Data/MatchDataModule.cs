@@ -31,9 +31,14 @@ namespace Rts.Data
         private const int MAX_POWER_PERCENT = 1000;
         private const int MAX_DEFENCES = 20;
 
-        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "factions" };
+        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "superweapons", "factions" };
+        // Superweapons (section 3.6): the charge and warning shared by every faction, and each faction's effect.
+        private static readonly string[] SUPERWEAPON_TIMING_KEYS = { "firstTicks", "rechargeTicks", "warningTicks" };
+        private static readonly string[] SUPERWEAPON_KEYS = { "structure", "aim", "shots", "intervalTicks", "damage", "damageType", "targets", "radius", "spread", "units", "anchors" };
+        private static readonly string[] SUPERWEAPON_AIMS = { "point", "unit", "reinforce" };
+        private const int MAX_SHOTS = 1000;
         private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
-        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "tech", "upgrades", "income", "ai" };
+        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "tech", "upgrades", "income", "superweapon", "ai" };
         private static readonly string[] UPGRADE_KEYS = { "id", "name", "text", "cost", "ticks", "stat", "amount", "applies", "to" };
         private static readonly string[] UPGRADE_STATS = { "max_hp", "damage", "speed", "range", "sight", "power", "harvest", "repair_cap" };
         // Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
@@ -43,7 +48,7 @@ namespace Rts.Data
         private const string AIR_CLASS = "air";
         private const int MAX_UPGRADE_AMOUNT = 1000;
         private const int MAX_INCOME = 10000;
-        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "power" };
+        private static readonly string[] MECHANISM_KEYS = { "dropOff", "productionLearning", "fieldRepair", "recoveryRefundPercent", "contractsPercent", "sharedLessons", "hardeningPercent", "power" };
         // The power model of a faction (section 2.1) and the keys of each (TS: POWER_MODEL_KEYS).
         private static readonly string[] POWER_MODELS = { "grace", "surplus", "none", "mobile" };
         private static readonly string[][] POWER_MODEL_KEYS =
@@ -159,6 +164,7 @@ namespace Rts.Data
                 refundPercent = ExpectInteger(raw.Get("recoveryRefundPercent"), path + ".recoveryRefundPercent", 0, 100),
                 sharedXpPercent = lessons == null ? 0 : ExpectInteger(lessons.Get("percent"), path + ".sharedLessons.percent", 1, 100),
                 sharedXpRadius = lessons == null ? 0 : ExpectInteger(lessons.Get("radius"), path + ".sharedLessons.radius", 1, MAX_DISTANCE),
+                hardeningPercent = ExpectInteger(raw.Get("hardeningPercent"), path + ".hardeningPercent", 0, 100),
                 powerGraceTicks = powerFields.powerGraceTicks,
                 powerSurplusPercent = powerFields.powerSurplusPercent,
                 powerSurplusSpeed = powerFields.powerSurplusSpeed,
@@ -451,8 +457,77 @@ namespace Rts.Data
             return t;
         }
 
+        /// The faction's superweapon: a structure of the faction that counts for survival, trains nothing and
+        /// needs the tech building. Point and unit aims hit; a reinforce names units of the faction (repeats
+        /// allowed, in the order they appear) and the own structures it may target.
+        private static int ValidateSuperweapon(JsonValue value, string path, UnitTypeDef[] local, string[] typeIds, int tech, TypeNames names, SuperweaponTiming timing)
+        {
+            JsonValue raw = ExpectRecord(value, path, SUPERWEAPON_KEYS);
+            int t = ExpectNameIndex(raw.Get("structure"), path + ".structure", typeIds);
+            StructureDef structure = local[t].structure;
+            if (structure == null || structure.survival != true || structure.produces.Length != 0)
+            {
+                throw Fail(path + ".structure", typeIds[t] + " must be a structure that counts for survival and trains nothing");
+            }
+            if (local[t].build == null || !Includes(local[t].build.requires, tech)) throw Fail(path + ".structure", typeIds[t] + " must require the tech building " + typeIds[tech]);
+            int aim = ExpectNameIndex(raw.Get("aim"), path + ".aim", SUPERWEAPON_AIMS);
+            bool reinforce = SUPERWEAPON_AIMS[aim] == "reinforce";
+            JsonValue rawUnits = raw.Get("units");
+            if (rawUnits == null || rawUnits.kind != JsonKind.Array) throw Fail(path + ".units", "expected an array");
+            int[] units = new int[rawUnits.items.Count];
+            for (int k = 0; k < units.Length; k++)
+            {
+                units[k] = ExpectNameIndex(rawUnits.items[k], path + ".units[" + k + "]", typeIds);
+                if (local[units[k]].structure != null) throw Fail(path + ".units[" + k + "]", typeIds[units[k]] + " is a structure");
+            }
+            int[] anchors = ExpectIdList(raw.Get("anchors"), path + ".anchors", typeIds);
+            for (int k = 0; k < anchors.Length; k++)
+            {
+                if (local[anchors[k]].structure == null) throw Fail(path + ".anchors[" + k + "]", typeIds[anchors[k]] + " is not a structure");
+            }
+            if (reinforce != (units.Length > 0) || reinforce != (anchors.Length > 0)) throw Fail(path + ".units", "a reinforce, and only a reinforce, names units and anchors");
+            int shots = ExpectInteger(raw.Get("shots"), path + ".shots", reinforce ? 0 : 1, reinforce ? 0 : MAX_SHOTS);
+            SuperweaponDef def = new SuperweaponDef
+            {
+                firstTicks = timing.firstTicks,
+                rechargeTicks = timing.rechargeTicks,
+                warningTicks = timing.warningTicks,
+                aim = aim,
+                shots = shots,
+                intervalTicks = ExpectInteger(raw.Get("intervalTicks"), path + ".intervalTicks", reinforce || shots == 1 ? 0 : 1, reinforce || shots == 1 ? 0 : MAX_TICKS),
+                damage = ExpectInteger(raw.Get("damage"), path + ".damage", reinforce ? 0 : 1, reinforce ? 0 : MAX_HP),
+                damageType = reinforce ? ExpectNull(raw.Get("damageType"), path + ".damageType") : ExpectNameIndex(raw.Get("damageType"), path + ".damageType", names.damageTypes),
+                targets = reinforce ? ExpectNull(raw.Get("targets"), path + ".targets") : TargetMask(raw.Get("targets"), path + ".targets", names.armorClasses),
+                radius = ExpectInteger(raw.Get("radius"), path + ".radius", 0, reinforce ? 0 : MAX_DISTANCE),
+                spread = ExpectInteger(raw.Get("spread"), path + ".spread", SUPERWEAPON_AIMS[aim] == "unit" ? 1 : 0, reinforce ? 0 : MAX_DISTANCE),
+                units = units,
+                anchors = anchors,
+            };
+            // A unit aim hits units only, never a structure.
+            if (SUPERWEAPON_AIMS[aim] == "unit") def.targets &= ~(1 << IndexOf(names.armorClasses, STRUCTURE_CLASS));
+            structure.superweapon = def;
+            return t;
+        }
+
+        private static int ExpectNull(JsonValue value, string path)
+        {
+            if (!IsNull(value)) throw Fail(path, "expected null for a reinforce");
+            return 0;
+        }
+
+        private static SuperweaponTiming ValidateTiming(JsonValue value)
+        {
+            JsonValue raw = ExpectRecord(value, "superweapons", SUPERWEAPON_TIMING_KEYS);
+            return new SuperweaponTiming
+            {
+                firstTicks = ExpectInteger(raw.Get("firstTicks"), "superweapons.firstTicks", 1, MAX_TICKS),
+                rechargeTicks = ExpectInteger(raw.Get("rechargeTicks"), "superweapons.rechargeTicks", 1, MAX_TICKS),
+                warningTicks = ExpectInteger(raw.Get("warningTicks"), "superweapons.warningTicks", 1, MAX_TICKS),
+            };
+        }
+
         private static FactionData ValidateFaction(JsonValue value, string path, TypeNames names, int offset, int faction, List<string> usedIds,
-            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight, int upgradeOffset, List<RawUpgrade> allUpgrades)
+            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight, int upgradeOffset, List<RawUpgrade> allUpgrades, SuperweaponTiming timing)
         {
             JsonValue raw = ExpectRecord(value, path, FACTION_KEYS);
             string id = ExpectName(raw.Get("id"), path + ".id");
@@ -499,6 +574,7 @@ namespace Rts.Data
             for (int u = 0; u < upgrades.Length; u++) researches[u] = upgradeOffset + u;
             local[tech].structure.researches = researches;
             int income = ValidateIncome(raw.Get("income"), path + ".income", local, typeIds);
+            int superweapon = ValidateSuperweapon(raw.Get("superweapon"), path + ".superweapon", local, typeIds, tech, names, timing);
 
             JsonValue start = ExpectRecord(raw.Get("start"), path + ".start", FACTION_START_KEYS);
             int startStructure = ExpectNameIndex(start.Get("structure"), path + ".start.structure", typeIds);
@@ -564,6 +640,9 @@ namespace Rts.Data
                 for (int k = 0; k < upgrade.def.types.Length; k++) upgrade.def.types[k] += offset;
                 allUpgrades.Add(upgrade);
             }
+            SuperweaponDef sw = local[superweapon].structure.superweapon;
+            for (int k = 0; k < sw.units.Length; k++) sw.units[k] += offset;
+            for (int k = 0; k < sw.anchors.Length; k++) sw.anchors[k] += offset;
             int[] factionUpgrades = new int[upgrades.Length];
             for (int u = 0; u < upgrades.Length; u++) factionUpgrades[u] = upgradeOffset + u;
             return new FactionData
@@ -583,6 +662,7 @@ namespace Rts.Data
                 income = income + offset,
                 incomeCount = incomeCount,
                 upgradeOrder = upgradeOrder,
+                superweapon = superweapon + offset,
             };
         }
 
@@ -609,6 +689,7 @@ namespace Rts.Data
                 throw Fail("armorClasses", "expected the classes \"" + INFANTRY_CLASS + "\" and \"" + STRUCTURE_CLASS + "\"");
             }
             MatchStart start = ValidateStart(data.Get("start"));
+            SuperweaponTiming superweaponTiming = ValidateTiming(data.Get("superweapons"));
             TypeNames names = new TypeNames { damageTypes = damageTypes, armorClasses = armorClasses };
             List<string> usedIds = new List<string>();
             List<string> factionIds = new List<string>();
@@ -620,7 +701,7 @@ namespace Rts.Data
             int[][] localWeights = new int[entries.Count][];
             for (int f = 0; f < entries.Count; f++)
             {
-                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f], upgrades.Count, upgrades);
+                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f], upgrades.Count, upgrades, superweaponTiming);
                 if (factionIds.Contains(factions[f].id)) throw Fail("factions[" + f + "].id", "duplicate faction id \"" + factions[f].id + "\"");
                 factionIds.Add(factions[f].id);
             }
@@ -637,6 +718,7 @@ namespace Rts.Data
                 armorTable = armorTable,
                 unitTypes = unitTypes.ToArray(),
                 start = start,
+                superweaponTiming = superweaponTiming,
                 factions = factions,
                 typeNames = typeNames.ToArray(),
                 upgrades = UpgradeField(upgrades),
@@ -737,6 +819,16 @@ namespace Rts.Data
         public int incomeCount;
         /// The upgrades the computer player researches, in order (indices of MatchData.upgrades).
         public int[] upgradeOrder;
+        /// The superweapon structure (section 3.6); the computer player builds it after its income buildings.
+        public int superweapon;
+    }
+
+    /// The charge and warning of every superweapon, in ticks (section 3.6).
+    public sealed class SuperweaponTiming
+    {
+        public int firstTicks;
+        public int rechargeTicks;
+        public int warningTicks;
     }
 
     /// TS: MatchData = UnitData & { start, factions, typeNames }. Its own sealed class with the fields of UnitData
@@ -748,6 +840,7 @@ namespace Rts.Data
         public int[][] armorTable; // [damageType][armorClass] -> percent
         public UnitTypeDef[] unitTypes;
         public MatchStart start;
+        public SuperweaponTiming superweaponTiming;
         public FactionData[] factions;
         /// The name shown for each type, by type index.
         public string[] typeNames;

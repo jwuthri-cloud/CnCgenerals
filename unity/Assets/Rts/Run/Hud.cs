@@ -38,7 +38,7 @@ namespace Rts.Run
 
     /// The HUD of one match. Build lays out a frame; the pointer and hotkey calls use the regions of the last Build,
     /// which is the frame the person saw.
-    public sealed class Hud : HudInput
+    public sealed partial class Hud : HudInput
     {
         /// The top bar, the command bar and the minimap refresh at most this often (hud.ts:19, :72-79).
         public const double REFRESH_INTERVAL_MS = 100;
@@ -105,6 +105,8 @@ namespace Rts.Run
         private const string ACTION_STOP = "stop";
         private const string ACTION_BUILD = "build";
         private const string ACTION_TRAIN = "train";
+        /// A cell of the production queue strip; `group` is its slot. A click cancels it with a full refund.
+        private const string ACTION_UNQUEUE = "unqueue";
         private const string MINIMAP_IMAGE = "minimap";
 
         private readonly HudDeps deps;
@@ -344,6 +346,7 @@ namespace Rts.Run
                 lastRefreshMs = nowMs;
                 Snapshot snapshot = LatestSnapshot();
                 RefreshStats(snapshot);
+                RefreshSuperweapons(snapshot, nowMs);
                 if (deps.viewer != null) RefreshPings(snapshot, nowMs, side);
                 if (deps.controller != null) RefreshCommands(snapshot);
                 raster.Draw((int)Round(side * MINIMAP_RASTER_SCALE), snapshot, deps.sight, deps.camera.ViewCorners());
@@ -370,6 +373,7 @@ namespace Rts.Run
             commandRegionEnd = 0;
             if (deps.controller != null && deps.projector != null) ArmyBadges(clientWidth);
             LayOutTopBar(clientWidth);
+            LayOutSuperweapons(clientWidth);
             LayOutMinimap(side);
             if (deps.viewer != null) LayOutEvents();
             if (deps.controller != null) LayOutCommandBar(clientWidth);
@@ -473,6 +477,13 @@ namespace Rts.Run
                 GroundPoint point = MinimapPoint(clientX, clientY);
                 deps.controller.OrderTo(point.x, point.z);
             }
+            else if (button == MatchInput.RIGHT_BUTTON && deps.controller != null)
+            {
+                // Right click on a queue cell, or on a train or research button with entries queued, cancels: the
+                // cell's entry, or the button's last queued entry. The refund shows as a credit change.
+                int slot = region.action == ACTION_UNQUEUE ? region.group : region.action == ACTION_TRAIN ? LastQueuedSlot(region.typeId) : -1;
+                if (slot >= 0) deps.controller.CancelEntry(slot);
+            }
         }
 
         /// While a minimap drag runs, the camera follows the point (clamped to the map), also outside the minimap
@@ -499,6 +510,7 @@ namespace Rts.Run
             if (region.key == key && region.enabled)
             {
                 if (region.action == ACTION_RECALL_GROUP) RecallArmy(region.group);
+                else if (region.action == ACTION_UNQUEUE) RequireController().CancelEntry(region.group);
                 else if (region.action == ACTION_EVENT) { if (region.group < events.Count) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
                 else Run(region.action, region.speed, region.typeId);
             }
@@ -733,7 +745,8 @@ namespace Rts.Run
         private bool Produces(Snapshot snapshot, int structureRow)
         {
             StructureDef structure = deps.unitTypes[snapshot.typeIndex[structureRow]].structure;
-            return structure != null && structure.produces.Length > 0;
+            // A tech building only researches; its queue shows too, so research can be cancelled from it.
+            return structure != null && (structure.produces.Length > 0 || (structure.researches?.Length ?? 0) > 0);
         }
 
         /// A ping where an entity of the viewer lost health since the last refresh, unless a ping younger than
@@ -844,14 +857,20 @@ namespace Rts.Run
             public double startMs;
         }
 
-        /// command-bar.ts:107-110: train buttons only for the structure row; build buttons always.
+        /// command-bar.ts gridEntries: train buttons only for the structure row; build buttons with nothing or the
+        /// headquarters selected (HudModelModule.ShownBuildButtons).
         private List<GridEntry> GridEntries(Snapshot snapshot, Controller controller, int structureRow)
         {
             int viewer = deps.viewer.Value;
             List<ButtonState> train = structureRow >= 0
                 ? HudModelModule.TrainButtons(snapshot, viewer, deps.unitTypes, deps.maxUnitsPerPlayer, structureRow)
                 : new List<ButtonState>();
-            return HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, HudModelModule.BuildButtons(snapshot, viewer, deps.unitTypes));
+            List<ButtonState> build = HudModelModule.ShownBuildButtons(snapshot, viewer, deps.unitTypes, controller.selectionKind, structureRow);
+            List<GridEntry> entries = HudTextModule.CommandEntries(controller.selectionKind, controller.mode, train, build);
+            // A selected own superweapon (slice 10): its fire button first (HudSuperweapons.cs).
+            GridEntry fire = FireEntry(snapshot, controller, structureRow);
+            if (fire != null) entries.Insert(0, fire);
+            return entries;
         }
 
         /// command-bar.ts:117-123: while the left button is pressed on the grid, a new set of buttons waits, and the
@@ -876,6 +895,7 @@ namespace Rts.Run
                 case "idle": return "";
                 case "attackMove": return "Attack move: left click a target point. Right click or Esc cancels.";
                 case "place": return "Place the " + TypeLabel(mode.typeIndex) + ": left click to build, hold Shift to build more. Right click or Esc cancels.";
+                case "target": return mode.reinforce ? "Call reserves: left click an own Headquarters or Forward Post. Right click or Esc cancels." : "Fire: left click a target point. Right click or Esc cancels.";
                 default: throw new SimException("match HUD: unknown mode " + mode.kind);
             }
         }
@@ -910,6 +930,7 @@ namespace Rts.Run
                 case ACTION_STOP: RequireController().Stop(); return;
                 case ACTION_BUILD: RequireController().StartPlacing(TypeIndexOf(typeId)); return;
                 case ACTION_TRAIN: RequireController().Train(TypeIndexOf(typeId)); return;
+                case ACTION_FIRE: RequireController().StartTargeting(); return;
                 default: throw new SimException("match HUD: command button with unknown action \"" + action + "\"");
             }
         }
@@ -1420,7 +1441,7 @@ namespace Rts.Run
                 Motion(baseX, baseY, baseAlpha);
                 return;
             }
-            RankMarks(right - 52, py + 8);
+            RankMarks(right - 52, py + 8, LevelOfPanel(panel));
             string armour = type.armorClass >= 0 && type.armorClass < ARMOR_NAMES.Length ? ARMOR_NAMES[type.armorClass] : "-";
             double chip = 22 + 6.5 * armour.Length;
             AddSkin(ix, py + 36, chip, 18, 0xFFFFFF16, HudSkin.Chip);
@@ -1443,6 +1464,7 @@ namespace Rts.Run
             {
                 PanelLine line = lines[i];
                 if (line.key.StartsWith("queue", StringComparison.Ordinal)) continue; // the queue strip shows them
+                if (line.key == "level") continue; // the chevrons show it
                 if (ly > py + side - 82) break; // the bottom row needs the room
                 AddText(ix, ly, iw, 16, INK_FAINT, TrackedUpper(line.label), FONT_TINY, true, HudAlign.MiddleLeft, false);
                 Value(right, ly - 3, 20, 7.5, INK, line.value, FONT_VALUE, HudAlign.MiddleRight);
@@ -1500,9 +1522,22 @@ namespace Rts.Run
         }
 
         /// Three rank chevrons. The simulation has no veterancy yet, so all three are off.
-        private void RankMarks(double x, double y)
+        /// Three chevrons, the first `level` of them lit (veterancy, milestone-1 section 3.4); a lit level also names
+        /// itself to their left (Seasoned, Proven, Ace).
+        private void RankMarks(double x, double y, int level)
         {
-            for (int i = 0; i < 3; i++) AddSkin(x + i * 17, y, 15, 12, RANK_OFF, HudSkin.Chevron);
+            for (int i = 0; i < 3; i++) AddSkin(x + i * 17, y, 15, 12, i < level ? ACCENT : RANK_OFF, HudSkin.Chevron);
+            if (level > 0) AddText(x - 104, y - 2, 98, 16, ACCENT_TEXT, TrackedUpper(HudModelModule.LEVEL_NAMES[level]), FONT_TINY, true, HudAlign.MiddleRight, false);
+        }
+
+        /// The veterancy level that the panel's "level" line names; 0 without one.
+        private static int LevelOfPanel(PanelContent panel)
+        {
+            foreach (PanelLine line in panel.lines)
+            {
+                if (line.key == "level") return Js.Max(0, Array.IndexOf(HudModelModule.LEVEL_NAMES, line.value));
+            }
+            return 0;
         }
 
         /// The numbers of a type in one row of cells split by hairlines: damage, range and speed for an armed unit;
@@ -1564,6 +1599,7 @@ namespace Rts.Run
                         AddRect(qx, cy + cell - 10, cell * progress, 2, ACCENT);
                     }
                     AddSkin(qx, cy - 12, cell, cell, i == 0 ? Fade(ACCENT, 90) : HAIR, HudSkin.Edge);
+                    if (deps.controller != null) AddRegion("unqueue:" + i, ACTION_UNQUEUE, qx, cy - 12, cell, cell).group = i;
                 }
                 else
                 {
@@ -1774,6 +1810,17 @@ namespace Rts.Run
                 if (EntryId(queue.entries[i].typeIndex) == entry.typeId) count++;
             }
             return count;
+        }
+
+        /// The slot of the last entry of this type in the selected structure's queue, or -1.
+        private int LastQueuedSlot(string typeId)
+        {
+            if (queue == null || typeId == null) return -1;
+            for (int i = queue.entries.Count - 1; i >= 0; i--)
+            {
+                if (EntryId(queue.entries[i].typeIndex) == typeId) return i;
+            }
+            return -1;
         }
 
         private static bool IsUpgradeId(string id)

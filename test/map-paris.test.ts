@@ -48,3 +48,21 @@ test('Paris is a mirror across the river: passable tiles, starts and nodes', () 
   const mirrored = resources.map((n) => key({ ...n, tileY: height - 1 - n.tileY })).sort();
   assert.deepEqual(mirrored, resources.map(key).sort());
 });
+
+test('Paris has the capture points and oil seeps of design 3.7 and 3.10, mirrored across the river', () => {
+  const { map, points, seeps } = parseMapFile(JSON.parse(readFileSync(join(PARIS, 'map.json'), 'utf8')));
+  assert.deepEqual(points.map((p) => p.kind).toSorted(), [0, 0, 0, 0, 1, 1]); // 0 pump, 1 radar (map-file.ts)
+  assert.equal(seeps.length, 6);
+  const key = (t: { tileX: number; tileY: number; kind?: number }) => `${t.kind ?? -1},${t.tileX},${t.tileY}`;
+  for (const sites of [points, seeps]) {
+    const mirrored = sites.map((t) => key({ ...t, tileY: map.height - 1 - t.tileY })).sort();
+    assert.deepEqual(mirrored, sites.map(key).sort());
+  }
+});
+
+test('the Unity copy of Paris (StreamingAssets) equals maps/: the game plays the same map', () => {
+  for (const file of ['map.json', 'entities.json', 'layout.json']) {
+    const copy = readFileSync(join(ROOT, 'unity', 'Assets', 'StreamingAssets', 'Maps', 'paris', file));
+    assert.ok(readFileSync(join(PARIS, file)).equals(copy), `${file} differs; copy maps/paris/${file} to unity/Assets/StreamingAssets/Maps/paris/`);
+  }
+});

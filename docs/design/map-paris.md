@@ -140,15 +140,22 @@ Every set piece is impassable, so nothing can be built on it (the simulation onl
 
 Not in the map: the Louvre pyramid, Centre Pompidou, Grande Arche, Palais de Chaillot (1937, its architects' rights still run) and any lighting show. The Louvre palace itself is old enough, but it is not a set piece here; on the right bank it is ordinary blocks.
 
-**Capture points (design section 3.7).** They fit, and the map plans them now, although the simulation gets them only in slice 5. `layout.json` lists their tiles; the greybox shows them. A point sits at the foot of its landmark, because the landmark itself is impassable:
+**Capture points (design section 3.7).** `entities.json` (and so `map.json`) has them as `points`; `layout.json` lists them too, for the greybox. A point sits at the foot of its landmark, because the landmark itself is impassable:
 
 | Point | Player 0 side | Player 1 side | Rule of 3.7 |
 |---|---|---|---|
-| Pump Station | (44, 30), foot of the Eiffel Tower | (44, 129), foot of the Arc | 1 near each base |
+| Pump Station | (36, 28), foot of the Eiffel Tower | (36, 131), foot of the Arc | 1 near each base: 22.6 tiles from the headquarters' centre, inside the computer player's 25-tile reach for its first capture (`CAPTURE_REACH`, src/ai/brain.ts); the first plan, (44, 30), was 31 tiles out and no AI took it |
 | Radar Mast | (82, 56), Invalides dome | (82, 103), obelisk | 1 in the middle of each half. A dome and an obelisk are the high points; 14 tiles of sight there cover Pont Alexandre III |
 | Pump Station | (114, 75), Notre-Dame south | (114, 84), Notre-Dame north | 1 in the middle of each half, both on Île de la Cité |
 
-Notre-Dame itself is the map's centrepiece and not a point. Oil seeps (design section 3.10) are not placed yet: when they come, 2 per side and 2 on the islands fits the same mirror.
+Notre-Dame itself is the map's centrepiece and not a point.
+
+**Oil seeps (design section 3.10).** 2 per side and 2 on the islands, mirrored like the points:
+
+| Seep | Player 0 side | Player 1 side |
+|---|---|---|
+| Base site | (22, 18) and (18, 22), 8 and 4 tiles off the headquarters' corner, as on spike-crossing | (22, 141) and (18, 137) |
+| Île Saint-Louis | (131, 74), south of its block | (131, 85), north of it |
 
 ## 8. Fairness
 

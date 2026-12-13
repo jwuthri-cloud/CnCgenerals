@@ -109,6 +109,10 @@ namespace Rts.Ai
             {
                 throw new SimException("computer player: tech type " + plan.tech + " is not a structure of the build order");
             }
+            if (plan.superweapon != -1 && (!IsType(types, plan.superweapon) || types[plan.superweapon].structure?.superweapon == null || types[plan.superweapon].build == null))
+            {
+                throw new SimException("computer player: superweapon type " + plan.superweapon + " is not a buildable superweapon");
+            }
             byte[] trainsPower = new byte[typeCount];
             for (int t = 0; t < typeCount; t++)
             {
@@ -151,6 +155,7 @@ namespace Rts.Ai
                 income = plan.income,
                 incomeCount = plan.incomeCount,
                 onSeep = OnSeep(types),
+                superweapon = plan.superweapon,
             };
         }
 
@@ -214,5 +219,7 @@ namespace Rts.Ai
         public int incomeCount;
         /// 1 for a structure that stands on an oil seep.
         public byte[] onSeep;
+        /// The superweapon structure (section 3.6), built after the income buildings; -1 for none.
+        public int superweapon;
     }
 }

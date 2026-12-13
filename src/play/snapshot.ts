@@ -3,6 +3,7 @@
 
 import {
   QUEUE_LIMIT,
+  entityLevel,
   entityMaxHp,
   entityTarget,
   productionQueueEntry,
@@ -12,10 +13,12 @@ import {
   productionTicksLeft,
   researchState,
   rememberedStructures,
+  superweaponCharge,
+  superweaponStrikes,
   unitCost,
   writeVision,
 } from '../sim/index.ts';
-import { MEMORY_FIELDS, POINT_FIELDS, POWER_FIELDS, type Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, POINT_FIELDS, POWER_FIELDS, STRIKE_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -53,11 +56,16 @@ export function takeSnapshot(session: Session): Snapshot {
     unitCosts: unitCostsOf(session),
     upgrades: upgradesOf(session),
     maxHp: new Int32Array(count),
+    level: new Int32Array(count),
+    rally: new Int32Array(count * 2),
     vision: new Uint8Array(world.credits.length * world.config.map.width * world.config.map.height),
     memory: memoryOf(session),
     power: powerOf(session),
     points: pointsOf(session),
+    superweapons: superweaponsOf(session),
+    strikes: strikesOf(session),
   };
+  if (world.config.superweapons === false) snapshot.superweaponsOff = true;
   for (let i = 0; i < world.highWater; i++) {
     const row = rowOf[i];
     if (row !== NO_ROW) writeRow(snapshot, session, i, row, rowOf);
@@ -75,6 +83,29 @@ function powerOf(session: Session): Int32Array {
     power.set([s.supply, s.demand, s.level, s.effective, s.graceLeft, s.speed, s.switchedOff], player * POWER_FIELDS);
   }
   return power;
+}
+
+/** Every live superweapon structure, SUPERWEAPON_FIELDS numbers each (section 3.6: public). */
+function superweaponsOf(session: Session): Int32Array {
+  const { world } = session;
+  const rows: number[] = [];
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] !== 1 || world.config.unitTypes[world.typeIndex[i]].structure?.superweapon === undefined) continue;
+    const charge = superweaponCharge(world, i);
+    const building = world.constructionLeft[i];
+    const paused = building === 0 && charge > 0 && powerStatus(world, world.owner[i]).switchedOff === 1 ? 1 : 0;
+    rows.push(i, world.owner[i], world.typeIndex[i], charge, paused, building);
+  }
+  return Int32Array.from(rows);
+}
+
+/** The superweapon uses under way, STRIKE_FIELDS numbers each. */
+function strikesOf(session: Session): Int32Array {
+  const { world } = session;
+  const strikes = superweaponStrikes(world);
+  const out = new Int32Array(strikes.length * STRIKE_FIELDS);
+  strikes.forEach((s, k) => out.set([s.player, s.typeIndex, s.x, s.y, s.nextTick - world.tick, s.shotsLeft], k * STRIKE_FIELDS));
+  return out;
 }
 
 /** Every capture point, POINT_FIELDS numbers each. */
@@ -137,6 +168,9 @@ function writeRow(snapshot: Snapshot, session: Session, i: number, row: number, 
   snapshot.facing[row] = world.facing[i];
   snapshot.hp[row] = world.hp[i];
   snapshot.maxHp![row] = entityMaxHp(world, i);
+  snapshot.level![row] = entityLevel(world, i);
+  snapshot.rally![row * 2] = world.rallyX[i];
+  snapshot.rally![row * 2 + 1] = world.rallyY[i];
   snapshot.targetRow[row] = targetRowOf(world.tick, i, entityTarget(world, i), rowOf);
   snapshot.constructionLeft[row] = world.constructionLeft[i];
   snapshot.cargo[row] = world.cargo[i];
@@ -181,10 +215,13 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     ...(snapshot.unitCosts === undefined ? [] : [snapshot.unitCosts]),
     ...(snapshot.upgrades === undefined ? [] : [snapshot.upgrades]),
     ...(snapshot.maxHp === undefined ? [] : [snapshot.maxHp]),
+    ...(snapshot.level === undefined ? [] : [snapshot.level]),
     snapshot.vision,
     snapshot.memory,
     snapshot.power,
     snapshot.points,
+    ...(snapshot.superweapons === undefined ? [] : [snapshot.superweapons]),
+    ...(snapshot.strikes === undefined ? [] : [snapshot.strikes]),
   ];
   return arrays.map((array) => {
     if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');

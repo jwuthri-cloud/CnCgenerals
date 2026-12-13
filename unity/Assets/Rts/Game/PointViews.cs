@@ -64,7 +64,8 @@ namespace Rts.Game
         private uint[] colourNow;
         private bool disposed;
         private readonly System.Collections.Generic.List<GameObject> seepMarks = new System.Collections.Generic.List<GameObject>();
-        private Material seepMaterial;
+        private Material seepMaterial;  // the pebbles
+        private readonly System.Collections.Generic.List<Material> seepStains = new System.Collections.Generic.List<Material>();
 
         public PointViews(Transform parent)
         {
@@ -112,32 +113,191 @@ namespace Rts.Game
             }
         }
 
-        /// Oil seeps (section 3.10): a dark, flat stain over the 2 x 2 tiles of each seep, so a USA player sees where an
-        /// Oil Well can stand (the build ghost covers one seep tile). Made once; null or empty draws nothing.
+        /// Oil seeps (section 3.10): an oily stain on the ground at each seep, so a USA player sees where an Oil Well can
+        /// stand. Each stain is its own small texture made here from the seep's tile (no downloads, the same every match):
+        /// an irregular glossy black core, a brown rim, a soft brownish fade into the ground and a few droplets, on a mesh
+        /// that follows the ground, alpha blended, with the gloss painted in; a few small dark pebbles sit around it. It is
+        /// drawn before the fog, so the fog covers it, and stays under an Oil Well. Made once; null or empty draws nothing.
         public void ShowSeeps(Rts.Matches.MatchMapPlayer[] seeps, Rts.Play.Heightfield ground)
         {
             if (disposed || seepMarks.Count > 0 || seeps == null || seeps.Length == 0 || ground == null) return;
             seepMaterial = MatchResources.CopyMaterial(MatchMaterials.SLAB);
-            seepMaterial.SetColor(MatchMaterials.LIT_BASE_COLOR, new Color(0.07f, 0.06f, 0.05f));
+            seepMaterial.SetColor(MatchMaterials.LIT_BASE_COLOR, new Color(0.13f, 0.11f, 0.09f));
+            seepMaterial.SetFloat(MatchMaterials.LIT_SMOOTHNESS, 0.35f);
             foreach (Rts.Matches.MatchMapPlayer seep in seeps)
             {
-                GameObject stain = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                Object.Destroy(stain.GetComponent<Collider>());
-                stain.name = "oil seep " + seep.tileX.ToString(CultureInfo.InvariantCulture) + "," + seep.tileY.ToString(CultureInfo.InvariantCulture);
-                stain.transform.SetParent(parent, false);
                 float x = seep.tileX + 0.5f, z = seep.tileY + 0.5f;
-                stain.transform.position = new Vector3(x, (float)ground.HeightAt(x, z) + 0.03f, z);
-                stain.transform.localScale = new Vector3(1.7f, 0.02f, 1.7f);
-                stain.GetComponent<Renderer>().sharedMaterial = seepMaterial;
+                Material stainMaterial = StainMaterial(StainTexture(seep.tileX, seep.tileY));
+                seepStains.Add(stainMaterial);
+                GameObject stain = new GameObject("oil seep " + seep.tileX.ToString(CultureInfo.InvariantCulture) + "," + seep.tileY.ToString(CultureInfo.InvariantCulture));
+                stain.transform.SetParent(parent, false);
+                stain.AddComponent<MeshFilter>().sharedMesh = StainMesh(ground, x, z, SeepHash(seep.tileX, seep.tileY, 99) * 360f);
+                MeshRenderer renderer = stain.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = stainMaterial;
+                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 seepMarks.Add(stain);
+                for (int k = 0; k < SEEP_PEBBLES; k++)
+                {
+                    float angle = (k + SeepHash(seep.tileX, seep.tileY, 10 + k) * 0.7f) * (2f * Mathf.PI / SEEP_PEBBLES);
+                    float reach = 0.75f + 0.55f * SeepHash(seep.tileX, seep.tileY, 20 + k);
+                    float size = 0.07f + 0.1f * SeepHash(seep.tileX, seep.tileY, 30 + k);
+                    float px = x + reach * Mathf.Cos(angle), pz = z + reach * Mathf.Sin(angle);
+                    GameObject pebble = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    Object.Destroy(pebble.GetComponent<Collider>());
+                    pebble.name = "seep pebble";
+                    pebble.transform.SetParent(stain.transform, true);
+                    pebble.transform.position = new Vector3(px, (float)ground.HeightAt(px, pz) + size * 0.15f, pz);
+                    pebble.transform.rotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
+                    pebble.transform.localScale = new Vector3(size * 1.3f, size * 0.6f, size);
+                    pebble.GetComponent<Renderer>().sharedMaterial = seepMaterial;
+                }
             }
+        }
+
+        private const int SEEP_TEXTURE = 128;
+        private const int SEEP_GRID = 12;          // mesh cells per side
+        private const float SEEP_HALF = 1.9f;      // half the stain's side, in tiles
+        private const float SEEP_LIFT = 0.025f;    // over the ground, against z-fighting
+        private const int SEEP_PEBBLES = 4;
+        private const int SEEP_DROPLETS = 5;
+        /// Before the fog (2900) and after the ground: the fog covers the stain.
+        private const int SEEP_QUEUE = 2460;
+
+        /// A value in [0, 1) from a seep tile and a salt: a fixed integer hash, the same on every machine.
+        private static float SeepHash(int tileX, int tileY, int salt)
+        {
+            uint h = (uint)tileX * 73856093u ^ (uint)tileY * 19349663u ^ (uint)salt * 83492791u;
+            h ^= h >> 13;
+            h *= 0x5bd1e995u;
+            h ^= h >> 15;
+            return (h & 0xFFFFFF) / 16777216f;
+        }
+
+        /// The stain picture of one seep, sRGB with alpha. The alpha is also the gloss: the wet core shines, the rim does not.
+        private static Texture2D StainTexture(int tileX, int tileY)
+        {
+            float[] lobeAmp = new float[3], lobePhase = new float[3];
+            int[] lobeCount = { 2, 3, 5 };
+            for (int k = 0; k < 3; k++)
+            {
+                lobeAmp[k] = (0.04f + 0.07f * SeepHash(tileX, tileY, k)) / (k + 1);
+                lobePhase[k] = SeepHash(tileX, tileY, 3 + k) * 2f * Mathf.PI;
+            }
+            Vector2[] drops = new Vector2[SEEP_DROPLETS];
+            float[] dropSize = new float[SEEP_DROPLETS];
+            for (int k = 0; k < SEEP_DROPLETS; k++)
+            {
+                float a = SeepHash(tileX, tileY, 40 + k) * 2f * Mathf.PI, r = 0.5f + 0.2f * SeepHash(tileX, tileY, 50 + k);
+                drops[k] = new Vector2(r * Mathf.Cos(a), r * Mathf.Sin(a));
+                dropSize[k] = 0.025f + 0.04f * SeepHash(tileX, tileY, 60 + k);
+            }
+            Color core = new Color(0.035f, 0.03f, 0.028f), rim = new Color(0.17f, 0.11f, 0.06f), soil = new Color(0.33f, 0.24f, 0.15f);
+            Color[] pixels = new Color[SEEP_TEXTURE * SEEP_TEXTURE];
+            for (int py = 0; py < SEEP_TEXTURE; py++)
+            {
+                for (int px = 0; px < SEEP_TEXTURE; px++)
+                {
+                    float u = (px + 0.5f) / SEEP_TEXTURE * 2f - 1f, v = (py + 0.5f) / SEEP_TEXTURE * 2f - 1f;
+                    float angle = Mathf.Atan2(v, u);
+                    float edge = 0.42f;
+                    for (int k = 0; k < 3; k++) edge += lobeAmp[k] * Mathf.Sin(lobeCount[k] * angle + lobePhase[k]);
+                    // Fine ragged edge and mottling: a small fixed noise, then the distance in edge radii.
+                    float grain = Mathf.PerlinNoise(u * 6f + tileX * 0.37f, v * 6f + tileY * 0.53f);
+                    float d = Mathf.Sqrt(u * u + v * v) / (edge * (0.9f + 0.2f * grain));
+                    for (int k = 0; k < SEEP_DROPLETS; k++)
+                    {
+                        float dd = Vector2.Distance(new Vector2(u, v), drops[k]) / dropSize[k];
+                        d = Mathf.Min(d, 0.6f + dd * 0.45f);
+                    }
+                    Color c;
+                    float alpha;
+                    if (d < 0.7f) { c = core; alpha = 0.97f; }
+                    else if (d < 1f) { float t = (d - 0.7f) / 0.3f; c = Color.Lerp(core, rim, t); alpha = Mathf.Lerp(0.97f, 0.7f, t); }
+                    else { float t = Mathf.Clamp01((d - 1f) / 0.75f); c = Color.Lerp(rim, soil, t); alpha = 0.7f * (1f - t) * (1f - t); }
+                    // A faint sheen of lighter streaks in the wet core.
+                    // The material is unlit: the wet gloss is painted in, a soft cool highlight off the centre and faint
+                    // lighter streaks in the core.
+                    if (d < 0.8f)
+                    {
+                        c = Color.Lerp(c, new Color(0.12f, 0.12f, 0.13f), 0.6f * Mathf.Clamp01(grain - 0.55f));
+                        float hx = u + 0.12f, hy = v - 0.1f;
+                        float shine = Mathf.Exp(-(hx * hx * 30f + hy * hy * 80f));
+                        c = Color.Lerp(c, new Color(0.42f, 0.42f, 0.44f), 0.55f * shine * (1f - d / 0.8f));
+                    }
+                    float border = Mathf.Clamp01((1f - Mathf.Max(Mathf.Abs(u), Mathf.Abs(v))) * 8f);
+                    c.a = alpha * border;
+                    pixels[py * SEEP_TEXTURE + px] = c;
+                }
+            }
+            Texture2D texture = new Texture2D(SEEP_TEXTURE, SEEP_TEXTURE, TextureFormat.RGBA32, true);
+            texture.name = "oil seep stain";
+            texture.wrapMode = TextureWrapMode.Clamp;
+            texture.SetPixels(pixels);
+            texture.Apply(true, true);
+            return texture;
+        }
+
+        /// The alpha-blended effect material (Particles/Unlit, as FxView uses) with the stain picture, drawn before the fog.
+        private static Material StainMaterial(Texture2D texture)
+        {
+            Material m = LookMaterials.Make(LookMaterials.FX_ALPHA);
+            m.SetTexture("_BaseMap", texture);
+            m.SetColor(MatchMaterials.LIT_BASE_COLOR, Color.white);
+            m.renderQueue = SEEP_QUEUE;
+            return m;
+        }
+
+        /// A square grid centred on (x, z), turned by `yawDegrees`, each vertex just over the ground.
+        private static Mesh StainMesh(Rts.Play.Heightfield ground, float x, float z, float yawDegrees)
+        {
+            int n = SEEP_GRID + 1;
+            Vector3[] vertices = new Vector3[n * n];
+            Vector2[] uvs = new Vector2[n * n];
+            Quaternion yaw = Quaternion.Euler(0f, yawDegrees, 0f);
+            for (int j = 0; j < n; j++)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    float u = (float)i / SEEP_GRID, v = (float)j / SEEP_GRID;
+                    Vector3 offset = yaw * new Vector3((u * 2f - 1f) * SEEP_HALF, 0f, (v * 2f - 1f) * SEEP_HALF);
+                    float wx = x + offset.x, wz = z + offset.z;
+                    vertices[j * n + i] = new Vector3(wx, (float)ground.HeightAt(wx, wz) + SEEP_LIFT, wz);
+                    uvs[j * n + i] = new Vector2(u, v);
+                }
+            }
+            int[] triangles = new int[SEEP_GRID * SEEP_GRID * 6];
+            int t = 0;
+            for (int j = 0; j < SEEP_GRID; j++)
+            {
+                for (int i = 0; i < SEEP_GRID; i++)
+                {
+                    int a = j * n + i;
+                    triangles[t++] = a; triangles[t++] = a + n; triangles[t++] = a + 1;
+                    triangles[t++] = a + 1; triangles[t++] = a + n; triangles[t++] = a + n + 1;
+                }
+            }
+            Color32[] colours = new Color32[n * n];
+            for (int k = 0; k < colours.Length; k++) colours[k] = new Color32(255, 255, 255, 255);
+            Mesh mesh = new Mesh { name = "oil seep stain", vertices = vertices, uv = uvs, colors32 = colours, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
         }
 
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            foreach (GameObject stain in seepMarks) WorldViewParts.DestroyIfAlive(stain);
+            foreach (GameObject stain in seepMarks)
+            {
+                if (stain != null && stain.GetComponent<MeshFilter>() != null) WorldViewParts.DestroyIfAlive(stain.GetComponent<MeshFilter>().sharedMesh);
+                WorldViewParts.DestroyIfAlive(stain);
+            }
+            foreach (Material stainMaterial in seepStains)
+            {
+                if (stainMaterial != null) WorldViewParts.DestroyIfAlive(stainMaterial.GetTexture("_BaseMap"));
+                WorldViewParts.DestroyIfAlive(stainMaterial);
+            }
             WorldViewParts.DestroyIfAlive(seepMaterial);
             if (roots != null) for (int k = 0; k < roots.Length; k++) WorldViewParts.DestroyIfAlive(roots[k]);
             if (teamMaterials != null) for (int k = 0; k < teamMaterials.Length; k++) WorldViewParts.DestroyIfAlive(teamMaterials[k]);

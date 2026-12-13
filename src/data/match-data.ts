@@ -5,7 +5,7 @@
 // simulation (all factions, faction by faction, in file order), and per faction its mechanisms
 // (as the simulation's FactionDef), its start types and the computer player's plan.
 
-import type { BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
+import type { BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, SuperweaponDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
 import { RAW_CHINA } from './factions/china.ts';
 import { RAW_IRAQ } from './factions/iraq.ts';
 import { RAW_SOVIET } from './factions/soviet.ts';
@@ -25,6 +25,7 @@ import {
   expectRecord,
   expectUniqueNames,
   fail,
+  targetMask,
   validateArmorTable,
   validateWeapon,
 } from './index.ts';
@@ -44,9 +45,14 @@ const MAX_POWER = 10_000;
 const MAX_POWER_PERCENT = 1000;
 const MAX_DEFENCES = 20;
 
-const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'factions'] as const;
+const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'superweapons', 'factions'] as const;
+// Superweapons (section 3.6): the charge and warning shared by every faction, and each faction's effect.
+const SUPERWEAPON_TIMING_KEYS = ['firstTicks', 'rechargeTicks', 'warningTicks'] as const;
+const SUPERWEAPON_KEYS = ['structure', 'aim', 'shots', 'intervalTicks', 'damage', 'damageType', 'targets', 'radius', 'spread', 'units', 'anchors'] as const;
+const SUPERWEAPON_AIMS = ['point', 'unit', 'reinforce'] as const;
+const MAX_SHOTS = 1000;
 const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
-const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'tech', 'upgrades', 'income', 'ai'] as const;
+const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'tech', 'upgrades', 'income', 'superweapon', 'ai'] as const;
 const UPGRADE_KEYS = ['id', 'name', 'text', 'cost', 'ticks', 'stat', 'amount', 'applies', 'to'] as const;
 const UPGRADE_STATS: readonly UpgradeStat[] = ['max_hp', 'damage', 'speed', 'range', 'sight', 'power', 'harvest', 'repair_cap'];
 // Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
@@ -56,7 +62,7 @@ const INCOME_KEYS = ['structure', 'credits', 'perMinute', 'cap', 'bountyPercent'
 const AIR_CLASS = 'air';
 const MAX_UPGRADE_AMOUNT = 1000;
 const MAX_INCOME = 10_000;
-const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'power'] as const;
+const MECHANISM_KEYS = ['dropOff', 'productionLearning', 'fieldRepair', 'recoveryRefundPercent', 'contractsPercent', 'sharedLessons', 'hardeningPercent', 'power'] as const;
 // The power model of a faction (section 2.1) and the keys of each.
 const POWER_MODELS = ['grace', 'surplus', 'none', 'mobile'] as const;
 const POWER_MODEL_KEYS: Record<(typeof POWER_MODELS)[number], readonly string[]> = {
@@ -115,10 +121,16 @@ export type FactionData = {
   readonly incomeCount: number;
   /** The upgrades the computer player researches, in order (indices of MatchData.upgrades). */
   readonly upgradeOrder: readonly number[];
+  /** The superweapon structure (section 3.6); the computer player builds it after its income buildings. */
+  readonly superweapon: number;
 };
+
+/** The charge and warning of every superweapon, in ticks (section 3.6). */
+export type SuperweaponTiming = { firstTicks: number; rechargeTicks: number; warningTicks: number };
 
 export type MatchData = UnitData & {
   start: MatchStart;
+  superweaponTiming: SuperweaponTiming;
   factions: readonly FactionData[];
   /** The name shown for each type, by type index. */
   typeNames: readonly string[];
@@ -134,6 +146,8 @@ export const RAW_MATCH_DATA = {
   armorClasses: RAW_UNIT_DATA.armorClasses,
   armorTable: RAW_UNIT_DATA.armorTable,
   start: { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 },
+  // First charge 320 s after completion, 280 s after each use; a 3 s warning marker before the effect.
+  superweapons: { firstTicks: 320 * 30, rechargeTicks: 280 * 30, warningTicks: 3 * 30 },
   factions: [RAW_USA, RAW_CHINA, RAW_SOVIET, RAW_IRAQ],
 };
 
@@ -200,6 +214,7 @@ function validateMechanisms(value: unknown, path: string): { def: FactionDef; an
     refundPercent: expectInteger(raw.recoveryRefundPercent, `${path}.recoveryRefundPercent`, 0, 100),
     sharedXpPercent: lessons === null ? 0 : expectInteger(lessons.percent, `${path}.sharedLessons.percent`, 1, 100),
     sharedXpRadius: lessons === null ? 0 : expectInteger(lessons.radius, `${path}.sharedLessons.radius`, 1, MAX_DISTANCE),
+    hardeningPercent: expectInteger(raw.hardeningPercent, `${path}.hardeningPercent`, 0, 100),
     ...power.fields,
     contractsPercent: expectInteger(raw.contractsPercent, `${path}.contractsPercent`, 0, 100),
   };
@@ -432,7 +447,67 @@ function validateIncome(value: unknown, path: string, local: UnitTypeDef[], type
   return t;
 }
 
-function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>, upgradeOffset: number) {
+/**
+ * The faction's superweapon: a structure of the faction that counts for survival, trains nothing and
+ * needs the tech building. Point and unit aims hit; a reinforce names units of the faction (repeats
+ * allowed, in the order they appear) and the own structures it may target.
+ */
+function validateSuperweapon(value: unknown, path: string, local: UnitTypeDef[], typeIds: readonly string[], tech: number, names: Names, timing: SuperweaponTiming): number {
+  const raw = expectRecord(value, path, SUPERWEAPON_KEYS);
+  const t = expectNameIndex(raw.structure, `${path}.structure`, typeIds);
+  const structure = local[t].structure;
+  if (structure === undefined || structure.survival !== true || structure.produces.length !== 0) {
+    fail(`${path}.structure`, `${typeIds[t]} must be a structure that counts for survival and trains nothing`);
+  }
+  if (local[t].build?.requires.includes(tech) !== true) fail(`${path}.structure`, `${typeIds[t]} must require the tech building ${typeIds[tech]}`);
+  const aim = expectNameIndex(raw.aim, `${path}.aim`, SUPERWEAPON_AIMS);
+  const reinforce = SUPERWEAPON_AIMS[aim] === 'reinforce';
+  if (!Array.isArray(raw.units)) fail(`${path}.units`, 'expected an array');
+  const units = raw.units.map((id, k) => {
+    const u = expectNameIndex(id, `${path}.units[${k}]`, typeIds);
+    if (local[u].structure !== undefined) fail(`${path}.units[${k}]`, `${typeIds[u]} is a structure`);
+    return u;
+  });
+  const anchors = expectIdList(raw.anchors, `${path}.anchors`, typeIds);
+  anchors.forEach((a, k) => {
+    if (local[a].structure === undefined) fail(`${path}.anchors[${k}]`, `${typeIds[a]} is not a structure`);
+  });
+  if (reinforce !== (units.length > 0) || reinforce !== (anchors.length > 0)) fail(`${path}.units`, 'a reinforce, and only a reinforce, names units and anchors');
+  const shots = expectInteger(raw.shots, `${path}.shots`, reinforce ? 0 : 1, reinforce ? 0 : MAX_SHOTS);
+  const def: SuperweaponDef = {
+    ...timing,
+    aim,
+    shots,
+    intervalTicks: expectInteger(raw.intervalTicks, `${path}.intervalTicks`, reinforce || shots === 1 ? 0 : 1, reinforce || shots === 1 ? 0 : MAX_TICKS),
+    damage: expectInteger(raw.damage, `${path}.damage`, reinforce ? 0 : 1, reinforce ? 0 : MAX_HP),
+    damageType: reinforce ? expectNull(raw.damageType, `${path}.damageType`) : expectNameIndex(raw.damageType, `${path}.damageType`, names.damageTypes),
+    targets: reinforce ? expectNull(raw.targets, `${path}.targets`) : targetMask(raw.targets, `${path}.targets`, names.armorClasses),
+    radius: expectInteger(raw.radius, `${path}.radius`, 0, reinforce ? 0 : MAX_DISTANCE),
+    spread: expectInteger(raw.spread, `${path}.spread`, SUPERWEAPON_AIMS[aim] === 'unit' ? 1 : 0, reinforce ? 0 : MAX_DISTANCE),
+    units,
+    anchors,
+  };
+  // A unit aim hits units only, never a structure.
+  if (SUPERWEAPON_AIMS[aim] === 'unit') def.targets &= ~(1 << names.armorClasses.indexOf(STRUCTURE_CLASS));
+  structure.superweapon = def;
+  return t;
+}
+
+function expectNull(value: unknown, path: string): number {
+  if (value !== null) fail(path, 'expected null for a reinforce');
+  return 0;
+}
+
+function validateTiming(value: unknown): SuperweaponTiming {
+  const raw = expectRecord(value, 'superweapons', SUPERWEAPON_TIMING_KEYS);
+  return {
+    firstTicks: expectInteger(raw.firstTicks, 'superweapons.firstTicks', 1, MAX_TICKS),
+    rechargeTicks: expectInteger(raw.rechargeTicks, 'superweapons.rechargeTicks', 1, MAX_TICKS),
+    warningTicks: expectInteger(raw.warningTicks, 'superweapons.warningTicks', 1, MAX_TICKS),
+  };
+}
+
+function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>, upgradeOffset: number, timing: SuperweaponTiming) {
   const raw = expectRecord(value, path, FACTION_KEYS);
   const id = expectName(raw.id, `${path}.id`);
   const name = expectText(raw.name, `${path}.name`);
@@ -463,6 +538,7 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   });
   local[tech].structure!.researches = upgrades.map((_, u) => upgradeOffset + u);
   const income = validateIncome(raw.income, `${path}.income`, local, typeIds);
+  const superweapon = validateSuperweapon(raw.superweapon, `${path}.superweapon`, local, typeIds, tech, names, timing);
 
   const start = expectRecord(raw.start, `${path}.start`, FACTION_START_KEYS);
   const startStructure = expectNameIndex(start.structure, `${path}.start.structure`, typeIds);
@@ -501,6 +577,9 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     if (type.build !== undefined) type.build.requires = type.build.requires.map(shift);
   }
   for (const upgrade of upgrades) upgrade.def.types = upgrade.def.types.map(shift);
+  const sw = local[superweapon].structure!.superweapon!;
+  sw.units = sw.units.map(shift);
+  sw.anchors = sw.anchors.map(shift);
   const data: Omit<FactionData, 'armyWeight'> & { localWeight: readonly number[] } = {
     id,
     name,
@@ -517,6 +596,7 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     income: shift(income),
     incomeCount,
     upgradeOrder,
+    superweapon: shift(superweapon),
     localWeight: armyWeight,
   };
   return { data, types: local, typeNames: validated.map((v) => v.name), upgrades };
@@ -541,6 +621,7 @@ export function validateMatchData(raw: unknown): MatchData {
     fail('armorClasses', `expected the classes "${INFANTRY_CLASS}" and "${STRUCTURE_CLASS}"`);
   }
   const start = validateStart(data.start);
+  const superweaponTiming = validateTiming(data.superweapons);
   const names: Names = { damageTypes, armorClasses };
   const usedIds = new Set<string>();
   const factionIds: string[] = [];
@@ -548,7 +629,7 @@ export function validateMatchData(raw: unknown): MatchData {
   const typeNames: string[] = [];
   const upgrades: RawUpgrade[] = [];
   const parts = expectNonEmptyArray(data.factions, 'factions').map((entry, f) => {
-    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds, upgrades.length);
+    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds, upgrades.length, superweaponTiming);
     upgrades.push(...part.upgrades);
     if (factionIds.includes(part.data.id)) fail(`factions[${f}].id`, `duplicate faction id ${JSON.stringify(part.data.id)}`);
     factionIds.push(part.data.id);
@@ -569,6 +650,7 @@ export function validateMatchData(raw: unknown): MatchData {
     armorTable,
     unitTypes,
     start,
+    superweaponTiming,
     factions,
     typeNames,
     upgrades: upgrades.map((u) => u.def),
