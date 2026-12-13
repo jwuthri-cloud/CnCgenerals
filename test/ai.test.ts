@@ -128,16 +128,16 @@ function advance(run: Run, untilTick: number): void {
   }
 }
 
-test('roles come from the definitions: headquarters, harvester, build order barracks, factory, then the tech building', () => {
+test('roles come from the definitions: headquarters, harvester, build order barracks, factory, tech building, then the air building', () => {
   const roles = findRoles(MATCH_UNIT_TYPES, USA);
   assert.equal(roles.headquartersType, HEADQUARTERS);
   assert.equal(roles.harvesterType, HARVESTER);
-  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY, matchTypeIndex('usa_research_lab')]);
+  const airBuilding = matchTypeIndex('usa_flight_line');
+  assert.deepEqual(roles.buildOrder, [BARRACKS, FACTORY, matchTypeIndex('usa_research_lab'), airBuilding]);
+  const producer = (t: number) => [BARRACKS, FACTORY, airBuilding].find((s) => MATCH_UNIT_TYPES[s].structure?.produces.includes(t) === true)!;
   assert.deepEqual(
     [...roles.category],
-    MATCH_UNIT_TYPES.map((_, t) =>
-      USA.armyWeight[t] === 0 ? -1 : MATCH_UNIT_TYPES[BARRACKS].structure?.produces.includes(t) === true ? 0 : 1,
-    ),
+    MATCH_UNIT_TYPES.map((_, t) => (USA.armyWeight[t] === 0 ? -1 : roles.buildOrder.indexOf(producer(t)))),
   );
 });
 

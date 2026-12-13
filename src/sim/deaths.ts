@@ -1,5 +1,6 @@
 // Deaths (tick step 9): remove entities whose hit points reached 0.
-import { HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, STATE_IDLE } from './constants.ts';
+import { AIR_NONE, HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, NO_PAD, STATE_IDLE } from './constants.ts';
+import { clearLostHomes, killDockedJets } from './air.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
 import { bountyPercent } from './income.ts';
 import { clearOrder, setTarget } from './world.ts';
@@ -10,10 +11,12 @@ import type { WorldState } from './world.ts';
  * the next one reused. Before it goes, each dead entity pays its killer's XP and its owner's
  * recovery refund (awardDeath). Then clears every reference to a freed index, so that a later spawn
  * into that index is never mistaken for the old entity. When a structure died, its tiles are
- * free again and flow fields and orders follow at once (section 4.1).
+ * free again and flow fields and orders follow at once (section 4.1). The jets docked on an air
+ * building that dies die with it; a jet whose building died loses its pad (milestone-1 section 3.5).
  */
 export function removeDead(state: WorldState): void {
   const { alive, hp } = state;
+  killDockedJets(state);
   let anyDied = false;
   for (let i = 0; i < state.highWater; i++) {
     if (alive[i] !== 1 || hp[i] > 0) continue;
@@ -23,6 +26,7 @@ export function removeDead(state: WorldState): void {
   }
   if (!anyDied) return;
   clearDanglingReferences(state);
+  clearLostHomes(state);
   applyGroundChange(state);
 }
 
@@ -95,6 +99,10 @@ export function freeEntity(state: WorldState, i: number): void {
   state.harvestNode[i] = NO_NODE;
   state.harvestDock[i] = NO_ENTITY;
   state.killer[i] = NO_ENTITY;
+  state.airState[i] = AIR_NONE;
+  state.home[i] = NO_ENTITY;
+  state.pad[i] = NO_PAD;
+  state.running[i] = 0;
   state.freeStack[state.freeCount] = i;
   state.freeCount += 1;
 }

@@ -3,7 +3,7 @@
 // only through the command sink it is given. All state is integers and arrays indexed
 // by entity or type, so two brains with the same seed and the same world history issue the
 // same commands.
-import { FP_ONE, QUEUE_LIMIT, RESEARCH_DONE, RESEARCH_QUEUED, STATE_IDLE, researchState } from '../sim/index.ts';
+import { FP_ONE, QUEUE_LIMIT, RESEARCH_DONE, RESEARCH_QUEUED, STATE_IDLE, freePads, productionQueueLength, researchState } from '../sim/index.ts';
 import type { AnyCommand, StructureMemory, World } from '../sim/index.ts';
 import { NO_SITE, findSeepSite, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
@@ -259,18 +259,18 @@ function homeTile(world: World, player: number, roles: Roles): { x: number; y: n
 
 /**
  * The faction's army weight of each type times the doctrine's weight of its producer's place in
- * the build order; 'vehicles' favours the last producer of the order (the tech building trains nothing).
+ * the build order; 'infantry' favours the first producer of the order, 'vehicles' the second (the
+ * vehicle building; the tech building trains nothing and the air building comes last).
  */
 function doctrineWeights(doctrine: Doctrine, roles: Roles): Int32Array {
   const weights = new Int32Array(roles.typeCount);
-  let last = 0;
-  for (let t = 0; t < roles.typeCount; t++) last = Math.max(last, roles.category[t]);
+  const vehicles = 1;
   for (let t = 0; t < roles.typeCount; t++) {
     const category = roles.category[t];
     if (category === NONE) continue;
     let doctrineWeight = PLAIN_WEIGHT;
     if (doctrine === 'mixed') doctrineWeight = MIXED_WEIGHT;
-    else if (doctrine === 'infantry' ? category === 0 : category === last) doctrineWeight = FAVOURED_WEIGHT;
+    else if (doctrine === 'infantry' ? category === 0 : category === vehicles) doctrineWeight = FAVOURED_WEIGHT;
     weights[t] = doctrineWeight * roles.armyWeight[t];
   }
   return weights;
@@ -430,13 +430,13 @@ function trainHarvesters(state: BrainState, turn: Turn): void {
 }
 
 /** The own complete structure accepted by `accepts` with the shortest queue below `limit`; ties to the lower index. */
-function shortestQueue(turn: Turn, accepts: (structureType: number) => boolean, limit: number): number {
+function shortestQueue(turn: Turn, accepts: (structureType: number, structure: number) => boolean, limit: number): number {
   const { world } = turn;
   const { scan } = turn.bound;
   let best = NONE;
   for (let k = 0; k < scan.structureCount; k++) {
     const s = scan.structures[k];
-    if (world.constructionLeft[s] !== 0 || !accepts(world.typeIndex[s]) || scan.queueLength[s] >= limit) continue;
+    if (world.constructionLeft[s] !== 0 || !accepts(world.typeIndex[s], s) || scan.queueLength[s] >= limit) continue;
     if (best === NONE || scan.queueLength[s] < scan.queueLength[best]) best = s;
   }
   return best;
@@ -474,7 +474,11 @@ function trainArmy(state: BrainState, turn: Turn): void {
       if (affordable.length === 0) return;
       pick = weightedPick(state, turn, affordable);
     }
-    const producer = shortestQueue(turn, (structureType) => roles.trainsCombat[structureType].includes(pick), ARMY_QUEUE_TARGET);
+    const producer = shortestQueue(
+      turn,
+      (structureType, s) => roles.trainsCombat[structureType].includes(pick) && hasPadFor(turn, s, pick),
+      ARMY_QUEUE_TARGET,
+    );
     train(state, turn, producer, pick);
     state.pendingPick = NONE;
   }
@@ -489,10 +493,20 @@ function trainableCombatTypes(turn: Turn, out: number[]): void {
     const s = scan.structures[k];
     if (world.constructionLeft[s] !== 0 || scan.queueLength[s] >= ARMY_QUEUE_TARGET) continue;
     for (const t of roles.trainsCombat[world.typeIndex[s]]) {
-      if (!out.includes(t) && requirementsMet(roles, scan, t)) out.push(t);
+      if (!out.includes(t) && requirementsMet(roles, scan, t) && hasPadFor(turn, s, t)) out.push(t);
     }
   }
   out.sort((a, b) => a - b);
+}
+
+/**
+ * A jet needs a free pad of its building (section 3.5): the pads free in the world, less the
+ * entries this think already added to the queue (counted as jets, to be safe). Other types always fit.
+ */
+function hasPadFor(turn: Turn, s: number, typeIndex: number): boolean {
+  if (turn.bound.roles.clip[typeIndex] === 0) return true;
+  const added = turn.bound.scan.queueLength[s] - productionQueueLength(turn.world, s);
+  return freePads(turn.world, s) - added > 0;
 }
 
 function weightedPick(state: BrainState, turn: Turn, candidates: readonly number[]): number {

@@ -1,5 +1,5 @@
 // Combat (tick step 7): reload, face and fire at targets in range; mark targets to chase.
-import { ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY } from './constants.ts';
+import { AIR_DOCKED, ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY } from './constants.ts';
 import { angleOf, divTrunc } from './intmath.ts';
 import { isPoweredDown } from './power.ts';
 import { reachSq } from './targeting.ts';
@@ -13,7 +13,9 @@ import type { WorldState } from './world.ts';
  * is measured to its edge. A structure under construction does not fire, nor does a powered structure without power (section 3.1). A target nearer than
  * the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
  * every entity of another player within the splash radius of the target (to its edge) whose
- * armour class its target flag allows, by ascending index (milestone-1 section 3.2).
+ * armour class its target flag allows, by ascending index (milestone-1 section 3.2). A jet fires
+ * only while its clip holds a shot, and each shot takes one (section 3.5); a docked jet is inside
+ * its building, so no splash reaches it.
  */
 export function resolveCombat(state: WorldState): void {
   const { alive, typeIndex, target, x, y, hp, facing, cooldown, engagement, constructionLeft, types } = state;
@@ -35,6 +37,10 @@ export function resolveCombat(state: WorldState): void {
     engagement[i] = ENGAGE_HOLD;
     if (dx !== 0 || dy !== 0) facing[i] = angleOf(dx, dy);
     if (cooldown[i] !== 0 || hp[victim] <= 0 || tooClose(state, type, victim, d)) continue;
+    if (types.isJet[type] === 1) {
+      if (state.ammo[i] === 0) continue;
+      state.ammo[i] -= 1;
+    }
     hit(state, i, victim);
     cooldown[i] = types.cooldownTicks[type];
     state.lastCombatTick[i] = state.tick;
@@ -49,14 +55,24 @@ export function tooClose(state: WorldState, shooterType: number, victim: number,
 }
 
 function splash(state: WorldState, shooter: number, centre: number): void {
+  splashAround(state, shooter, state.x[centre], state.y[centre], centre);
+}
+
+/** A bomb of a bomb run (section 3.5): the bomber's splash around the point (x, y), with no centre target. */
+export function blastAt(state: WorldState, shooter: number, x: number, y: number): void {
+  splashAround(state, shooter, x, y, NO_ENTITY);
+}
+
+/** Hits every live entity of another player but `skip` within the shooter's splash of (cx, cy), by ascending index. */
+function splashAround(state: WorldState, shooter: number, cx: number, cy: number, skip: number): void {
   const { alive, owner, typeIndex, x, y, hp, types } = state;
   const radius = types.splash[typeIndex[shooter]];
   const mask = types.targets[typeIndex[shooter]];
   for (let j = 0; j < state.highWater; j++) {
-    if (j === centre || alive[j] !== 1 || hp[j] <= 0 || owner[j] === owner[shooter]) continue;
+    if (j === skip || alive[j] !== 1 || hp[j] <= 0 || owner[j] === owner[shooter] || state.airState[j] === AIR_DOCKED) continue;
     if (((mask >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
-    const dx = x[j] - x[centre];
-    const dy = y[j] - y[centre];
+    const dx = x[j] - cx;
+    const dy = y[j] - cy;
     if (dx * dx + dy * dy <= reachSq(state, radius, j)) hit(state, shooter, j);
   }
 }

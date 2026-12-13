@@ -7,6 +7,7 @@ import { requireInt } from './validate.ts';
 import { NO_FACTION, addEntity, hasFreeIndex, toState } from './world.ts';
 import type { WorldState } from './world.ts';
 import { RESEARCH_NONE, RESEARCH_QUEUED, completeResearch, researchStateOf } from './upgrades.ts';
+import { dockNewJet, freePadCount } from './air.ts';
 
 export function productionQueueLength(world: World, structure: number): number {
   const state = toState(world);
@@ -52,6 +53,8 @@ export function trainCheck(state: WorldState, player: number, structure: number,
   if (typeIndex >= typeCount) return researchCheck(state, player, structure, typeIndex - typeCount);
   if (!types.produces[state.typeIndex[structure]].includes(typeIndex) || types.buildable[typeIndex] !== 1) return 'not-produced';
   if (!ownsRequirements(state, player, typeIndex)) return 'requires';
+  // A jet owns a pad of the building that trains it (milestone-1 section 3.5).
+  if (types.isJet[typeIndex] === 1 && freePadCount(state, structure) <= 0) return 'pads-full';
   if (state.credits[player] < trainCost(state, player, typeIndex)) return 'credits';
   if (state.queueLength[structure] >= QUEUE_LIMIT) return 'queue-full';
   const cap = state.config.maxUnitsPerPlayer;
@@ -190,6 +193,12 @@ function advanceQueue(state: WorldState, s: number): void {
   if (queueType[first] >= typeCount) {
     // A research entry: the upgrade takes effect, no unit appears.
     completeResearch(state, owner, queueType[first] - typeCount);
+  } else if (state.types.isJet[queueType[first]] === 1) {
+    // A jet appears docked on the lowest free pad of its building (its train check kept one free).
+    if (!hasFreeIndex(state)) return;
+    const jet = addEntity(state, queueType[first], owner, state.x[s], state.y[s]);
+    if (!dockNewJet(state, jet, s)) throw new Error(`advanceQueue: no free pad for a jet of structure ${s}`);
+    state.trained[owner * typeCount + queueType[first]] += 1;
   } else {
     if (!hasFreeIndex(state)) return;
     const tile = exitTile(state, s);

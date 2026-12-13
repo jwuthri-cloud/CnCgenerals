@@ -202,7 +202,7 @@ export type Controller = {
   capturePointAt(hit: Hit): number;
 };
 
-export type ButtonReason = 'credits' | 'requires' | 'queue-full' | 'unit-cap' | 'researched' | 'researching';
+export type ButtonReason = 'credits' | 'requires' | 'pads-full' | 'queue-full' | 'unit-cap' | 'researched' | 'researching';
 
 /** One build or train button of the command bar. */
 export type ButtonState = {

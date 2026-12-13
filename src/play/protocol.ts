@@ -86,6 +86,13 @@ export type Snapshot = {
   /** Max hit points of each row with its owner's upgrades. Left out of hand-made snapshots; then the type's. */
   maxHp?: Int32Array;
   /**
+   * Aircraft (milestone-1 section 3.5), per row: the jet state (AIR_NONE 0, AIR_FLYING 1, AIR_RETURNING 2,
+   * AIR_DOCKED 3 of src/sim/constants.ts), and for an air building its free pads (0 for other rows).
+   * Left out of hand-made snapshots; then every row is 0.
+   */
+  air?: Uint8Array;
+  freePads?: Uint8Array;
+  /**
    * Vision of the simulation (src/sim/vision.ts): per player, width * height codes VISION_UNSEEN,
    * VISION_REMEMBERED or VISION_SEEN, row-major; player p's tiles start at p * width * height.
    */

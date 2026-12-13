@@ -24,7 +24,7 @@ test('the four factions in file order, each with its own types, all on the share
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.types.length),
-    [16, 14, 14, 15],
+    [19, 19, 17, 19],
   );
   MATCH_FACTIONS.forEach((faction, f) => {
     for (const t of faction.types) {
@@ -42,15 +42,15 @@ test('the match constants of section 4: 3,000 credits, a cap of 80, two harveste
   assert.deepEqual(MATCH_START, { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 });
 });
 
-test('each faction starts with its Headquarters and harvester, and builds the infantry, the vehicle, then the tech building', () => {
+test('each faction starts with its Headquarters and harvester, and builds the infantry, the vehicle, the tech, then the air building', () => {
   const ids = (list: readonly number[]) => list.map((t) => MATCH_UNIT_TYPES[t].id);
   assert.deepEqual(
     MATCH_FACTIONS.map((f) => [MATCH_UNIT_TYPES[f.startStructure].id, MATCH_UNIT_TYPES[f.startHarvester].id, ...ids(f.buildOrder)]),
     [
-      ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab'],
-      ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau'],
-      ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau'],
-      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college'],
+      ['usa_headquarters', 'usa_cargo_hauler', 'usa_training_ground', 'usa_vehicle_plant', 'usa_research_lab', 'usa_flight_line'],
+      ['china_headquarters', 'china_ore_loader', 'china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau', 'china_drone_hangar'],
+      ['soviet_headquarters', 'soviet_ore_carrier', 'soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau', 'soviet_rotor_pad'],
+      ['iraq_headquarters', 'iraq_ore_runner', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_staff_college', 'iraq_jet_apron'],
     ],
   );
 });
@@ -188,14 +188,16 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
   );
 });
 
-test('the army mix weights only own army types; the anti-air trucks wait for aircraft (weight 0)', () => {
+test('the army mix weights only own army types; with aircraft in the game, the anti-air trucks are trained too', () => {
   MATCH_FACTIONS.forEach((faction) => {
     faction.armyWeight.forEach((weight, t) => {
       if (weight > 0) assert.ok(faction.types.includes(t) && MATCH_UNIT_TYPES[t].structure === undefined && MATCH_UNIT_TYPES[t].harvester === undefined);
     });
   });
-  assert.equal(MATCH_FACTIONS[1].armyWeight[matchTypeIndex('china_aa_missile_carrier')], 0);
-  assert.equal(MATCH_FACTIONS[3].armyWeight[matchTypeIndex('iraq_air_defence_truck')], 0);
+  assert.equal(MATCH_FACTIONS[1].armyWeight[matchTypeIndex('china_aa_missile_carrier')], 1);
+  assert.equal(MATCH_FACTIONS[3].armyWeight[matchTypeIndex('iraq_air_defence_truck')], 1);
+  // The unarmed Spotter Drone is not trained by the computer player.
+  assert.equal(MATCH_FACTIONS[1].armyWeight[matchTypeIndex('china_spotter_drone')], 0);
 });
 
 test('valid raw data passes and gives the exported data', () => {

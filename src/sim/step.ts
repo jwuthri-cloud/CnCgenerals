@@ -1,6 +1,7 @@
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
-// milestone-1 section 3.1; repairs after the deaths; capture points after the repairs, section
+// milestone-1 section 3.1; aircraft clips, bombs and rearming after combat, section 3.5; repairs after the deaths; capture points after the repairs, section
 // 3.7; income buildings after the capture points, section 3.10; last: vision).
+import { advanceAir } from './air.ts';
 import { advanceCapture } from './capture.ts';
 import { runCommands } from './commands.ts';
 import { resolveCombat } from './combat.ts';
@@ -31,6 +32,7 @@ export function step(world: World): void {
   rebuildGrid(state.acquisitionGrid, alive, typeIndex, owner, x, y, state.highWater);
   acquireTargets(state);
   resolveCombat(state);
+  advanceAir(state);
   moveUnits(state);
   removeDead(state);
   applyRepairs(state);

@@ -1,5 +1,5 @@
 // Target acquisition (tick step 6).
-import { ACQUIRE_INTERVAL, NO_ENTITY, ORDER_MOVE } from './constants.ts';
+import { ACQUIRE_INTERVAL, AIR_DOCKED, AIR_RETURNING, NO_ENTITY, ORDER_MOVE } from './constants.ts';
 import { tooClose } from './combat.ts';
 import { distSq } from './intmath.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
@@ -25,6 +25,8 @@ export function reachSq(state: WorldState, distance: number, target: number): nu
  * construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
  * as its range, at what its owner sees now; it drops a target its owner no longer sees, and
  * a target inside its minimum range. A powered structure without power (section 3.1) drops its target.
+ * Aircraft (section 3.5): a docked or returning jet, and a bomber (it bombs only on a run), hold no
+ * target; a docked jet is inside its building and cannot be a target.
  */
 export function acquireTargets(state: WorldState): void {
   const { alive, typeIndex, order, target, ignoredTarget, constructionLeft, x, y, types, tick } = state;
@@ -32,7 +34,7 @@ export function acquireTargets(state: WorldState): void {
     if (alive[i] !== 1 || order[i] === ORDER_MOVE || constructionLeft[i] > 0) continue;
     const type = typeIndex[i];
     if (types.hasWeapon[type] !== 1) continue;
-    if (isPoweredDown(state, i)) {
+    if (isPoweredDown(state, i) || !mayAcquire(state, i, type)) {
       setTarget(state, i, NO_ENTITY);
       continue;
     }
@@ -50,6 +52,12 @@ export function acquireTargets(state: WorldState): void {
   }
 }
 
+/** A jet holds a target only while flying, and a bomber never: its bombs fall on a run. */
+function mayAcquire(state: WorldState, i: number, type: number): boolean {
+  const air = state.airState[i];
+  return air !== AIR_DOCKED && air !== AIR_RETURNING && state.types.runSpacing[type] === 0;
+}
+
 /** How far entity i looks for targets: its weapon range when indirect, else its sight (both with upgrades). */
 function acquireReach(state: WorldState, i: number): number {
   return state.types.indirect[state.typeIndex[i]] === 1 ? rangeOf(state, i) : sightOf(state, i);
@@ -57,6 +65,7 @@ function acquireReach(state: WorldState, i: number): number {
 
 /** A target stays while within reach, outside the minimum range and, for an indirect weapon, seen by the owner now. */
 function canKeep(state: WorldState, i: number, type: number, j: number, reach: number): boolean {
+  if (state.airState[j] === AIR_DOCKED) return false;
   const d = distSq(state.x[i], state.y[i], state.x[j], state.y[j]);
   if (d > reachSq(state, reach, j) || tooClose(state, type, j, d)) return false;
   return state.types.indirect[type] !== 1 || seesUnitNow(state, state.owner[i], j);
@@ -98,7 +107,7 @@ function nearestEnemy(state: WorldState, i: number): number {
           const d = distSq(px, py, x[j], y[j]);
           if (best !== NO_ENTITY && (d > bestDistSq || (d === bestDistSq && j > best))) continue;
           if (d > reachSq(state, sight, j)) continue;
-          if (((targets >> types.armorClass[typeIndex[j]]) & 1) === 0) continue;
+          if (((targets >> types.armorClass[typeIndex[j]]) & 1) === 0 || state.airState[j] === AIR_DOCKED) continue;
           if (j === ignored && d > reachSq(state, range, j)) continue;
           if (tooClose(state, type, j, d)) continue;
           if (indirect && !seesUnitNow(state, owner[i], j)) continue;
