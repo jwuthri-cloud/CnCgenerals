@@ -1,5 +1,6 @@
 // Port of src/sim/step.ts (docs/unity/port-conventions.md).
-// One simulation tick, in the order of match contract section 4.9 (repairs after the deaths; last: vision).
+// One simulation tick, in the order of match contract section 4.9 (power before construction,
+// milestone-1 section 3.1; repairs after the deaths; last: vision).
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -10,6 +11,7 @@ using static Rts.Sim.DefeatModule;
 using static Rts.Sim.GroundModule;
 using static Rts.Sim.HarvestersModule;
 using static Rts.Sim.MovementModule;
+using static Rts.Sim.PowerModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.RepairModule;
 using static Rts.Sim.SpatialModule;
@@ -31,6 +33,7 @@ namespace Rts.Sim
             int[] x = state.x;
             int[] y = state.y;
             RunCommands(state);
+            UpdatePower(state);
             AdvanceStructures(state);
             ApplyGroundChange(state);
             AdvanceHarvesters(state);

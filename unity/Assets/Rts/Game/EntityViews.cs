@@ -275,6 +275,11 @@ namespace Rts.Game
             view.root.transform.SetPositionAndRotation(
                 new Vector3((float)structures.x[j], (float)structures.y[j], (float)structures.z[j]),
                 Quaternion.identity);
+            if (view.turret != null)
+            {
+                // A defence's turret slot: the rest pose turned about the up axis, as a unit's turret.
+                view.turret.localRotation = Quaternion.AngleAxis((float)structures.turretYawDegrees[j], view.turretAxis) * view.turretRest;
+            }
             // The parent has no scale, so the local scale is the world scale.
             view.root.transform.localScale = new Vector3(1f, (float)structures.grow[j], 1f);
             SetColour(view, structures.colour[j]);

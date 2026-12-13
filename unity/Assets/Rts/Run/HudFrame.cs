@@ -42,7 +42,7 @@ namespace Rts.Run
     /// A place that takes the pointer, from the last Hud.Build. Hud keeps these objects; callers only read them.
     public sealed class HudRegion
     {
-        public string key;      // "panel:top", "panel:minimap", "panel:command", "panel:selection", "panel:end", "speed:1",
+        public string key;      // "panel:top", "panel:power", "panel:minimap", "panel:command", "panel:selection", "panel:end", "speed:1",
                                 // "speed:2", "speed:4", "speed:8", "speed:max", "pause", "minimap", "attack-move", "stop",
                                 // "build:<typeId>", "train:<typeId>", "play-again"
         public string action;   // null (a panel only blocks), "speed", "pause", "minimap", "attack-move", "stop", "build", "train", "new-match"

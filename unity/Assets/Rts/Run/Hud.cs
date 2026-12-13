@@ -85,6 +85,7 @@ namespace Rts.Run
         // Region keys and actions (HudRegion).
         private const string KEY_PANEL_TOP = "panel:top";
         private const string KEY_PANEL_MINIMAP = "panel:minimap";
+        private const string KEY_PANEL_POWER = "panel:power";
         private const string KEY_PANEL_COMMAND = "panel:command";
         private const string KEY_PANEL_SELECTION = "panel:selection";
         private const string KEY_PANEL_END = "panel:end";
@@ -142,6 +143,11 @@ namespace Rts.Run
         private QueueView queue;
         // The units of the viewer over the unit cap, 0 to 1.
         private double unitsShare;
+        // The viewer's power (milestone-1 section 3.1): the bar of the top bar, its tooltip and the minimap switch.
+        // Null in watch mode: no viewer, no bar, the minimap stays on.
+        private PowerView power;
+        private string powerText = "";
+        private string graceText = "";
         // The stat cells of the selection screen, reused.
         private readonly string[] statLabels = new string[4];
         private readonly string[] statValues = new string[4];
@@ -581,6 +587,9 @@ namespace Rts.Run
                 creditsKnown = true;
                 unitsText[0] = stats.units.ToString(CultureInfo.InvariantCulture) + " / " + stats.unitCap.ToString(CultureInfo.InvariantCulture);
                 unitsShare = stats.unitCap > 0 ? Max(0, Min(1, stats.units / (double)stats.unitCap)) : 0;
+                power = HudModelModule.PowerView_(snapshot, deps.viewer.Value);
+                powerText = power.supply.ToString(CultureInfo.InvariantCulture) + " / " + power.demand.ToString(CultureInfo.InvariantCulture);
+                graceText = power.graceSeconds > 0 ? "GRACE " + power.graceSeconds.ToString(CultureInfo.InvariantCulture) + "s" : "";
             }
             else
             {
@@ -1096,6 +1105,7 @@ namespace Rts.Run
                 // The share of the unit cap in use.
                 AddRect(ux + 26, mid + 11, UNITS_VALUE_VIEWER - 8, 2, TRACK);
                 AddRect(ux + 26, mid + 11, (UNITS_VALUE_VIEWER - 8) * unitsShare, 2, unitsShare >= 0.9 ? RED : ACCENT);
+                if (power != null && power.shown) LayOutPower(rx - 10 - POWER_WIDTH, y, height);
             }
             else
             {
@@ -1125,6 +1135,74 @@ namespace Rts.Run
                     Label(x, mid, STRUCTURES_LABEL, "Base", HudAlign.MiddleLeft);
                     Digits(x + STRUCTURES_LABEL + STAT_GAP, mid - 12, 24, 8, INK, structuresText[p], FONT_VALUE, false, HudAlign.MiddleLeft);
                     x += STRUCTURES_LABEL + STAT_GAP + STRUCTURES_VALUE;
+                }
+            }
+            Still();
+        }
+
+        /// The colour of a power level: mint when normal, amber when short, red in a blackout.
+        public static uint PowerColor(string level)
+        {
+            return level == "normal" ? MINT : level == "short" ? ACCENT : RED;
+        }
+
+        /// The power bar left of the resources: "Power", supply / demand, a bar of supply against demand in the
+        /// level's colour, and the USA grace timer. Hovered, a tooltip lists what the power level switches off.
+        private void LayOutPower(double x, double y, double height)
+        {
+            double mid = y + height / 2;
+            GlassPanel(x, y, POWER_WIDTH, height, KEY_PANEL_POWER, false);
+            uint colour = PowerColor(power.level);
+            Label(x + 14, mid, 44, "Power", HudAlign.MiddleLeft);
+            double vx = x + 14 + 46;
+            Digits(vx, mid - 14, 26, 9, colour, powerText, FONT_VALUE, false, HudAlign.MiddleLeft);
+            double share = power.demand == 0 ? 1 : Min(1, power.supply / (double)power.demand);
+            AddRect(vx, mid + 11, POWER_BAR, 2, TRACK);
+            AddRect(vx, mid + 11, POWER_BAR * share, 2, colour);
+            if (graceText.Length > 0)
+            {
+                AddText(vx + POWER_BAR + 6, mid - 12, POWER_WIDTH - (vx + POWER_BAR + 6 - x) - 8, 24, ACCENT_TEXT, graceText, FONT_LABEL, true, HudAlign.MiddleLeft, false);
+            }
+            bool hovered = Hovered(x, y, POWER_WIDTH, height);
+            double light = HoverOf(TOOLTIP_KEY + KEY_PANEL_POWER, hovered);
+            if (light > 0) PowerTooltip(x, y + height + 10, light);
+        }
+
+        /// Supply, demand, the production speed, the grace left, and what the power level switches off now (section 3.1).
+        private void PowerTooltip(double x, double y, double light)
+        {
+            const double width = 300, pad = 16;
+            int lines = 3 + (power.switchedOff.Length > 0 ? power.switchedOff.Length : 1) + (power.graceSeconds > 0 ? 1 : 0);
+            double height = pad + 28 + lines * 20 + pad - 6;
+            Motion(0, -8 * (1 - light), light);
+            GlassPanel(x, y, width, height, null, true);
+            double tx = x + pad, tw = width - 2 * pad, ty = y + pad - 4;
+            AddText(tx, ty, tw, 30, PowerColor(power.level), "POWER " + power.level.ToUpperInvariant(), FONT_TOOLTIP_TITLE, true, HudAlign.MiddleLeft, false);
+            ty += 30;
+            AddRect(tx, ty, tw, 1, HAIR);
+            ty += 4;
+            AddText(tx, ty, tw, 20, INK_DIM, "Supply " + power.supply.ToString(CultureInfo.InvariantCulture) + ", demand " + power.demand.ToString(CultureInfo.InvariantCulture),
+                FONT_HUD, false, HudAlign.MiddleLeft, false);
+            ty += 20;
+            AddText(tx, ty, tw, 20, INK_DIM, "Production speed " + power.speed.ToString(CultureInfo.InvariantCulture) + "%", FONT_HUD, false, HudAlign.MiddleLeft, false);
+            ty += 20;
+            if (power.graceSeconds > 0)
+            {
+                AddText(tx, ty, tw, 20, ACCENT_TEXT, "Grace: no penalty for " + power.graceSeconds.ToString(CultureInfo.InvariantCulture) + " s more", FONT_HUD, true,
+                    HudAlign.MiddleLeft, false);
+                ty += 20;
+            }
+            if (power.switchedOff.Length == 0)
+            {
+                AddText(tx, ty, tw, 20, INK_DIM, "Nothing is switched off", FONT_HUD, false, HudAlign.MiddleLeft, false);
+            }
+            else
+            {
+                AddText(tx, ty, tw, 20, REASON, "Switched off:", FONT_HUD, true, HudAlign.MiddleLeft, false);
+                for (int i = 0; i < power.switchedOff.Length; i++)
+                {
+                    ty += 20;
+                    AddText(tx + 12, ty, tw - 12, 20, REASON, power.switchedOff[i], FONT_HUD, false, HudAlign.MiddleLeft, false);
                 }
             }
             Still();
@@ -1167,6 +1245,16 @@ namespace Rts.Run
             AddText(minimapX + side / 2, top + 6, side / 2, 16, INK_DIM, cameraText, FONT_TINY, true, HudAlign.MiddleRight, false);
             minimapLayout.size = side;
             AddRect(minimapX - 1, minimapY - 1, side + 2, side + 2, 0x000000B0);
+            if (power != null && !power.minimap)
+            {
+                // Short of power (section 3.1): the minimap is off; it shows no map, no pings and takes no pointer.
+                AddRect(minimapX, minimapY, side, side, 0x0A0B0CF0);
+                AddText(minimapX, minimapY, side, side, RED, "MINIMAP OFFLINE\nLOW POWER", FONT_LABEL, true, HudAlign.MiddleCenter, true);
+                Outline(minimapX, minimapY, side, side, HAIR);
+                Brackets(minimapX - 4, minimapY - 4, side + 8, side + 8, RED, 12, 1.5);
+                Still();
+                return;
+            }
             AddImage(minimapX, minimapY, side, side, MINIMAP_IMAGE, WHITE);
             for (int i = 1; i < 4; i++)
             {

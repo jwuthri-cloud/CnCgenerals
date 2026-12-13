@@ -30,6 +30,8 @@ namespace Rts.Run
         // Stat label widths (10 px upper case) and value widths (14 px).
         public const double CREDITS_LABEL = 52, CREDITS_VALUE = 64;
         public const double UNITS_LABEL = 38, UNITS_VALUE_VIEWER = 72, UNITS_VALUE_WATCH = 32;
+        // The power bar of the top bar (milestone-1 section 3.1): the panel and the bar of supply against demand.
+        public const double POWER_WIDTH = 232, POWER_BAR = 84;
         public const double STRUCTURES_LABEL = 34, STRUCTURES_VALUE = 28;
         public const double TIME_LABEL = 30, TIME_VALUE = 52;
         public const double FPS_LABEL = 24, FPS_VALUE = 32;
@@ -94,6 +96,8 @@ namespace Rts.Run
             { "usa_headquarters", "Command centre. Trains Cargo Haulers and takes their cargo." },
             { "usa_training_ground", "Trains infantry." },
             { "usa_vehicle_plant", "Builds vehicles." },
+            { "usa_fuel_cell_array", "Power +40. A deficit has no effect for its first 20 s." },
+            { "usa_missile_battery", "Powered defence: missiles against ground and air." },
             { "usa_cargo_hauler", "Harvester: medium load, fast." },
             { "usa_rifleman", "Basic infantry with a rifle. Strong against infantry." },
             { "usa_missile_team", "Guided missiles against vehicles; also hits aircraft." },
@@ -106,6 +110,8 @@ namespace Rts.Run
             { "china_headquarters", "Command centre. Trains Ore Loaders and takes their cargo." },
             { "china_infantry_hall", "Trains infantry." },
             { "china_vehicle_works", "Builds vehicles." },
+            { "china_grid_station", "Power +100. At 150% of demand, production is 15% faster." },
+            { "china_cannon_tower", "Powered defence: a cannon against ground targets." },
             { "china_ore_loader", "Harvester: small load, cheap, quick to fill." },
             { "china_rifle_trooper", "Basic infantry, the cheapest in the game." },
             { "china_rocket_trooper", "Anti-tank infantry, ground only." },
@@ -116,6 +122,7 @@ namespace Rts.Run
             { "soviet_headquarters", "Command centre. Trains Ore Carriers and takes their cargo." },
             { "soviet_muster_hall", "Trains infantry." },
             { "soviet_tank_works", "Builds vehicles." },
+            { "soviet_gun_emplacement", "Defence with its own generator: a heavy gun against ground targets." },
             { "soviet_ore_carrier", "Harvester: large load, armoured, slow." },
             { "soviet_motor_rifleman", "Basic infantry, tougher than the others." },
             { "soviet_rocket_gunner", "Anti-tank infantry, ground only." },
@@ -127,6 +134,8 @@ namespace Rts.Run
             { "iraq_headquarters", "Command centre. Trains Ore Runners and takes their cargo." },
             { "iraq_infantry_camp", "Trains infantry. Takes harvester cargo, like every Iraq structure." },
             { "iraq_motor_pool", "Builds vehicles. Takes harvester cargo, like every Iraq structure." },
+            { "iraq_gun_post", "Powered defence: a quick cannon against ground targets. Takes harvester cargo." },
+            { "iraq_generator_truck", "Power +45 after standing still for 3 s; none while it moves. No weapon." },
             { "iraq_ore_runner", "Harvester: small load, the fastest." },
             { "iraq_patrol_soldier", "Basic infantry, the fastest on foot." },
             { "iraq_launcher_crew", "Anti-tank infantry, ground only." },

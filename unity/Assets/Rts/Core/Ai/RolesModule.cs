@@ -3,7 +3,7 @@
 // produces, weapon, repair), never from their ids; the player's own start types, build order
 // and army mix come from its faction's data (milestone-1 section 3.8, rule 3).
 // TS: FactionPlan, a structural type that the faction data meets; C# takes the faction data
-// itself (Rts.Data.FactionData), which has the four fields of FactionPlan.
+// itself (Rts.Data.FactionData), which has the seven fields of FactionPlan.
 using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
@@ -89,6 +89,24 @@ namespace Rts.Ai
                     throw new SimException("computer player: build order type " + t + " is not a buildable structure");
                 }
             }
+            int[] power = new int[typeCount];
+            for (int t = 0; t < typeCount; t++) power[t] = types[t].power ?? 0;
+            if (plan.powerSource != -1 && !(power[plan.powerSource] > 0 && types[plan.powerSource].build != null))
+            {
+                throw new SimException("computer player: power source type " + plan.powerSource + " does not supply power");
+            }
+            if (plan.defence != -1 && (!IsType(types, plan.defence) || types[plan.defence].structure == null || types[plan.defence].build == null))
+            {
+                throw new SimException("computer player: defence type " + plan.defence + " is not a buildable structure");
+            }
+            byte[] trainsPower = new byte[typeCount];
+            for (int t = 0; t < typeCount; t++)
+            {
+                if (plan.powerSource != -1 && types[t].structure != null && Includes(types[t].structure.produces, plan.powerSource)) trainsPower[t] = 1;
+            }
+            int powerMargin = 0;
+            foreach (int t in buildOrder) powerMargin = Js.Max(powerMargin, -power[t]);
+            if (plan.defence != -1) powerMargin = Js.Max(powerMargin, -power[plan.defence]);
             int[] category = Filled(typeCount, -1);
             for (int k = buildOrder.Length - 1; k >= 0; k--)
             {
@@ -111,6 +129,12 @@ namespace Rts.Ai
                 buildOrder = buildOrder,
                 armyWeight = plan.armyWeight,
                 category = category,
+                power = power,
+                powerSource = plan.powerSource,
+                trainsPower = trainsPower,
+                powerMargin = powerMargin,
+                defence = plan.defence,
+                defenceCount = plan.defenceCount,
             };
         }
 
@@ -145,5 +169,16 @@ namespace Rts.Ai
         public int[] armyWeight;
         /// Per combat type: the position in buildOrder of its first producer; -1 for other types.
         public int[] category;
+        /// Supply (> 0) or demand (< 0) per type.
+        public int[] power;
+        /// A structure or unit with supply that the player adds for power (rule 4); -1 without a power layer.
+        public int powerSource;
+        /// Per structure type: 1 when it produces the power source (a unit).
+        public byte[] trainsPower;
+        /// The largest demand of a structure the player builds: the margin of rule 4 ("one consumer").
+        public int powerMargin;
+        /// The defence built once the build order is complete, and how many; -1 and 0 for none.
+        public int defence;
+        public int defenceCount;
     }
 }

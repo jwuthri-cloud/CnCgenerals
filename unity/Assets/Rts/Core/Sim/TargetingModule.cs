@@ -6,6 +6,7 @@ using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.SpatialModule;
+using static Rts.Sim.PowerModule;
 using static Rts.Sim.VisionModule;
 using static Rts.Sim.WorldModule;
 using static Rts.Sim.CombatModule;
@@ -29,7 +30,7 @@ namespace Rts.Sim
         /// target. Dead targets were already cleared in the death step. A structure under
         /// construction does nothing. An indirect weapon (milestone-1 section 3.2) reaches instead as far
         /// as its range, at what its owner sees now; it drops a target its owner no longer sees, and
-        /// a target inside its minimum range.
+        /// a target inside its minimum range. A powered structure without power (section 3.1) drops its target.
         public static void AcquireTargets(WorldState state)
         {
             byte[] alive = state.alive;
@@ -47,6 +48,11 @@ namespace Rts.Sim
                 if (alive[i] != 1 || order[i] == ORDER_MOVE || constructionLeft[i] > 0) continue;
                 int type = typeIndex[i];
                 if (types.hasWeapon[type] != 1) continue;
+                if (IsPoweredDown(state, i))
+                {
+                    SetTarget(state, i, NO_ENTITY);
+                    continue;
+                }
                 int sight = AcquireReach(state, type);
                 int ignored = ignoredTarget[i];
                 if (ignored != NO_ENTITY && DistSq(x[i], y[i], x[ignored], y[ignored]) > ReachSq(state, sight, ignored))

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.IntmathModule;
+using static Rts.Sim.PowerModule;
 using static Rts.Sim.TargetingModule;
 
 namespace Rts.Sim
@@ -14,7 +15,7 @@ namespace Rts.Sim
         /// Hits are instant and lower indices fire first. Every unit alive at the start of the tick
         /// fires, even if it was hit this tick; a shooter skips a target whose hit points already
         /// reached 0 this tick, since that target is removed in the death step. Range to a structure
-        /// is measured to its edge. A structure under construction does not fire. A target nearer than
+        /// is measured to its edge. A structure under construction does not fire, nor does a powered structure without power (section 3.1). A target nearer than
         /// the weapon's minimum range is held but not fired at. A splash weapon hits, besides its target,
         /// every entity of another player within the splash radius of the target (to its edge) whose
         /// armour class its target flag allows, by ascending index (milestone-1 section 3.2).
@@ -34,7 +35,7 @@ namespace Rts.Sim
             for (int i = 0; i < state.highWater; i++)
             {
                 engagement[i] = (byte)ENGAGE_NONE;
-                if (alive[i] != 1 || constructionLeft[i] > 0) continue;
+                if (alive[i] != 1 || constructionLeft[i] > 0 || IsPoweredDown(state, i)) continue;
                 int type = typeIndex[i];
                 if (types.hasWeapon[type] != 1) continue;
                 if (cooldown[i] > 0) cooldown[i] -= 1;

@@ -37,26 +37,31 @@ namespace Rts.Tests
         private const string LEFT_HAND = "hand.L";
 
         // The match types that the real units.json leaves to a plain box (UnitVisual.placeholder): the units of
-        // milestone-1 slice 3 that have no model yet.
+        // milestone-1 slice 3 and 4 that have no model yet.
         private static readonly string[] BOX_TYPE_IDS =
         {
+            // Milestone-1 slice 4: the power structures, the defences and the Generator Truck.
+            "usa_fuel_cell_array", "usa_missile_battery", "china_grid_station", "china_cannon_tower",
+            "soviet_gun_emplacement", "iraq_gun_post", "iraq_generator_truck",
         };
 
         // The unit types of the match data, in the order of src/data/match-data.ts. The tests compare the order
         // read at run time with this list, so that a change of the data order shows.
         private static readonly string[] MATCH_TYPE_IDS =
         {
-            "usa_headquarters", "usa_training_ground", "usa_vehicle_plant", "usa_cargo_hauler",
-            "usa_rifleman", "usa_missile_team", "usa_recon_car", "usa_strike_tank",
-            "usa_repair_truck", "usa_long_rifle", "usa_missile_car", "usa_guided_howitzer",
-            "china_headquarters", "china_infantry_hall", "china_vehicle_works", "china_ore_loader",
+            "usa_headquarters", "usa_training_ground", "usa_vehicle_plant", "usa_fuel_cell_array",
+            "usa_missile_battery", "usa_cargo_hauler", "usa_rifleman", "usa_missile_team",
+            "usa_recon_car", "usa_strike_tank", "usa_repair_truck", "usa_long_rifle",
+            "usa_missile_car", "usa_guided_howitzer", "china_headquarters", "china_infantry_hall",
+            "china_vehicle_works", "china_grid_station", "china_cannon_tower", "china_ore_loader",
             "china_rifle_trooper", "china_rocket_trooper", "china_drone_launcher", "china_line_tank",
             "china_aa_missile_carrier", "china_mortar_crew", "soviet_headquarters", "soviet_muster_hall",
-            "soviet_tank_works", "soviet_ore_carrier", "soviet_motor_rifleman", "soviet_rocket_gunner",
-            "soviet_breakthrough_tank", "soviet_salvo_track", "soviet_aa_gun_track", "soviet_assault_gunner",
-            "soviet_fighting_track", "iraq_headquarters", "iraq_infantry_camp", "iraq_motor_pool",
-            "iraq_ore_runner", "iraq_patrol_soldier", "iraq_launcher_crew", "iraq_fast_attack_car",
-            "iraq_cavalry_tank", "iraq_air_defence_truck", "iraq_recovery_crew", "iraq_wheel_gun",
+            "soviet_tank_works", "soviet_gun_emplacement", "soviet_ore_carrier", "soviet_motor_rifleman",
+            "soviet_rocket_gunner", "soviet_breakthrough_tank", "soviet_salvo_track", "soviet_aa_gun_track",
+            "soviet_assault_gunner", "soviet_fighting_track", "iraq_headquarters", "iraq_infantry_camp",
+            "iraq_motor_pool", "iraq_gun_post", "iraq_generator_truck", "iraq_ore_runner",
+            "iraq_patrol_soldier", "iraq_launcher_crew", "iraq_fast_attack_car", "iraq_cavalry_tank",
+            "iraq_air_defence_truck", "iraq_recovery_crew", "iraq_wheel_gun",
         };
 
         // Where the prefabs live (contract, section 5): the asset folder and the Resources path of the game.

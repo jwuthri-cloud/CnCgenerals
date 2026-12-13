@@ -1303,6 +1303,7 @@ namespace Rts.Port.Tests
                     resourceAmount = new int[0],
                     vision = new byte[0], // no sight of a viewer reads it here
                     memory = new int[0],
+                    power = new int[2 * ProtocolModule.POWER_FIELDS],
                 };
             }
 

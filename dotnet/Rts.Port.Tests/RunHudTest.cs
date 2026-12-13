@@ -39,6 +39,58 @@ namespace Rts.Port.Tests
             CheckStatusWrap(report, start);
             CheckEndResults(report, start);
             CheckWatchStats(report, start);
+            CheckPower(report, start);
+        }
+
+        /// The power bar of milestone-1 slice 4: the USA grace timer, the tooltip list of what is switched off, and the
+        /// minimap that goes off while the power is short or out. Snapshot.power: supply, demand, level, effective, grace
+        /// ticks, speed, switched off, per player.
+        private static void CheckPower(Report report, Start start)
+        {
+            int[] saved = start.snapshot.power;
+            try
+            {
+                start.snapshot.power = new int[] { 30, 45, 1, 0, 451, 100, 0, 0, 0, 0, 0, 0, 100, 0 };
+                Person grace = new Person(start);
+                HudFrame frame = grace.hud.Build(0, WIDTH, RUNNING);
+                report.Check(FindText(frame, "GRACE 16s") != null, "power: the grace timer shows its whole seconds", "no text GRACE 16s");
+                report.Check(FindImage(frame, "minimap") != null && grace.hud.FindRegion("minimap") != null, "power: in grace the minimap stays on", "-");
+                HudRegion panel = grace.hud.FindRegion("panel:power");
+                report.Check(panel != null, "power: the bar takes the pointer", "no region panel:power");
+                if (panel != null)
+                {
+                    grace.hud.TakesPointer(panel.x + panel.width / 2, panel.y + panel.height / 2);
+                    grace.hud.Build(100, WIDTH, RUNNING);
+                    frame = grace.hud.Build(400, WIDTH, RUNNING);
+                    report.Check(FindText(frame, "Supply 30, demand 45") != null && FindText(frame, "Nothing is switched off") != null
+                        && FindText(frame, "Grace: no penalty for 16 s more") != null, "power: the tooltip of a short grid in grace", "-");
+                }
+
+                start.snapshot.power = new int[] { 20, 50, 2, 2, 0, 60, 1, 0, 0, 0, 0, 0, 100, 0 };
+                Person dark = new Person(start);
+                frame = dark.hud.Build(0, WIDTH, RUNNING);
+                report.Check(FindImage(frame, "minimap") == null && FindText(frame, "MINIMAP OFFLINE\nLOW POWER") != null && dark.hud.FindRegion("minimap") == null,
+                    "power: in a blackout the minimap is off and takes no pointer", "-");
+                panel = dark.hud.FindRegion("panel:power");
+                if (panel != null)
+                {
+                    dark.hud.TakesPointer(panel.x + panel.width / 2, panel.y + panel.height / 2);
+                    dark.hud.Build(100, WIDTH, RUNNING);
+                    frame = dark.hud.Build(400, WIDTH, RUNNING);
+                }
+                report.Check(panel != null && FindText(frame, "POWER BLACKOUT") != null && FindText(frame, "Production speed 60%") != null
+                    && FindText(frame, "Switched off:") != null && FindText(frame, "Powered defences") != null && FindText(frame, "Minimap") != null
+                    && FindText(frame, "Superweapon countdown") != null, "power: the tooltip lists what a blackout switches off", "-");
+
+                start.snapshot.power = new int[14];
+                Person none = new Person(start);
+                none.hud.Build(0, WIDTH, RUNNING);
+                report.Check(none.hud.FindRegion("panel:power") == null && none.hud.FindRegion("minimap") != null, "power: 0 and 0 shows no bar", "-");
+            }
+            finally
+            {
+                start.snapshot.power = saved;
+            }
         }
 
         // --- HudStyle ------------------------------------------------------------------------------

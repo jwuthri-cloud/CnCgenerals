@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using static Rts.Sim.Js;
 using Rts.Sim;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Sim.InspectModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.VisionModule;
 
@@ -43,6 +44,9 @@ namespace Rts.Ai
                 queueLength = new int[capacity],
                 liveOfType = new int[typeCount],
                 completeOfType = new int[typeCount],
+                readySupply = 0,
+                plannedDemand = 0,
+                pendingPower = 0,
                 anchor = NONE,
                 enemyStructures = new List<StructureMemory>(),
                 enemyStructureHp = 0,
@@ -101,6 +105,9 @@ namespace Rts.Ai
             scan.structureCount = 0;
             Array.Clear(scan.liveOfType, 0, scan.liveOfType.Length);
             Array.Clear(scan.completeOfType, 0, scan.completeOfType.Length);
+            scan.readySupply = 0;
+            scan.plannedDemand = 0;
+            scan.pendingPower = 0;
             scan.anchor = NONE;
             scan.enemyStructureHp = 0;
             scan.enemyCombatCount = 0;
@@ -117,6 +124,7 @@ namespace Rts.Ai
                 return;
             }
             scan.units += 1;
+            if (roles.power[type] > 0) scan.readySupply += roles.power[type];
             if (type == roles.harvesterType)
             {
                 scan.harvesters += 1;
@@ -136,10 +144,21 @@ namespace Rts.Ai
         {
             scan.structures[scan.structureCount++] = i;
             scan.liveOfType[type] += 1;
+            int power = roles.power[type];
+            if (power < 0) scan.plannedDemand -= power;
+            else if (power > 0 && world.constructionLeft[i] != 0) scan.pendingPower += 1;
+            else if (power > 0) scan.readySupply += power;
             int length = ProductionQueueLength(world, i);
             scan.queueLength[i] = length;
             scan.queued += length;
             if (roles.trainsHarvester[type] == 1) scan.queuedHarvesters += length;
+            if (roles.trainsPower[type] == 1)
+            {
+                for (int k = 0; k < length; k++)
+                {
+                    if (roles.power[ProductionQueueEntry(world, i, k)] > 0) scan.pendingPower += 1;
+                }
+            }
             if (world.constructionLeft[i] != 0) return;
             scan.completeOfType[type] += 1;
             bool isHeadquarters = type == roles.headquartersType;
@@ -226,6 +245,12 @@ namespace Rts.Ai
         public int[] queueLength; // per entity, valid for own structures
         public int[] liveOfType; // per type
         public int[] completeOfType; // per type
+        /// Power for rule 4: the supply of complete own structures and of own units with power (parked
+        /// or not), the demand of every own live structure (complete or not), and the power sources on
+        /// their way (structures with supply under construction, queued units with supply).
+        public int readySupply;
+        public int plannedDemand;
+        public int pendingPower;
         /// The first complete own headquarters, else the first complete own structure, else NONE.
         public int anchor;
         /// The enemy structures the player knows of (seen now or remembered), and their last known hit points.

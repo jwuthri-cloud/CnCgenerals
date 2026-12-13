@@ -16,6 +16,8 @@ namespace Rts.Play
         public const int HASH_INTERVAL_TICKS = 300;
         /// Numbers per entry of Snapshot.memory.
         public const int MEMORY_FIELDS = 9;
+        /// Numbers per player of Snapshot.power.
+        public const int POWER_FIELDS = 7;
         /// Tick limit of a match on the page: 2 hours of game time.
         public const int PLAY_MAX_TICKS = 216000;
         public const int REPLAY_FORMAT = 1;
@@ -90,6 +92,9 @@ namespace Rts.Play
         /// serial, type index, owner, x, y (fixed-point centre), hit points, construction ticks left;
         /// by player, then in the order of the simulation.
         public int[] memory; // Int32Array
+        /// Power per player (PowerModule), POWER_FIELDS numbers each: supply, demand, level, effective
+        /// level (POWER_NORMAL, POWER_SHORT, POWER_BLACKOUT), grace ticks left, speed percent, switched off (0 or 1).
+        public int[] power; // Int32Array
     }
 
     /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:

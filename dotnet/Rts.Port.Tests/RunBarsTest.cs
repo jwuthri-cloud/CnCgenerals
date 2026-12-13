@@ -319,12 +319,12 @@ namespace Rts.Port.Tests
         private static void CheckAimOf(Report report)
         {
             Snapshot s = Snap(1, "0,0",
-                "0,1,7,0,5120,5120,2,0,400,1,0,0,0,-;" +   // row 0 at (5, 5), target row 1 at (8, 5)
-                "1,1,4,1,8192,5120,0,0,100,-1,0,0,0,-;" +
-                "2,1,7,0,5120,5120,2,0,400,3,0,0,0,-;" +   // row 2 at (5, 5), target row 3 at (5, 7)
-                "3,1,4,1,5120,7168,0,0,100,-1,0,0,0,-;" +
-                "4,1,7,0,5120,5120,0,256,400,-1,0,0,0,-;" + // row 4: no target, facing 256
-                "5,1,7,0,5120,5120,2,0,400,0,0,0,0,-");    // row 5: its target stands on the same point
+                "0,1,9,0,5120,5120,2,0,400,1,0,0,0,-;" +   // row 0 at (5, 5), target row 1 at (8, 5)
+                "1,1,6,1,8192,5120,0,0,100,-1,0,0,0,-;" +
+                "2,1,9,0,5120,5120,2,0,400,3,0,0,0,-;" +   // row 2 at (5, 5), target row 3 at (5, 7)
+                "3,1,6,1,5120,7168,0,0,100,-1,0,0,0,-;" +
+                "4,1,9,0,5120,5120,0,256,400,-1,0,0,0,-;" + // row 4: no target, facing 256
+                "5,1,9,0,5120,5120,2,0,400,0,0,0,0,-");    // row 5: its target stands on the same point
             double aimX = BattleEffects.AimOf(s, 0, 5, 5, 0);
             report.Check(Math.Abs(aimX) <= 1e-12, "bars: AimOf a target 3 tiles along +x", "got " + aimX + ", expected 0");
             double aimZ = BattleEffects.AimOf(s, 2, 5, 5, 0);
@@ -344,8 +344,8 @@ namespace Rts.Port.Tests
         {
             UnitTypeDef[] types = MatchDataModule.MATCH_UNIT_TYPES;
             Heightfield ground = FlatGround(10);
-            Snapshot attacking = Snap(1, "0,0", "0,1,7,0,5632,6656,2,0,400,1,0,0,0,-;1,1,4,1,8704,6656,0,0,100,-1,0,0,0,-");
-            Snapshot idle = Snap(2, "0,0", "0,1,7,0,5632,6656,0,0,400,-1,0,0,0,-;1,1,4,1,8704,6656,0,0,100,-1,0,0,0,-");
+            Snapshot attacking = Snap(1, "0,0", "0,1,9,0,5632,6656,2,0,400,1,0,0,0,-;1,1,6,1,8704,6656,0,0,100,-1,0,0,0,-");
+            Snapshot idle = Snap(2, "0,0", "0,1,9,0,5632,6656,0,0,400,-1,0,0,0,-;1,1,6,1,8704,6656,0,0,100,-1,0,0,0,-");
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(null);
             BattleEffects effects = new BattleEffects(types);
@@ -409,11 +409,11 @@ namespace Rts.Port.Tests
         /// A rifle (radius 256: diameter 0.5) at (8.5, 6.5) that is gone from the next snapshot.
         private static void CheckDeaths(Report report)
         {
-            const string TANK = "0,1,7,0,5632,6656,0,0,400,-1,0,0,0,-";
+            const string TANK = "0,1,9,0,5632,6656,0,0,400,-1,0,0,0,-";
             Heightfield ground = FlatGround(10);
 
             // Seen by a spectator: one death burst, then one puff, 16 ms old.
-            MarkList marks = DeathMarks(ground, null, TANK + ";3,1,4,1,8704,6656,0,0,100,-1,0,0,0,-", TANK, out _);
+            MarkList marks = DeathMarks(ground, null, TANK + ";3,1,6,1,8704,6656,0,0,100,-1,0,0,0,-", TANK, out _);
             bool seen = marks.count == 2;
             if (seen)
             {
@@ -434,14 +434,14 @@ namespace Rts.Port.Tests
             report.Check(tints, "bars: colours of a death burst and its puff", marks.count + " marks" + (marks.count == 2 ? ": " + MarkText(marks.items[0]) + "; " + MarkText(marks.items[1]) : ""));
 
             // Player 0's tank at (1.5, 1.5) cannot see (14.5, 14.5): no burst.
-            const string FAR_TANK = "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-";
+            const string FAR_TANK = "0,1,9,0,1536,1536,0,0,400,-1,0,0,0,-";
             Sight farSight;
-            marks = DeathMarks(ground, 0, FAR_TANK + ";3,1,4,1,14848,14848,0,0,100,-1,0,0,0,-", FAR_TANK, out farSight);
+            marks = DeathMarks(ground, 0, FAR_TANK + ";3,1,6,1,14848,14848,0,0,100,-1,0,0,0,-", FAR_TANK, out farSight);
             report.Check(!farSight.IsVisible(14.5, 14.5), "bars: the far tile is out of view (test set-up)", "it is in view");
             report.Check(marks.count == 0, "bars: a death out of view makes nothing", marks.count + " marks");
 
             // The same id with a new serial: the old entity died.
-            marks = DeathMarks(ground, null, TANK + ";3,1,4,1,8704,6656,0,0,100,-1,0,0,0,-", TANK + ";3,2,4,1,8704,6656,0,0,100,-1,0,0,0,-", out _);
+            marks = DeathMarks(ground, null, TANK + ";3,1,6,1,8704,6656,0,0,100,-1,0,0,0,-", TANK + ";3,2,6,1,8704,6656,0,0,100,-1,0,0,0,-", out _);
             report.Check(marks.count == 2, "bars: a new serial on the same id is a death", marks.count + " marks");
 
             // One snapshot only: no previous, no death.
@@ -481,7 +481,7 @@ namespace Rts.Port.Tests
             Heightfield ground = FlatGround(10);
             Snapshot snapshot = Snap(1, "5000,0",
                 "0,1,0,0,4096,4096,0,0,2000,-1,0,0,0,-;" + // headquarters, footprint 4 at tile (2, 2), 2000 of 3000 hp
-                "1,1,7,0,8704,8704,2,0,200,-1,0,0,0,-");    // tank at (8.5, 8.5), attacking, 200 of 400 hp
+                "1,1,9,0,8704,8704,2,0,200,-1,0,0,0,-");    // tank at (8.5, 8.5), attacking, 200 of 400 hp
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(0);
             view.Push(snapshot, 0);
@@ -542,12 +542,12 @@ namespace Rts.Port.Tests
         {
             Heightfield ground = FlatGround(10);
             Snapshot s = Snap(1, "0,0",
-                "0,1,7,0,3584,3584,2,0,400,3,0,0,0,-;" +  // A at (3.5, 3.5), target row 3
-                "1,1,7,0,8704,3584,2,0,400,4,0,0,0,-;" +  // B at (8.5, 3.5), target row 4
-                "2,1,7,0,12800,8704,2,0,400,5,0,0,0,-;" + // C at (12.5, 8.5), target row 5
-                "3,1,4,1,3584,6656,0,0,100,-1,0,0,0,-;" + // rifle at (3.5, 6.5)
-                "4,1,4,1,5632,3584,0,0,100,-1,0,0,0,-;" + // rifle at (5.5, 3.5)
-                "5,1,4,1,12800,5632,0,0,100,-1,0,0,0,-"); // rifle at (12.5, 5.5)
+                "0,1,9,0,3584,3584,2,0,400,3,0,0,0,-;" +  // A at (3.5, 3.5), target row 3
+                "1,1,9,0,8704,3584,2,0,400,4,0,0,0,-;" +  // B at (8.5, 3.5), target row 4
+                "2,1,9,0,12800,8704,2,0,400,5,0,0,0,-;" + // C at (12.5, 8.5), target row 5
+                "3,1,6,1,3584,6656,0,0,100,-1,0,0,0,-;" + // rifle at (3.5, 6.5)
+                "4,1,6,1,5632,3584,0,0,100,-1,0,0,0,-;" + // rifle at (5.5, 3.5)
+                "5,1,6,1,12800,5632,0,0,100,-1,0,0,0,-"); // rifle at (12.5, 5.5)
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(null);
             BattleEffects effects = new BattleEffects(MatchDataModule.MATCH_UNIT_TYPES);
@@ -593,7 +593,7 @@ namespace Rts.Port.Tests
         private static void CheckHiddenAttacker(Report report)
         {
             Heightfield ground = FlatGround(10);
-            Snapshot s = Snap(1, "0,0", "0,1,7,0,1536,1536,0,0,400,-1,0,0,0,-;1,1,7,1,14848,14848,2,0,400,2,0,0,0,-;2,1,7,1,13824,14848,0,0,400,-1,0,0,0,-");
+            Snapshot s = Snap(1, "0,0", "0,1,9,0,1536,1536,0,0,400,-1,0,0,0,-;1,1,9,1,14848,14848,2,0,400,2,0,0,0,-;2,1,9,1,13824,14848,0,0,400,-1,0,0,0,-");
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(0);
             BattleEffects effects = new BattleEffects(MatchDataModule.MATCH_UNIT_TYPES);
@@ -617,7 +617,7 @@ namespace Rts.Port.Tests
         /// attacking puts none.
         private static void CheckIneffective(Report report)
         {
-            const string TANK = "0,1,7,1,5632,6656,0,0,300,-1,0,0,0,-";
+            const string TANK = "0,1,9,1,5632,6656,0,0,300,-1,0,0,0,-";
             Heightfield ground = FlatGround(10);
             Func<string, int> count = attackers =>
             {
@@ -633,8 +633,8 @@ namespace Rts.Port.Tests
                     && Close(marks.items[0].size, OverlayStyle.INEFFECTIVE_SIZE) && Close(marks.items[1].size, OverlayStyle.INEFFECTIVE_BAR_WIDTH));
                 return placed ? marks.count : -1;
             };
-            const string RIFLE_ATTACKING = "1,1,4,0,3584,6656,2,0,100,0,0,0,0,-";
-            const string RIFLE_IDLE = "1,1,4,0,3584,6656,0,0,100,0,0,0,0,-";
+            const string RIFLE_ATTACKING = "1,1,6,0,3584,6656,2,0,100,0,0,0,0,-";
+            const string RIFLE_IDLE = "1,1,6,0,3584,6656,0,0,100,0,0,0,0,-";
             const string ROCKET_ATTACKING = "2,1,5,0,3584,5632,2,0,90,0,0,0,0,-";
             report.Check(count(RIFLE_ATTACKING + ";" + ROCKET_ATTACKING) == 2, "bars: a rifle on a tank marks it ineffective", "marks " + count(RIFLE_ATTACKING + ";" + ROCKET_ATTACKING));
             report.Check(count(ROCKET_ATTACKING) == 0, "bars: a rocket team on a tank makes no ineffective mark", "marks " + count(ROCKET_ATTACKING));
@@ -660,7 +660,7 @@ namespace Rts.Port.Tests
         /// 2.4 x (0.65 + 2.05 x 16 / 2000) = 1.59936 wide.
         private static void CheckStructureDeath(Report report)
         {
-            const string TANK = "0,1,7,0,5632,6656,0,0,400,-1,0,0,0,-";
+            const string TANK = "0,1,9,0,5632,6656,0,0,400,-1,0,0,0,-";
             Heightfield ground = FlatGround(10);
             MarkList marks = DeathMarks(ground, null, TANK + ";5,1,0,1,4096,4096,0,0,3000,-1,0,0,0,-", TANK, out _);
             bool ok = marks.count == 2
@@ -692,8 +692,8 @@ namespace Rts.Port.Tests
             MatchView view = ViewModule.CreateMatchView(1);
             Sight sight = SightOf(null);
             Overlay overlay = new Overlay(MatchDataModule.MATCH_UNIT_TYPES, ground);
-            Snapshot first = Snap(1, "0,0", "0,1,7,0,8704,8704,0,0,200,-1,0,0,0,-");
-            Snapshot second = Snap(2, "0,0", "0,1,7,0,9728,8704,0,0,200,-1,0,0,0,-");
+            Snapshot first = Snap(1, "0,0", "0,1,9,0,8704,8704,0,0,200,-1,0,0,0,-");
+            Snapshot second = Snap(2, "0,0", "0,1,9,0,9728,8704,0,0,200,-1,0,0,0,-");
             view.Push(first, 0);
             sight.Update(first);
             overlay.OnSnapshot(view, sight);
