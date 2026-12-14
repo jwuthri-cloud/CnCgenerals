@@ -360,6 +360,7 @@ namespace Rts.Run
                 Snapshot snapshot = LatestSnapshot();
                 RefreshStats(snapshot);
                 RefreshSuperweapons(snapshot, nowMs);
+                RefreshPowers(snapshot);
                 if (deps.viewer != null) RefreshPings(snapshot, nowMs, side);
                 if (deps.viewer != null) RefreshAlerts(snapshot, nowMs);
                 if (deps.controller != null) RefreshCommands(snapshot);
@@ -389,6 +390,7 @@ namespace Rts.Run
             if (deps.viewer != null && deps.projector != null) PowerBadges(clientWidth);
             LayOutTopBar(clientWidth);
             LayOutSuperweapons(clientWidth);
+            LayOutPowers();
             LayOutMinimap(side);
             if (deps.viewer != null) LayOutEvents();
             if (deps.controller != null) LayOutCommandBar(clientWidth);
@@ -530,6 +532,7 @@ namespace Rts.Run
                 else if (region.action == ACTION_UNQUEUE) RequireController().CancelEntry(region.group);
                 else if (region.action == ACTION_EVENT) { if (region.group < events.Count && !double.IsNaN(events[region.group].x)) deps.camera.LookAt(events[region.group].x, events[region.group].z); }
                 else if (region.action == ACTION_SELECT_UNIT) SelectCell(region.group);
+                else if (region.action == ACTION_POWER) PressPower(region.group);
                 else Run(region.action, region.speed, region.typeId);
             }
             else if (region.key == key) RefusedButton(key);
@@ -574,6 +577,7 @@ namespace Rts.Run
         {
             if (letter == null) throw new SimException("match HUD: the hotkey letter must not be null");
             if (deps.controller == null) return false;
+            if (letter.Length > 1) return PressPowerHotkey(letter); // F5 to F8 (HudPowers.cs)
             RefreshCommands(LatestSnapshot());
             if (gridBehind) return false;
             for (int i = 0; i < shownEntries.Count; i++)
@@ -917,6 +921,7 @@ namespace Rts.Run
                 case "guard": return "Guard: left click a point or a unit. Right click or Esc cancels.";
                 case "forceFire": return "Force fire: left click the ground or any unit. Right click or Esc cancels.";
                 case "place": return "Place the " + TypeLabel(mode.typeIndex) + ": left click to build, hold Shift to build more. Right click or Esc cancels.";
+                case "power": return PowerHint(mode);
                 case "target": return mode.reinforce ? "Call reserves: left click an own Headquarters or Forward Post. Right click or Esc cancels." : "Fire: left click a target point. Right click or Esc cancels.";
                 default: throw new SimException("match HUD: unknown mode " + mode.kind);
             }

@@ -46,7 +46,7 @@ namespace Rts.Run
             if (mode.kind == "patrol") return CURSOR_PATROL;
             if (mode.kind == "guard") return CURSOR_GUARD;
             if (mode.kind == "forceFire") return CURSOR_FORCE;
-            if (mode.kind == "target") return CURSOR_TARGET;
+            if (mode.kind == "target" || mode.kind == "power") return CURSOR_TARGET;
             if (mode.kind == "place") return mode.refusal == null || mode.refusal == "pending" ? CURSOR_BUILD : CURSOR_BLOCKED;
             if (controller.selectionKind != "units" || picker == null || view.latest == null) return CURSOR_SELECT;
             Hit hit = picker.HitAt(x, y);
@@ -69,6 +69,18 @@ namespace Rts.Run
             if (hit.kind != "entity" || hit.row >= view.latest.count) return -1;
             hostile = view.latest.owner[hit.row] != viewer;
             return hit.row;
+        }
+
+        /// A fixed point for the aim circle instead of the pointer (the playtest pictures have no pointer); null = the pointer.
+        public GroundPoint aimAt;
+
+        /// In power mode, the ground point under the pointer for the aim circle; else null (also over the HUD).
+        public GroundPoint AimPoint(InputFrame input)
+        {
+            if (controller == null || controller.mode.kind != "power" || hud == null) return null;
+            if (aimAt != null) return aimAt;
+            if (!input.pointerInside || hud.TakesPointer(input.pointerX, input.pointerY)) return null;
+            return camera.GroundAt(input.pointerX, input.pointerY);
         }
 
         public const string CURSOR_SELECT = "select", CURSOR_MOVE = "move", CURSOR_ATTACK = "attack", CURSOR_BUILD = "build", CURSOR_BLOCKED = "blocked", CURSOR_CAPTURE = "capture", CURSOR_TARGET = "target";
@@ -434,6 +446,7 @@ namespace Rts.Run
                     overlayInput.alpha = alpha;
                     overlayInput.stepMs = stepMs;
                     overlayInput.hoverRow = HoverRow(input, out overlayInput.hoverHostile);
+                    overlayInput.aim = AimPoint(input);
                     overlay.Build(overlayInput);
                 }
                 catch (Exception error)

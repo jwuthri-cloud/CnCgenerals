@@ -161,6 +161,8 @@ namespace Rts.Run
             { "iraq_ground_attack_jet", "Cannon jet: four bursts per sortie, then home to its pad." },
             { "iraq_pursuit_jet", "Fast air-to-air jet. Hits aircraft only." },
             { "iraq_scout_helicopter", "Light, fast helicopter with long sight and light guns." },
+            { "usa_kite", "Unarmed survey drone of the Survey Kite power: circles a point, then leaves." },
+            { "china_cover_drone", "Strike Drone of the Air Cover power: guards a point, then leaves." },
             { "iraq_forward_post", "Small, cheap drop-off that extends the build range. Does not keep you in the match." },
             { "iraq_reserve_depot", "Superweapon: a Seasoned battle group appears at your Headquarters or a Forward Post." },
             { "iraq_generator_truck", "Power +45 after standing still for 3 s; none while it moves. No weapon." },

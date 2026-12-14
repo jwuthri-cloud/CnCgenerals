@@ -164,6 +164,7 @@ namespace Rts.Game
         private PlacementView placementView;
         private MatchAudio matchAudio;
         private SuperweaponViews superweaponViews;
+        private PowerViews powerViews;
         private GameObject lookVolume;
         private UnityEngine.Rendering.VolumeProfile lookProfile;
         private double lastFrameMs = -1;
@@ -597,6 +598,9 @@ namespace Rts.Game
             // The superweapon animations (slice 10) draw into the same FxView.
             if (superweaponViews == null) superweaponViews = new SuperweaponViews();
             superweaponViews.Apply(app.view.latest, entityViews, fxView, app.ground, dt);
+            // The rank power effects (slice 9) too.
+            if (powerViews == null) powerViews = new PowerViews();
+            powerViews.Apply(app.view.latest, fxView, app.ground);
             if (propsView != null) fxView.Chimneys(propsView.chimneys, propsView.Shown, dt);
         }
 
@@ -696,6 +700,7 @@ namespace Rts.Game
                 case VIEW_FX:
                     if (superweaponViews != null) superweaponViews.Dispose();
                     superweaponViews = null;
+                    powerViews = null;
                     if (fxView != null) DisposeView(view, fxView.Dispose);
                     fxView = null;
                     lastFrameMs = -1;
