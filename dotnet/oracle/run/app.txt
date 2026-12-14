@@ -20,10 +20,10 @@ over => false
 players => 3000/2/1/false/0;3000/2/1/false/0
 cameraTarget => 18000000,18000000
 ## end watch seed=4 speed=max
-result => seed=4 ticks=39395 winner=0 reason=elimination finalHash=1746421247 players=595/33/15/false;1658/0/0/true
-tick => 39395
+result => seed=4 ticks=18467 winner=1 reason=elimination finalHash=1939320688 players=1655/0/0/true;487/57/11/false
+tick => 18467
 over => true
-players => 595/33/15/false/0;1658/0/0/true/0
+players => 1655/0/0/true/0;487/57/11/false/0
 ## controller person seed=4 speed=1 fog=on
 selection => 2/1/usa_cargo_hauler/20500000/20500000;3/1/usa_cargo_hauler/20500000/19500000
 selectionKind => units

@@ -363,7 +363,7 @@ export const RAW_USA = {
   powers: [
     { id: 'usa_survey_kite', name: 'Survey Kite', text: 'An unarmed drone (the Survey Kite) flies from the Headquarters to the point, circles there for 15 s, then leaves', rank: 2, cooldownTicks: 100 * 30, kind: 'scout', aim: 'any', stat: null, amount: 0, radius: 0, durationTicks: 15 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: ['usa_kite'], count: 0 },
     { id: 'usa_supply_contract', name: 'Supply Contract', text: '+600 credits at once', rank: 2, cooldownTicks: 300 * 30, kind: 'credits', aim: 'none', stat: null, amount: 600, radius: 0, durationTicks: 0, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
-    { id: 'usa_marked_strike', name: 'Marked Strike', text: 'After 3 s, 350 Blast within 1.5 tiles of a known point', rank: 3, cooldownTicks: 300 * 30, kind: 'strike', aim: 'known', stat: null, amount: 0, radius: T + T / 2, durationTicks: 0, delayTicks: 3 * 30, damage: 350, damageType: 'blast', targets: 'ground', units: [], count: 0 },
+    { id: 'usa_marked_strike', name: 'Marked Strike', text: 'After 3 s, 450 Blast within 1.5 tiles of a known point', rank: 3, cooldownTicks: 300 * 30, kind: 'strike', aim: 'known', stat: null, amount: 0, radius: T + T / 2, durationTicks: 0, delayTicks: 3 * 30, damage: 450, damageType: 'blast', targets: 'ground', units: [], count: 0 },
     { id: 'usa_sentry_posture', name: 'Sentry Posture', text: 'All own units +2 tiles sight and weapon range for 15 s', rank: 4, cooldownTicks: 270 * 30, kind: 'boost', aim: 'none', stat: 'reach', amount: 2 * T, radius: 0, durationTicks: 15 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
   ],
   ai: {

@@ -31,6 +31,8 @@ const T = (id: string) => matchTypeIndex(id);
 const P = (id: string) => MATCH_POWERS.findIndex((p) => p.id === id);
 const at = (tile: number) => tile * FP_ONE + (FP_ONE >> 1);
 const TOP_MERIT = 12_000;
+const LINE_TANK_HP = MATCH_UNIT_TYPES[T('china_line_tank')].maxHp;
+const LINE_TANK_COST = MATCH_UNIT_TYPES[T('china_line_tank')].build!.cost;
 
 function world(factions: string[], options: { resources?: { tileX: number; tileY: number; amount: number }[] } = {}): World {
   return createWorld({
@@ -98,7 +100,7 @@ test('merit: an enemy destroyed gives its cost to the killer’s owner; ranks an
   w.hp[enemy] = 1;
   for (let k = 0; k < 120 && w.alive[enemy] === 1; k++) step(w);
   assert.equal(w.alive[enemy], 0);
-  assert.equal(w.merit[0], 650);
+  assert.equal(w.merit[0], LINE_TANK_COST);
   assert.equal(w.merit[1], 0);
   assert.equal(w.alive[tank], 1);
   assert.equal(playerRank(w, 0), 1);
@@ -191,7 +193,7 @@ test('USA Supply Contract: +600 credits at once (slice 9 balance: was 1,500)', (
   assert.equal(w.credits[0], before + 600);
 });
 
-test('USA Marked Strike: 3 s after the cast, 350 Blast within 1.5 tiles; the caster earns the merit', () => {
+test('USA Marked Strike: 3 s after the cast, 450 Blast within 1.5 tiles; the caster earns the merit', () => {
   const w = world(['usa', 'china']);
   spawnUnit(w, T('usa_rifleman'), 0, at(10), at(14));
   const near = spawnUnit(w, T('china_rifle_trooper'), 1, at(10), at(10));
@@ -202,12 +204,12 @@ test('USA Marked Strike: 3 s after the cast, 350 Blast within 1.5 tiles; the cas
   const merit = w.merit[0];
   assert.equal(powerZones(w).length, 1, 'the public marker');
   steps(w, 88);
-  assert.equal(w.hp[tank], 420, 'nothing before the 3 s');
+  assert.equal(w.hp[tank], LINE_TANK_HP, 'nothing before the 3 s');
   step(w);
   step(w);
-  assert.equal(w.alive[near], 0, 'infantry: 350 x 175%');
-  assert.equal(w.hp[tank], 420 - 175, 'heavy armour: 350 x 50%');
-  assert.equal(w.hp[far], 420, 'outside 1.5 tiles');
+  assert.equal(w.alive[near], 0, 'infantry: 450 x 175%');
+  assert.equal(w.hp[tank], LINE_TANK_HP - 225, 'heavy armour: 450 x 50%');
+  assert.equal(w.hp[far], LINE_TANK_HP, 'outside 1.5 tiles');
   assert.equal(w.merit[0] - merit, MATCH_UNIT_TYPES[T('china_rifle_trooper')].build!.cost);
   assert.equal(powerZones(w).length, 0);
 });
@@ -220,11 +222,11 @@ test('USA Sentry Posture: +2 tiles sight and weapon range for 15 s', () => {
   const enemy = spawnUnit(w, T('china_line_tank'), 1, at(16), at(10));
   const power = owning(w, 0, 'usa_sentry_posture');
   steps(w, 60);
-  assert.equal(w.hp[enemy], 420, 'out of range without the boost');
+  assert.equal(w.hp[enemy], LINE_TANK_HP, 'out of range without the boost');
   assert.notEqual(visionAt(w, 0, 10 * SIDE + 18), VISION_SEEN, '8 tiles: outside 7 tiles of sight');
   castNow(w, 0, power);
   steps(w, 60);
-  assert.ok(w.hp[enemy] < 420, 'in range with the boost');
+  assert.ok(w.hp[enemy] < LINE_TANK_HP, 'in range with the boost');
   assert.equal(visionAt(w, 0, 10 * SIDE + 18), VISION_SEEN, 'seen with 9 tiles of sight');
   steps(w, 15 * 30);
   const hp = w.hp[enemy];
@@ -240,7 +242,7 @@ test('China Militia Call-up: 6 Rifle Troopers appear at the Headquarters', () =>
   assert.equal(countOfType(w, 0, T('china_rifle_trooper')), 6);
 });
 
-test('China Rush Order: construction and queues at double speed for 30 s', () => {
+test('China Rush Order: construction and queues at 1.5 times the speed for 30 s', () => {
   const w = world(['china', 'usa']);
   const power = owning(w, 0, 'china_rush_order');
   const site = spawnStructure(w, T('china_vehicle_works'), 0, 10, 10);
@@ -252,10 +254,10 @@ test('China Rush Order: construction and queues at double speed for 30 s', () =>
   castNow(w, 0, power);
   const boosted = w.constructionLeft[site];
   steps(w, 10);
-  assert.equal(boosted - w.constructionLeft[site], 20, 'two per tick');
+  assert.equal(boosted - w.constructionLeft[site], 15, 'one and a half per tick');
 });
 
-test('China Signal Jam: enemy units and defences within 8 tiles cannot fire for 12 s', () => {
+test('China Signal Jam: enemy units and defences within 6 tiles cannot fire for 8 s', () => {
   const w = world(['china', 'usa']);
   // A target without a weapon, so it never wins the fight and promotes itself.
   const target = spawnUnit(w, T('china_ore_loader'), 0, at(10), at(10));
@@ -263,28 +265,28 @@ test('China Signal Jam: enemy units and defences within 8 tiles cannot fire for 
   const power = owning(w, 0, 'china_signal_jam');
   w.hp[target] = 100_000;
   castNow(w, 0, power, at(10), at(10));
-  steps(w, 12 * 30 - 2);
+  steps(w, 8 * 30 - 2);
   assert.equal(w.hp[target], 100_000, 'jammed: no shot');
   steps(w, 60);
-  assert.ok(w.hp[target] < 100_000, 'fires again after 12 s');
+  assert.ok(w.hp[target] < 100_000, 'fires again after 8 s');
   assert.equal(w.alive[enemy], 1);
 });
 
-test('China Air Cover: 4 Cover Drones appear over a known point, attack, and leave after 30 s', () => {
+test('China Air Cover: 2 Cover Drones appear over a known point, attack, and leave after 20 s', () => {
   const w = world(['china', 'usa']);
   spawnUnit(w, T('china_rifle_trooper'), 0, at(20), at(14));
   const enemy = spawnUnit(w, T('usa_strike_tank'), 1, at(20), at(20));
   step(w);
   const power = owning(w, 0, 'china_air_cover');
   castNow(w, 0, power, at(20), at(20));
-  assert.equal(countOfType(w, 0, T('china_cover_drone')), 4);
+  assert.equal(countOfType(w, 0, T('china_cover_drone')), 2);
   steps(w, 120);
   assert.ok(w.hp[enemy] < 480 || w.alive[enemy] === 0, 'the drones attack');
-  steps(w, 30 * 30);
+  steps(w, 20 * 30);
   assert.equal(countOfType(w, 0, T('china_cover_drone')), 0, 'they left');
 });
 
-test('Soviet Road March: all own units +30% speed for 20 s', () => {
+test('Soviet Road March: all own units +10% speed for 20 s', () => {
   const w = world(['soviet', 'usa']);
   const tank = spawnUnit(w, T('soviet_breakthrough_tank'), 0, at(4), at(10));
   const power = owning(w, 0, 'soviet_road_march');
@@ -296,7 +298,7 @@ test('Soviet Road March: all own units +30% speed for 20 s', () => {
   castNow(w, 0, power);
   x = w.x[tank];
   step(w);
-  assert.equal(w.x[tank] - x, 67, '52 + 30%, truncated');
+  assert.equal(w.x[tank] - x, 57, '52 + 10%, truncated');
 });
 
 test('Soviet Field Promotion: up to 6 listed own units gain one level; an Ace stays', () => {
@@ -309,7 +311,7 @@ test('Soviet Field Promotion: up to 6 listed own units gain one level; an Ace st
   assert.deepEqual(units.map((i) => entityLevel(w, i)), [3, 1, 1, 1, 1, 1, 1, 0]);
 });
 
-test('Soviet Smoke Screen: for 20 s the enemy does not see in, and cannot target a unit inside from outside', () => {
+test('Soviet Smoke Screen: for 12 s the enemy does not see in, and cannot target a unit inside from outside', () => {
   const w = world(['soviet', 'usa']);
   const tank = spawnUnit(w, T('soviet_breakthrough_tank'), 0, at(15), at(10));
   const enemy = spawnUnit(w, T('usa_rifleman'), 1, at(18), at(10));
@@ -318,13 +320,14 @@ test('Soviet Smoke Screen: for 20 s the enemy does not see in, and cannot target
   const power = owning(w, 0, 'soviet_smoke_screen');
   // The tank holds fire: only the rifle's shots count here.
   issueCommand(w, { tick: w.tick, player: 0, seq: seq++, type: 'move', units: [tank], x: at(15), y: at(10) });
-  castNow(w, 0, power, at(10), at(10));
+  // The tank stands 2 tiles inside the 4-tile smoke; the rifle 5 tiles from its centre, outside.
+  castNow(w, 0, power, at(13), at(10));
   const hp = w.hp[tank];
   steps(w, 90);
   assert.equal(w.hp[tank], hp, 'not targeted from outside');
-  assert.notEqual(visionAt(w, 1, 10 * SIDE + 10), VISION_SEEN, 'the centre is hidden from the enemy');
-  assert.equal(visionAt(w, 0, 10 * SIDE + 10), VISION_SEEN, 'the caster still sees it');
-  steps(w, 20 * 30);
+  assert.notEqual(visionAt(w, 1, 10 * SIDE + 13), VISION_SEEN, 'the centre is hidden from the enemy');
+  assert.equal(visionAt(w, 0, 10 * SIDE + 13), VISION_SEEN, 'the caster still sees it');
+  steps(w, 12 * 30);
   assert.ok(w.hp[tank] < hp, 'targeted after the smoke');
 });
 
