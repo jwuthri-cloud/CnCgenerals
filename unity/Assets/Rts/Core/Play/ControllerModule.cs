@@ -488,6 +488,25 @@ namespace Rts.Play
             ToIdle();
         }
 
+        // --- Rank powers (milestone-1 section 3.4) ----------------------------------------------------
+
+        /// Casts the power of the mode at the clicked point; a known-point power on an unknown point tells the player and keeps the mode.
+        private void PowerClick(Mode power, Hit hit)
+        {
+            GroundPoint point = PointOf(hit);
+            if (point == null) return;
+            int x = ToFixedPoint(point.x, map.width);
+            int y = ToFixedPoint(point.z, map.height);
+            if (power.known && !HudModelModule.KnowsPoint(RequireLatest(), viewer, x, y, map.width, map.height))
+            {
+                deps.notify("not-known");
+                return;
+            }
+            deps.send(new PlayerIntent { type = "cast", power = power.power, x = x, y = y, units = new EntityRef[0] });
+            deps.marker(point.x, point.z, "attack");
+            ToIdle();
+        }
+
         // --- Selection rules -------------------------------------------------------------------------
 
         /// The row of an entity hit on one of the viewer's entities, else -1.
@@ -603,6 +622,11 @@ namespace Rts.Play
             if (mode.kind == "target")
             {
                 TargetClick(mode, hit);
+                return;
+            }
+            if (mode.kind == "power")
+            {
+                PowerClick(mode, hit);
                 return;
             }
             if (ControllerModule.IsUnitMode(mode))
@@ -736,6 +760,33 @@ namespace Rts.Play
             FireButton button = HudModelModule.FireButton_(RequireLatest(), viewer, row);
             if (button == null || !button.enabled) return;
             SetMode(new Mode { kind = "target", structure = new EntityRef { id = selection[0].id, serial = selection[0].serial }, reinforce = button.reinforce });
+        }
+
+        /// Buys rank power `power` (an index into the match's powers) when its button says "buy".
+        public void BuyPower(int power)
+        {
+            foreach (PowerButton button in HudModelModule.PowerButtons(RequireLatest(), viewer))
+            {
+                if (button.power == power && button.state == "buy") deps.send(new PlayerIntent { type = "buyPower", power = power });
+            }
+        }
+
+        /// Uses rank power `power` when it is ready: at once without an aim; on the selected own units for
+        /// Field Promotion; else starts the power mode (the next left click aims it).
+        public void UsePower(int power)
+        {
+            PowerButton button = null;
+            foreach (PowerButton b in HudModelModule.PowerButtons(RequireLatest(), viewer))
+            {
+                if (b.power == power) button = b;
+            }
+            if (button == null || button.state != "ready") return;
+            if (button.aim == "none") deps.send(new PlayerIntent { type = "cast", power = power, x = 0, y = 0, units = new EntityRef[0] });
+            else if (button.aim == "units")
+            {
+                if (selectionKind == "units") deps.send(new PlayerIntent { type = "cast", power = power, x = 0, y = 0, units = ControllerModule.CopyRefs(selection) });
+            }
+            else SetMode(new Mode { kind = "power", power = power, radius = button.radius, known = button.aim == "known" });
         }
 
         /// Queues one unit at the selected structure.

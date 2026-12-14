@@ -615,6 +615,141 @@ namespace Rts.Play
             return null;
         }
 
+        // ---- Player rank and rank powers (section 3.4) ----
+
+        /// Hotkeys of the four power buttons, in data order (docs/unity/README.md, controls).
+        public static readonly string[] POWER_HOTKEYS = { "F5", "F6", "F7", "F8" };
+
+        /// The viewer's rank panel; rank 1 with nothing when the snapshot has no ranks.
+        public static RankPanel RankPanel_(Snapshot snapshot, int player)
+        {
+            CheckPlayer(snapshot, player);
+            int[] merits = Rts.Data.MatchDataModule.MATCH_DATA.rankMerit;
+            int[] ranks = snapshot.ranks;
+            int merit = ranks == null ? 0 : ranks[player * ProtocolModule.RANK_FIELDS];
+            int rank = ranks == null ? 1 : ranks[player * ProtocolModule.RANK_FIELDS + 1];
+            return new RankPanel
+            {
+                rank = rank,
+                topRank = merits.Length,
+                merit = merit,
+                nextMerit = rank < merits.Length ? merits[rank] : (int?)null,
+                points = ranks == null ? 0 : ranks[player * ProtocolModule.RANK_FIELDS + 2],
+            };
+        }
+
+        private static readonly string[] AIM_NAMES = { "none", "any", "known", "units" };
+
+        /// The rank powers of the viewer's faction, in data order; none while the viewer has no entity.
+        public static List<PowerButton> PowerButtons(Snapshot snapshot, int player)
+        {
+            CheckPlayer(snapshot, player);
+            List<PowerButton> buttons = new List<PowerButton>();
+            bool anyRow;
+            int? faction = FactionOf(snapshot, player, Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, out anyRow);
+            if (!anyRow || faction == null) return buttons;
+            RankPanel panel = RankPanel_(snapshot, player);
+            PowerDef[] powers = Rts.Data.MatchDataModule.MATCH_POWERS;
+            for (int power = 0; power < powers.Length; power++)
+            {
+                PowerDef def = powers[power];
+                if (def.faction != faction.Value) continue;
+                int at = (player * powers.Length + power) * ProtocolModule.POWER_STATE_FIELDS;
+                bool owned = snapshot.powers != null && snapshot.powers[at] == 1;
+                int cooldown = owned ? snapshot.powers[at + 1] : 0;
+                string state;
+                if (owned) state = cooldown == 0 ? "ready" : "cooldown";
+                else if (panel.rank < def.rank) state = "rank";
+                else state = panel.points > 0 ? "buy" : "points";
+                bool aimed = def.aim == POWER_AIM_ANY || def.aim == POWER_AIM_KNOWN;
+                buttons.Add(new PowerButton
+                {
+                    power = power,
+                    id = def.id,
+                    label = Rts.Data.MatchDataModule.MATCH_DATA.powerNames[power],
+                    text = Rts.Data.MatchDataModule.MATCH_DATA.powerTexts[power],
+                    hotkey = buttons.Count < POWER_HOTKEYS.Length ? POWER_HOTKEYS[buttons.Count] : "",
+                    rank = def.rank,
+                    state = state,
+                    seconds = CeilSeconds(cooldown),
+                    cooldownSeconds = CeilSeconds(def.cooldownTicks),
+                    aim = AIM_NAMES[def.aim],
+                    radius = aimed ? MarkerRadius(power) : 0,
+                });
+            }
+            return buttons;
+        }
+
+        /// World units of the circle drawn for power `power`: its radius, or the spread of the units it summons.
+        private static double MarkerRadius(int power)
+        {
+            PowerDef def = Rts.Data.MatchDataModule.MATCH_POWERS[power];
+            return (def.radius > 0 ? def.radius : 2 * FP_ONE) / (double)FP_ONE;
+        }
+
+        private static string ZoneKind(int kind)
+        {
+            if (kind == POWER_STRIKE) return "strike";
+            if (kind == POWER_JAM) return "jam";
+            if (kind == POWER_SMOKE) return "smoke";
+            if (kind == POWER_HEAL) return "heal";
+            return null;
+        }
+
+        /// Every power effect at a point under way, in cast order: public to every player.
+        public static List<PowerMarker> PowerMarkers(Snapshot snapshot)
+        {
+            int[] list = snapshot.zones;
+            List<PowerMarker> markers = new List<PowerMarker>();
+            if (list == null) return markers;
+            for (int k = 0; k < list.Length; k += ProtocolModule.ZONE_FIELDS)
+            {
+                int owner = list[k];
+                int power = list[k + 1];
+                int left = list[k + 4];
+                int age = list[k + 5];
+                PowerDef def = Rts.Data.MatchDataModule.MATCH_POWERS[power];
+                string kind = ZoneKind(def.kind);
+                if (kind == null) throw new SimException("hud: power " + def.id + " leaves no zone");
+                markers.Add(new PowerMarker
+                {
+                    owner = owner,
+                    power = power,
+                    label = Rts.Data.MatchDataModule.MATCH_DATA.powerNames[power],
+                    kind = kind,
+                    x = list[k + 2] / (double)FP_ONE,
+                    z = list[k + 3] / (double)FP_ONE,
+                    radius = def.radius / (double)FP_ONE,
+                    seconds = CeilSeconds(Js.Max(0, left)),
+                    age = age,
+                    length = age + Js.Max(0, left),
+                });
+            }
+            return markers;
+        }
+
+        /// The viewer knows the fixed-point point (x, y) as the simulation's targeting rule reads it: the
+        /// tile under it is seen now, or it lies on a remembered enemy structure. The page checks before it
+        /// sends; the simulation decides. A point on a tile boundary counts on its lower tile here.
+        public static bool KnowsPoint(Snapshot snapshot, int player, int x, int y, int width, int height)
+        {
+            int tileX = x >> FP_SHIFT;
+            int tileY = y >> FP_SHIFT;
+            if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
+            if (snapshot.vision[player * width * height + tileY * width + tileX] == VISION_SEEN) return true;
+            int[] memory = snapshot.memory;
+            for (int k = 0; k < memory.Length; k += ProtocolModule.MEMORY_FIELDS)
+            {
+                if (memory[k] != player) continue;
+                UnitTypeDef type = TypeAt(Rts.Data.MatchDataModule.MATCH_UNIT_TYPES, memory[k + 3]);
+                int side = type.structure != null ? type.structure.footprint : 0;
+                int left = (memory[k + 5] - type.radius) >> FP_SHIFT;
+                int top = (memory[k + 6] - type.radius) >> FP_SHIFT;
+                if (tileX >= left && tileX < left + side && tileY >= top && tileY < top + side) return true;
+            }
+            return false;
+        }
+
         /// Game time as "m:ss".
         public static string FormatClock(int tick)
         {

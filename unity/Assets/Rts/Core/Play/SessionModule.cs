@@ -96,8 +96,9 @@ namespace Rts.Play
                 slot = command.slot,
                 target = command.target,
                 order = command.order,
+                power = command.power,
             };
-            if (command.type == "build" || command.type == "train" || command.type == "cancel" || command.type == "rally" || command.type == "fire") return copy;
+            if (command.type == "build" || command.type == "train" || command.type == "cancel" || command.type == "rally" || command.type == "fire" || command.type == "buyPower") return copy;
             copy.units = Js.Copy(command.units);
             return copy;
         }
@@ -154,6 +155,15 @@ namespace Rts.Play
                 case "hold":
                     ValidateUnitRefs(world, intent.units);
                     return;
+                case "buyPower":
+                    RequireInteger(intent.power, 0, (world.config.powers?.Length ?? 0) - 1, "intent.power");
+                    return;
+                case "cast":
+                    RequireInteger(intent.power, 0, (world.config.powers?.Length ?? 0) - 1, "intent.power");
+                    RequireInteger(intent.x, 0, (width << FP_SHIFT) - 1, "intent.x");
+                    RequireInteger(intent.y, 0, (height << FP_SHIFT) - 1, "intent.y");
+                    ValidateUnitRefs(world, intent.units);
+                    return;
                 case "guard":
                 case "patrol":
                 case "attackGround":
@@ -167,7 +177,7 @@ namespace Rts.Play
                 default:
                     // TS: String(type); a C# null stands for a missing type (JS undefined).
                     throw new SimException(
-                        "intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got "
+                        "intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround, waypoint, buyPower or cast, got "
                         + (intent.type ?? "undefined"));
             }
         }
@@ -328,6 +338,10 @@ namespace Rts.Play
                 case "fire":
                     if (!IsCurrent(intent.structure)) return null;
                     return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = intent.structure.id, x = intent.x, y = intent.y };
+                case "buyPower":
+                    return new Command { tick = tick, player = player, seq = seq, type = "buyPower", power = intent.power };
+                case "cast":
+                    return new Command { tick = tick, player = player, seq = seq, type = "cast", power = intent.power, x = intent.x, y = intent.y, units = LiveUnitsOf(intent.units, player) };
                 case "attack":
                 {
                     int[] units = LiveUnitsOf(intent.units, player);

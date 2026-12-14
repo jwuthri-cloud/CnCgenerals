@@ -260,6 +260,8 @@ function commandText(command) {
   if (command.type === 'attack') return `${head} units=${list(command.units)} target=${command.target}`;
   if (command.type === 'hold') return `${head} units=${list(command.units)}`;
   if (command.type === 'waypoint') return `${head} units=${list(command.units)} order=${command.order} x=${command.x} y=${command.y} target=${command.target}`;
+  if (command.type === 'buyPower') return `${head} power=${command.power}`;
+  if (command.type === 'cast') return `${head} power=${command.power} x=${command.x} y=${command.y} units=${list(command.units)}`;
   return `${head} units=${list(command.units)} x=${command.x} y=${command.y}`;
 }
 

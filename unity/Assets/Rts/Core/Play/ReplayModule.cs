@@ -49,6 +49,8 @@ namespace Rts.Play
             { "patrol", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
             { "attackGround", new[] { "tick", "player", "seq", "type", "units", "x", "y" } },
             { "waypoint", new[] { "tick", "player", "seq", "type", "units", "order", "x", "y", "target" } },
+            { "buyPower", new[] { "tick", "player", "seq", "type", "power" } },
+            { "cast", new[] { "tick", "player", "seq", "type", "power", "x", "y", "units" } },
         };
 
         public static ReplayCheck RunReplay(JsonValue replay, MatchMap map, Dictionary<string, string> mapSources, AiFactory createAi)
@@ -264,7 +266,7 @@ namespace Rts.Play
                 {
                     throw Fail(
                         path + ".type",
-                        "expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got "
+                        "expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround, waypoint, buyPower or cast, got "
                         + Describe(type));
                 }
                 JsonValue command = ExpectRecord(values[k], path, COMMAND_KEYS[type.stringValue]);
@@ -386,6 +388,27 @@ namespace Rts.Play
                     };
                 case "waypoint":
                     return ReadWaypoint(command, path, head, world);
+                case "buyPower":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "buyPower",
+                        power = (int)ExpectInteger(command.Get("power"), path + ".power", 0, (world.config.powers?.Length ?? 0) - 1),
+                    };
+                case "cast":
+                    return new Command
+                    {
+                        tick = head.tick,
+                        player = head.player,
+                        seq = head.seq,
+                        type = "cast",
+                        power = (int)ExpectInteger(command.Get("power"), path + ".power", 0, (world.config.powers?.Length ?? 0) - 1),
+                        x = (int)ExpectInteger(command.Get("x"), path + ".x", 0, (width << FP_SHIFT) - 1),
+                        y = (int)ExpectInteger(command.Get("y"), path + ".y", 0, (height << FP_SHIFT) - 1),
+                        units = ReadUnits(command.Get("units"), path + ".units", world.capacity),
+                    };
                 case "stop":
                     return new Command
                     {

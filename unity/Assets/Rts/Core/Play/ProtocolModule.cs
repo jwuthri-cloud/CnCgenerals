@@ -30,6 +30,12 @@ namespace Rts.Play
         public const int SUPERWEAPON_FIELDS = 6;
         /// Numbers per use of Snapshot.strikes.
         public const int STRIKE_FIELDS = 6;
+        /// Numbers per player of Snapshot.ranks.
+        public const int RANK_FIELDS = 3;
+        /// Numbers per player and power of Snapshot.powers.
+        public const int POWER_STATE_FIELDS = 2;
+        /// Numbers per effect of Snapshot.zones.
+        public const int ZONE_FIELDS = 6;
         /// Tick limit of a match on the page: 2 hours of game time.
         public const int PLAY_MAX_TICKS = 216000;
         public const int REPLAY_FORMAT = 1;
@@ -74,6 +80,8 @@ namespace Rts.Play
         /// waypoint: WAYPOINT_MOVE or WAYPOINT_ATTACK_MOVE to (x, y) (target null, point -1); WAYPOINT_ATTACK of
         /// `target` (x = y = 0, point -1); WAYPOINT_CAPTURE of `point` (x = y = 0, target null).
         public int order;
+        /// buyPower, cast: index into the match's powers (section 3.4); cast also uses x, y (0 when unaimed) and units.
+        public int power;
     }
 
     /// The world after a tick, for the page. Row r of every per-entity array describes one live
@@ -154,6 +162,18 @@ namespace Rts.Play
         public int[] strikes; // Int32Array, optional
         /// The match option `superweapons` is off: no superweapon can be built. TS optional: false = left out (on).
         public bool superweaponsOff;
+        /// Player rank (PowersModule, section 3.4), RANK_FIELDS numbers per player: merit, rank (1 up),
+        /// command points not spent. Null in hand-made snapshots; then every player is rank 1.
+        public int[] ranks; // Int32Array, optional
+        /// Rank powers, POWER_STATE_FIELDS numbers per player and power (at (player * powers + power) *
+        /// POWER_STATE_FIELDS): owned (0 or 1), cooldown ticks left (0 = ready). Null: none owned.
+        public int[] powers; // Int32Array, optional
+        /// Per player and boost stat (BOOST_* of the simulation): ticks left of the boost; 0 = off.
+        public int[] boosts; // Int32Array, optional
+        /// The power effects at a point under way (strikes before they land, jam, smoke and heal areas),
+        /// public to every player, ZONE_FIELDS numbers each: caster, power, x, y (fixed point), ticks to
+        /// the end (a strike: to its landing), ticks since the cast.
+        public int[] zones; // Int32Array, optional
     }
 
     /// TS: PlayRequest (page to worker), union on `kind`. Fields per variant:

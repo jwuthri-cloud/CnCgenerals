@@ -589,6 +589,8 @@ namespace Rts.Port.Tests
             {
                 return head + " units=" + NumberList(command.units) + " order=" + N(command.order) + " x=" + N(command.x) + " y=" + N(command.y) + " target=" + N(command.target);
             }
+            if (command.type == "buyPower") return head + " power=" + N(command.power);
+            if (command.type == "cast") return head + " power=" + N(command.power) + " x=" + N(command.x) + " y=" + N(command.y) + " units=" + NumberList(command.units);
             return head + " units=" + NumberList(command.units) + " x=" + N(command.x) + " y=" + N(command.y);
         }
 
@@ -703,6 +705,10 @@ namespace Rts.Port.Tests
             t.Line(prefix + " points " + NumberList(s.points));
             t.Line(prefix + " superweapons " + (s.superweapons == null ? "-" : NumberList(s.superweapons)));
             t.Line(prefix + " strikes " + (s.strikes == null ? "-" : NumberList(s.strikes)));
+            t.Line(prefix + " ranks " + (s.ranks == null ? "-" : NumberList(s.ranks)));
+            t.Line(prefix + " powers " + (s.powers == null ? "-" : NumberList(s.powers)));
+            t.Line(prefix + " boosts " + (s.boosts == null ? "-" : NumberList(s.boosts)));
+            t.Line(prefix + " zones " + (s.zones == null ? "-" : NumberList(s.zones)));
         }
 
         // ---- reading inputs
@@ -1247,6 +1253,14 @@ namespace Rts.Port.Tests
                 t.Line(p + " stats " + Lines.Stats(HudModelModule.PlayerStats_(snapshot, player, types, world.cap)));
                 t.Line(p + " cap " + Lines.N(HudModelModule.UnitsTowardCap(snapshot, player, types)));
                 t.Line(p + " power " + Lines.Power(HudModelModule.PowerView_(snapshot, player)));
+                RankPanel rank = HudModelModule.RankPanel_(snapshot, player);
+                t.Line(p + " rank " + Lines.N(rank.rank) + "/" + Lines.N(rank.topRank) + " merit=" + Lines.N(rank.merit) + " next=" + (rank.nextMerit == null ? "-" : Lines.N(rank.nextMerit.Value)) + " points=" + Lines.N(rank.points));
+                List<string> powerTexts = new List<string>();
+                foreach (PowerButton b in HudModelModule.PowerButtons(snapshot, player))
+                {
+                    powerTexts.Add(b.id + ":" + b.hotkey + ":" + Lines.N(b.rank) + ":" + b.state + ":" + Lines.N(b.seconds) + "/" + Lines.N(b.cooldownSeconds) + ":" + b.aim + ":" + Lines.R(b.radius));
+                }
+                t.Line(p + " powers " + (powerTexts.Count == 0 ? "-" : string.Join(" ", powerTexts)));
                 t.Line(p + " build " + Lines.Buttons(HudModelModule.BuildButtons(snapshot, player, types)));
                 List<int> units = new List<int>();
                 int firstUnit = -1;
@@ -1266,6 +1280,12 @@ namespace Rts.Port.Tests
                 t.Line(p + " units " + Lines.Summary(HudModelModule.Summarize(snapshot, units.ToArray(), types)));
                 if (firstUnit >= 0) t.Line(p + " single " + Lines.N(firstUnit) + " " + Lines.Summary(HudModelModule.Summarize(snapshot, new[] { firstUnit }, types)));
             }
+            List<string> markerTexts = new List<string>();
+            foreach (PowerMarker m in HudModelModule.PowerMarkers(snapshot))
+            {
+                markerTexts.Add(Lines.N(m.owner) + "/" + Lines.N(m.power) + "/" + m.kind + "/" + Lines.R(m.x) + "," + Lines.R(m.z) + "/" + Lines.R(m.radius) + "/" + Lines.N(m.seconds) + "/" + Lines.N(m.age) + "/" + Lines.N(m.length));
+            }
+            t.Line("h " + T + " markers " + (markerTexts.Count == 0 ? "-" : string.Join(" ", markerTexts)));
             // Rings: every entity of the first player, and a ref that is gone (its serial + 1).
             List<EntityRef> selection = new List<EntityRef>();
             for (int row = 0; row < snapshot.count; row++)

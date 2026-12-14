@@ -78,6 +78,10 @@ namespace Rts.Play
                 points = PointsOf(session, spare?.points),
                 superweapons = SuperweaponsOf(session),
                 strikes = StrikesOf(session),
+                ranks = RanksOf(session),
+                powers = PowerStatesOf(session),
+                boosts = BoostsOf(session),
+                zones = ZonesOf(session),
             };
             if (world.config.superweapons == false) snapshot.superweaponsOff = true;
             for (int i = 0; i < world.highWater; i++)
@@ -141,6 +145,74 @@ namespace Rts.Play
                 rows.Add(building);
             }
             return rows.ToArray();
+        }
+
+        /// Merit, rank and command points of every player, RANK_FIELDS numbers each.
+        private static int[] RanksOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int[] list = new int[players * RANK_FIELDS];
+            for (int p = 0; p < players; p++)
+            {
+                list[p * RANK_FIELDS] = world.merit[p];
+                list[p * RANK_FIELDS + 1] = PowersModule.PlayerRank(world, p);
+                list[p * RANK_FIELDS + 2] = PowersModule.CommandPoints(world, p);
+            }
+            return list;
+        }
+
+        /// Owned flag and cooldown of every player's every power, POWER_STATE_FIELDS numbers each.
+        private static int[] PowerStatesOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int count = world.config.powers == null ? 0 : world.config.powers.Length;
+            int[] list = new int[players * count * POWER_STATE_FIELDS];
+            for (int p = 0; p < players; p++)
+            {
+                for (int k = 0; k < count; k++)
+                {
+                    int at = (p * count + k) * POWER_STATE_FIELDS;
+                    list[at] = PowersModule.OwnsPower(world, p, k) ? 1 : 0;
+                    list[at + 1] = PowersModule.PowerCooldown(world, p, k);
+                }
+            }
+            return list;
+        }
+
+        /// Ticks left of every player's boosts, BOOST_STATS numbers each.
+        private static int[] BoostsOf(Session session)
+        {
+            WorldState world = session.world;
+            int players = world.credits.Length;
+            int[] list = new int[players * BOOST_STATS];
+            if (world.config.powers == null || world.config.powers.Length == 0) return list;
+            for (int p = 0; p < players; p++)
+            {
+                for (int b = 0; b < BOOST_STATS; b++) list[p * BOOST_STATS + b] = PowersModule.BoostTicksLeft(world, p, b);
+            }
+            return list;
+        }
+
+        /// The power effects at a point, ZONE_FIELDS numbers each, in cast order.
+        private static int[] ZonesOf(Session session)
+        {
+            WorldState world = session.world;
+            PowerZone[] zones = PowersModule.PowerZones(world);
+            int[] list = new int[zones.Length * ZONE_FIELDS];
+            for (int k = 0; k < zones.Length; k++)
+            {
+                PowerZone z = zones[k];
+                int at = k * ZONE_FIELDS;
+                list[at] = z.player;
+                list[at + 1] = z.power;
+                list[at + 2] = z.x;
+                list[at + 3] = z.y;
+                list[at + 4] = z.endTick - world.tick;
+                list[at + 5] = world.tick - z.startTick;
+            }
+            return list;
         }
 
         /// The superweapon uses under way, STRIKE_FIELDS numbers each.

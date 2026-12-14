@@ -142,7 +142,7 @@ namespace Rts.Play
     ///            built there, "pending" = the worker has not answered yet for this tile, else a BuildRefusal text.
     public sealed class Mode
     {
-        public string kind; // "idle", "attackMove", "patrol", "guard", "forceFire", "place", "target"
+        public string kind; // "idle", "attackMove", "patrol", "guard", "forceFire", "place", "target", "power"
         public int typeIndex; // place
         public int footprint; // place: tiles
         public TilePoint tile; // place: null before the pointer has met the ground
@@ -151,6 +151,11 @@ namespace Rts.Play
         /// a reinforce (Reserve Depot) only on an own Headquarters or Forward Post.
         public EntityRef structure; // target
         public bool reinforce; // target
+        /// power: the next left click uses rank power `power` (milestone-1 section 3.4) at the point; `radius`
+        /// in world units for the circle at the pointer; `known`: only a point the viewer sees or remembers.
+        public int power; // power
+        public double radius; // power
+        public bool known; // power
     }
 
     /// TS: ControllerDeps. A deps object of functions: delegate fields with the same names (conventions 12.6).
@@ -294,6 +299,57 @@ namespace Rts.Play
     }
 
     /// The fire button of a selected own superweapon.
+    /// The rank panel (milestone-1 section 3.4): the viewer's rank, merit and command points.
+    public sealed class RankPanel
+    {
+        public int rank;
+        public int topRank;
+        public int merit;
+        /// Merit of the next rank; null at the top rank.
+        public int? nextMerit;
+        public int points;
+    }
+
+    /// One rank power of the viewer's faction, in data order.
+    public sealed class PowerButton
+    {
+        public int power; // index into the match's powers
+        public string id;
+        public string label;
+        public string text;
+        public string hotkey;
+        /// The rank it needs.
+        public int rank;
+        /// "ready" and "cooldown" (owned); "buy" (a command point and the rank are there); "rank" (the
+        /// rank is not); "points" (no point left).
+        public string state;
+        /// Seconds of cooldown left, rounded up; 0 otherwise.
+        public int seconds;
+        public int cooldownSeconds;
+        /// What a use names: "none", "any" point, a "known" point, or the selected "units".
+        public string aim;
+        /// World units: the circle of an aimed power (0 for none).
+        public double radius;
+    }
+
+    /// A power effect at a point under way (public): a strike before it lands, a jam, smoke or heal area.
+    public sealed class PowerMarker
+    {
+        public int owner;
+        public int power;
+        public string label;
+        public string kind; // "strike", "jam", "smoke" or "heal"
+        public double x;
+        public double z;
+        /// World units.
+        public double radius;
+        /// Seconds to the landing (a strike) or to the end, rounded up.
+        public int seconds;
+        /// Ticks since the cast and ticks it lasts in all, for the drawing.
+        public int age;
+        public int length;
+    }
+
     public sealed class FireButton
     {
         public string label;
