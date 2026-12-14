@@ -26,12 +26,13 @@ namespace Rts.Tests.Play
         private const string MAP = "spike-crossing";
         /// The line of seed 1 in dotnet/oracle/engine-match-hashes.jsonl: a watched match of seed 1 ends so.
         private const long ORACLE_SEED = 1;
-        // Milestone-1 slice 11 changed it on purpose (the balance pass; it was 9274, 4112498973), and slice 8
+        // Milestone-1 slice 9 changed it on purpose (player rank and rank powers; it was 31527, 2875057366), and
+        // slice 11 (the balance pass; it was 9274, 4112498973), and slice 8
         // (aircraft and anti-air; it was 10394, 4246523106; slice 10,
         // superweapons and the Iraq Forward Post, 8004, 409514139; slice 7, 8143, 4169932486; slice 6, 8110, 2551064392;
         // slice 5, 7313, 4203687550; before slice 4, 6910, 1950229328).
-        private const int ORACLE_TICKS = 31527;
-        private const uint ORACLE_HASH = 2875057366;
+        private const int ORACLE_TICKS = 20740;
+        private const uint ORACLE_HASH = 1822882851;
         private const int MAX_FRAMES = 100000;
 
         private RenderTexture target;

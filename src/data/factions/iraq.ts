@@ -372,10 +372,10 @@ export const RAW_IRAQ = {
   },
   // Rank powers (section 3.4): bought with command points, ready at once; cooldowns in ticks (30 per second).
   powers: [
-    { id: 'iraq_double_shift', name: 'Double Shift', text: 'All own harvesters gather at double speed for 45 s', rank: 2, cooldownTicks: 180 * 30, kind: 'boost', aim: 'none', stat: 'harvest', amount: 100, radius: 0, durationTicks: 45 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'iraq_double_shift', name: 'Double Shift', text: 'All own harvesters gather at triple speed for 60 s', rank: 4, cooldownTicks: 180 * 30, kind: 'boost', aim: 'none', stat: 'harvest', amount: 200, radius: 0, durationTicks: 60 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
     { id: 'iraq_route_survey', name: 'Route Survey', text: 'Every enemy harvester is seen for 15 s, wherever it is', rank: 2, cooldownTicks: 150 * 30, kind: 'boost', aim: 'none', stat: 'survey', amount: 1, radius: 0, durationTicks: 15 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
-    { id: 'iraq_field_workshop', name: 'Field Workshop', text: 'Own units within 5 tiles of a known point regain 50% of max HP over 5 s', rank: 3, cooldownTicks: 220 * 30, kind: 'heal', aim: 'known', stat: null, amount: 50, radius: 5 * T, durationTicks: 5 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
-    { id: 'iraq_raid_doctrine', name: 'Raid Doctrine', text: 'For 25 s, all own units +40% damage against harvesters and structures', rank: 4, cooldownTicks: 300 * 30, kind: 'boost', aim: 'none', stat: 'raid', amount: 40, radius: 0, durationTicks: 25 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'iraq_field_workshop', name: 'Field Workshop', text: 'Own units within 6 tiles of a known point regain 100% of max HP over 5 s', rank: 3, cooldownTicks: 120 * 30, kind: 'heal', aim: 'known', stat: null, amount: 100, radius: 6 * T, durationTicks: 5 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'iraq_raid_doctrine', name: 'Raid Doctrine', text: 'For 30 s, all own units +100% damage against harvesters and structures', rank: 2, cooldownTicks: 180 * 30, kind: 'boost', aim: 'none', stat: 'raid', amount: 100, radius: 0, durationTicks: 30 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
   ],
   ai: {
     // The Forward Post (section 2.5) is a cheap drop-off and the Reserve Depot's forward target.
@@ -384,7 +384,7 @@ export const RAW_IRAQ = {
     upgrades: ['iraq_high_output_generators', 'iraq_rangefinders', 'iraq_all_terrain_tyres'],
     incomeCount: 1,
     // Rank powers bought in this order as command points come (section 3.4).
-    powers: ['iraq_double_shift', 'iraq_field_workshop', 'iraq_raid_doctrine'],
+    powers: ['iraq_raid_doctrine', 'iraq_field_workshop', 'iraq_double_shift'],
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: 'iraq_generator_truck',
     defence: 'iraq_gun_post',

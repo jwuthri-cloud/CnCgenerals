@@ -266,22 +266,24 @@ Each faction has 4 powers; each costs 1 point, so a player owns at most 3 of the
 
 | Faction | Power | Needs rank | Cooldown | Effect |
 |---|---|---|---|---|
-| USA | Recon Drone | 2 | 100 s | An unarmed drone (air, 150 HP, sight 8) flies from the Headquarters to a point, circles there for 15 s, then leaves. It reveals along its path and can be shot down |
-| USA | Supply Contract | 2 | 210 s | +1,500 credits at once |
-| USA | Precision Strike | 3 | 200 s | After 3 s, 600 Blast within 1.5 tiles of a seen point |
-| USA | Overwatch | 4 | 270 s | All own units +2 tiles sight and weapon range for 20 s |
+| USA | Survey Kite | 2 | 100 s | An unarmed drone (air, 150 HP, sight 8) flies from the Headquarters to any point, stays there for 15 s, then leaves. It reveals along its path and can be shot down |
+| USA | Supply Contract | 2 | 300 s | +600 credits at once |
+| USA | Marked Strike | 3 | 300 s | After 3 s, 350 Blast within 1.5 tiles of a known point |
+| USA | Sentry Posture | 4 | 270 s | All own units and defences +2 tiles sight and weapon range for 15 s |
 | China | Militia Call-up | 2 | 170 s | 6 Rifle Troopers appear at the Headquarters |
 | China | Rush Order | 2 | 210 s | All queues and construction at double speed for 30 s |
-| China | Signal Jam | 3 | 230 s | Enemy units and defences within 8 tiles of a seen point cannot fire for 12 s |
-| China | Air Cover | 4 | 330 s | 4 Strike Drones appear over a target, attack for 30 s, then leave |
-| Soviet | Forced March | 2 | 170 s | All own units +40% speed for 20 s |
+| China | Signal Jam | 3 | 230 s | Enemy units and defences within 8 tiles of a known point cannot fire for 12 s |
+| China | Air Cover | 4 | 330 s | 4 Cover Drones (the Strike Drone's rocket on a hovering drone) appear over a known point, attack for 30 s, then leave |
+| Soviet | Road March | 2 | 170 s | All own units +30% speed for 20 s |
 | Soviet | Field Promotion | 2 | 330 s | Up to 6 selected units gain one level |
-| Soviet | Smoke Screen | 3 | 230 s | For 20 s, tiles within 6 tiles of a point are never "seen now" by the caster's enemies, so units inside cannot be targeted from outside |
-| Soviet | Armoured Reserve | 4 | 330 s | 2 Breakthrough Tanks appear at the Headquarters |
-| Iraq | Double Shift | 2 | 180 s | All own harvesters gather and unload at double speed for 45 s |
+| Soviet | Smoke Screen | 3 | 230 s | For 20 s, tiles within 6 tiles of a known point are never "seen now" by the caster's enemies, and an enemy outside cannot target a unit inside |
+| Soviet | Armoured Reserve | 4 | 360 s | A Breakthrough Tank appears at the Headquarters |
+| Iraq | Raid Doctrine | 2 | 180 s | For 30 s, all own units +100% damage against harvesters and structures |
 | Iraq | Route Survey | 2 | 150 s | Every enemy harvester is seen for 15 s, wherever it is |
-| Iraq | Field Workshop | 3 | 220 s | Own units within 5 tiles of a seen point regain 50% of max HP over 5 s |
-| Iraq | Raid Doctrine | 4 | 300 s | For 25 s, all own units +40% damage against harvesters and structures |
+| Iraq | Field Workshop | 3 | 120 s | Own units within 6 tiles of a known point regain 100% of max HP over 5 s |
+| Iraq | Double Shift | 4 | 180 s | All own harvesters gather at triple speed for 60 s (unloading is instant in the simulation) |
+
+Slice 9 (measured; `docs/unity/round-log.md`, "Slice 9 round"): four names changed after the name check (Precision Strike, Overwatch and Forced March are used in StarCraft II, Dawn of War III and Total War: Warhammer; Recon Drone is close to a Generals drone power), and the balance matrix moved these numbers from the first guesses: Supply Contract +1,500 every 210 s to +600 every 300 s; Precision Strike 600 Blast every 200 s to Marked Strike 350 every 300 s; Overwatch 20 s to Sentry Posture 15 s; Forced March +40% to Road March +30%; Armoured Reserve 2 tanks every 330 s to 1 every 360 s; Raid Doctrine rank 4, +40% for 25 s every 300 s to rank 2, +100% for 30 s every 180 s; Field Workshop 50% within 5 tiles every 220 s to 100% within 6 tiles every 120 s; Double Shift rank 2, double speed for 45 s to rank 4, triple speed for 60 s. Merit counts nothing for an entity under construction (as XP); a summoned unit that leaves gives nothing. The computer player buys in its faction's order: USA Survey Kite, Marked Strike, Sentry Posture; China Rush Order, Signal Jam, Air Cover; Soviet Road March, Smoke Screen, Armoured Reserve; Iraq Raid Doctrine, Field Workshop, Double Shift.
 
 Area powers must target a point the player sees now or remembers (a known structure). The computer player obeys the same rule.
 

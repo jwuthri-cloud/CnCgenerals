@@ -193,8 +193,9 @@ const SCENARIOS = [
       // it was 0 | elimination | 7183 | 1764136411), slice 3 (1 | elimination | 7501 | 2388238927), slice 4 (power),
       // slice 5 (0 | elimination | 12830 | 318444209), slice 6 (1 | elimination | 10168 | 1454028605), slice 7
       // (1 | elimination | 8987 | 1934906261), slice 10
-      // (1 | elimination | 10900 | 1107208871) and slice 8 (aircraft): docs/unity/round-log.md.
-      check(scope, 'report.md: the oracle row', /\| Oracle \| 0 \| elimination \| 48959 \| 4218450281 \|/.test(md));
+      // (1 | elimination | 10900 | 1107208871), slice 8 (aircraft), slice 11 (0 | elimination | 48959 | 4218450281) and
+      // slice 9 (player rank and rank powers): docs/unity/round-log.md.
+      check(scope, 'report.md: the oracle row', /\| Oracle \| 0 \| elimination \| 92980 \| 2869915474 \|/.test(md));
       check(scope, 'scripted match: 3 pictures in its table', (md.match(/\| \d+ \| \d+ \| `play\/scripted-tick-/g) ?? []).length === 3);
       check(scope, 'no compiler error', json.compilerErrors.length === 0);
     },

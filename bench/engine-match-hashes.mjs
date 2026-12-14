@@ -15,7 +15,8 @@ import { createMatch, oraclePairing } from '../dist/src/match/match.js';
 import { hashWorld } from '../dist/src/sim/index.js';
 
 const SEEDS = 20;
-const MAX_TICKS = 54_000;
+// 60 minutes of game time (30 before slice 9: the watched match of seed 4 now runs 52 minutes).
+const MAX_TICKS = 108_000;
 const HASH_INTERVAL_TICKS = 300;
 
 // The jsc shell has no atob (a web API, not part of the language); the map loader needs it for base64.

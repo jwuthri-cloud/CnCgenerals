@@ -21,7 +21,8 @@ namespace Rts.Port.Tests
     {
         // The same numbers as bench/engine-match-hashes.mjs and tools/port/write-oracles.mjs.
         private const int SEEDS = 20;
-        private const int MAX_TICKS = 54000;
+        // 60 minutes of game time (30 before slice 9: the watched match of seed 4 now runs 52 minutes).
+        private const int MAX_TICKS = 108000;
         private const int HASH_INTERVAL_TICKS = 300;
         private const int TRACE_SEED = 4;
         // When the trace fails, part 1 runs these seeds only, to see whether the fault depends on the seed.
@@ -90,7 +91,7 @@ namespace Rts.Port.Tests
             }
         }
 
-        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 54_000, factions: oraclePairing(seed) }, createAiPlayer)
+        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 108_000, factions: oraclePairing(seed) }, createAiPlayer)
         public static Rts.Matches.Match CreateMatch(int seed, JsonValue mapJson)
         {
             Rts.Matches.MatchOptions options = new Rts.Matches.MatchOptions

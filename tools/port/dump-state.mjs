@@ -15,7 +15,8 @@ import { step } from '../../src/sim/index.ts';
 import { dumpWorld } from './world-dump.mjs';
 
 const UNITS_PER_SIDE = 250;
-const MATCH_MAX_TICKS = 54_000;
+// 60 minutes of game time (30 before slice 9: the watched match of seed 4 now runs 52 minutes).
+const MATCH_MAX_TICKS = 108_000;
 
 const [kind, seedText, ...tickTexts] = process.argv.slice(2);
 const seed = Number(seedText);

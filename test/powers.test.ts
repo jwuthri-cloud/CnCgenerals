@@ -183,15 +183,15 @@ test('USA Survey Kite: a drone takes off at the Headquarters, flies to any point
   assert.equal(w.merit[1], 0);
 });
 
-test('USA Supply Contract: +1,500 credits at once', () => {
+test('USA Supply Contract: +600 credits at once (slice 9 balance: was 1,500)', () => {
   const w = world(['usa', 'china']);
   const power = owning(w, 0, 'usa_supply_contract');
   const before = w.credits[0];
   castNow(w, 0, power);
-  assert.equal(w.credits[0], before + 1500);
+  assert.equal(w.credits[0], before + 600);
 });
 
-test('USA Marked Strike: 3 s after the cast, 600 Blast within 1.5 tiles; the caster earns the merit', () => {
+test('USA Marked Strike: 3 s after the cast, 350 Blast within 1.5 tiles; the caster earns the merit', () => {
   const w = world(['usa', 'china']);
   spawnUnit(w, T('usa_rifleman'), 0, at(10), at(14));
   const near = spawnUnit(w, T('china_rifle_trooper'), 1, at(10), at(10));
@@ -205,14 +205,14 @@ test('USA Marked Strike: 3 s after the cast, 600 Blast within 1.5 tiles; the cas
   assert.equal(w.hp[tank], 420, 'nothing before the 3 s');
   step(w);
   step(w);
-  assert.equal(w.alive[near], 0, 'infantry: 600 x 175%');
-  assert.equal(w.hp[tank], 420 - 300, 'heavy armour: 600 x 50%');
+  assert.equal(w.alive[near], 0, 'infantry: 350 x 175%');
+  assert.equal(w.hp[tank], 420 - 175, 'heavy armour: 350 x 50%');
   assert.equal(w.hp[far], 420, 'outside 1.5 tiles');
   assert.equal(w.merit[0] - merit, MATCH_UNIT_TYPES[T('china_rifle_trooper')].build!.cost);
   assert.equal(powerZones(w).length, 0);
 });
 
-test('USA Sentry Posture: +2 tiles sight and weapon range for 20 s', () => {
+test('USA Sentry Posture: +2 tiles sight and weapon range for 15 s', () => {
   const w = world(['usa', 'china']);
   const rifle = spawnUnit(w, T('usa_rifleman'), 0, at(10), at(10));
   issueCommand(w, { tick: w.tick, player: 0, seq: seq++, type: 'hold', units: [rifle] });
@@ -226,10 +226,10 @@ test('USA Sentry Posture: +2 tiles sight and weapon range for 20 s', () => {
   steps(w, 60);
   assert.ok(w.hp[enemy] < 420, 'in range with the boost');
   assert.equal(visionAt(w, 0, 10 * SIDE + 18), VISION_SEEN, 'seen with 9 tiles of sight');
-  steps(w, 20 * 30);
+  steps(w, 15 * 30);
   const hp = w.hp[enemy];
   steps(w, 60);
-  assert.equal(w.hp[enemy], hp, 'out of range again after 20 s');
+  assert.equal(w.hp[enemy], hp, 'out of range again after 15 s');
 });
 
 test('China Militia Call-up: 6 Rifle Troopers appear at the Headquarters', () => {
@@ -284,7 +284,7 @@ test('China Air Cover: 4 Cover Drones appear over a known point, attack, and lea
   assert.equal(countOfType(w, 0, T('china_cover_drone')), 0, 'they left');
 });
 
-test('Soviet Road March: all own units +40% speed for 20 s', () => {
+test('Soviet Road March: all own units +30% speed for 20 s', () => {
   const w = world(['soviet', 'usa']);
   const tank = spawnUnit(w, T('soviet_breakthrough_tank'), 0, at(4), at(10));
   const power = owning(w, 0, 'soviet_road_march');
@@ -296,7 +296,7 @@ test('Soviet Road March: all own units +40% speed for 20 s', () => {
   castNow(w, 0, power);
   x = w.x[tank];
   step(w);
-  assert.equal(w.x[tank] - x, 72, '52 + 40%, truncated');
+  assert.equal(w.x[tank] - x, 67, '52 + 30%, truncated');
 });
 
 test('Soviet Field Promotion: up to 6 listed own units gain one level; an Ace stays', () => {
@@ -328,12 +328,12 @@ test('Soviet Smoke Screen: for 20 s the enemy does not see in, and cannot target
   assert.ok(w.hp[tank] < hp, 'targeted after the smoke');
 });
 
-test('Soviet Armoured Reserve: 2 Breakthrough Tanks appear at the Headquarters', () => {
+test('Soviet Armoured Reserve: a Breakthrough Tank appears at the Headquarters', () => {
   const w = world(['soviet', 'usa']);
   spawnStructure(w, T('soviet_headquarters'), 0, 10, 10);
   const power = owning(w, 0, 'soviet_armoured_reserve');
   castNow(w, 0, power);
-  assert.equal(countOfType(w, 0, T('soviet_breakthrough_tank')), 2);
+  assert.equal(countOfType(w, 0, T('soviet_breakthrough_tank')), 1);
 });
 
 test('Spawn powers need the Headquarters', () => {
@@ -355,10 +355,10 @@ function firstLoadTick(boosted: boolean): number {
   throw new Error('no load');
 }
 
-test('Iraq Double Shift: harvesters gather at double speed for 45 s', () => {
+test('Iraq Double Shift: harvesters gather at triple speed for 60 s', () => {
   const plain = firstLoadTick(false);
   const boosted = firstLoadTick(true);
-  assert.equal(plain - boosted, 30, 'the 60-tick gather takes 30');
+  assert.equal(plain - boosted, 40, 'the 60-tick gather takes 20');
 });
 
 test('Iraq Route Survey: every enemy harvester is seen for 15 s, wherever it is', () => {
@@ -375,7 +375,7 @@ test('Iraq Route Survey: every enemy harvester is seen for 15 s, wherever it is'
   assert.notEqual(visionAt(w, 0, tile()), VISION_SEEN, 'not after 15 s and the linger');
 });
 
-test('Iraq Field Workshop: own units within 5 tiles regain 50% of max HP over 5 s', () => {
+test('Iraq Field Workshop: own units within 6 tiles regain 100% of max HP over 5 s', () => {
   const w = world(['iraq', 'usa']);
   const tank = spawnUnit(w, T('iraq_cavalry_tank'), 0, at(10), at(10));
   const outside = spawnUnit(w, T('iraq_cavalry_tank'), 0, at(17), at(10));
@@ -383,13 +383,15 @@ test('Iraq Field Workshop: own units within 5 tiles regain 50% of max HP over 5 
   w.hp[outside] = 20;
   const power = owning(w, 0, 'iraq_field_workshop');
   castNow(w, 0, power, at(10), at(10));
-  steps(w, 5 * 30);
-  assert.equal(w.hp[tank], 20 + 5 * Math.trunc(entityMaxHp(w, tank) / 10));
+  steps(w, 2 * 30);
+  assert.equal(w.hp[tank], 20 + 2 * Math.trunc(entityMaxHp(w, tank) / 5), 'two pulses of 20%');
+  steps(w, 3 * 30);
+  assert.equal(w.hp[tank], entityMaxHp(w, tank), 'full after 5 s, never above max');
   assert.equal(w.hp[outside], 20);
   assert.equal(powerZones(w).length, 0);
 });
 
-test('Iraq Raid Doctrine: +40% damage against harvesters and structures for 25 s, not against other units', () => {
+test('Iraq Raid Doctrine: +100% damage against harvesters and structures for 30 s', () => {
   const w = world(['iraq', 'usa']);
   const shooter = spawnUnit(w, T('iraq_cavalry_tank'), 0, at(10), at(10));
   issueCommand(w, { tick: w.tick, player: 0, seq: seq++, type: 'hold', units: [shooter] });
@@ -402,9 +404,9 @@ test('Iraq Raid Doctrine: +40% damage against harvesters and structures for 25 s
   assert.ok(plainHit > 0);
   castNow(w, 0, power);
   const before = w.hp[hauler];
-  // Two shots of the same weapon, 40 ticks apart: the hits now are 140% (65 x 140% vs light armour 100%).
+  // Two shots of the same weapon, 40 ticks apart: the hits now are 200% (65 x 200% vs light armour 100%).
   steps(w, 80);
-  assert.equal(before - w.hp[hauler], 2 * 91);
+  assert.equal(before - w.hp[hauler], 2 * 130);
 });
 
 test('the powers’ state is in the world hash', () => {

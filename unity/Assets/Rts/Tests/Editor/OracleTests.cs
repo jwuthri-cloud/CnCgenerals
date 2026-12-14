@@ -31,7 +31,8 @@ namespace Rts.Tests
         private const int UNITS_PER_SIDE = 250;
         private const int SCENARIO_TICKS = 10020;
         private const int SCENARIO_HASH_INTERVAL_TICKS = 30; // src/scenario/hash-sequence.ts
-        private const int MATCH_MAX_TICKS = 54000;
+        // 60 minutes of game time (30 before slice 9: the watched match of seed 4 now runs 52 minutes).
+        private const int MATCH_MAX_TICKS = 108000;
         private const int MATCH_HASH_INTERVAL_TICKS = 300;
 
         // Milliseconds. Generous: the Mono back end of the editor is slower than Node.
@@ -143,7 +144,7 @@ namespace Rts.Tests
             return CompareLine(name, seed, line.ToString(), hashes, oracleLines, SCENARIO_HASH_INTERVAL_TICKS, 0);
         }
 
-        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 54000 }, createAiPlayer), stepped until
+        /// TS: createMatch({ seed, map: parseMapFile(mapJson), maxTicks: 108000 }, createAiPlayer), stepped until
         /// it is over, with the world hash after every step that ends on a multiple of 300 ticks.
         /// resourcePercent: null leaves the setting out, as the 20 lines of engine-match-hashes.jsonl do.
         private static string CheckMatchSeed(int seed, JsonValue mapJson, string[] oracleLines, int? resourcePercent = null)
