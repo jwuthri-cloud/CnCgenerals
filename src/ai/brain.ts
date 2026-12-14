@@ -9,13 +9,16 @@ import {
   RESEARCH_DONE,
   RESEARCH_QUEUED,
   STATE_IDLE,
+  VISION_SEEN,
   freePads,
+  isFarPoint,
   productionQueueLength,
   SW_AIM_REINFORCE,
   SW_AIM_UNIT,
   researchState,
   seesEntity,
   superweaponCharge,
+  visionAt,
 } from '../sim/index.ts';
 import type { AnyCommand, StructureMemory, SuperweaponDef, World } from '../sim/index.ts';
 import { NO_SITE, findSeepSite, findSite } from './placement.ts';
@@ -67,6 +70,9 @@ const NONE = -1;
 const CAPTURE_REACH = 25 * FP_ONE;
 // Units sent to the enemy start without a known enemy structure go in groups of this size.
 const SEARCH_GROUP = 4;
+// When the enemy start is seen and empty, the search goes on through waypoints this far apart, on rings around the
+// enemy start, nearest ring first: a last building out of sight of the start is found (slice 11 balance pass).
+const SEARCH_STEP = 8 * FP_ONE;
 
 // A stuck harvester steps this far to its side (a quarter turn from its facing); when that
 // move ends, the simulation sends it back to work by itself (section 4.7).
@@ -124,6 +130,8 @@ type BrainState = {
   /** Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2). */
   seenEnemyStructure: boolean;
   scout: number;
+  /** The waypoint of the enemy-start search list (BoundWorld.searchX) that the army searches next. */
+  searchIndex: number;
   /** Set by the first attack: the defences wait for it, so they do not slow the first army. */
   launched: boolean;
 };
@@ -146,6 +154,9 @@ type BoundWorld = {
   readonly nearPoint: Uint8Array;
   readonly heldPoint: Uint8Array;
   readonly captors: Int32Array;
+  /** Per player: the search waypoints around its start (searchWaypoints), as points. */
+  readonly searchX: readonly Int32Array[];
+  readonly searchY: readonly Int32Array[];
 };
 
 /** Per-think working values. */
@@ -187,6 +198,7 @@ export function createAiBrain(options: { player: number; seed: number; starts: S
     pendingPick: NONE,
     seenEnemyStructure: false,
     scout: NONE,
+    searchIndex: 0,
     launched: false,
   };
   return { player, profile, think: (world, issue) => think(state, starts, faction, world, issue) };
@@ -257,8 +269,42 @@ function bindWorld(state: BrainState, starts: StartTiles, faction: FactionPlan, 
     nearPoint,
     heldPoint: new Uint8Array(points.length),
     captors: new Int32Array(points.length).fill(NONE),
+    searchX: [],
+    searchY: [],
   };
+  for (let p = 0; p < starts.length; p++) {
+    const [xs, ys] = searchWaypoints(world, state.bound.startX[p], state.bound.startY[p]);
+    (state.bound.searchX as Int32Array[]).push(xs);
+    (state.bound.searchY as Int32Array[]).push(ys);
+  }
   return state.bound;
+}
+
+/**
+ * Tile centres on square rings around a start centre (sx, sy), SEARCH_STEP apart, ring by ring from the start
+ * outward, each ring row by row; only passable tiles inside the map. On the far half of the map the offsets turn
+ * with it, so the list of a far start is the half turn of the list of the matching near start.
+ */
+function searchWaypoints(world: World, sx: number, sy: number): [Int32Array, Int32Array] {
+  const { width, height, passable } = world.config.map;
+  const sign = isFarPoint(sx, sy, width, height) ? -1 : 1;
+  const rings = Math.trunc((Math.max(width, height) * FP_ONE + SEARCH_STEP - 1) / SEARCH_STEP);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let r = 0; r <= rings; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx !== -r && dx !== r && dy !== -r && dy !== r) continue; // on ring r only
+        const x = sx + sign * (dx * SEARCH_STEP + (FP_ONE >> 1));
+        const y = sy + sign * (dy * SEARCH_STEP + (FP_ONE >> 1));
+        if (x < 0 || y < 0 || x >= width * FP_ONE || y >= height * FP_ONE) continue;
+        if (passable[Math.floor(y / FP_ONE) * width + Math.floor(x / FP_ONE)] !== 1) continue;
+        xs.push(x);
+        ys.push(y);
+      }
+    }
+  }
+  return [Int32Array.from(xs), Int32Array.from(ys)];
 }
 
 /** Centre of the player's first structure at the time of binding: its home for staging. */
@@ -687,6 +733,8 @@ function continueAttack(state: BrainState, turn: Turn): void {
   state.lastEnemyStructureHp = scan.enemyStructureHp;
   if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS) {
     state.targetSkip += 1;
+    // A search waypoint the army cannot reach or see is given up after the same time.
+    if (scan.enemyStructures.length === 0) state.searchIndex += 1;
     state.lastProgressTick = tick;
     sendToTarget(state, turn, scan.combat, scan.combatCount);
     return;
@@ -705,7 +753,8 @@ function endAttack(state: BrainState, turn: Turn): void {
 /**
  * Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
  * to the mean position of the whole army (rounded toward the map centre), by centre distance;
- * ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP.
+ * ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP; once the
+ * player sees that the start holds nothing, to the next search waypoint it does not see now (searchWaypoints).
  */
 function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: number): void {
   const { world } = turn;
@@ -715,9 +764,19 @@ function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: n
   if (known.length === 0) {
     const enemy = enemyStartPlayer(state, world);
     if (enemy === NONE) return;
+    const xs = turn.bound.searchX[enemy];
+    const ys = turn.bound.searchY[enemy];
+    // Skip the waypoints the player sees now (at most one full round of the list).
+    for (let k = 0; k < xs.length && seesPointNow(world, state.player, xs[state.searchIndex % xs.length], ys[state.searchIndex % xs.length]); k++) {
+      state.searchIndex += 1;
+    }
+    const w = state.searchIndex % xs.length;
+    const atStart = w === 0;
+    const x = atStart ? turn.bound.startX[enemy] : xs[w];
+    const y = atStart ? turn.bound.startY[enemy] : ys[w];
     // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
     for (let k = 0; k < count; k += SEARCH_GROUP) {
-      attackMove(state, turn, units.subarray(k), Math.min(SEARCH_GROUP, count - k), turn.bound.startX[enemy], turn.bound.startY[enemy]);
+      attackMove(state, turn, units.subarray(k), Math.min(SEARCH_GROUP, count - k), x, y);
     }
     return;
   }
@@ -729,6 +788,10 @@ function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: n
 }
 
 /** The first undefeated player of another team: whose start the player scouts and attacks. NONE if there is none. */
+function seesPointNow(world: World, player: number, x: number, y: number): boolean {
+  return visionAt(world, player, Math.floor(y / FP_ONE) * world.config.map.width + Math.floor(x / FP_ONE)) === VISION_SEEN;
+}
+
 function enemyStartPlayer(state: BrainState, world: World): number {
   const teams = world.config.playerTeams;
   for (let p = 0; p < teams.length; p++) {

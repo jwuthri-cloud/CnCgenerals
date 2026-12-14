@@ -217,7 +217,7 @@ test('a powered defence without power does not fire (the USA one only once its g
   // No power structure: each defence's demand against no supply is a blackout.
   const china = fight(['china', 'iraq'], () => {}, 'china_cannon_tower', 'iraq_fast_attack_car', 5);
   assert.deepEqual([china.ticks, china.enemyHp], [3000, 170], 'a dark Cannon Tower never fires at the car that shoots it');
-  assert.ok(china.defenceHp < 1200);
+  assert.ok(china.defenceHp < 6000); // its max HP (1,200 before the slice 11 balance pass)
   const iraq = fight(['iraq', 'soviet'], () => {}, 'iraq_gun_post', 'soviet_motor_rifleman', 5);
   assert.deepEqual([iraq.ticks, iraq.enemyHp], [3000, 120], 'nor a dark Gun Post');
   const usa = fight(['usa', 'usa'], () => {}, 'usa_missile_battery', 'usa_strike_tank', 5);

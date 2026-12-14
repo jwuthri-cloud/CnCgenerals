@@ -1,4 +1,6 @@
 // Soviet: Steel (docs/design/milestone-1.md, sections 2.4 and 4). Ground forces of slice 3, tech and income of slice 6.
+// Slice 11 balance pass (docs/unity/round-log.md, "Balance pass"): every structure has 5 times its first-guess HP, so a
+// base outlasts one attack; the other changed numbers are listed in that entry.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -25,7 +27,7 @@ export const RAW_SOVIET = {
       id: 'soviet_headquarters',
       name: 'Headquarters',
       armorClass: 'structure',
-      maxHp: 3800,
+      maxHp: 19000,
       radius: 2 * T,
       speed: 0,
       sight: 8 * T,
@@ -40,7 +42,7 @@ export const RAW_SOVIET = {
       id: 'soviet_muster_hall',
       name: 'Muster Hall',
       armorClass: 'structure',
-      maxHp: 1400,
+      maxHp: 7000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -55,7 +57,7 @@ export const RAW_SOVIET = {
       id: 'soviet_tank_works',
       name: 'Tank Works',
       armorClass: 'structure',
-      maxHp: 2200,
+      maxHp: 11000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -77,7 +79,7 @@ export const RAW_SOVIET = {
       id: 'soviet_gun_emplacement',
       name: 'Gun Emplacement',
       armorClass: 'structure',
-      maxHp: 1600,
+      maxHp: 8000,
       radius: 1024,
       speed: 0,
       sight: 8 * T,
@@ -92,7 +94,7 @@ export const RAW_SOVIET = {
       id: 'soviet_engineering_bureau',
       name: 'Engineering Bureau',
       armorClass: 'structure',
-      maxHp: 1800,
+      maxHp: 9000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -107,7 +109,7 @@ export const RAW_SOVIET = {
       id: 'soviet_crypto_farm',
       name: 'Crypto Farm',
       armorClass: 'structure',
-      maxHp: 1200,
+      maxHp: 6000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -242,7 +244,7 @@ export const RAW_SOVIET = {
       id: 'soviet_rotor_pad',
       name: 'Rotor Pad',
       armorClass: 'structure',
-      maxHp: 1300,
+      maxHp: 6500,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -287,7 +289,7 @@ export const RAW_SOVIET = {
       id: 'soviet_siege_cannon',
       name: 'Siege Cannon',
       armorClass: 'structure',
-      maxHp: 3000,
+      maxHp: 15000,
       radius: 2 * T,
       speed: 0,
       sight: 6 * T,
@@ -308,7 +310,7 @@ export const RAW_SOVIET = {
   ],
   income: { structure: 'soviet_crypto_farm', credits: 10, perMinute: 2, cap: 30, bountyPercent: 0, onSeep: false },
   // Superweapon (section 3.6): 3 shells, 4 s apart, each 500 Blast within 3 tiles of a seeded point within 3 tiles.
-  superweapon: { structure: 'soviet_siege_cannon', aim: 'point', shots: 3, intervalTicks: 4 * 30, damage: 500, damageType: 'blast', targets: 'ground', radius: 3 * T, spread: 3 * T, units: [], anchors: [] },
+  superweapon: { structure: 'soviet_siege_cannon', aim: 'point', shots: 3, intervalTicks: 4 * 30, damage: 2500, damageType: 'blast', targets: 'ground', radius: 3 * T, spread: 3 * T, units: [], anchors: [] },
   ai: {
     buildOrder: ['soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau', 'soviet_rotor_pad'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.

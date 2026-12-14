@@ -202,8 +202,8 @@ test('a jet fires its clip, flies home, docks on its own pad and rearms', () => 
   assert.equal(w.airState[jet], AIR_FLYING, 'the order launches the jet');
   stepUntil(w, () => w.airState[jet] === AIR_RETURNING, 600, 'jet returns');
   assert.equal(w.ammo[jet], 0, 'it goes home with an empty clip');
-  // Two 160 Rocket missiles at a heavy target: 175% each.
-  assert.equal(tankHp - w.hp[tank], 2 * Math.trunc((160 * 175) / 100));
+  // Two 130 Rocket missiles (160 before the slice 11 balance pass) at a heavy target: 175% each.
+  assert.equal(tankHp - w.hp[tank], 2 * Math.trunc((130 * 175) / 100));
   stepUntil(w, () => w.airState[jet] === AIR_DOCKED, 600, 'jet docks');
   assert.deepEqual({ x: w.x[jet], y: w.y[jet] }, pad, 'on its own pad');
   assert.equal(toState(w).home[jet], s);
@@ -288,7 +288,7 @@ test('fight time: anti-air counters aircraft, aircraft beat ground units that ca
     const tank = spawnUnit(w, T('china_line_tank'), 1, at(26), at(20));
     const r = fight(w, [heli], [tank]);
     assert.equal(r.aLeft, 1);
-    assert.equal(w.hp[heli], 360, 'untouched');
+    assert.equal(w.hp[heli], 330, 'untouched'); // 360 before the slice 11 balance pass
     report.push(`Attack Helicopter kills a Line Tank in ${(r.ticks / 30).toFixed(1)} s, untouched`);
   }
   // Two AA Missile Carriers (1,300) against an Attack Helicopter (1,300).

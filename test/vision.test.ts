@@ -238,7 +238,8 @@ function checkedPlayers(faults: string[], targets: { count: number }, starts: re
 
 const MAPS_DIR = join(import.meta.dirname, '..', 'maps');
 const readMap = (name: string) => parseMapFile(JSON.parse(readFileSync(join(MAPS_DIR, name, 'map.json'), 'utf8')));
-const MAX_TICKS = 54_000;
+// 90 minutes of game time (30 before the slice 11 balance pass made matches longer).
+const MAX_TICKS = 162_000;
 
 // The default run checks 10 spike-crossing and 2 Paris seeds, to keep the suite fast. RTS_FULL_AI_SEEDS=1 runs the
 // full check of milestone-1 slice 1: 50 and 5 seeds (about 50 s):

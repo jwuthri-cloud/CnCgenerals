@@ -396,3 +396,33 @@ test('invalid use throws a clear error', () => {
   assert.throws(() => player.think(world), /think called twice at tick 0/);
   assert.throws(() => player.think(matchWorld()), /think called with a different world/);
 });
+
+// Slice 11 balance pass: an army that finds the enemy start empty searches on, through waypoints on rings around the
+// start, nearest first, until it sees the last enemy building. Before, it waited at the start for good (a match of
+// iraq against china, seed 6, ran for 2 hours with Iraq's last Infantry Camp at tile 6, 6, out of sight of its start).
+test('an army that finds the enemy start empty searches on and destroys a building hidden out of sight of the start', () => {
+  const world = createWorld({
+    seed: 1,
+    map: MAP.map,
+    unitTypes: MATCH_UNIT_TYPES,
+    armorTable: MATCH_ARMOR_TABLE,
+    playerTeams: [0, 1],
+    resources: MAP.resources,
+    startCredits: 0,
+    maxUnitsPerPlayer: MATCH_START.maxUnitsPerPlayer,
+  });
+  const start = STARTS[0];
+  const enemy = STARTS[1];
+  spawnStructure(world, USA.startStructure, 0, start.tileX, start.tileY);
+  // Player 1's only building: 3 x 3 tiles about 13 tiles from the centre of its start, beyond a tank's sight of 9.
+  const hidden = spawnStructure(world, BARRACKS, 1, enemy.tileX + 10, enemy.tileY + 10);
+  // Six tanks already at the enemy start; with no credits the army stops growing and attacks after ARMY_STALL_TICKS.
+  for (let k = 0; k < 6; k++) {
+    spawnUnit(world, matchTypeIndex('usa_strike_tank'), 0, (enemy.tileX + (k % 3)) * FP_ONE + HALF_TILE, (enemy.tileY - 2 - Math.floor(k / 3)) * FP_ONE + HALF_TILE);
+  }
+  updateVision(world);
+  const run: Run = { world, brains: [createAiBrain({ player: 0, seed: 1, starts: STARTS, faction: USA })], recorders: [recorder(0)] };
+  advance(run, 18_000);
+  assert.equal(world.alive[hidden], 0, `the hidden building stands at tick ${world.tick}`);
+  assert.ok(isMatchOver(world) && world.defeated[1] === 1, 'player 1 is defeated');
+});

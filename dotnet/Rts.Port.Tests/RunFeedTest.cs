@@ -1000,8 +1000,9 @@ namespace Rts.Port.Tests
         {
             // A flat map at height step 50: every corner is 5.0 world units.
             Rig rig = new Rig(12, 50, null, new ResourceNode[] { new ResourceNode { tileX = 4, tileY = 4, amount = 1000 } });
-            // A barracks (footprint 3, 450 build ticks) at tile (2, 3), 225 ticks left, 600 of 1200 hit points.
-            rig.Push(0, "250", "7,1," + TypeIndex("usa_training_ground") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,600,-1,225,0,0,-", 0);
+            // A barracks (footprint 3, 450 build ticks) at tile (2, 3), 225 ticks left, 3000 of 6000 hit points (1200 before
+            // the slice 11 balance pass).
+            rig.Push(0, "250", "7,1," + TypeIndex("usa_training_ground") + ",1," + (2 * 1024 + 1536) + "," + (3 * 1024 + 1536) + ",0,0,3000,-1,225,0,0,-", 0);
             rig.feed.Update(1, 0);
             FeedStructures s = rig.feed.structures;
             Expect(f, s.count == 1, "one structure");
@@ -1013,7 +1014,7 @@ namespace Rts.Port.Tests
             Near(f, s.slabSide[0], 3.2, EXACT, "slab side = 3 + 0.2");
             Near(f, s.construction[0], 0.5, 0, "progress = 1 - 225 / 450");
             Near(f, s.grow[0], 0.575, EXACT, "grow = 0.15 + 0.85 * 0.5");
-            Near(f, s.health[0], 0.5, 0, "health = 600 / 1200");
+            Near(f, s.health[0], 0.5, 0, "health = 3000 / 6000");
             Expect(f, s.current[0] && s.row[0] == 0 && s.slabMaterial[0] == MatchMaterials.SLAB && s.colour[0] == 0xD8433AFFu, "a current structure of owner 1");
             // The node at tile (4, 4) holds 250 of 1000: scale 0.35 + 0.65 * 0.25 = 0.5125.
             FeedResources r = rig.feed.resources;
@@ -1097,16 +1098,16 @@ namespace Rts.Port.Tests
             List<int> wrongStructures = new List<int>();
             for (int j = 0; j < s.count; j++)
             {
-                // Barracks 300 + j in row j: owner j % 2, footprint 3 at tile (j % 20, j / 20), complete, 600 + j of 1200
+                // Barracks 300 + j in row j: owner j % 2, footprint 3 at tile (j % 20, j / 20), complete, 600 + j of 6000
                 // hit points. Centre tile + 1.5; floor 1 + SLAB_RISE 0.12 = 1.12; slab bottom 1 - 0.3 = 0.7, centre 0.91,
-                // height 0.42, side 3 + 2 * 0.1 = 3.2; grow 1; bar (600 + j) / 1200 (structures.ts:155); complete.
+                // height 0.42, side 3 + 2 * 0.1 = 3.2; grow 1; bar (600 + j) / 6000 (structures.ts:155); complete.
                 int id = 300 + j;
                 bool ok = s.id[j] == id && s.serial[j] == 1 && s.key[j] == (long)id * 4294967296L + 1 && s.row[j] == j
                     && s.typeIndex[j] == barracks && s.owner[j] == j % 2 && s.current[j] && s.colour[j] == team[j % 2]
                     && Math.Abs(s.x[j] - (j % 20 + 1.5)) <= EXACT && Math.Abs(s.z[j] - (j / 20 + 1.5)) <= EXACT && Math.Abs(s.y[j] - 1.12) <= EXACT
                     && s.grow[j] == 1 && Math.Abs(s.slabCentreY[j] - 0.91) <= EXACT && Math.Abs(s.slabHeight[j] - 0.42) <= EXACT
                     && Math.Abs(s.slabSide[j] - 3.2) <= EXACT && s.slabMaterial[j] == MatchMaterials.SLAB
-                    && Math.Abs(s.health[j] - (600 + j) / 1200.0) <= EXACT && s.construction[j] == MatchFeed.COMPLETE;
+                    && Math.Abs(s.health[j] - (600 + j) / 6000.0) <= EXACT && s.construction[j] == MatchFeed.COMPLETE;
                 if (!ok) wrongStructures.Add(j);
             }
             Expect(f, wrongStructures.Count == 0, "structures with values lost in the growth: " + string.Join(",", wrongStructures));

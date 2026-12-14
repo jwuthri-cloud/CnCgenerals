@@ -6,6 +6,7 @@ import { divTrunc } from './intmath.ts';
 import { nextRandom } from './random.ts';
 import { exitTile, unitsAndQueuedEntries } from './production.ts';
 import { isCompleteStructure } from './structures.ts';
+import { isFarPoint } from './symmetry.ts';
 import { reachSq } from './targeting.ts';
 import type { FireCommand, FireRefusal, SuperweaponDef, SuperweaponStrike, World } from './types.ts';
 import { requireInt } from './validate.ts';
@@ -118,6 +119,11 @@ function fireShot(state: WorldState, strike: { player: number; source: number; t
       dx = (nextRandom(state) % side) - sw.spread;
       dy = (nextRandom(state) % side) - sw.spread;
     } while (dx * dx + dy * dy > sw.spread * sw.spread);
+    // The half turn of the map turns the offset too, so a match and its swapped-starts twin stay symmetric (section 5).
+    if (isFarPoint(strike.x, strike.y, state.map.width, state.map.height)) {
+      dx = -dx;
+      dy = -dy;
+    }
     x = Math.min((state.map.width << FP_SHIFT) - 1, Math.max(0, x + dx));
     y = Math.min((state.map.height << FP_SHIFT) - 1, Math.max(0, y + dy));
   }

@@ -44,8 +44,9 @@ const PLAY_SPEEDS = [1, 2, 4];
 const HEADQUARTERS = 0;
 const BARRACKS = 1;
 const HARVESTER = 3;
-/** A trace stops with an error when its match has not ended after this many frames. */
-const MAX_FRAMES = 5000;
+/** A trace stops with an error when its match has not ended after this many frames (5000 before the slice 11
+ * balance pass made matches longer). */
+const MAX_FRAMES = 20000;
 
 function speedText(speed) {
   return speed === 'max' ? 'max' : String(speed);

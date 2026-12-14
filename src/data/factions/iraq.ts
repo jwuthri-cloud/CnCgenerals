@@ -1,5 +1,7 @@
 // Iraq: Stride (docs/design/milestone-1.md, sections 2.5 and 4). Ground forces of slice 3, tech and income of slice 6,
 // Forward Post and superweapon of slice 10.
+// Slice 11 balance pass (docs/unity/round-log.md, "Balance pass"): every structure has 5 times its first-guess HP, so a
+// base outlasts one attack; the other changed numbers are listed in that entry.
 // Same shape as every faction file; src/data/match-data.ts validates it strictly.
 
 const T = 1024;
@@ -13,7 +15,7 @@ export const RAW_IRAQ = {
     productionLearning: null,
     fieldRepair: null,
     // A destroyed Iraq vehicle returns 25% of its cost (section 2.1).
-    recoveryRefundPercent: 25,
+    recoveryRefundPercent: 15,
     hardeningPercent: 0,
     contractsPercent: 0,
     // Kill XP: every other own armed unit within 4 tiles of the victim gains 25% of it (section 3.4).
@@ -27,7 +29,7 @@ export const RAW_IRAQ = {
       id: 'iraq_headquarters',
       name: 'Headquarters',
       armorClass: 'structure',
-      maxHp: 3000,
+      maxHp: 15000,
       radius: 2 * T,
       speed: 0,
       sight: 8 * T,
@@ -42,7 +44,7 @@ export const RAW_IRAQ = {
       id: 'iraq_infantry_camp',
       name: 'Infantry Camp',
       armorClass: 'structure',
-      maxHp: 1000,
+      maxHp: 5000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -57,7 +59,7 @@ export const RAW_IRAQ = {
       id: 'iraq_motor_pool',
       name: 'Motor Pool',
       armorClass: 'structure',
-      maxHp: 1600,
+      maxHp: 8000,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -79,7 +81,7 @@ export const RAW_IRAQ = {
       id: 'iraq_gun_post',
       name: 'Gun Post',
       armorClass: 'structure',
-      maxHp: 1000,
+      maxHp: 5000,
       radius: 1024,
       speed: 0,
       sight: 7 * T,
@@ -94,7 +96,7 @@ export const RAW_IRAQ = {
       id: 'iraq_staff_college',
       name: 'Staff College',
       armorClass: 'structure',
-      maxHp: 1300,
+      maxHp: 6500,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -109,7 +111,7 @@ export const RAW_IRAQ = {
       id: 'iraq_trade_bazaar',
       name: 'Trade Bazaar',
       armorClass: 'structure',
-      maxHp: 900,
+      maxHp: 4500,
       radius: 1536,
       speed: 0,
       sight: 6 * T,
@@ -145,7 +147,7 @@ export const RAW_IRAQ = {
       sight: 5 * T,
       weapon: null,
       structure: null,
-      harvester: { capacity: 200, gatherTicks: 60 },
+      harvester: { capacity: 170, gatherTicks: 60 },
       repair: null,
       air: null,
       build: { cost: 550, ticks: 300, requires: [] },
@@ -259,7 +261,7 @@ export const RAW_IRAQ = {
       id: 'iraq_jet_apron',
       name: 'Jet Apron',
       armorClass: 'structure',
-      maxHp: 1300,
+      maxHp: 6500,
       radius: 2048,
       speed: 0,
       sight: 6 * T,
@@ -319,7 +321,7 @@ export const RAW_IRAQ = {
       id: 'iraq_forward_post',
       name: 'Forward Post',
       armorClass: 'structure',
-      maxHp: 700,
+      maxHp: 3500,
       radius: 1024,
       speed: 0,
       sight: 6 * T,
@@ -334,7 +336,7 @@ export const RAW_IRAQ = {
       id: 'iraq_reserve_depot',
       name: 'Reserve Depot',
       armorClass: 'structure',
-      maxHp: 2500,
+      maxHp: 12500,
       radius: 2 * T,
       speed: 0,
       sight: 6 * T,
@@ -353,7 +355,7 @@ export const RAW_IRAQ = {
     { id: 'iraq_all_terrain_tyres', name: 'All-Terrain Tyres', text: 'Vehicles +10% speed', cost: 1000, ticks: 30 * 30, stat: 'speed', amount: 10, applies: 'vehicles', to: [] },
     { id: 'iraq_rangefinders', name: 'Rangefinders', text: 'Cannon weapons +1 tile range', cost: 1200, ticks: 40 * 30, stat: 'range', amount: T, applies: 'damage_types', to: ['cannon'] },
   ],
-  income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 15, onSeep: false },
+  income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 10, onSeep: false },
   // Superweapon (section 3.6): a veteran battle group appears next to an own Headquarters or Forward Post.
   superweapon: {
     structure: 'iraq_reserve_depot',

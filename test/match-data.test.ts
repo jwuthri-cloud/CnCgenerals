@@ -56,19 +56,20 @@ test('each faction starts with its Headquarters and harvester, and builds the in
 });
 
 test('structures of section 4.2: hit points, cost, time; only Iraq makes every structure a drop-off', () => {
+  // Hit points: 5 times the first guesses of section 4.2 since the slice 11 balance pass.
   const rows: [string, number, number, number, boolean][] = [
-    ['usa_headquarters', 3000, 3000, 1800, true],
-    ['usa_training_ground', 1200, 500, 450, false],
-    ['usa_vehicle_plant', 1800, 1200, 750, false],
-    ['china_headquarters', 3200, 3000, 1800, true],
-    ['china_infantry_hall', 1100, 400, 360, false],
-    ['china_vehicle_works', 1800, 1000, 660, false],
-    ['soviet_headquarters', 3800, 3000, 1800, true],
-    ['soviet_muster_hall', 1400, 550, 450, false],
-    ['soviet_tank_works', 2200, 1400, 840, false],
-    ['iraq_headquarters', 3000, 3000, 1800, true],
-    ['iraq_infantry_camp', 1000, 450, 360, true],
-    ['iraq_motor_pool', 1600, 1100, 660, true],
+    ['usa_headquarters', 15000, 3000, 1800, true],
+    ['usa_training_ground', 6000, 500, 450, false],
+    ['usa_vehicle_plant', 9000, 1200, 750, false],
+    ['china_headquarters', 16000, 3000, 1800, true],
+    ['china_infantry_hall', 5500, 400, 360, false],
+    ['china_vehicle_works', 9000, 1000, 660, false],
+    ['soviet_headquarters', 19000, 3000, 1800, true],
+    ['soviet_muster_hall', 7000, 550, 450, false],
+    ['soviet_tank_works', 11000, 1400, 840, false],
+    ['iraq_headquarters', 15000, 3000, 1800, true],
+    ['iraq_infantry_camp', 5000, 450, 360, true],
+    ['iraq_motor_pool', 8000, 1100, 660, true],
   ];
   for (const [id, maxHp, cost, ticks, dropOff] of rows) {
     const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
@@ -93,11 +94,11 @@ test('power of section 4.2: supply and demand, power structures count for surviv
   assert.deepEqual(['iraq_headquarters', 'iraq_generator_truck', 'iraq_infantry_camp', 'iraq_motor_pool', 'iraq_gun_post'].map(power), [20, 45, -10, -20, -20]);
   for (const id of MATCH_FACTIONS[2].types.map((t) => MATCH_UNIT_TYPES[t].id)) assert.equal(power(id), undefined, `${id}: the Soviet has no power layer`);
   const rows: [string, number, number, number, number, number, string, number, string, boolean][] = [
-    // id, hp, cost, ticks, footprint, damage, type, range in tiles, targets, powered
-    ['usa_missile_battery', 1000, 900, 600, 2, 50, 'rocket', 9, 'both', true],
-    ['china_cannon_tower', 1200, 600, 450, 2, 45, 'cannon', 8, 'ground', true],
-    ['soviet_gun_emplacement', 1600, 700, 450, 2, 60, 'cannon', 8, 'ground', false],
-    ['iraq_gun_post', 1000, 550, 360, 2, 50, 'cannon', 7, 'ground', true],
+    // id, hp (5 times section 4.2's guess since the slice 11 balance pass), cost, ticks, footprint, damage, type, range in tiles, targets, powered
+    ['usa_missile_battery', 5000, 900, 600, 2, 50, 'rocket', 9, 'both', true],
+    ['china_cannon_tower', 6000, 600, 450, 2, 45, 'cannon', 8, 'ground', true],
+    ['soviet_gun_emplacement', 8000, 700, 450, 2, 60, 'cannon', 8, 'ground', false],
+    ['iraq_gun_post', 5000, 550, 360, 2, 50, 'cannon', 7, 'ground', true],
   ];
   const mask = { ground: 0b01111, both: 0b11111 } as Record<string, number>;
   for (const [id, maxHp, cost, ticks, footprint, damage, kind, range, targets, powered] of rows) {
@@ -126,9 +127,10 @@ test('power of section 4.2: supply and demand, power structures count for surviv
 test('harvester shapes of section 4.1: load, gather time, speed, armour', () => {
   const rows: [string, number, number, number, string, number][] = [
     ['usa_cargo_hauler', 300, 75, 80, 'light', 700],
-    ['china_ore_loader', 150, 45, 96, 'light', 350],
+    // Slice 11 balance pass: Ore Loader load 150 -> 200, Ore Runner 200 -> 170.
+    ['china_ore_loader', 200, 45, 96, 'light', 350],
     ['soviet_ore_carrier', 500, 120, 56, 'heavy', 1000],
-    ['iraq_ore_runner', 200, 60, 110, 'light', 550],
+    ['iraq_ore_runner', 170, 60, 110, 'light', 550],
   ];
   for (const [id, capacity, gatherTicks, speed, armour, cost] of rows) {
     const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
@@ -184,7 +186,7 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
       { ...off, powerGraceTicks: 600, contractsPercent: 50 },
       { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
       { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2, hardeningPercent: 50 },
-      { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
+      { ...off, refundPercent: 15, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
     ],
   );
 });

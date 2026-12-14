@@ -42,7 +42,7 @@ All four factions share one stat model (study pattern 4): one damage table, one 
 | Identity | Few, expensive, precise units. Air power and research | Many cheap units. Mass production, drones, a big power grid | Heavy armour and artillery. Tough buildings, no power grid, units that harden in battle | The fastest units. Wheeled raids, forward bases, power on wheels, crews that learn together |
 | Power | Small Fuel Cell Arrays. **Grace timer:** a deficit has no effect for its first 20 s | Large Grid Stations. **Surplus bonus:** supply at 150% of demand or more gives +15% production speed | **No power layer.** Every structure has its own generator. Immune to power raids and to the penalty; its structures cost more | **Mobile power:** no power structure. Generator Trucks give +45 while they have stood still for 3 s, 0 while moving. Power can follow the army, and a raid must hunt it |
 | Income | Cargo Hauler: medium load, fast. **Contracts:** capture points and Oil Wells pay USA 50% more. **Oil Well** on an oil seep: high income, low HP | Ore Loader: small load, cheap, quick to fill. **Refining Line** upgrade: +25% per delivery. **Coal Mine** on open ground: modest income and +20 power | Ore Carrier: large load, slow, armoured. **Crypto Farm**, anywhere, on its own generator: its pay grows every minute it stands, up to a cap | Ore Runner: small load, the fastest harvester. **Any depot:** every complete Iraq structure is a drop-off, so a cheap Forward Post next to a node shortens every trip. **Trade Bazaar:** small steady income, plus 15% of the cost of every enemy unit Iraq destroys |
-| Repair | **Repair Truck:** a support vehicle that repairs own vehicles near it | **Production learning:** no field repair; losses are cheap to replace (see unit growth) | **Field repair:** vehicles and infantry repair themselves out of combat, up to 50% of max HP | **Recovery:** the Recovery Crew (infantry) repairs vehicles; a destroyed Iraq vehicle returns 25% of its cost |
+| Repair | **Repair Truck:** a support vehicle that repairs own vehicles near it | **Production learning:** no field repair; losses are cheap to replace (see unit growth) | **Field repair:** vehicles and infantry repair themselves out of combat, up to 50% of max HP | **Recovery:** the Recovery Crew (infantry) repairs vehicles; a destroyed Iraq vehicle returns 15% of its cost |
 | Unit growth | **Research:** four player upgrades, the most of any faction | **Production learning:** every 5 units of one type trained cut that type's cost by 4%, down to −20% | **Hardening:** units gain veterancy from damage they survive, not only from kills | **Shared lessons:** when an Iraq unit earns kill XP, every other own armed unit within 4 tiles gains 25% of it |
 
 Each faction mechanism is one data flag or one small rule, so the shared code stays one code path (study pattern 11, pitfall 3).
@@ -83,7 +83,7 @@ The China force wins by numbers and by industry: cheap units that get cheaper, a
 
 | Kind | Working name | Role |
 |---|---|---|
-| Unit | Ore Loader | Harvester, 150 per load, cheap |
+| Unit | Ore Loader | Harvester, 200 per load, cheap |
 | Unit | Rifle Trooper | Basic infantry, cheapest in the game |
 | Unit | Rocket Trooper | Anti-tank infantry, ground only |
 | Unit | Drone Launcher | Truck that launches strike drones: long-range splash fire, needs others to spot |
@@ -139,7 +139,7 @@ The Iraq force fights the way it learned on the corridor roads: fast wheeled col
 
 | Kind | Working name | Role |
 |---|---|---|
-| Unit | Ore Runner | Harvester, 200 per load, the fastest |
+| Unit | Ore Runner | Harvester, 170 per load, the fastest |
 | Unit | Patrol Soldier | Basic infantry, the fastest on foot |
 | Unit | Launcher Crew | Anti-tank infantry, ground only |
 | Unit | Fast Attack Car | Fast wheeled raider with a machine gun, long sight |
@@ -305,9 +305,9 @@ One per faction (section 2), **at most one per player**, built only after the te
 
 | Superweapon | Effect |
 |---|---|
-| Glide Strike Silo (USA) | 1,400 Blast within 2.5 tiles. Destroys most structures in the circle; a Headquarters survives |
+| Glide Strike Silo (USA) | 7,000 Blast within 2.5 tiles. Destroys most structures in the circle; a Headquarters survives |
 | Swarm Launcher (China) | 24 munitions over 12 s. Each hits a seeded enemy unit (not structure) within 8 tiles of the target for 120 Rocket |
-| Siege Cannon (Soviet) | 3 shells, 4 s apart, each 500 Blast within 3 tiles, at seeded points within 3 tiles of the target |
+| Siege Cannon (Soviet) | 3 shells, 4 s apart, each 2,500 Blast within 3 tiles, at seeded points within 3 tiles of the target |
 | Reserve Depot (Iraq) | 3 Cavalry Tanks, 2 Launcher Crews and 1 Air Defence Truck appear next to the chosen own structure, each already Seasoned. Units over the unit cap are not created. Worth about 3,700 credits; it wins by tempo, not by destroying a base |
 
 - **Match option** `superweapons`: `on` (default, question Q5) or `off`. With `off` the superweapon structures are not in any build menu and the computer player ignores them.
@@ -360,10 +360,10 @@ Each faction has one income building (developer, 2026-12-11). Each is worth abou
 
 | Building | Faction | Rule |
 |---|---|---|
-| Oil Well | USA | Only on an **oil seep**. 20 credits every 2 s; Contracts make it 30. Low HP: a raid target |
+| Oil Well | USA | Only on an **oil seep**. 10 credits every 2 s; Contracts make it 15. Low HP: a raid target |
 | Coal Mine | China | Open ground. 15 credits every 2 s and +20 power supply |
 | Crypto Farm | Soviet | Anywhere; own generator, no power value. 10 credits every 2 s, +2 for each full minute it has stood, up to 30. A new farm starts at 10 |
-| Trade Bazaar | Iraq | 12 credits every 2 s. While Iraq owns at least one complete Trade Bazaar, it gets 15% of the cost of every enemy unit it destroys (structures give nothing). The share does not stack with more bazaars. A drop-off, like every Iraq structure |
+| Trade Bazaar | Iraq | 12 credits every 2 s. While Iraq owns at least one complete Trade Bazaar, it gets 10% of the cost of every enemy unit it destroys (structures give nothing). The share does not stack with more bazaars. A drop-off, like every Iraq structure |
 
 - **Oil seeps.** A new 2 × 2 map feature. Units pass over it; only an Oil Well can stand on it, so no faction can block one with another building. Seeps are public map data, like start positions. `tools/make-map.mjs` places them with the map's point symmetry: 2 on each player's side and 2 in the middle (6 on a two-player map). A destroyed Oil Well frees its seep.
 - **Integer rule.** Income comes as whole credits on the 2 s tick, as for the Pump Station. The Crypto Farm counts its own full minutes from completion.
@@ -386,19 +386,19 @@ Units of measure as in the code: time in seconds (× 30 = ticks), speed in fixed
 | USA | Recon Car | 450 | 9 | 180 | light | 150 | 10 | 7 Bullet, 5, 8, G | |
 | USA | Strike Tank | 1,000 | 15 | 480 | heavy | 72 | 9 | 75 Cannon, 8, 40, G | |
 | USA | Repair Truck | 500 | 10 | 250 | light | 100 | 7 | — | repairs own vehicles within 3 tiles, 6 HP/s each |
-| USA | Attack Helicopter | 1,300 | 18 | 360 | air | 130 | 9 | 30 Rocket, 6, 20, G | helicopter |
-| USA | Strike Jet | 1,500 | 20 | 300 | air | 260 | 10 | 160 Rocket, 7, 15, G | jet, clip 2 |
+| USA | Attack Helicopter | 1,300 | 18 | 330 | air | 130 | 9 | 26 Rocket, 6, 20, G | helicopter |
+| USA | Strike Jet | 1,500 | 20 | 300 | air | 260 | 10 | 130 Rocket, 7, 15, G | jet, clip 2 |
 | USA | Long Rifle | 400 | 10 | 80 | infantry | 44 | 11 | 60 Bullet, 10, 75, G | |
 | USA | Missile Car | 800 | 13 | 260 | light | 110 | 9 | 70 Rocket, 10, 60, G | |
 | USA | Guided Howitzer | 1,200 | 18 | 240 | light | 60 | 7 | 120 Blast, 13, 150, G | indirect, splash 1, min range 4 |
 | USA | Field Engineer | 350 | 8 | 90 | infantry | 46 | 6 | — | phase 2: captures in 10 s; repairs structures 15 HP/s |
 | USA | Tiltrotor | 1,400 | 20 | 450 | air | 200 | 8 | — | phase 2: helicopter, carries 8 infantry |
 | USA | Sky Picket | 1,100 | 18 | 300 | air | 140 | 16 | — | phase 2: helicopter movement, reveals hidden units within 12 |
-| China | Ore Loader | 350 | 7 | 260 | light | 96 | 5 | — | load 150, gather 45 ticks |
+| China | Ore Loader | 350 | 7 | 320 | light | 96 | 5 | — | load 200, gather 45 ticks |
 | China | Rifle Trooper | 100 | 4 | 90 | infantry | 50 | 7 | 11 Bullet, 5, 15, G | |
-| China | Rocket Trooper | 220 | 6 | 80 | infantry | 42 | 7 | 40 Rocket, 6, 45, G | |
+| China | Rocket Trooper | 200 | 6 | 80 | infantry | 42 | 7 | 40 Rocket, 6, 45, G | |
 | China | Drone Launcher | 750 | 12 | 220 | light | 90 | 7 | 60 Blast, 11, 90, G | indirect, splash 1, min range 3 |
-| China | Line Tank | 700 | 11 | 380 | heavy | 76 | 8 | 55 Cannon, 7, 40, G | |
+| China | Line Tank | 650 | 11 | 420 | heavy | 76 | 8 | 55 Cannon, 7, 40, G | |
 | China | AA Missile Carrier | 650 | 10 | 240 | light | 96 | 9 | 40 Rocket, 9, 30, A | |
 | China | Strike Drone | 900 | 14 | 200 | air | 220 | 10 | 70 Rocket, 7, 12, G | jet, clip 3 |
 | China | Mortar Crew | 300 | 7 | 80 | infantry | 40 | 7 | 30 Blast, 9, 90, G | indirect, splash 1, min range 3 |
@@ -419,7 +419,7 @@ Units of measure as in the code: time in seconds (× 30 = ticks), speed in fixed
 | Soviet | Heavy Gunship | 2,000 | 26 | 900 | air | 90 | 9 | 16 Bullet, 7, 8, G | helicopter |
 | Soviet | Sapper | 400 | 9 | 110 | infantry | 44 | 6 | 400 Blast, 1, 300, G | phase 2: structures only, clears mines |
 | Soviet | Lift Helicopter | 1,300 | 20 | 600 | air | 110 | 8 | — | phase 2: helicopter, carries 1 vehicle or 8 infantry |
-| Iraq | Ore Runner | 550 | 10 | 350 | light | 110 | 5 | — | load 200, gather 60 ticks |
+| Iraq | Ore Runner | 550 | 10 | 350 | light | 110 | 5 | — | load 170, gather 60 ticks |
 | Iraq | Patrol Soldier | 110 | 5 | 90 | infantry | 58 | 7 | 11 Bullet, 5, 15, G | |
 | Iraq | Launcher Crew | 260 | 7 | 85 | infantry | 48 | 7 | 50 Rocket, 6, 55, G | |
 | Iraq | Fast Attack Car | 400 | 8 | 170 | light | 160 | 9 | 9 Bullet, 5, 9, G | |
@@ -435,52 +435,52 @@ Units of measure as in the code: time in seconds (× 30 = ticks), speed in fixed
 
 ### 4.2 Structures
 
-Footprint in tiles. Power: + supply, − demand. Soviet structures have no power value. Iraq supply comes from the Headquarters and Generator Trucks (4.1).
+Footprint in tiles. Hit points are 5 times the first guesses since the slice 11 balance pass (section 4.5). Power: + supply, − demand. Soviet structures have no power value. Iraq supply comes from the Headquarters and Generator Trucks (4.1).
 
 | Faction | Structure | Cost | Build s | HP | Footprint | Power | Notes |
 |---|---|---|---|---|---|---|---|
-| USA | Headquarters | 3,000 | 60 | 3,000 | 4 × 4 | +30 | drop-off; trains Cargo Hauler |
-| USA | Fuel Cell Array | 400 | 10 | 600 | 2 × 2 | +40 | |
-| USA | Training Ground | 500 | 15 | 1,200 | 3 × 3 | −10 | |
-| USA | Vehicle Plant | 1,200 | 25 | 1,800 | 3 × 3 | −20 | |
-| USA | Flight Line | 1,400 | 30 | 1,600 | 4 × 4 | −20 | 3 jet pads |
-| USA | Research Lab | 1,500 | 30 | 1,400 | 3 × 3 | −30 | |
-| USA | Missile Battery | 900 | 20 | 1,000 | 2 × 2 | −25 | 50 Rocket, 9, 45, GA; powered |
-| USA | Oil Well | 2,700 | 25 | 500 | 2 × 2 | 0 | only on an oil seep; 30 credits every 2 s with Contracts |
-| USA | Glide Strike Silo | 4,500 | 90 | 2,500 | 4 × 4 | −60 | |
-| China | Headquarters | 3,000 | 60 | 3,200 | 4 × 4 | 0 | drop-off; trains Ore Loader |
-| China | Grid Station | 900 | 18 | 1,000 | 3 × 3 | +100 | |
-| China | Infantry Hall | 400 | 12 | 1,100 | 3 × 3 | −10 | |
-| China | Vehicle Works | 1,000 | 22 | 1,800 | 3 × 3 | −20 | |
-| China | Drone Hangar | 1,000 | 22 | 1,200 | 3 × 3 | −20 | 5 jet pads |
-| China | Planning Bureau | 1,200 | 25 | 1,400 | 3 × 3 | −30 | |
-| China | Cannon Tower | 600 | 15 | 1,200 | 2 × 2 | −25 | 45 Cannon, 8, 30, G; powered |
-| China | Coal Mine | 1,600 | 25 | 1,200 | 3 × 3 | +20 | 15 credits every 2 s |
-| China | Swarm Launcher | 4,500 | 90 | 2,500 | 4 × 4 | −60 | |
-| Soviet | Headquarters | 3,000 | 60 | 3,800 | 4 × 4 | — | drop-off; trains Ore Carrier |
-| Soviet | Muster Hall | 550 | 15 | 1,400 | 3 × 3 | — | |
-| Soviet | Tank Works | 1,400 | 28 | 2,200 | 3 × 3 | — | |
-| Soviet | Rotor Pad | 1,100 | 22 | 1,300 | 3 × 3 | — | helicopters only |
-| Soviet | Engineering Bureau | 1,500 | 30 | 1,800 | 3 × 3 | — | |
-| Soviet | Crypto Farm | 1,500 | 25 | 1,200 | 3 × 3 | — | 10 credits every 2 s, +2 per full minute, cap 30 |
-| Soviet | Gun Emplacement | 700 | 15 | 1,600 | 2 × 2 | — | 60 Cannon, 8, 40, G |
-| Soviet | Siege Cannon | 4,500 | 90 | 3,000 | 4 × 4 | — | |
-| Iraq | Headquarters | 3,000 | 60 | 3,000 | 4 × 4 | +20 | drop-off; trains Ore Runner and Generator Truck |
-| Iraq | Forward Post | 350 | 10 | 700 | 2 × 2 | −5 | drop-off; extends the build range; needs only the Headquarters |
-| Iraq | Infantry Camp | 450 | 12 | 1,000 | 3 × 3 | −10 | drop-off |
-| Iraq | Motor Pool | 1,100 | 22 | 1,600 | 3 × 3 | −20 | drop-off |
-| Iraq | Jet Apron | 1,200 | 25 | 1,300 | 4 × 4 | −20 | drop-off; 4 jet pads |
-| Iraq | Staff College | 1,300 | 28 | 1,300 | 3 × 3 | −30 | drop-off |
-| Iraq | Gun Post | 550 | 12 | 1,000 | 2 × 2 | −20 | drop-off; 50 Cannon, 7, 35, G; powered |
-| Iraq | Trade Bazaar | 1,300 | 20 | 900 | 3 × 3 | 0 | drop-off; 12 credits every 2 s; 15% of the cost of enemy units destroyed |
-| Iraq | Reserve Depot | 4,500 | 90 | 2,500 | 4 × 4 | −60 | drop-off |
+| USA | Headquarters | 3,000 | 60 | 15,000 | 4 × 4 | +30 | drop-off; trains Cargo Hauler |
+| USA | Fuel Cell Array | 400 | 10 | 3,000 | 2 × 2 | +40 | |
+| USA | Training Ground | 500 | 15 | 6,000 | 3 × 3 | −10 | |
+| USA | Vehicle Plant | 1,200 | 25 | 9,000 | 3 × 3 | −20 | |
+| USA | Flight Line | 1,400 | 30 | 8,000 | 4 × 4 | −20 | 3 jet pads |
+| USA | Research Lab | 1,500 | 30 | 7,000 | 3 × 3 | −30 | |
+| USA | Missile Battery | 900 | 20 | 5,000 | 2 × 2 | −25 | 50 Rocket, 9, 45, GA; powered |
+| USA | Oil Well | 1,600 | 25 | 2,500 | 2 × 2 | 0 | only on an oil seep; 15 credits every 2 s with Contracts |
+| USA | Glide Strike Silo | 4,500 | 90 | 12,500 | 4 × 4 | −60 | |
+| China | Headquarters | 3,000 | 60 | 16,000 | 4 × 4 | 0 | drop-off; trains Ore Loader |
+| China | Grid Station | 900 | 18 | 5,000 | 3 × 3 | +100 | |
+| China | Infantry Hall | 400 | 12 | 5,500 | 3 × 3 | −10 | |
+| China | Vehicle Works | 1,000 | 22 | 9,000 | 3 × 3 | −20 | |
+| China | Drone Hangar | 1,000 | 22 | 6,000 | 3 × 3 | −20 | 5 jet pads |
+| China | Planning Bureau | 1,200 | 25 | 7,000 | 3 × 3 | −30 | |
+| China | Cannon Tower | 600 | 15 | 6,000 | 2 × 2 | −25 | 45 Cannon, 8, 30, G; powered |
+| China | Coal Mine | 1,600 | 25 | 6,000 | 3 × 3 | +20 | 15 credits every 2 s |
+| China | Swarm Launcher | 4,500 | 90 | 12,500 | 4 × 4 | −60 | |
+| Soviet | Headquarters | 3,000 | 60 | 19,000 | 4 × 4 | — | drop-off; trains Ore Carrier |
+| Soviet | Muster Hall | 550 | 15 | 7,000 | 3 × 3 | — | |
+| Soviet | Tank Works | 1,400 | 28 | 11,000 | 3 × 3 | — | |
+| Soviet | Rotor Pad | 1,100 | 22 | 6,500 | 3 × 3 | — | helicopters only |
+| Soviet | Engineering Bureau | 1,500 | 30 | 9,000 | 3 × 3 | — | |
+| Soviet | Crypto Farm | 1,500 | 25 | 6,000 | 3 × 3 | — | 10 credits every 2 s, +2 per full minute, cap 30 |
+| Soviet | Gun Emplacement | 700 | 15 | 8,000 | 2 × 2 | — | 60 Cannon, 8, 40, G |
+| Soviet | Siege Cannon | 4,500 | 90 | 15,000 | 4 × 4 | — | |
+| Iraq | Headquarters | 3,000 | 60 | 15,000 | 4 × 4 | +20 | drop-off; trains Ore Runner and Generator Truck |
+| Iraq | Forward Post | 350 | 10 | 3,500 | 2 × 2 | −5 | drop-off; extends the build range; needs only the Headquarters |
+| Iraq | Infantry Camp | 450 | 12 | 5,000 | 3 × 3 | −10 | drop-off |
+| Iraq | Motor Pool | 1,100 | 22 | 8,000 | 3 × 3 | −20 | drop-off |
+| Iraq | Jet Apron | 1,200 | 25 | 6,500 | 4 × 4 | −20 | drop-off; 4 jet pads |
+| Iraq | Staff College | 1,300 | 28 | 6,500 | 3 × 3 | −30 | drop-off |
+| Iraq | Gun Post | 550 | 12 | 5,000 | 2 × 2 | −20 | drop-off; 50 Cannon, 7, 35, G; powered |
+| Iraq | Trade Bazaar | 1,300 | 20 | 4,500 | 3 × 3 | 0 | drop-off; 12 credits every 2 s; 10% of the cost of enemy units destroyed |
+| Iraq | Reserve Depot | 4,500 | 90 | 12,500 | 4 × 4 | −60 | drop-off |
 
 ### 4.3 Sanity checks on the guesses (estimates, not measured)
 
-- **Income per harvester**, nodes 8 to 10 tiles away: Cargo Hauler about 1,700 credits per minute, Ore Loader about 1,100, Ore Carrier about 2,000, Ore Runner about 1,500 (more with a Forward Post next to the node). Cost per credit-per-minute: China 0.31 (cheapest, most units to raid), Iraq 0.37, USA 0.41, Soviet 0.50 (most robust). A Pump Station (600 per minute, USA 900) is worth about half a harvester for USA and China and a third for the Soviet.
-- **Income buildings** (per minute, against half a harvester; payback): Oil Well 900 against 850, 3.0 min; Coal Mine 450 plus 20 power (worth about 180 credits of Grid Station) against 550, 3.6 min; Crypto Farm 300 rising to 900 after 10 min against 1,000, 3.9 min (it earns 1,560 in its first 4 min); Trade Bazaar 360 against 750, 3.6 min, plus the share: destroying 2,000 credits of units a minute adds 300. Harvesters pay back in under 30 s, so no faction opens with an income building. The power numbers below leave the income buildings out (the Coal Mine only adds supply).
+- **Income per harvester**, nodes 8 to 10 tiles away: Cargo Hauler about 1,700 credits per minute, Ore Loader about 1,450, Ore Carrier about 2,000, Ore Runner about 1,300 (more with a Forward Post next to the node; loads after the slice 11 balance pass). Cost per credit-per-minute: China 0.24 (cheapest, most units to raid), USA 0.41, Iraq 0.42, Soviet 0.50 (most robust). A Pump Station (600 per minute, USA 900) is worth about half a harvester for USA and China and a third for the Soviet.
+- **Income buildings** (per minute, against half a harvester; payback): Oil Well 450 for USA against 850, 3.6 min (two of them; 900 and 2,700 before the slice 11 balance pass); Coal Mine 450 plus 20 power (worth about 180 credits of Grid Station) against 550, 3.6 min; Crypto Farm 300 rising to 900 after 10 min against 1,000, 3.9 min (it earns 1,560 in its first 4 min); Trade Bazaar 360 against 750, 3.6 min, plus the share: destroying 2,000 credits of units a minute adds 200. Harvesters pay back in under 30 s, so no faction opens with an income building. The power numbers below leave the income buildings out (the Coal Mine only adds supply).
 - **Power:** a full USA base (one of each structure, two Missile Batteries) needs 190 and has 30 + 40 per Fuel Cell Array, so 4 arrays. A full China base needs the same 190: 2 Grid Stations cover it, 3 give the surplus bonus (285 or more). A full Iraq base (one of each structure, two Gun Posts, one Forward Post) needs 185 and has 20 + 45 per parked Generator Truck, so 4 trucks (1,800 credits, as China's 2 Grid Stations).
-- **Match length:** with 3,000 start credits a superweapon is complete at about minute 10 to 12 and fires first at about minute 16 to 17. The target is a 20 to 25 minute match (question Q4).
+- **Match length:** with 3,000 start credits a superweapon is complete at about minute 10 to 12 and fires first at about minute 16 to 17. The target is a 20 to 25 minute match (question Q4). Measured in the balance pass (section 4.5): median 12.8 minutes, a quarter of the matches past 19.
 - **Counters:** Strike Tank against Line Tank, both firing from the start: the Strike Tank wins with about 30% HP left. Rocket Trooper against Strike Tank: 40 × 175% = 70 per 1.5 s, so 5 troopers kill it with their second volley; its gun does 15 per shot to infantry (Cannon 20%) and needs about 7 s per trooper.
 - **Iraq against Soviet armour:** Cavalry Tank against Breakthrough Tank loses with the Soviet tank near 60% HP; it takes about four Cavalry Tanks (3,400) to beat two Breakthrough Tanks (2,800). Iraq should win on raids and position, not head-on.
 - **New counters (larger roster).** Long Rifle against Rifle Trooper: 2 shots per trooper from 10 tiles, twice the trooper's range. Two Missile Cars (1,600) beat one Breakthrough Tank (1,400) when they open fire at 10 tiles; one alone loses. Wheel Gun against Line Tank: about even, the Wheel Gun ahead on range (8 against 7) and the Line Tank on cost. Heavy Gunship against Missile Team: one team needs about 30 s, five about 6 s; the gunship kills a team in under 2 s, so it is answered by Flak and the Missile Battery, not by a few teams. Pursuit Jet: one sortie (4 × 50 Rocket) kills one Strike Drone.
@@ -490,9 +490,21 @@ Footprint in tiles. Power: + supply, − demand. Soviet structures have no power
 - **More pairings.** Four factions give 16 ordered pairings (10 without order, 4 of them mirrors) instead of 9. The CI matrix of slices 3 and 11 grows by about 78%: 16 × 10 seeds in slice 3, 16 × 20 = 320 matches in slice 11.
 - **More ways to be broken.** Each faction must now hold 35% to 65% against three others, not two. Iraq adds a new axis (speed and raids) that hits the slow Soviet economy and China's cheap harvesters hardest; Gun Posts and Missile Batteries are its counter. The intended edges: Iraq raids well against China and the Soviet, trades badly into Soviet armour head-on, and is even with the USA.
 - **Larger roster.** Milestone 1 grows from 30 to 44 units (56 with phase 2). Anti-air coverage: USA ground only (Missile Team, Missile Battery); China AA Missile Carrier and Escort Drone; Soviet AA Gun Track only, its weakest point; Iraq Air Defence Truck and Pursuit Jet. Counters added: Long Rifle and Assault Gunner hit China's mass infantry; Missile Car and Wheel Gun hit tanks at range from light hulls, so cannon tanks punish them up close; Guided Howitzer and Mortar Crew raise the value of spotting (Recon Car, Spotter Drone, Scout Helicopter); the Drone Bomber hits bases, Escort Drones and Flak answer it. Long-range units wait for the tech building (tech order, end of 2.5), so the opening stays the old, smaller roster.
-- **Income buildings.** They make the late game richer and give each side a raid target that is not a harvester: the Oil Well dies fast (500 HP) and sits on public seeps, the Crypto Farm rewards a Soviet player who holds still, the Trade Bazaar pays Iraq for the raids its roster is built for (with Raid Doctrine, a strong pair to watch in the balance pass). They need only the Headquarters, but their payback keeps them out of the first two minutes.
+- **Income buildings.** They make the late game richer and give each side a raid target that is not a harvester: the Oil Well dies fast (2,500 HP, the lowest of any structure) and sits on public seeps, the Crypto Farm rewards a Soviet player who holds still, the Trade Bazaar pays Iraq for the raids its roster is built for (with Raid Doctrine, a strong pair to watch in the balance pass). They need only the Headquarters, but their payback keeps them out of the first two minutes.
 - **AI load.** One more data set of build order, army mix, upgrades and powers, and two new AI habits (park Generator Trucks; aim the Reserve Depot at a forward structure).
 - **Cost to the milestone.** Iraq adds one roster (8 units, 8 structures) to art, AI data and tests, but no new shared system: its four mechanisms are flags on systems the other three already need.
+
+### 4.5 Balance pass (slice 11, measured)
+
+AI against AI, 16 pairings x 20 seeds on spike-crossing (`node tools/balance-matrix.mjs`; details and every changed number in `docs/unity/round-log.md`, "Balance pass").
+
+- **Before:** USA won 107 of its 120 non-mirror matches; 5 of the 6 pairings were outside 35 to 65%; median length 6.2 minutes.
+- **Cause:** the USA computer player never built its superweapon (its 2 Oil Wells at 2,700 were too dear to save for, and the superweapon waits for them), while the other three spent 4,500 on theirs around minute 4 and lost the fight that ended the match. USA aircraft were the second cause.
+- **After:** every pairing between 38% and 55% (seeds 1 to 20); median 12.8 minutes, a quarter of the matches past 19. On seeds 21 to 40, Iraq against USA is 30% (the other five pairings 38% to 58%; median 12.3); over the 40 seeds every pairing is between 38% and 56%, Iraq against USA 41%.
+- **Main levers:** every structure has 5 times its first-guess HP (a base outlasts one attack), and the superweapon damage against structures rises with it; the Oil Well costs 1,600 and pays 10; Iraq's refund (25% to 15%), bounty (15% to 10%) and Ore Runner load (200 to 170) come down; China's Ore Loader, Line Tank and Rocket Trooper improve; the USA Attack Helicopter and Strike Jet hit softer.
+- **Two bugs found and fixed:** the computer player searched only the enemy start, so a last building out of sight of it was never found (now it searches waypoints on rings around the start); the Siege Cannon's seeded shell offsets did not turn with the far half of the map, which broke the half-turn symmetry of mirror matches.
+- **One known stall:** USA against Iraq, seed 6: both sides spend the map, USA has no army left, and the Iraq computer player sends single soldiers into two Missile Batteries for 2 hours. It needs an AI habit (gather before attacking again).
+- **Not reached:** the 20 to 25 minute target. One computer attack that breaks through still ends most matches; longer matches need AI habits (rebuilding, defending with production, later first attacks), not numbers.
 
 ## 5. Data and code shape (constraints for the slices)
 

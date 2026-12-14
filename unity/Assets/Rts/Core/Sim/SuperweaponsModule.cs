@@ -8,6 +8,7 @@ using static Rts.Sim.ConstantsModule;
 using static Rts.Sim.IntmathModule;
 using static Rts.Sim.ProductionModule;
 using static Rts.Sim.StructuresModule;
+using static Rts.Sim.SymmetryModule;
 using static Rts.Sim.TargetingModule;
 using static Rts.Sim.WorldModule;
 
@@ -137,6 +138,12 @@ namespace Rts.Sim
                     dx = (long)(RandomModule.NextRandom(ref state.random) % side) - sw.spread;
                     dy = (long)(RandomModule.NextRandom(ref state.random) % side) - sw.spread;
                 } while (dx * dx + dy * dy > (long)sw.spread * sw.spread);
+                // The half turn of the map turns the offset too, so a match and its swapped-starts twin stay symmetric (section 5).
+                if (IsFarPoint(strike.x, strike.y, state.map.width, state.map.height))
+                {
+                    dx = -dx;
+                    dy = -dy;
+                }
                 x = (int)Js.Min((long)(state.map.width << FP_SHIFT) - 1, Js.Max(0L, x + dx));
                 y = (int)Js.Min((long)(state.map.height << FP_SHIFT) - 1, Js.Max(0L, y + dy));
             }

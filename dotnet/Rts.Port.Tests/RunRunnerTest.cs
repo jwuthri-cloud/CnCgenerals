@@ -35,10 +35,11 @@ namespace Rts.Port.Tests
         // points; it was 0, 16130, 2079118892), and slice 6 again (tech buildings, upgrades and income buildings; it
         // was 0, 12830, 318444209), slice 7 again (veterancy; it was 1, 10168, 1454028605), and slice 10 again
         // (superweapons and the Iraq Forward Post; it was 1, 8987, 1934906261), and slice 8 again
-        // (aircraft and anti-air; it was 1, 10900, 1107208871): docs/unity/round-log.md.
+        // (aircraft and anti-air; it was 1, 10900, 1107208871), and slice 11 again (the balance pass; it was
+        // 0, 29718, 1625167083): docs/unity/round-log.md.
         private const int WATCH_WINNER = 0;
-        private const int WATCH_TICKS = 29718;
-        private const uint WATCH_FINAL_HASH = 1625167083;
+        private const int WATCH_TICKS = 48959;
+        private const uint WATCH_FINAL_HASH = 4218450281;
 
         public static void Run(string root, Report report)
         {
@@ -515,8 +516,8 @@ namespace Rts.Port.Tests
             report.Check(last.Count == 3 && ReferenceEquals(last[1].result, result) && ReferenceEquals(last[2].replay, runner.finalReplay),
                 "runner: watched: the events hold the kept objects", EventsText(last));
             ReplayFile replay = runner.finalReplay;
-            // 29718 / 300 = 99 interval hashes; no person, so no command.
-            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 99,
+            // 48959 / 300 = 163 interval hashes; no person, so no command.
+            report.Check(replay != null && replay.finalHash == WATCH_FINAL_HASH && replay.endTick == WATCH_TICKS && replay.commands.Length == 0 && replay.hashes.Length == 163,
                 "runner: watched: final replay", replay == null ? "null" : ReplayFields(replay));
             Expect(report, "runner: watched: no event after the end", EventsText(runner.Pump(ms)), "-");
             // An intent after the end is ignored before anything else, even in a watched match.

@@ -57,6 +57,9 @@ namespace Rts.Ai
         private const int NONE = -1;
         // Units sent to the enemy start without a known enemy structure go in groups of this size.
         private const int SEARCH_GROUP = 4;
+        // When the enemy start is seen and empty, the search goes on through waypoints this far apart, on rings around the
+        // enemy start, nearest ring first: a last building out of sight of the start is found (slice 11 balance pass).
+        private const int SEARCH_STEP = 8 * FP_ONE;
         // Rule 6 of milestone-1 section 3.8: early, one infantry unit to each point within this distance
         // of its headquarters; later, one to each point it has owned and lost.
         private const int CAPTURE_REACH = 25 * FP_ONE;
@@ -118,6 +121,7 @@ namespace Rts.Ai
                 pendingPick = NONE,
                 seenEnemyStructure = false,
                 scout = NONE,
+                searchIndex = 0,
                 launched = false,
             };
             return new AiBrain(player, profile, (world, issue) => Think(state, starts, faction, world, issue));
@@ -224,8 +228,46 @@ namespace Rts.Ai
                 nearPoint = nearPoint,
                 heldPoint = new byte[points.Length],
                 captors = Js.Filled(points.Length, NONE),
+                searchX = new int[starts.Length][],
+                searchY = new int[starts.Length][],
             };
+            for (int p = 0; p < starts.Length; p++)
+            {
+                SearchWaypoints(world, state.bound.startX[p], state.bound.startY[p], out state.bound.searchX[p], out state.bound.searchY[p]);
+            }
             return state.bound;
+        }
+
+        /// Tile centres on square rings around a start centre (sx, sy), SEARCH_STEP apart, ring by ring from the start
+        /// outward, each ring row by row; only passable tiles inside the map. On the far half of the map the offsets turn
+        /// with it, so the list of a far start is the half turn of the list of the matching near start.
+        private static void SearchWaypoints(WorldState world, int sx, int sy, out int[] xsOut, out int[] ysOut)
+        {
+            int width = world.config.map.width;
+            int height = world.config.map.height;
+            byte[] passable = world.config.map.passable;
+            int sign = SymmetryModule.IsFarPoint(sx, sy, width, height) ? -1 : 1;
+            int rings = (Js.Max(width, height) * FP_ONE + SEARCH_STEP - 1) / SEARCH_STEP;
+            List<int> xs = new List<int>();
+            List<int> ys = new List<int>();
+            for (int r = 0; r <= rings; r++)
+            {
+                for (int dy = -r; dy <= r; dy++)
+                {
+                    for (int dx = -r; dx <= r; dx++)
+                    {
+                        if (dx != -r && dx != r && dy != -r && dy != r) continue; // on ring r only
+                        long x = sx + (long)sign * ((long)dx * SEARCH_STEP + (FP_ONE >> 1));
+                        long y = sy + (long)sign * ((long)dy * SEARCH_STEP + (FP_ONE >> 1));
+                        if (x < 0 || y < 0 || x >= (long)width * FP_ONE || y >= (long)height * FP_ONE) continue;
+                        if (passable[(int)(y / FP_ONE) * width + (int)(x / FP_ONE)] != 1) continue;
+                        xs.Add((int)x);
+                        ys.Add((int)y);
+                    }
+                }
+            }
+            xsOut = xs.ToArray();
+            ysOut = ys.ToArray();
         }
 
         /// Centre of the player's first structure at the time of binding: its home for staging.
@@ -741,6 +783,8 @@ namespace Rts.Ai
             if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS)
             {
                 state.targetSkip += 1;
+                // A search waypoint the army cannot reach or see is given up after the same time.
+                if (scan.enemyStructures.Count == 0) state.searchIndex += 1;
                 state.lastProgressTick = tick;
                 SendToTarget(state, turn, scan.combat, scan.combatCount);
                 return;
@@ -761,7 +805,8 @@ namespace Rts.Ai
 
         /// Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
         /// to the mean position of the whole army (rounded toward the map centre), by centre distance;
-        /// ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP.
+        /// ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP; once the
+        /// player sees that the start holds nothing, to the next search waypoint it does not see now (SearchWaypoints).
         private static void SendToTarget(BrainState state, Turn turn, int[] units, int count)
         {
             WorldState world = turn.world;
@@ -772,13 +817,24 @@ namespace Rts.Ai
             {
                 int enemy = EnemyStartPlayer(state, world);
                 if (enemy == NONE) return;
+                int[] xs = turn.bound.searchX[enemy];
+                int[] ys = turn.bound.searchY[enemy];
+                // Skip the waypoints the player sees now (at most one full round of the list).
+                for (int k = 0; k < xs.Length && SeesPointNow(world, state.player, xs[state.searchIndex % xs.Length], ys[state.searchIndex % xs.Length]); k++)
+                {
+                    state.searchIndex += 1;
+                }
+                int w = state.searchIndex % xs.Length;
+                bool atStart = w == 0;
+                int x = atStart ? turn.bound.startX[enemy] : xs[w];
+                int y = atStart ? turn.bound.startY[enemy] : ys[w];
                 // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
                 for (int k = 0; k < count; k += SEARCH_GROUP)
                 {
                     int size = Js.Min(SEARCH_GROUP, count - k);
                     int[] group = new int[size];
                     Array.Copy(units, k, group, 0, size); // TS: units.subarray(k)
-                    AttackMove(state, turn, group, size, turn.bound.startX[enemy], turn.bound.startY[enemy]);
+                    AttackMove(state, turn, group, size, x, y);
                 }
                 return;
             }
@@ -788,6 +844,11 @@ namespace Rts.Ai
             int meanY = SymmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
             StructureMemory target = RankedNearest(known, meanX, meanY, state.targetSkip % known.Count);
             AttackMove(state, turn, units, count, target.x, target.y);
+        }
+
+        private static bool SeesPointNow(WorldState world, int player, int x, int y)
+        {
+            return VisionModule.VisionAt(world, player, (y / FP_ONE) * world.config.map.width + x / FP_ONE) == VISION_SEEN;
         }
 
         /// The first undefeated player of another team: whose start the player scouts and attacks. NONE if there is none.
@@ -1117,6 +1178,8 @@ namespace Rts.Ai
         /// Until it has seen an enemy structure, one fast unit scouts the enemy start (rule 2).
         public bool seenEnemyStructure;
         public int scout;
+        /// The waypoint of the enemy-start search list (BoundWorld.searchX) that the army searches next.
+        public int searchIndex;
         /// Set by the first attack: the defences wait for it, so they do not slow the first army.
         public bool launched;
     }
@@ -1140,6 +1203,9 @@ namespace Rts.Ai
         public byte[] nearPoint;
         public byte[] heldPoint;
         public int[] captors;
+        /// Per player: the search waypoints around its start (SearchWaypoints), as points.
+        public int[][] searchX;
+        public int[][] searchY;
     }
 
     /// Per-think working values.

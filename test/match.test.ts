@@ -23,7 +23,7 @@ const HEADQUARTERS = matchTypeIndex('usa_headquarters');
 const BARRACKS = matchTypeIndex('usa_training_ground');
 const HARVESTER = matchTypeIndex('usa_cargo_hauler');
 const HARVESTER_CAPACITY = 300;
-const HEADQUARTERS_HP = 3000;
+const HEADQUARTERS_HP = 15000; // 3000 before the slice 11 balance pass (structures have 5 times their HP)
 const SIDE = 40;
 
 /**

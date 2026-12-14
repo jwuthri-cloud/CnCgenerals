@@ -153,7 +153,9 @@ test('match option superweapons off: no superweapon can be built, the menu has n
   }
 });
 
-test('Glide Strike Silo: after the 3 s marker, 1,400 Blast within 2.5 tiles; most structures fall, a Headquarters survives', () => {
+// Slice 11 balance pass: structures have 5 times their HP, so the Glide strike does 7,000 (was 1,400) and a Siege
+// Cannon shell 2,500 (was 500): the same structures fall as before.
+test('Glide Strike Silo: after the 3 s marker, 7,000 Blast within 2.5 tiles; most structures fall, a Headquarters survives', () => {
   const w = world(['usa', 'china']);
   spawnStructure(w, T('usa_headquarters'), 0, 2, 2);
   spawnStructure(w, T('usa_fuel_cell_array'), 0, 8, 2);
@@ -170,9 +172,9 @@ test('Glide Strike Silo: after the 3 s marker, 1,400 Blast within 2.5 tiles; mos
     [[0, T('usa_glide_strike_silo'), 32 * FP_ONE, 32 * FP_ONE, 1]],
     'the marker is public during the warning',
   );
-  assert.equal(w.hp[hq], 3200, 'nothing before the warning ends');
+  assert.equal(w.hp[hq], 16000, 'nothing before the warning ends');
   step(w);
-  assert.equal(w.hp[hq], 3200 - 2450, 'the Headquarters survives 1,400 x 175%');
+  assert.equal(w.hp[hq], 16000 - 12250, 'the Headquarters survives 7,000 x 175%');
   assert.equal(w.alive[hall], 0, 'the Infantry Hall falls');
   assert.equal(w.alive[near], 0);
   assert.equal(w.hp[far], 90, 'outside the circle: untouched');
@@ -201,14 +203,14 @@ test('Swarm Launcher: 24 munitions over 12 s, each 120 Rocket on a seeded enemy 
     before = now;
   }
   assert.deepEqual(hits, Array.from({ length: 24 }, (_, k) => WARNING + 15 * k), 'one munition every 0.5 s after the warning');
-  assert.equal(w.hp[hq], 3000, 'no structure is hit');
+  assert.equal(w.hp[hq], 15000, 'no structure is hit');
   assert.equal(w.hp[outside], 450);
   // Each hit is 120 (Rocket against Light 100%); a destroyed hauler takes no more.
   const lost = haulers.reduce((sum, h) => sum + 450 - (w.alive[h] === 1 ? w.hp[h] : 0), 0);
   assert.ok(lost > 24 * 120 - 8 * 30 && lost <= 24 * 120, `${lost} hit points lost`);
 });
 
-test('Siege Cannon: 3 shells 4 s apart, each 500 Blast within 3 tiles of a seeded point within 3 tiles', () => {
+test('Siege Cannon: 3 shells 4 s apart, each 2,500 Blast within 3 tiles of a seeded point within 3 tiles', () => {
   const w = world(['soviet', 'usa']);
   spawnStructure(w, T('soviet_headquarters'), 0, 2, 2);
   const cannon = spawnStructure(w, T('soviet_siege_cannon'), 0, 2, 8);
@@ -224,7 +226,7 @@ test('Siege Cannon: 3 shells 4 s apart, each 500 Blast within 3 tiles of a seede
     if (w.hp[hq] < before) drops.push([w.tick - 1 - start, before - w.hp[hq]]);
     before = w.hp[hq];
   }
-  assert.deepEqual(drops, [[WARNING, 875], [WARNING + 120, 875], [WARNING + 240, 875]], '500 x 175% each, 4 s apart');
+  assert.deepEqual(drops, [[WARNING, 4375], [WARNING + 120, 4375], [WARNING + 240, 4375]], '2,500 x 175% each, 4 s apart');
   assert.equal(w.hp[far], 450);
 });
 

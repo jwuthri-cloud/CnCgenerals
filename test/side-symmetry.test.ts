@@ -15,7 +15,8 @@ import { createMatch } from '../src/match/match.ts';
 import { FP_ONE, type World } from '../src/sim/index.ts';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
-const MAX_TICKS = 54_000;
+// 90 minutes of game time (30 before the slice 11 balance pass made matches longer).
+const MAX_TICKS = 162_000;
 const HALF_TURN_OF_ANGLE = 512;
 const ANGLE_MASK = 1023;
 

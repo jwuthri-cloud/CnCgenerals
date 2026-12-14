@@ -113,7 +113,7 @@ test('buildButtons: one per buildable structure type, ascending, with cost, seco
       [matchTypeIndex('usa_fuel_cell_array'), 'usa_fuel_cell_array', 'Fuel Cell Array', 400, 10, 'V'],
       [matchTypeIndex('usa_missile_battery'), 'usa_missile_battery', 'Missile Battery', 900, 20, 'B'],
       [matchTypeIndex('usa_research_lab'), 'usa_research_lab', 'Research Lab', 1500, 30, 'N'],
-      [matchTypeIndex('usa_oil_well'), 'usa_oil_well', 'Oil Well', 2700, 25, 'M'],
+      [matchTypeIndex('usa_oil_well'), 'usa_oil_well', 'Oil Well', 1600, 25, 'M'], // 2,700 before the slice 11 balance pass
       [matchTypeIndex('usa_flight_line'), 'usa_flight_line', 'Flight Line', 1400, 30, 'Q'],
       [matchTypeIndex('usa_glide_strike_silo'), 'usa_glide_strike_silo', 'Glide Strike Silo', 4500, 90, 'W'],
     ],
@@ -272,8 +272,9 @@ test('summarize: titles, groups by ascending type, details for one entity', () =
   assert.deepEqual(summarize(snapshot, [5], MATCH_UNIT_TYPES).single, { hp: 300, maxHp: 450, level: 0, levelName: '', cargo: { carried: 120, capacity: 300 }, construction: null });
   assert.deepEqual(summarize(snapshot, [0], MATCH_UNIT_TYPES), {
     title: 'Training Ground',
-    groups: [{ typeIndex: BARRACKS, label: 'Training Ground', count: 1, hp: 500, maxHp: 1200 }],
-    single: { hp: 500, maxHp: 1200, level: 0, levelName: '', cargo: null, construction: 1 - 90 / 450 },
+    // Max HP 6,000: 1,200 before the slice 11 balance pass.
+    groups: [{ typeIndex: BARRACKS, label: 'Training Ground', count: 1, hp: 500, maxHp: 6000 }],
+    single: { hp: 500, maxHp: 6000, level: 0, levelName: '', cargo: null, construction: 1 - 90 / 450 },
   });
   assert.equal(summarize(snapshot, [6], MATCH_UNIT_TYPES).single?.construction, null);
   assert.deepEqual(summarize(snapshot, [], MATCH_UNIT_TYPES), { title: '', groups: [], single: null });

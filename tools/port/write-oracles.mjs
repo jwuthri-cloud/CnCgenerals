@@ -45,8 +45,10 @@ const MATCH_HASH_INTERVAL_TICKS = 300;
 // points; was a6dd9af3f327): "Slice 5". And with slice 6 (tech buildings, upgrades and income
 // buildings; was fb52e32e9d53): "Slice 6". And with slice 7 (veterancy; was 9e25bdde2d04): "Slice 7". And
 // with slice 10 (superweapons and the Iraq Forward Post; was c226bdbbace6): "Slice 10". And with slice 8
-// (aircraft and anti-air; was c693e6d3c58c): "Slice 8".
-const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '6587090e92ae' };
+// (aircraft and anti-air; was c693e6d3c58c): "Slice 8". And with slice 11 (the balance pass: new numbers in the
+// faction data, the AI search past an empty enemy start and the mirrored Siege Cannon offsets; was 6587090e92ae):
+// "Balance pass".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '5bf497712dab' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 
