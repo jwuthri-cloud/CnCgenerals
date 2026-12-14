@@ -1394,7 +1394,10 @@ namespace Rts.Tests.Play
             {
                 if (b.state != "buy") continue;
                 if (now == null && b.aim == "none") now = b;
-                if (aimed == null && (b.aim == "known" || b.aim == "any") && b.radius > 0) aimed = b;
+                // An aimed power that leaves a public marker (a strike, jam, smoke or heal area); the Survey Kite leaves none.
+                int kind = Rts.Data.MatchDataModule.MATCH_POWERS[b.power].kind;
+                bool marks = kind == ConstantsModule.POWER_STRIKE || kind == ConstantsModule.POWER_JAM || kind == ConstantsModule.POWER_SMOKE || kind == ConstantsModule.POWER_HEAL;
+                if (aimed == null && (b.aim == "known" || b.aim == "any") && marks) aimed = b;
             }
             if (now == null || aimed == null)
             {
