@@ -15,7 +15,7 @@ export const RAW_IRAQ = {
     productionLearning: null,
     fieldRepair: null,
     // A destroyed Iraq vehicle returns 25% of its cost (section 2.1).
-    recoveryRefundPercent: 15,
+    recoveryRefundPercent: 25,
     hardeningPercent: 0,
     contractsPercent: 0,
     // Kill XP: every other own armed unit within 4 tiles of the victim gains 25% of it (section 3.4).
@@ -147,7 +147,7 @@ export const RAW_IRAQ = {
       sight: 5 * T,
       weapon: null,
       structure: null,
-      harvester: { capacity: 170, gatherTicks: 60 },
+      harvester: { capacity: 200, gatherTicks: 60 },
       repair: null,
       air: null,
       build: { cost: 550, ticks: 300, requires: [] },
@@ -355,7 +355,7 @@ export const RAW_IRAQ = {
     { id: 'iraq_all_terrain_tyres', name: 'All-Terrain Tyres', text: 'Vehicles +10% speed', cost: 1000, ticks: 30 * 30, stat: 'speed', amount: 10, applies: 'vehicles', to: [] },
     { id: 'iraq_rangefinders', name: 'Rangefinders', text: 'Cannon weapons +1 tile range', cost: 1200, ticks: 40 * 30, stat: 'range', amount: T, applies: 'damage_types', to: ['cannon'] },
   ],
-  income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 10, onSeep: false },
+  income: { structure: 'iraq_trade_bazaar', credits: 12, perMinute: 0, cap: 12, bountyPercent: 15, onSeep: false },
   // Superweapon (section 3.6): a veteran battle group appears next to an own Headquarters or Forward Post.
   superweapon: {
     structure: 'iraq_reserve_depot',

@@ -347,8 +347,12 @@ Today the fog is computed in the play layer (`src/play/sight.ts`) for drawing on
 5. **Counters:** it counts the armour classes of enemy units it has seen in the last 120 s, and weights its training choice toward the unit with the best damage percent against that mix (a dot product with the armour table).
 6. **Capture points:** early, one infantry unit to each neutral point within 25 tiles of its Headquarters; later it retakes lost points.
 7. **Powers and superweapon:** buys powers in data order; casts an area power at the visible or remembered spot that maximises enemy value in the circle (a coarse grid search over what it knows); casts economy powers when ready. As Iraq it fires the Reserve Depot at its own Forward Post or Headquarters nearest to the nearest known enemy structure, and keeps Generator Trucks parked inside its base.
-8. **Recovery:** it rebuilds a lost Headquarters, production building or power structure when credits allow (study pitfall: a rebuild budget of 0 kills the late game).
+8. **Recovery:** it rebuilds a lost Headquarters, production building or power structure when credits allow (study pitfall: a rebuild budget of 0 kills the late game). Rule 12 gives the order and the budget.
 9. **Difficulty:** one level in milestone 1 (question Q7). Levels later change behaviour, never unit stats.
+10. **Regroup before attacking:** new units gather at the staging point and join an attack in groups of at least 6, and at least as many as the enemy combat units it knows of; an army that has stopped growing, or that is superior, attacks only with at least 6. No single unit walks into defences. Once the map is mined out it waits for 12 units at most, and 5 minutes later it goes all in.
+11. **Defend the base:** an enemy ground unit seen near its structures (12 tiles) or near a harvester on its own half (6 tiles) is a threat. Without an attack the whole army answers; during an attack, the units within 20 tiles of the threat and all new units turn back, and a raid of at least half the attack's size calls the whole attack back. After the threat, the defenders regroup (rule 10).
+12. **Rebuild:** lost key structures come back in this order: Headquarters, power while it is short, production and tech buildings, income buildings. The army keeps back their cost for 2 minutes at most, then spends again; only the first superweapon is saved for.
+13. **A later, stronger first attack:** not before minute 5, with 12 to 18 units (seeded); the superiority rule waits for the first attack. Scouting stays one unit. The numbers of rules 10 to 13 are AI data (`src/ai/habits.ts`).
 
 **Detection.** No stealth units in milestone 1, so no detection. When stealth comes, detection is per player (study pitfall 7).
 
@@ -507,6 +511,14 @@ AI against AI, 16 pairings x 20 seeds on spike-crossing (`node tools/balance-mat
 - **Two bugs found and fixed:** the computer player searched only the enemy start, so a last building out of sight of it was never found (now it searches waypoints on rings around the start); the Siege Cannon's seeded shell offsets did not turn with the far half of the map, which broke the half-turn symmetry of mirror matches.
 - **One known stall:** USA against Iraq, seed 6: both sides spend the map, USA has no army left, and the Iraq computer player sends single soldiers into two Missile Batteries for 2 hours. It needs an AI habit (gather before attacking again).
 - **Not reached:** the 20 to 25 minute target. One computer attack that breaks through still ends most matches; longer matches need AI habits (rebuilding, defending with production, later first attacks), not numbers.
+
+**AI habits (after slice 11, measured; round log "AI habits").** The computer player regroups, defends, rebuilds and attacks later (section 3.8, rules 10 to 13).
+
+- **Length:** median 18.4 minutes (seeds 1 to 20; 18.3 on 21 to 40), was 12.8; 15% of matches end between 20 and 25 minutes.
+- **Balance:** seeds 1 to 20, every pairing between 38% and 60% except China against Soviet, 30% (a 5-point miss, accepted under the rule); seeds 21 to 40, China against USA 73%; over the 80 matches every pairing is between 35% and 66%.
+- **Re-tuned numbers** (the fights come later, where the slice 11 China buffs and Iraq and USA nerfs went too far; partial reverts): China Line Tank 400 HP and 700 credits, Ore Loader load 170; Iraq refund 25%, bounty 15%, Ore Runner load 200; USA Attack Helicopter 360 HP, rocket 28; Soviet Assault Helicopter rocket 40.
+- **The slice 11 stall is gone** (usa against iraq, seed 6).
+- **Known open item: endgame stalls.** 7 of 640 matches still run at 90 minutes: the map is mined out, both bases hold (5 times the first-guess HP, defences), and the only income is the capture-point trickle. The pairing tests list three (usa against usa 6, usa against china 5, iraq against soviet 9). Slice 9's player powers are the natural lever; check these seeds again after it merges.
 
 ## 5. Data and code shape (constraints for the slices)
 

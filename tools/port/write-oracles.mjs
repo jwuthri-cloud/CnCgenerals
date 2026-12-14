@@ -35,7 +35,7 @@ const check = process.argv.includes('--check');
 const SEEDS = 20;
 const UNITS_PER_SIDE = 250;
 const SCENARIO_TICKS = 10_020;
-// 60 minutes of game time (30 before slice 9: the watched match of seed 4 now runs 52 minutes).
+// 60 minutes of game time (30 before slice 9: with the rank powers a watched match can run past 30 minutes).
 const MATCH_MAX_TICKS = 108_000;
 const MATCH_HASH_INTERVAL_TICKS = 300;
 // First 12 hex digits of the SHA-256 of the two outputs (docs/handoff.md, section 4). Both changed on
@@ -48,9 +48,9 @@ const MATCH_HASH_INTERVAL_TICKS = 300;
 // with slice 10 (superweapons and the Iraq Forward Post; was c226bdbbace6): "Slice 10". And with slice 8
 // (aircraft and anti-air; was c693e6d3c58c): "Slice 8". And with slice 11 (the balance pass: new numbers in the
 // faction data, the AI search past an empty enemy start and the mirrored Siege Cannon offsets; was 6587090e92ae):
-// "Balance pass". And with slice 9 (player rank and the 16 rank powers, bought and cast by the computer player;
-// was 5bf497712dab; the matches now run up to 60 minutes, was 30): "Slice 9".
-const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '4f2463006be8' };
+// "Balance pass". And with the AI habits (regroup, defend, rebuild, a later first attack, and faction numbers re-tuned;
+// was 5bf497712dab): "AI habits".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '800290506529' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 

@@ -291,7 +291,7 @@ test('fight time: anti-air counters aircraft, aircraft beat ground units that ca
     const tank = spawnUnit(w, T('china_line_tank'), 1, at(26), at(20));
     const r = fight(w, [heli], [tank]);
     assert.equal(r.aLeft, 1);
-    assert.equal(w.hp[heli], 330, 'untouched'); // 360 before the slice 11 balance pass
+    assert.equal(w.hp[heli], 360, 'untouched'); // 330 after the slice 11 balance pass, 360 again with the AI habits
     report.push(`Attack Helicopter kills a Line Tank in ${(r.ticks / 30).toFixed(1)} s, untouched`);
   }
   // Two AA Missile Carriers (1,300) against an Attack Helicopter (1,300).
