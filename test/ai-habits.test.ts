@@ -123,7 +123,8 @@ test('rule 10: a stalled army smaller than regroupSize stays home, and units go 
   // A whole match (the one that stalled before the habit): per think, the units sent to the enemy base for the
   // first time go there in a group of at least regroupSize; before the habit, new units joined an attack one by one. Once the
   // map is mined out the army may attack with fewer (it cannot grow), so that part is not counted.
-  for (const [seed, factions] of [[6, ['usa', 'iraq']], [6, ['iraq', 'usa']]] as const) {
+  // Seed 1 (seed 6 until slice 9: with the rank powers its iraq-first match ends after one wave of 54 units).
+  for (const [seed, factions] of [[1, ['usa', 'iraq']], [1, ['iraq', 'usa']]] as const) {
     // By entity index and serial: an index is reused once its unit dies.
     const sentBefore = new Set<string>();
     const fresh = new Map<number, number>();
