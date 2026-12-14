@@ -80,14 +80,14 @@ test('Crypto Farm pays 10 every 2 s, 2 more per full minute since completion, up
   assert.equal(gain(w, 1800), 900);
 });
 
-// Slice 11 balance pass: the bounty is 10% (was 15%).
-test('Trade Bazaar pays 12 every 2 s and 10% of the cost of each enemy unit Iraq destroys; two do not stack', () => {
+// The bounty is 15% (10% after the slice 11 balance pass, 15% again with the AI habits).
+test('Trade Bazaar pays 12 every 2 s and 15% of the cost of each enemy unit Iraq destroys; two do not stack', () => {
   const w = world(['iraq', 'usa']);
   spawnStructure(w, T('iraq_trade_bazaar'), 0, 4, 4);
   spawnStructure(w, T('iraq_trade_bazaar'), 0, 10, 4);
   steps(w, 1);
   assert.equal(gain(w, 600), 2 * 120);
-  // A Cavalry Tank kills an enemy Strike Tank (1,000): 100 credits.
+  // A Cavalry Tank kills an enemy Strike Tank (1,000): 150 credits.
   const tank = spawnUnit(w, T('iraq_cavalry_tank'), 0, 20 * FP_ONE + HALF_TILE, 30 * FP_ONE + HALF_TILE);
   const victim = spawnUnit(w, T('usa_strike_tank'), 1, 24 * FP_ONE + HALF_TILE, 30 * FP_ONE + HALF_TILE);
   w.hp[victim] = 1;
@@ -99,7 +99,7 @@ test('Trade Bazaar pays 12 every 2 s and 10% of the cost of each enemy unit Iraq
   } while (w.alive[victim] === 1);
   // Payments fall on the ticks that start at a multiple of 60 (two bazaars, 24).
   const payment = (w.tick - 1) % 60 === 0 ? 24 : 0;
-  assert.equal(w.credits[0] - before - payment, 100);
+  assert.equal(w.credits[0] - before - payment, 150);
 });
 
 test('income buildings do not count for survival', () => {

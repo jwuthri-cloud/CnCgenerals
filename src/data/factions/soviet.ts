@@ -263,7 +263,7 @@ export const RAW_SOVIET = {
       radius: 704,
       speed: 100,
       sight: 9 * T,
-      weapon: { damage: 45, damageType: 'rocket', targets: 'ground', range: 6 * T, cooldownTicks: 30, minRange: 0, splash: 0, indirect: false },
+      weapon: { damage: 40, damageType: 'rocket', targets: 'ground', range: 6 * T, cooldownTicks: 30, minRange: 0, splash: 0, indirect: false },
       structure: null,
       harvester: null,
       repair: null,

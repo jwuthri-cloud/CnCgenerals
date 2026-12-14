@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using static Rts.Sim.Js;
 using static Rts.Sim.ConstantsModule;
+using static Rts.Ai.HabitsModule;
 using static Rts.Ai.PlacementModule;
 using static Rts.Ai.RandomModule;
 using static Rts.Ai.RolesModule;
@@ -29,24 +30,20 @@ namespace Rts.Ai
         private const int HARVESTER_QUEUE_LIMIT = 5;
         private const int ARMY_QUEUE_TARGET = 2;
 
-        private const int FIRST_ATTACK_MIN = 8;
-        private const int FIRST_ATTACK_CHOICES = 7; // seeded 8 to 14
         private const int ATTACK_SIZE_STEP = 4;
         private const int ATTACK_SIZE_LIMIT = 40;
         // An attack ends when the army is below 1/ATTACK_RETREAT_DIVISOR of its size at launch.
         private const int ATTACK_RETREAT_DIVISOR = 3;
 
-        private const int DEFENCE_RADIUS = 12 * FP_ONE; // 12288
         // Staging point: this percentage of the way from the base to the centre of the map.
         private const int STAGING_PERCENT = 30;
         // Idle combat units farther than this from the staging point are sent back to it.
         private const int STAGING_RADIUS = 6 * FP_ONE; // 6144
 
         // An army at least SUPERIORITY_FACTOR times the enemy combat units it knows of (seen in the
-        // last 120 s), and at least SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+        // last 120 s), and at least regroupSize strong (rule 10), attacks at once: waiting for the attack size would only give a
         // beaten enemy time to rebuild.
         private const int SUPERIORITY_FACTOR = 3;
-        private const int SUPERIORITY_MIN_ARMY = 4;
         // Without army growth for this long, the player attacks with what it has: it is broke,
         // capped or has lost its production, and waiting would never end the match.
         private const int ARMY_STALL_TICKS = 1800;
@@ -94,7 +91,7 @@ namespace Rts.Ai
             // The three draws run in this order: doctrine, harvester target, first attack size.
             string doctrine = DOCTRINES[RandomBelow(random, DOCTRINES.Length)];
             int harvesterTarget = HARVESTER_BASE_TARGET + RandomBelow(random, HARVESTER_EXTRA_CHOICES);
-            int firstAttackSize = FIRST_ATTACK_MIN + RandomBelow(random, FIRST_ATTACK_CHOICES);
+            int firstAttackSize = AI_HABITS.firstAttackMin + RandomBelow(random, AI_HABITS.firstAttackChoices);
             AiProfile profile = new AiProfile
             {
                 doctrine = doctrine,
@@ -123,6 +120,10 @@ namespace Rts.Ai
                 scout = NONE,
                 searchIndex = 0,
                 launched = false,
+                threatCount = 0,
+                rebuildType = NONE,
+                rebuildSince = 0,
+                minedOutSince = NONE,
             };
             return new AiBrain(player, profile, (world, issue) => Think(state, starts, faction, world, issue));
         }
@@ -142,6 +143,7 @@ namespace Rts.Ai
 
             WorldScan scan = bound.scan;
             ScanWorld(world, state.player, bound.roles, scan);
+            NotePeaks(bound);
             Turn turn = new Turn
             {
                 world = world,
@@ -230,7 +232,19 @@ namespace Rts.Ai
                 captors = Js.Filled(points.Length, NONE),
                 searchX = new int[starts.Length][],
                 searchY = new int[starts.Length][],
+                memberSerial = new uint[world.capacity],
+                peakOfType = new int[roles.typeCount],
+                isAir = new byte[config.unitTypes.Length],
+                isVital = new byte[config.unitTypes.Length],
             };
+            // TS: Uint8Array.from(config.unitTypes, ...).
+            for (int t = 0; t < config.unitTypes.Length; t++)
+            {
+                UnitTypeDef def = config.unitTypes[t];
+                state.bound.isAir[t] = (byte)(def.air != null ? 1 : 0);
+                // TS: survival is optional, default true (survival !== false).
+                state.bound.isVital[t] = (byte)(def.structure != null && def.structure.survival != false ? 1 : 0);
+            }
             for (int p = 0; p < starts.Length; p++)
             {
                 SearchWaypoints(world, state.bound.startX[p], state.bound.startY[p], out state.bound.searchX[p], out state.bound.searchY[p]);
@@ -309,6 +323,7 @@ namespace Rts.Ai
             state.seq += 1;
         }
 
+        // TS: units is ArrayLike<number> (an Int32Array or a number[]); both are int[] here (List<int> callers pass ToArray()).
         private static void AttackMove(BrainState state, Turn turn, int[] units, int count, int x, int y)
         {
             if (count == 0) return;
@@ -363,16 +378,20 @@ namespace Rts.Ai
             return NONE;
         }
 
-        /// At most one build per think: a lost headquarters first; then power, while the ready supply is
-        /// below the demand plus one consumer (rule 4; it also rebuilds a lost power structure, rule 8):
-        /// one power source at a time, and no other structure until it is ready; then the next structure
-        /// of the build order; then, once it has attacked, the faction's defences.
+        /// At most one build per think: a lost key structure first (rule 12, LostKeyStructure), waiting for its credits;
+        /// then power, while the ready supply is below the demand plus one consumer (rule 4): one power source at a time,
+        /// and no other structure until it is ready; then the next structure of the build order; then the income
+        /// buildings, the superweapon, and, once it has attacked, the faction's defences.
         private static void BuildStructures(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
+            NoteRebuild(state, turn);
             if (scan.anchor == NONE) return;
-            if (scan.liveOfType[roles.headquartersType] == 0 && TryBuild(state, turn, roles.headquartersType)) return;
+            int lost = state.rebuildType;
+            // While it saves, nothing else is built; a lost structure without a free site (an income building whose seep is
+            // taken) does not hold up the rest.
+            if (lost != NONE && (TryBuild(state, turn, lost) || (SavingToRebuild(state, turn) && turn.budget < roles.cost[lost]))) return;
             if (roles.powerSource != NONE && scan.readySupply < scan.plannedDemand + PowerMargin(turn))
             {
                 if (scan.pendingPower == 0) AddPowerSource(state, turn);
@@ -397,6 +416,59 @@ namespace Rts.Ai
             WorldScan scan = turn.bound.scan;
             bool superweaponNext = WantsSuperweapon(turn) && NextInBuildOrder(roles, scan) == NONE && RequirementsMet(roles, scan, roles.superweapon);
             return superweaponNext ? Js.Max(roles.powerMargin, -roles.power[roles.superweapon]) : roles.powerMargin;
+        }
+
+        // ---- Rule 12 of milestone-1 section 3.8: rebuild ----
+
+        /// Keeps, per structure type, the most the player has had at once.
+        private static void NotePeaks(BoundWorld bound)
+        {
+            WorldScan scan = bound.scan;
+            int[] peakOfType = bound.peakOfType;
+            for (int t = 0; t < peakOfType.Length; t++) peakOfType[t] = Js.Max(peakOfType[t], scan.liveOfType[t]);
+        }
+
+        /// The key structure the player has lost and rebuilds first, in this order: the headquarters (the drop-off that
+        /// trains harvesters: without it there is no income, and most structures require it), a power structure while power
+        /// is short, a production or tech structure of the build order, then an income building. NONE when it has lost none.
+        private static int LostKeyStructure(Turn turn)
+        {
+            Roles roles = turn.bound.roles;
+            WorldScan scan = turn.bound.scan;
+            int[] peakOfType = turn.bound.peakOfType;
+            if (scan.liveOfType[roles.headquartersType] == 0) return roles.headquartersType;
+            int power = roles.powerSource;
+            if (
+                power != NONE &&
+                roles.isStructure[power] == 1 &&
+                scan.liveOfType[power] < peakOfType[power] &&
+                scan.pendingPower == 0 &&
+                scan.readySupply < scan.plannedDemand + PowerMargin(turn))
+            {
+                return power;
+            }
+            foreach (int t in roles.buildOrder)
+            {
+                if (scan.liveOfType[t] == 0 && peakOfType[t] > 0) return t;
+            }
+            if (scan.liveOfType[roles.income] < Js.Min(peakOfType[roles.income], roles.incomeCount)) return roles.income;
+            return NONE;
+        }
+
+        /// Keeps the lost key structure to rebuild, and the tick it became the one.
+        private static void NoteRebuild(BrainState state, Turn turn)
+        {
+            int lost = LostKeyStructure(turn);
+            if (lost == state.rebuildType) return;
+            state.rebuildType = lost;
+            state.rebuildSince = turn.world.tick;
+        }
+
+        /// The army keeps back the cost of a lost key structure for rebuildSaveTicks; after that the structure is rebuilt
+        /// only once the credits are there anyway. A player whose income cannot pay for it soon would starve its army for good.
+        private static bool SavingToRebuild(BrainState state, Turn turn)
+        {
+            return state.rebuildType != NONE && turn.world.tick - state.rebuildSince < AI_HABITS.rebuildSaveTicks;
         }
 
         // ---- Rule 3: upgrades ----
@@ -429,15 +501,20 @@ namespace Rts.Ai
             scan.queueLength[lab] += 1;
         }
 
-        /// What the army keeps back: the next structure of the build order, else the superweapon once the
-        /// income buildings stand and it can be built, else the next upgrade to start.
+        /// What the army keeps back: a lost key structure for a while (rule 12, SavingToRebuild), else the next structure of
+        /// the build order, else the first superweapon once the income buildings stand and it can be built, else the next
+        /// upgrade to start.
         private static int ReserveFor(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
+            if (SavingToRebuild(state, turn)) return roles.cost[state.rebuildType];
             int next = NextInBuildOrder(roles, scan);
-            if (next != NONE) return roles.cost[next];
-            if (WantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && RequirementsMet(roles, scan, roles.superweapon))
+            // A lost structure of the build order is saved for only while SavingToRebuild; one never built, always.
+            if (next != NONE) return turn.bound.peakOfType[next] == 0 ? roles.cost[next] : 0;
+            // Rule 12: only the first superweapon is saved for; a lost one would starve the army again and again.
+            bool firstSuperweapon = roles.superweapon != NONE && turn.bound.peakOfType[roles.superweapon] == 0;
+            if (firstSuperweapon && WantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && RequirementsMet(roles, scan, roles.superweapon))
             {
                 return roles.cost[roles.superweapon];
             }
@@ -648,8 +725,8 @@ namespace Rts.Ai
         /// While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
         /// unit picked by the doctrine weights, keeping back the cost of the next structure of the
         /// build order or of the next upgrade (ReserveFor). A pick that cannot be paid yet is kept for
-        /// the next think, so cheap units do not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
-        /// player spends what it has left on what it can afford.
+        /// the next think, so cheap units do not crowd out expensive ones. Once the map is mined out and no cargo is on its way, a
+        /// player without an income building spends what it has left on what it can afford.
         private static void TrainArmy(BrainState state, Turn turn)
         {
             Roles roles = turn.bound.roles;
@@ -665,7 +742,9 @@ namespace Rts.Ai
                 int pick = state.pendingPick;
                 if (turn.budget - reserve < roles.cost[pick])
                 {
-                    if (!broke) return;
+                    // An income building still pays: it saves for the pick rather than buy only the cheapest type, an army that
+                    // may not be able to fight what is left (ground troops against aircraft).
+                    if (!broke || scan.liveOfType[roles.income] > 0) return;
                     // TS: candidates.filter(...), in the same order.
                     List<int> affordable = new List<int>();
                     foreach (int t in candidates)
@@ -734,16 +813,43 @@ namespace Rts.Ai
         {
             WorldScan scan = turn.bound.scan;
             int tick = turn.world.tick;
-            if (scan.combatCount > state.lastArmyCount) state.lastGrowthTick = tick;
-            state.lastArmyCount = scan.combatCount;
+            // Growth counts every own unit but the harvesters: aircraft that leave the army lists to rearm and come back are
+            // not growth, or an army with aircraft would never count as stalled.
+            int units = scan.units - scan.harvesters;
+            if (units > state.lastArmyCount) state.lastGrowthTick = tick;
+            state.lastArmyCount = units;
 
+            bool minedOut = scan.resourcesLeft == 0 && scan.cargo == 0;
+            if (!minedOut) state.minedOutSince = NONE;
+            else if (state.minedOutSince == NONE) state.minedOutSince = tick;
+            // Endgame: long after the map ran dry, neither side can save up an army; whoever commits ends the match.
+            bool allIn = state.minedOutSince != NONE && tick - state.minedOutSince >= AI_HABITS.allInTicks;
+            int threat = allIn && state.attacking ? NONE : NearestThreat(state, turn);
             if (state.attacking)
             {
-                if (scan.combatCount * ATTACK_RETREAT_DIVISOR < state.launchSize) EndAttack(state, turn);
-                else ContinueAttack(state, turn);
+                int members = ArmySplit(turn).members.Count;
+                // Rule 11: a raid at least recallAllPercent of the attack's strength calls the whole attack back.
+                if (threat != NONE && state.threatCount * 100 >= members * AI_HABITS.recallAllPercent) EndAttack(state, turn, false);
+                else if (members * ATTACK_RETREAT_DIVISOR < state.launchSize) EndAttack(state, turn, threat == NONE);
+            }
+            if (state.attacking)
+            {
+                ContinueAttack(state, turn);
+                if (threat != NONE) DefendDuringAttack(state, turn, threat);
+                else
+                {
+                    state.defending = false;
+                    if (allIn)
+                    {
+                        List<int> idle = IdleOf(turn.world, ArmySplit(turn).reserves);
+                        Join(turn, idle);
+                        state.launchSize += idle.Count;
+                        SendToTarget(state, turn, idle, ArmySplit(turn).members);
+                    }
+                    else ReinforceAttack(state, turn);
+                }
                 return;
             }
-            int threat = NearestThreat(turn);
             if (threat != NONE)
             {
                 Defend(state, turn, threat);
@@ -751,11 +857,56 @@ namespace Rts.Ai
             }
             state.defending = false;
             int army = scan.combatCount;
-            bool stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
-            // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's.
-            bool superior = state.seenEnemyStructure && army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
-            if (army >= state.attackSize || stalled || superior) LaunchAttack(state, turn);
+            // Rule 13: no attack before firstAttackTick; rule 10: a stalled army waits for regroupSize units, unless the map is
+            // mined out and no cargo is on its way: then it cannot grow, and waiting would never end the match.
+            bool ready = state.launched || tick >= AI_HABITS.firstAttackTick;
+            bool stalled = army > 0 && (army >= AI_HABITS.regroupSize || minedOut) && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
+            // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's. Rule 13: it waits
+            // for the first attack, so the first few units are not sent across the map.
+            bool superior =
+                state.launched && state.seenEnemyStructure && army >= AI_HABITS.regroupSize && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
+            // Once the map is mined out, failed attacks no longer raise the size it waits for above minedOutAttackSize: a broke
+            // army that waits for 40 units never attacks again, and the match never ends.
+            int size = minedOut ? Js.Min(state.attackSize, AI_HABITS.minedOutAttackSize) : state.attackSize;
+            if (ready && (army >= size || stalled || superior || (allIn && army > 0))) LaunchAttack(state, turn);
             else SendIdleToStaging(state, turn);
+        }
+
+        private static bool IsMember(Turn turn, int i)
+        {
+            uint serial = turn.bound.memberSerial[i];
+            return serial != 0 && serial == VisionModule.EntitySerials(turn.world)[i];
+        }
+
+        private static ArmySplitResult ArmySplit(Turn turn)
+        {
+            WorldScan scan = turn.bound.scan;
+            List<int> members = new List<int>();
+            List<int> reserves = new List<int>();
+            for (int k = 0; k < scan.combatCount; k++)
+            {
+                int i = scan.combat[k];
+                if (IsMember(turn, i)) members.Add(i);
+                else reserves.Add(i);
+            }
+            return new ArmySplitResult { members = members, reserves = reserves };
+        }
+
+        private static void Join(Turn turn, List<int> units)
+        {
+            uint[] serials = VisionModule.EntitySerials(turn.world);
+            foreach (int i in units) turn.bound.memberSerial[i] = serials[i];
+        }
+
+        private static List<int> IdleOf(WorldState world, List<int> units)
+        {
+            // TS: units.filter(...), in the same order.
+            List<int> idle = new List<int>();
+            foreach (int i in units)
+            {
+                if (world.state[i] == STATE_IDLE) idle.Add(i);
+            }
+            return idle;
         }
 
         private static void LaunchAttack(BrainState state, Turn turn)
@@ -768,16 +919,21 @@ namespace Rts.Ai
             state.targetSkip = 0;
             state.lastProgressTick = turn.world.tick;
             state.lastEnemyStructureHp = scan.enemyStructureHp;
-            SendToTarget(state, turn, scan.combat, scan.combatCount);
+            Array.Clear(turn.bound.memberSerial, 0, turn.bound.memberSerial.Length); // TS: memberSerial.fill(0)
+            List<int> units = new List<int>();
+            for (int k = 0; k < scan.combatCount; k++) units.Add(scan.combat[k]);
+            Join(turn, units);
+            SendToTarget(state, turn, units, units);
         }
 
-        /// Every think of an attack sends the idle units to the target again, so the army hunts
+        /// Every think of an attack sends its idle members to the target again, so the army hunts
         /// until no enemy structure is left. Without damage to any enemy structure for
-        /// ATTACK_STALL_TICKS, the whole army moves on to the next nearest structure.
+        /// ATTACK_STALL_TICKS, all members move on to the next nearest structure.
         private static void ContinueAttack(BrainState state, Turn turn)
         {
             WorldScan scan = turn.bound.scan;
             int tick = turn.world.tick;
+            List<int> members = ArmySplit(turn).members;
             if (scan.enemyStructureHp < state.lastEnemyStructureHp) state.lastProgressTick = tick;
             state.lastEnemyStructureHp = scan.enemyStructureHp;
             if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS)
@@ -786,32 +942,58 @@ namespace Rts.Ai
                 // A search waypoint the army cannot reach or see is given up after the same time.
                 if (scan.enemyStructures.Count == 0) state.searchIndex += 1;
                 state.lastProgressTick = tick;
-                SendToTarget(state, turn, scan.combat, scan.combatCount);
+                SendToTarget(state, turn, members, members);
                 return;
             }
-            SendToTarget(state, turn, scan.idle, scan.idleCount);
+            SendToTarget(state, turn, IdleOf(turn.world, members), members);
         }
 
-        private static void EndAttack(BrainState state, Turn turn)
+        /// Rule 10: units that are not in the attack (new ones, and those back from defending) gather at the staging point,
+        /// and join the attack once at least regroupSize of them stand there, and at least as many as the enemy combat units
+        /// it knows of: a group smaller than the enemy's army only feeds it.
+        private static void ReinforceAttack(BrainState state, Turn turn)
+        {
+            WorldState world = turn.world;
+            int stagingX = turn.bound.stagingX;
+            int stagingY = turn.bound.stagingY;
+            List<int> idle = IdleOf(world, ArmySplit(turn).reserves);
+            // TS: two idle.filter(...) calls, in the same order. STAGING_RADIUS * STAGING_RADIUS fits an int.
+            List<int> gathered = new List<int>();
+            List<int> far = new List<int>();
+            foreach (int i in idle)
+            {
+                if (DistSq(world, i, stagingX, stagingY) <= STAGING_RADIUS * STAGING_RADIUS) gathered.Add(i);
+                else far.Add(i);
+            }
+            AttackMove(state, turn, far.ToArray(), far.Count, stagingX, stagingY);
+            if (gathered.Count < Js.Max(AI_HABITS.regroupSize, turn.bound.scan.enemyCombatKnown)) return;
+            Join(turn, gathered);
+            state.launchSize += gathered.Count;
+            SendToTarget(state, turn, gathered, ArmySplit(turn).members);
+        }
+
+        private static void EndAttack(BrainState state, Turn turn, bool toStaging)
         {
             WorldScan scan = turn.bound.scan;
             int stagingX = turn.bound.stagingX;
             int stagingY = turn.bound.stagingY;
             state.attacking = false;
+            state.defending = false;
             state.attackSize = Js.Min(ATTACK_SIZE_LIMIT, state.attackSize + ATTACK_SIZE_STEP);
             state.lastGrowthTick = turn.world.tick;
-            AttackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
+            if (toStaging) AttackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
         }
 
         /// Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
-        /// to the mean position of the whole army (rounded toward the map centre), by centre distance;
+        /// to the mean position of `army` (rounded toward the map centre), by centre distance, among those that count for
+        /// survival when it knows of any;
         /// ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP; once the
         /// player sees that the start holds nothing, to the next search waypoint it does not see now (SearchWaypoints).
-        private static void SendToTarget(BrainState state, Turn turn, int[] units, int count)
+        private static void SendToTarget(BrainState state, Turn turn, List<int> units, List<int> army)
         {
             WorldState world = turn.world;
             WorldScan scan = turn.bound.scan;
-            if (count == 0 || scan.combatCount == 0) return;
+            if (units.Count == 0 || army.Count == 0) return;
             List<StructureMemory> known = scan.enemyStructures;
             if (known.Count == 0)
             {
@@ -829,21 +1011,36 @@ namespace Rts.Ai
                 int x = atStart ? turn.bound.startX[enemy] : xs[w];
                 int y = atStart ? turn.bound.startY[enemy] : ys[w];
                 // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
-                for (int k = 0; k < count; k += SEARCH_GROUP)
+                for (int k = 0; k < units.Count; k += SEARCH_GROUP)
                 {
-                    int size = Js.Min(SEARCH_GROUP, count - k);
-                    int[] group = new int[size];
-                    Array.Copy(units, k, group, 0, size); // TS: units.subarray(k)
+                    int size = Js.Min(SEARCH_GROUP, units.Count - k);
+                    int[] group = units.GetRange(k, size).ToArray(); // TS: units.slice(k, k + SEARCH_GROUP)
                     AttackMove(state, turn, group, size, x, y);
                 }
                 return;
             }
             int width = world.config.map.width;
             int height = world.config.map.height;
-            int meanX = SymmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
-            int meanY = SymmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
-            StructureMemory target = RankedNearest(known, meanX, meanY, state.targetSkip % known.Count);
-            AttackMove(state, turn, units, count, target.x, target.y);
+            // long: a sum of up to capacity positions below 2^22 each.
+            long sumX = 0;
+            long sumY = 0;
+            foreach (int i in army)
+            {
+                sumX += world.x[i];
+                sumY += world.y[i];
+            }
+            int meanX = SymmetricMean(sumX, army.Count, (width * FP_ONE) >> 1);
+            int meanY = SymmetricMean(sumY, army.Count, (height * FP_ONE) >> 1);
+            // Structures that count for survival first: a defence or an income building need not fall for the match to end.
+            // TS: known.filter(...), in the same order.
+            List<StructureMemory> vital = new List<StructureMemory>();
+            foreach (StructureMemory m in known)
+            {
+                if (turn.bound.isVital[m.typeIndex] == 1) vital.Add(m);
+            }
+            List<StructureMemory> list = vital.Count > 0 ? vital : known;
+            StructureMemory target = RankedNearest(list, meanX, meanY, state.targetSkip % list.Count);
+            AttackMove(state, turn, units.ToArray(), units.Count, target.x, target.y);
         }
 
         private static bool SeesPointNow(WorldState world, int player, int x, int y)
@@ -1034,36 +1231,60 @@ namespace Rts.Ai
             return output;
         }
 
-        /// The enemy combat unit nearest to one of the player's structures, within DEFENCE_RADIUS of
-        /// that structure's edge; ties go to the lower index. NONE when there is none.
-        private static int NearestThreat(Turn turn)
+        /// Rule 11: the enemy ground combat unit seen now nearest to one of the player's structures, within structureGuard of
+        /// that structure's edge, or to one of its harvesters on its own half of the map, within harvesterGuard; ties go to the
+        /// lower index. NONE when there is none. Counts those enemies in state.threatCount.
+        private static int NearestThreat(BrainState state, Turn turn)
         {
             WorldState world = turn.world;
             Roles roles = turn.bound.roles;
             WorldScan scan = turn.bound.scan;
+            if (scan.enemyCombatCount == 0) return NONE;
+            // Only the harvesters on the own half (nearer to the own start than to the enemy's): one that mines next to the
+            // enemy base would otherwise call the attack back for good.
+            int enemy = EnemyStartPlayer(state, world);
+            int[] startX = turn.bound.startX;
+            int[] startY = turn.bound.startY;
+            List<int> harvesters = new List<int>();
+            for (int i = 0; i < world.highWater; i++)
+            {
+                if (world.alive[i] != 1 || world.owner[i] != state.player || world.typeIndex[i] != roles.harvesterType) continue;
+                if (enemy != NONE && DistSq(world, i, startX[enemy], startY[enemy]) <= DistSq(world, i, startX[state.player], startY[state.player])) continue;
+                harvesters.Add(i);
+            }
             int best = NONE;
             long bestDistSq = 0;
+            int counted = NONE;
+            state.threatCount = 0;
+            // TS: the closure `consider`, inlined as a local function.
+            void Consider(int e, long d, int reach)
+            {
+                if (d > (long)reach * reach) return;
+                if (counted != e) state.threatCount += 1;
+                counted = e;
+                if (best == NONE || d < bestDistSq)
+                {
+                    best = e;
+                    bestDistSq = d;
+                }
+            }
             for (int k = 0; k < scan.enemyCombatCount; k++)
             {
                 int e = scan.enemyCombat[k];
+                // An aircraft is left to the anti-air: an army sent after one it cannot hit would wait under it for good.
+                if (turn.bound.isAir[world.typeIndex[e]] == 1) continue;
                 for (int m = 0; m < scan.structureCount; m++)
                 {
                     int s = scan.structures[m];
                     // reach <= 12288 + 4096 (MAX_FOOTPRINT 8): int.
-                    int reach = DEFENCE_RADIUS + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1);
-                    long d = DistSq(world, e, world.x[s], world.y[s]);
-                    if (d > (long)reach * reach) continue;
-                    if (best == NONE || d < bestDistSq)
-                    {
-                        best = e;
-                        bestDistSq = d;
-                    }
+                    Consider(e, DistSq(world, e, world.x[s], world.y[s]), AI_HABITS.structureGuard + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1));
                 }
+                foreach (int h in harvesters) Consider(e, DistSq(world, e, world.x[h], world.y[h]), AI_HABITS.harvesterGuard);
             }
             return best;
         }
 
-        /// The whole army answers a new threat; while it lasts, idle units join it.
+        /// Without an attack, the whole army answers a new threat; while it lasts, idle units join it.
         private static void Defend(BrainState state, Turn turn, int threat)
         {
             WorldScan scan = turn.bound.scan;
@@ -1071,6 +1292,35 @@ namespace Rts.Ai
             int[] y = turn.world.y;
             if (state.defending) AttackMove(state, turn, scan.idle, scan.idleCount, x[threat], y[threat]);
             else AttackMove(state, turn, scan.combat, scan.combatCount, x[threat], y[threat]);
+            state.defending = true;
+        }
+
+        /// Rule 11 during an attack: at a new threat, the members of the attack within recallReach of it leave the attack and
+        /// turn back, and every unit outside the attack (new ones included) goes to the threat; while it lasts, idle units
+        /// outside the attack join it. The rest of the attack goes on; once the threat is gone, the defenders regroup (rule 10).
+        private static void DefendDuringAttack(BrainState state, Turn turn, int threat)
+        {
+            WorldState world = turn.world;
+            uint[] memberSerial = turn.bound.memberSerial;
+            int tx = world.x[threat];
+            int ty = world.y[threat];
+            if (!state.defending)
+            {
+                foreach (int i in ArmySplit(turn).members)
+                {
+                    // recallReach * recallReach = 419,430,400: an int constant, compared with a long.
+                    if (DistSq(world, i, tx, ty) > (long)AI_HABITS.recallReach * AI_HABITS.recallReach) continue;
+                    memberSerial[i] = 0;
+                    state.launchSize -= 1;
+                }
+                List<int> defenders = ArmySplit(turn).reserves;
+                AttackMove(state, turn, defenders.ToArray(), defenders.Count, tx, ty);
+            }
+            else
+            {
+                List<int> idle = IdleOf(world, ArmySplit(turn).reserves);
+                AttackMove(state, turn, idle.ToArray(), idle.Count, tx, ty);
+            }
             state.defending = true;
         }
 
@@ -1182,6 +1432,13 @@ namespace Rts.Ai
         public int searchIndex;
         /// Set by the first attack: the defences wait for it, so they do not slow the first army.
         public bool launched;
+        /// Rule 11: how many enemy combat units NearestThreat found near the base at this think.
+        public int threatCount;
+        /// Rule 12: the lost key structure to rebuild (LostKeyStructure) or NONE, and the tick it became the one.
+        public int rebuildType;
+        public int rebuildSince;
+        /// The tick from which the map has been mined out with no cargo on its way, or NONE.
+        public int minedOutSince;
     }
 
     /// The world the brain plays in, with the buffers sized for it.
@@ -1206,6 +1463,23 @@ namespace Rts.Ai
         /// Per player: the search waypoints around its start (SearchWaypoints), as points.
         public int[][] searchX;
         public int[][] searchY;
+        /// Per entity: the serial of the own unit when it joined the current attack (rule 10); 0 for none. TS Uint32Array.
+        public uint[] memberSerial;
+        /// Per type: the most structures of the type the player has had at once (rule 12: what it lost).
+        public int[] peakOfType;
+        /// Per type: 1 for an aircraft, which is no threat for rule 11 (ground troops cannot fight it).
+        public byte[] isAir;
+        /// Per type: 1 for a structure that counts for survival (section 3.9): the attack aims at these first.
+        public byte[] isVital;
+    }
+
+    /// TS: ArmySplit = { members: number[]; reserves: number[] }. The own combat units of this think (army lists), split
+    /// into the members of the current attack and the rest. The name ArmySplitResult is new in the port (ArmySplit is the
+    /// function's name).
+    internal sealed class ArmySplitResult
+    {
+        public List<int> members;
+        public List<int> reserves;
     }
 
     /// Per-think working values.

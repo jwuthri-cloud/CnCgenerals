@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { THINK_INTERVAL, createAiBrain, createAiPlayer } from '../src/ai/index.ts';
 import type { AiBrain } from '../src/ai/index.ts';
+import { AI_HABITS } from '../src/ai/habits.ts';
 import { NO_SITE, findSite } from '../src/ai/placement.ts';
 import { findRoles } from '../src/ai/roles.ts';
 import { MATCH_ARMOR_TABLE, MATCH_FACTIONS, MATCH_START, MATCH_UNIT_TYPES, matchTypeIndex } from '../src/data/match-data.ts';
@@ -163,7 +164,8 @@ test('a different seed gives a different doctrine or timing', () => {
   assert.ok(new Set(profiles.map((p) => p.firstAttackSize)).size >= 2, 'six seeds give one attack size only');
   for (const p of profiles) {
     assert.ok(p.harvesterTarget >= 4 && p.harvesterTarget <= 6, `harvester target ${p.harvesterTarget}`);
-    assert.ok(p.firstAttackSize >= 8 && p.firstAttackSize <= 14, `first attack size ${p.firstAttackSize}`);
+    const most = AI_HABITS.firstAttackMin + AI_HABITS.firstAttackChoices - 1;
+    assert.ok(p.firstAttackSize >= AI_HABITS.firstAttackMin && p.firstAttackSize <= most, `first attack size ${p.firstAttackSize}`);
   }
   const runs = [startRun([1, null]), startRun([2, null])];
   for (const run of runs) advance(run, 3000);
@@ -219,11 +221,12 @@ function runToFirstAttack(run: Run, limit: number): Progress {
 // computer player obeyed the fog: it no longer sees the guards, so it scouts first). With the air
 // building in the build order (slice 8) and the superweapons (slice 10): factory at 1200, 1440,
 // 1440; harvester target at 720, 1440, 1440; first attack at 3600, 3195, 2685. The limits leave a
-// margin of about a third.
+// margin of about a third. With the AI habits (rule 13, the first attack waits for firstAttackTick): the first attack
+// at 9000 for all three seeds, the tick it may start, with 35, 48 and 45 units.
 const BARRACKS_LIMIT = 600;
 const FACTORY_LIMIT = 1800;
 const HARVESTER_LIMIT = 1800;
-const ATTACK_LIMIT = 4800;
+const ATTACK_LIMIT = AI_HABITS.firstAttackTick + 1800;
 
 for (const seed of [1, 2, 3]) {
   test(`seed ${seed}: builds a barracks and a factory, keeps its harvesters, trains units and attacks by tick ${ATTACK_LIMIT}`, () => {
@@ -235,6 +238,7 @@ for (const seed of [1, 2, 3]) {
     assert.ok(progress.factory > 0 && progress.factory <= FACTORY_LIMIT, `factory at ${progress.factory}`);
     assert.ok(progress.harvesters > 0 && progress.harvesters <= HARVESTER_LIMIT, `harvesters at ${progress.harvesters}`);
     assert.ok(progress.attackTick > 0, `no attack by tick ${ATTACK_LIMIT}`);
+    assert.ok(progress.attackTick >= AI_HABITS.firstAttackTick, `attack at tick ${progress.attackTick}`);
     assert.ok(progress.attackUnits >= profile.firstAttackSize, `attack with ${progress.attackUnits} units`);
     const counts = ownCounts(run.world, 0);
     assert.equal(counts.harvesters, profile.harvesterTarget, 'the harvesters are kept at the target');
@@ -242,30 +246,8 @@ for (const seed of [1, 2, 3]) {
   });
 }
 
-/**
- * A rifle of player 0 next to the enemy headquarters at tick 0: the player has seen an enemy
- * structure and no enemy army, as after a scout's visit. The superiority rule needs that.
- */
-function addScoutReport(world: World): void {
-  const { tileX, tileY } = MAP.players[1];
-  spawnUnit(world, matchTypeIndex('usa_rifleman'), 0, (tileX - 3) * FP_ONE + HALF_TILE, (tileY - 3) * FP_ONE + HALF_TILE);
-  updateVision(world);
-}
-
-// Measured for seeds 1, 2, 3: the first attack against a scouted enemy without combat units
-// comes at ticks 1035, 1335, 1275, with 4 units (the superiority rule), before the attack size.
-const SUPERIORITY_ATTACK_LIMIT = 2100;
-
-test(`an enemy without combat units is attacked with at least 4 units by tick ${SUPERIORITY_ATTACK_LIMIT}`, () => {
-  for (const seed of [1, 2, 3]) {
-    const run = startRun([seed, null]);
-    addScoutReport(run.world);
-    const progress = runToFirstAttack(run, SUPERIORITY_ATTACK_LIMIT);
-    assert.ok(progress.attackTick > 0, `seed ${seed}: no attack by tick ${SUPERIORITY_ATTACK_LIMIT}`);
-    assert.ok(progress.attackUnits >= 4, `seed ${seed}: attack with ${progress.attackUnits} units`);
-    assert.ok(progress.attackUnits < run.brains[0].profile.firstAttackSize, `seed ${seed}: attack waited for the attack size`);
-  }
-});
+// The superiority rule (attack a scouted enemy without combat units before the attack size) now waits for the first
+// attack (rule 13); test/ai-habits.test.ts checks that the first attack waits even against such an enemy.
 
 function ownCounts(world: World, player: number) {
   const counts = { completeBarracks: 0, completeFactories: 0, harvesters: 0, army: 0 };
@@ -416,8 +398,9 @@ test('an army that finds the enemy start empty searches on and destroys a buildi
   spawnStructure(world, USA.startStructure, 0, start.tileX, start.tileY);
   // Player 1's only building: 3 x 3 tiles about 13 tiles from the centre of its start, beyond a tank's sight of 9.
   const hidden = spawnStructure(world, BARRACKS, 1, enemy.tileX + 10, enemy.tileY + 10);
-  // Six tanks already at the enemy start; with no credits the army stops growing and attacks after ARMY_STALL_TICKS.
-  for (let k = 0; k < 6; k++) {
+  // Seven tanks already at the enemy start; with no credits the army stops growing and attacks after ARMY_STALL_TICKS,
+  // once the first attack may start (rule 13). One of them scouts; a stalled army needs regroupSize (6) units (rule 10).
+  for (let k = 0; k < 7; k++) {
     spawnUnit(world, matchTypeIndex('usa_strike_tank'), 0, (enemy.tileX + (k % 3)) * FP_ONE + HALF_TILE, (enemy.tileY - 2 - Math.floor(k / 3)) * FP_ONE + HALF_TILE);
   }
   updateVision(world);

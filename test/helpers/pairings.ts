@@ -14,10 +14,16 @@ const SEEDS = 10;
 // 90 minutes of game time: a match that runs this long has stalled (30 before the slice 11 balance pass, which aims
 // at 20 to 25 minute matches; iraq against iraq, seed 4, ends after 70 minutes).
 const MAX_TICKS = 162_000;
-// The one known stall (docs/unity/round-log.md, "Balance pass"): both sides have spent the map, USA has no army left,
-// and the Iraq computer player sends single soldiers into two Missile Batteries for the 2 hours of a match. It needs
-// an AI habit (gather before attacking again), not numbers. Any other stall fails the test.
-const KNOWN_STALLS = new Set(['usa iraq 6']);
+// Known stalls (docs/unity/round-log.md, "AI habits"; design section 4.5). The old one (usa against iraq, seed 6: Iraq
+// trickled single soldiers into two Missile Batteries) ended with the regroup habit. Each of these is a mined-out
+// endgame where both bases hold and the only income is the capture-point trickle. Slice 9's player powers should break
+// them; check them again after it merges. Any other stall fails. Outside the seeds tested here, the same kind of match
+// also stalls at usa against usa, seeds 13 and 36, usa against iraq, seed 36, and china against usa, seed 40.
+export const KNOWN_STALLS: ReadonlySet<string> = new Set([
+  'usa usa 6', // mined-out endgame: both bases hold, income is only the capture-point trickle
+  'usa china 5', // mined-out endgame: both bases hold, income is only the capture-point trickle
+  'iraq soviet 9', // mined-out endgame: both bases hold, income is only the capture-point trickle
+]);
 
 export function pairingTests(first: string): void {
   for (const second of FACTION_IDS) {

@@ -138,8 +138,8 @@ test('Iraq Recovery Crew: +8 hit points per second to the nearest damaged own ve
   assert.deepEqual([w.hp[full], w.hp[near], w.hp[farther], w.hp[crew]], [420, 108, 100, 90]);
 });
 
-// Slice 11 balance pass: the refund is 15% (was 25%).
-test('Iraq recovery refund: a destroyed Iraq vehicle returns 15% of its cost; infantry and other factions nothing', () => {
+// The refund is 25% (15% after the slice 11 balance pass, 25% again with the AI habits).
+test('Iraq recovery refund: a destroyed Iraq vehicle returns 25% of its cost; infantry and other factions nothing', () => {
   const w = world(['iraq', 'usa']);
   const tank = at(w, 'iraq_cavalry_tank', 0, 10, 10); // 850
   const soldier = at(w, 'iraq_patrol_soldier', 0, 12, 10);
@@ -147,7 +147,7 @@ test('Iraq recovery refund: a destroyed Iraq vehicle returns 15% of its cost; in
   const usaTank = at(w, 'usa_strike_tank', 1, 30, 30);
   for (const i of [tank, soldier, runner, usaTank]) w.hp[i] = 0;
   steps(w, 1);
-  assert.deepEqual([w.credits[0], w.credits[1]], [127 + 82, 0]);
+  assert.deepEqual([w.credits[0], w.credits[1]], [212 + 137, 0]);
   assert.equal(w.alive[tank], 0);
 });
 

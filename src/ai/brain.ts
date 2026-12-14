@@ -10,6 +10,7 @@ import {
   RESEARCH_QUEUED,
   STATE_IDLE,
   VISION_SEEN,
+  entitySerials,
   freePads,
   isFarPoint,
   productionQueueLength,
@@ -21,6 +22,7 @@ import {
   visionAt,
 } from '../sim/index.ts';
 import type { AnyCommand, StructureMemory, SuperweaponDef, World } from '../sim/index.ts';
+import { AI_HABITS } from './habits.ts';
 import { NO_SITE, findSeepSite, findSite } from './placement.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
@@ -39,24 +41,20 @@ const HARVESTER_PAYBACK_FACTOR = 2;
 const HARVESTER_QUEUE_LIMIT = 5;
 const ARMY_QUEUE_TARGET = 2;
 
-const FIRST_ATTACK_MIN = 8;
-const FIRST_ATTACK_CHOICES = 7; // seeded 8 to 14
 const ATTACK_SIZE_STEP = 4;
 const ATTACK_SIZE_LIMIT = 40;
 // An attack ends when the army is below 1/ATTACK_RETREAT_DIVISOR of its size at launch.
 const ATTACK_RETREAT_DIVISOR = 3;
 
-const DEFENCE_RADIUS = 12 * FP_ONE;
 // Staging point: this percentage of the way from the base to the centre of the map.
 const STAGING_PERCENT = 30;
 // Idle combat units farther than this from the staging point are sent back to it.
 const STAGING_RADIUS = 6 * FP_ONE;
 
 // An army at least SUPERIORITY_FACTOR times the enemy combat units it knows of (seen in the
-// last 120 s), and at least SUPERIORITY_MIN_ARMY strong, attacks at once: waiting for the attack size would only give a
+// last 120 s), and at least regroupSize strong (rule 10), attacks at once: waiting for the attack size would only give a
 // beaten enemy time to rebuild.
 const SUPERIORITY_FACTOR = 3;
-const SUPERIORITY_MIN_ARMY = 4;
 // Without army growth for this long, the player attacks with what it has: it is broke,
 // capped or has lost its production, and waiting would never end the match.
 const ARMY_STALL_TICKS = 1800;
@@ -134,6 +132,13 @@ type BrainState = {
   searchIndex: number;
   /** Set by the first attack: the defences wait for it, so they do not slow the first army. */
   launched: boolean;
+  /** Rule 11: how many enemy combat units nearestThreat found near the base at this think. */
+  threatCount: number;
+  /** Rule 12: the lost key structure to rebuild (lostKeyStructure) or NONE, and the tick it became the one. */
+  rebuildType: number;
+  rebuildSince: number;
+  /** The tick from which the map has been mined out with no cargo on its way, or NONE. */
+  minedOutSince: number;
 };
 
 /** The world the brain plays in, with the buffers sized for it. */
@@ -157,6 +162,14 @@ type BoundWorld = {
   /** Per player: the search waypoints around its start (searchWaypoints), as points. */
   readonly searchX: readonly Int32Array[];
   readonly searchY: readonly Int32Array[];
+  /** Per entity: the serial of the own unit when it joined the current attack (rule 10); 0 for none. */
+  readonly memberSerial: Uint32Array;
+  /** Per type: the most structures of the type the player has had at once (rule 12: what it lost). */
+  readonly peakOfType: Int32Array;
+  /** Per type: 1 for an aircraft, which is no threat for rule 11 (ground troops cannot fight it). */
+  readonly isAir: Uint8Array;
+  /** Per type: 1 for a structure that counts for survival (section 3.9): the attack aims at these first. */
+  readonly isVital: Uint8Array;
 };
 
 /** Per-think working values. */
@@ -177,7 +190,7 @@ export function createAiBrain(options: { player: number; seed: number; starts: S
   const profile: AiProfile = {
     doctrine: DOCTRINES[randomBelow(random, DOCTRINES.length)],
     harvesterTarget: HARVESTER_BASE_TARGET + randomBelow(random, HARVESTER_EXTRA_CHOICES),
-    firstAttackSize: FIRST_ATTACK_MIN + randomBelow(random, FIRST_ATTACK_CHOICES),
+    firstAttackSize: AI_HABITS.firstAttackMin + randomBelow(random, AI_HABITS.firstAttackChoices),
   };
   const state: BrainState = {
     player,
@@ -200,6 +213,10 @@ export function createAiBrain(options: { player: number; seed: number; starts: S
     scout: NONE,
     searchIndex: 0,
     launched: false,
+    threatCount: 0,
+    rebuildType: NONE,
+    rebuildSince: 0,
+    minedOutSince: NONE,
   };
   return { player, profile, think: (world, issue) => think(state, starts, faction, world, issue) };
 }
@@ -214,6 +231,7 @@ function think(state: BrainState, starts: StartTiles, faction: FactionPlan, worl
 
   const scan = bound.scan;
   scanWorld(world, state.player, bound.roles, scan);
+  notePeaks(bound);
   const turn: Turn = { world, bound, issue, budget: world.credits[state.player], units: scan.units + scan.queued };
   buildStructures(state, turn);
   trainHarvesters(state, turn);
@@ -271,6 +289,10 @@ function bindWorld(state: BrainState, starts: StartTiles, faction: FactionPlan, 
     captors: new Int32Array(points.length).fill(NONE),
     searchX: [],
     searchY: [],
+    memberSerial: new Uint32Array(world.capacity),
+    peakOfType: new Int32Array(roles.typeCount),
+    isAir: Uint8Array.from(config.unitTypes, (def) => (def.air !== undefined ? 1 : 0)),
+    isVital: Uint8Array.from(config.unitTypes, (def) => (def.structure !== undefined && def.structure.survival !== false ? 1 : 0)),
   };
   for (let p = 0; p < starts.length; p++) {
     const [xs, ys] = searchWaypoints(world, state.bound.startX[p], state.bound.startY[p]);
@@ -341,7 +363,7 @@ function send(state: BrainState, turn: Turn, command: AnyCommand): void {
   state.seq += 1;
 }
 
-function attackMove(state: BrainState, turn: Turn, units: Int32Array, count: number, x: number, y: number): void {
+function attackMove(state: BrainState, turn: Turn, units: ArrayLike<number>, count: number, x: number, y: number): void {
   if (count === 0) return;
   const list: number[] = [];
   for (let k = 0; k < count; k++) list.push(units[k]);
@@ -378,15 +400,19 @@ function nextInBuildOrder(roles: Roles, scan: WorldScan): number {
 }
 
 /**
- * At most one build per think: a lost headquarters first; then power, while the ready supply is
- * below the demand plus one consumer (rule 4; it also rebuilds a lost power structure, rule 8):
- * one power source at a time, and no other structure until it is ready; then the next structure
- * of the build order; then, once it has attacked, the faction's defences.
+ * At most one build per think: a lost key structure first (rule 12, lostKeyStructure), waiting for its credits;
+ * then power, while the ready supply is below the demand plus one consumer (rule 4): one power source at a time,
+ * and no other structure until it is ready; then the next structure of the build order; then the income
+ * buildings, the superweapon, and, once it has attacked, the faction's defences.
  */
 function buildStructures(state: BrainState, turn: Turn): void {
   const { roles, scan } = turn.bound;
+  noteRebuild(state, turn);
   if (scan.anchor === NONE) return;
-  if (scan.liveOfType[roles.headquartersType] === 0 && tryBuild(state, turn, roles.headquartersType)) return;
+  const lost = state.rebuildType;
+  // While it saves, nothing else is built; a lost structure without a free site (an income building whose seep is
+  // taken) does not hold up the rest.
+  if (lost !== NONE && (tryBuild(state, turn, lost) || (savingToRebuild(state, turn) && turn.budget < roles.cost[lost]))) return;
   if (roles.powerSource !== NONE && scan.readySupply < scan.plannedDemand + powerMargin(turn)) {
     if (scan.pendingPower === 0) addPowerSource(state, turn);
     return;
@@ -407,6 +433,55 @@ function powerMargin(turn: Turn): number {
   const { roles, scan } = turn.bound;
   const superweaponNext = wantsSuperweapon(turn) && nextInBuildOrder(roles, scan) === NONE && requirementsMet(roles, scan, roles.superweapon);
   return superweaponNext ? Math.max(roles.powerMargin, -roles.power[roles.superweapon]) : roles.powerMargin;
+}
+
+// ---- Rule 12 of milestone-1 section 3.8: rebuild ----
+
+/** Keeps, per structure type, the most the player has had at once. */
+function notePeaks(bound: BoundWorld): void {
+  const { scan, peakOfType } = bound;
+  for (let t = 0; t < peakOfType.length; t++) peakOfType[t] = Math.max(peakOfType[t], scan.liveOfType[t]);
+}
+
+/**
+ * The key structure the player has lost and rebuilds first, in this order: the headquarters (the drop-off that
+ * trains harvesters: without it there is no income, and most structures require it), a power structure while power
+ * is short, a production or tech structure of the build order, then an income building. NONE when it has lost none.
+ */
+function lostKeyStructure(turn: Turn): number {
+  const { roles, scan, peakOfType } = turn.bound;
+  if (scan.liveOfType[roles.headquartersType] === 0) return roles.headquartersType;
+  const power = roles.powerSource;
+  if (
+    power !== NONE &&
+    roles.isStructure[power] === 1 &&
+    scan.liveOfType[power] < peakOfType[power] &&
+    scan.pendingPower === 0 &&
+    scan.readySupply < scan.plannedDemand + powerMargin(turn)
+  ) {
+    return power;
+  }
+  for (const t of roles.buildOrder) {
+    if (scan.liveOfType[t] === 0 && peakOfType[t] > 0) return t;
+  }
+  if (scan.liveOfType[roles.income] < Math.min(peakOfType[roles.income], roles.incomeCount)) return roles.income;
+  return NONE;
+}
+
+/** Keeps the lost key structure to rebuild, and the tick it became the one. */
+function noteRebuild(state: BrainState, turn: Turn): void {
+  const lost = lostKeyStructure(turn);
+  if (lost === state.rebuildType) return;
+  state.rebuildType = lost;
+  state.rebuildSince = turn.world.tick;
+}
+
+/**
+ * The army keeps back the cost of a lost key structure for rebuildSaveTicks; after that the structure is rebuilt
+ * only once the credits are there anyway. A player whose income cannot pay for it soon would starve its army for good.
+ */
+function savingToRebuild(state: BrainState, turn: Turn): boolean {
+  return state.rebuildType !== NONE && turn.world.tick - state.rebuildSince < AI_HABITS.rebuildSaveTicks;
 }
 
 // ---- Rule 3: upgrades ----
@@ -436,14 +511,19 @@ function research(state: BrainState, turn: Turn): void {
 }
 
 /**
- * What the army keeps back: the next structure of the build order, else the superweapon once the
- * income buildings stand and it can be built, else the next upgrade to start.
+ * What the army keeps back: a lost key structure for a while (rule 12, savingToRebuild), else the next structure of
+ * the build order, else the first superweapon once the income buildings stand and it can be built, else the next
+ * upgrade to start.
  */
 function reserveFor(state: BrainState, turn: Turn): number {
   const { roles, scan } = turn.bound;
+  if (savingToRebuild(state, turn)) return roles.cost[state.rebuildType];
   const next = nextInBuildOrder(roles, scan);
-  if (next !== NONE) return roles.cost[next];
-  if (wantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && requirementsMet(roles, scan, roles.superweapon)) {
+  // A lost structure of the build order is saved for only while savingToRebuild; one never built, always.
+  if (next !== NONE) return turn.bound.peakOfType[next] === 0 ? roles.cost[next] : 0;
+  // Rule 12: only the first superweapon is saved for; a lost one would starve the army again and again.
+  const firstSuperweapon = roles.superweapon !== NONE && turn.bound.peakOfType[roles.superweapon] === 0;
+  if (firstSuperweapon && wantsSuperweapon(turn) && scan.liveOfType[roles.income] >= roles.incomeCount && requirementsMet(roles, scan, roles.superweapon)) {
     return roles.cost[roles.superweapon];
   }
   const u = nextUpgrade(state, turn);
@@ -616,8 +696,8 @@ function train(state: BrainState, turn: Turn, structure: number, typeIndex: numb
  * While a production structure has fewer than ARMY_QUEUE_TARGET entries, train a combat
  * unit picked by the doctrine weights, keeping back the cost of the next structure of the
  * build order or of the next upgrade (reserveFor). A pick that cannot be paid yet is kept for the next think, so cheap units do
- * not crowd out expensive ones. Once the map is mined out and no cargo is on its way, the
- * player spends what it has left on what it can afford.
+ * not crowd out expensive ones. Once the map is mined out and no cargo is on its way, a
+ * player without an income building spends what it has left on what it can afford.
  */
 function trainArmy(state: BrainState, turn: Turn): void {
   const { roles, scan } = turn.bound;
@@ -630,7 +710,9 @@ function trainArmy(state: BrainState, turn: Turn): void {
     if (!candidates.includes(state.pendingPick)) state.pendingPick = weightedPick(state, turn, candidates);
     let pick = state.pendingPick;
     if (turn.budget - reserve < roles.cost[pick]) {
-      if (!broke) return;
+      // An income building still pays: it saves for the pick rather than buy only the cheapest type, an army that
+      // may not be able to fight what is left (ground troops against aircraft).
+      if (!broke || scan.liveOfType[roles.income] > 0) return;
       const affordable = candidates.filter((t) => roles.cost[t] <= turn.budget);
       if (affordable.length === 0) return;
       pick = weightedPick(state, turn, affordable);
@@ -687,30 +769,90 @@ function weightedPick(state: BrainState, turn: Turn, candidates: readonly number
 function commandArmy(state: BrainState, turn: Turn): void {
   const { scan } = turn.bound;
   const tick = turn.world.tick;
-  if (scan.combatCount > state.lastArmyCount) state.lastGrowthTick = tick;
-  state.lastArmyCount = scan.combatCount;
+  // Growth counts every own unit but the harvesters: aircraft that leave the army lists to rearm and come back are
+  // not growth, or an army with aircraft would never count as stalled.
+  const units = scan.units - scan.harvesters;
+  if (units > state.lastArmyCount) state.lastGrowthTick = tick;
+  state.lastArmyCount = units;
 
+  const minedOut = scan.resourcesLeft === 0 && scan.cargo === 0;
+  if (!minedOut) state.minedOutSince = NONE;
+  else if (state.minedOutSince === NONE) state.minedOutSince = tick;
+  // Endgame: long after the map ran dry, neither side can save up an army; whoever commits ends the match.
+  const allIn = state.minedOutSince !== NONE && tick - state.minedOutSince >= AI_HABITS.allInTicks;
+  const threat = allIn && state.attacking ? NONE : nearestThreat(state, turn);
   if (state.attacking) {
-    if (scan.combatCount * ATTACK_RETREAT_DIVISOR < state.launchSize) endAttack(state, turn);
-    else continueAttack(state, turn);
+    const members = armySplit(turn).members.length;
+    // Rule 11: a raid at least recallAllPercent of the attack's strength calls the whole attack back.
+    if (threat !== NONE && state.threatCount * 100 >= members * AI_HABITS.recallAllPercent) endAttack(state, turn, false);
+    else if (members * ATTACK_RETREAT_DIVISOR < state.launchSize) endAttack(state, turn, threat === NONE);
+  }
+  if (state.attacking) {
+    continueAttack(state, turn);
+    if (threat !== NONE) defendDuringAttack(state, turn, threat);
+    else {
+      state.defending = false;
+      if (allIn) {
+        const idle = idleOf(turn.world, armySplit(turn).reserves);
+        join(turn, idle);
+        state.launchSize += idle.length;
+        sendToTarget(state, turn, idle, armySplit(turn).members);
+      } else reinforceAttack(state, turn);
+    }
     return;
   }
-  const threat = nearestThreat(turn);
   if (threat !== NONE) {
     defend(state, turn, threat);
     return;
   }
   state.defending = false;
   const army = scan.combatCount;
-  const stalled = army > 0 && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
-  // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's.
-  const superior = state.seenEnemyStructure && army >= SUPERIORITY_MIN_ARMY && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
-  if (army >= state.attackSize || stalled || superior) launchAttack(state, turn);
+  // Rule 13: no attack before firstAttackTick; rule 10: a stalled army waits for regroupSize units, unless the map is
+  // mined out and no cargo is on its way: then it cannot grow, and waiting would never end the match.
+  const ready = state.launched || tick >= AI_HABITS.firstAttackTick;
+  const stalled = army > 0 && (army >= AI_HABITS.regroupSize || minedOut) && tick - state.lastGrowthTick >= ARMY_STALL_TICKS;
+  // Superiority needs a scouted enemy: an army that has seen nothing knows nothing of the enemy's. Rule 13: it waits
+  // for the first attack, so the first few units are not sent across the map.
+  const superior =
+    state.launched && state.seenEnemyStructure && army >= AI_HABITS.regroupSize && army >= SUPERIORITY_FACTOR * scan.enemyCombatKnown;
+  // Once the map is mined out, failed attacks no longer raise the size it waits for above minedOutAttackSize: a broke
+  // army that waits for 40 units never attacks again, and the match never ends.
+  const size = minedOut ? Math.min(state.attackSize, AI_HABITS.minedOutAttackSize) : state.attackSize;
+  if (ready && (army >= size || stalled || superior || (allIn && army > 0))) launchAttack(state, turn);
   else sendIdleToStaging(state, turn);
 }
 
-function launchAttack(state: BrainState, turn: Turn): void {
+/** The own combat units of this think (army lists), split into the members of the current attack and the rest. */
+type ArmySplit = { readonly members: number[]; readonly reserves: number[] };
+
+function isMember(turn: Turn, i: number): boolean {
+  const serial = turn.bound.memberSerial[i];
+  return serial !== 0 && serial === entitySerials(turn.world)[i];
+}
+
+function armySplit(turn: Turn): ArmySplit {
   const { scan } = turn.bound;
+  const members: number[] = [];
+  const reserves: number[] = [];
+  for (let k = 0; k < scan.combatCount; k++) {
+    const i = scan.combat[k];
+    if (isMember(turn, i)) members.push(i);
+    else reserves.push(i);
+  }
+  return { members, reserves };
+}
+
+function join(turn: Turn, units: readonly number[]): void {
+  const serials = entitySerials(turn.world);
+  for (const i of units) turn.bound.memberSerial[i] = serials[i];
+}
+
+function idleOf(world: World, units: readonly number[]): number[] {
+  return units.filter((i) => world.state[i] === STATE_IDLE);
+}
+
+function launchAttack(state: BrainState, turn: Turn): void {
+  const { scan, memberSerial } = turn.bound;
   state.attacking = true;
   state.launched = true;
   state.defending = false;
@@ -718,17 +860,21 @@ function launchAttack(state: BrainState, turn: Turn): void {
   state.targetSkip = 0;
   state.lastProgressTick = turn.world.tick;
   state.lastEnemyStructureHp = scan.enemyStructureHp;
-  sendToTarget(state, turn, scan.combat, scan.combatCount);
+  memberSerial.fill(0);
+  const units = Array.from(scan.combat.subarray(0, scan.combatCount));
+  join(turn, units);
+  sendToTarget(state, turn, units, units);
 }
 
 /**
- * Every think of an attack sends the idle units to the target again, so the army hunts
+ * Every think of an attack sends its idle members to the target again, so the army hunts
  * until no enemy structure is left. Without damage to any enemy structure for
- * ATTACK_STALL_TICKS, the whole army moves on to the next nearest structure.
+ * ATTACK_STALL_TICKS, all members move on to the next nearest structure.
  */
 function continueAttack(state: BrainState, turn: Turn): void {
   const { scan } = turn.bound;
   const tick = turn.world.tick;
+  const { members } = armySplit(turn);
   if (scan.enemyStructureHp < state.lastEnemyStructureHp) state.lastProgressTick = tick;
   state.lastEnemyStructureHp = scan.enemyStructureHp;
   if (tick - state.lastProgressTick >= ATTACK_STALL_TICKS) {
@@ -736,30 +882,50 @@ function continueAttack(state: BrainState, turn: Turn): void {
     // A search waypoint the army cannot reach or see is given up after the same time.
     if (scan.enemyStructures.length === 0) state.searchIndex += 1;
     state.lastProgressTick = tick;
-    sendToTarget(state, turn, scan.combat, scan.combatCount);
+    sendToTarget(state, turn, members, members);
     return;
   }
-  sendToTarget(state, turn, scan.idle, scan.idleCount);
+  sendToTarget(state, turn, idleOf(turn.world, members), members);
 }
 
-function endAttack(state: BrainState, turn: Turn): void {
+/**
+ * Rule 10: units that are not in the attack (new ones, and those back from defending) gather at the staging point,
+ * and join the attack once at least regroupSize of them stand there, and at least as many as the enemy combat units
+ * it knows of: a group smaller than the enemy's army only feeds it.
+ */
+function reinforceAttack(state: BrainState, turn: Turn): void {
+  const { world } = turn;
+  const { stagingX, stagingY } = turn.bound;
+  const idle = idleOf(world, armySplit(turn).reserves);
+  const gathered = idle.filter((i) => distSq(world, i, stagingX, stagingY) <= STAGING_RADIUS * STAGING_RADIUS);
+  const far = idle.filter((i) => distSq(world, i, stagingX, stagingY) > STAGING_RADIUS * STAGING_RADIUS);
+  attackMove(state, turn, far, far.length, stagingX, stagingY);
+  if (gathered.length < Math.max(AI_HABITS.regroupSize, turn.bound.scan.enemyCombatKnown)) return;
+  join(turn, gathered);
+  state.launchSize += gathered.length;
+  sendToTarget(state, turn, gathered, armySplit(turn).members);
+}
+
+function endAttack(state: BrainState, turn: Turn, toStaging: boolean): void {
   const { scan, stagingX, stagingY } = turn.bound;
   state.attacking = false;
+  state.defending = false;
   state.attackSize = Math.min(ATTACK_SIZE_LIMIT, state.attackSize + ATTACK_SIZE_STEP);
   state.lastGrowthTick = turn.world.tick;
-  attackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
+  if (toStaging) attackMove(state, turn, scan.combat, scan.combatCount, stagingX, stagingY);
 }
 
 /**
  * Attack-moves `units` to the known enemy structure that is the (targetSkip mod n)-th nearest
- * to the mean position of the whole army (rounded toward the map centre), by centre distance;
+ * to the mean position of `army` (rounded toward the map centre), by centre distance, among those that count for
+ * survival when it knows of any;
  * ties go to the lower index. With no known enemy structure, to the enemy start, in groups of SEARCH_GROUP; once the
  * player sees that the start holds nothing, to the next search waypoint it does not see now (searchWaypoints).
  */
-function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: number): void {
+function sendToTarget(state: BrainState, turn: Turn, units: readonly number[], army: readonly number[]): void {
   const { world } = turn;
   const { scan } = turn.bound;
-  if (count === 0 || scan.combatCount === 0) return;
+  if (units.length === 0 || army.length === 0) return;
   const known = scan.enemyStructures;
   if (known.length === 0) {
     const enemy = enemyStartPlayer(state, world);
@@ -775,16 +941,26 @@ function sendToTarget(state: BrainState, turn: Turn, units: Int32Array, count: n
     const x = atStart ? turn.bound.startX[enemy] : xs[w];
     const y = atStart ? turn.bound.startY[enemy] : ys[w];
     // Small groups: a large group stops as far out as its arrival radius, and may never see a structure at the start.
-    for (let k = 0; k < count; k += SEARCH_GROUP) {
-      attackMove(state, turn, units.subarray(k), Math.min(SEARCH_GROUP, count - k), x, y);
+    for (let k = 0; k < units.length; k += SEARCH_GROUP) {
+      const group = units.slice(k, k + SEARCH_GROUP);
+      attackMove(state, turn, group, group.length, x, y);
     }
     return;
   }
   const { width, height } = world.config.map;
-  const meanX = symmetricMean(scan.armySumX, scan.combatCount, (width * FP_ONE) >> 1);
-  const meanY = symmetricMean(scan.armySumY, scan.combatCount, (height * FP_ONE) >> 1);
-  const target = rankedNearest(known, meanX, meanY, state.targetSkip % known.length);
-  attackMove(state, turn, units, count, target.x, target.y);
+  let sumX = 0;
+  let sumY = 0;
+  for (const i of army) {
+    sumX += world.x[i];
+    sumY += world.y[i];
+  }
+  const meanX = symmetricMean(sumX, army.length, (width * FP_ONE) >> 1);
+  const meanY = symmetricMean(sumY, army.length, (height * FP_ONE) >> 1);
+  // Structures that count for survival first: a defence or an income building need not fall for the match to end.
+  const vital = known.filter((m) => turn.bound.isVital[m.typeIndex] === 1);
+  const list = vital.length > 0 ? vital : known;
+  const target = rankedNearest(list, meanX, meanY, state.targetSkip % list.length);
+  attackMove(state, turn, units, units.length, target.x, target.y);
 }
 
 /** The first undefeated player of another team: whose start the player scouts and attacks. NONE if there is none. */
@@ -929,36 +1105,81 @@ function removeEntry(list: Int32Array, count: number, value: number): number {
 }
 
 /**
- * The enemy combat unit nearest to one of the player's structures, within DEFENCE_RADIUS of
- * that structure's edge; ties go to the lower index. NONE when there is none.
+ * Rule 11: the enemy ground combat unit seen now nearest to one of the player's structures, within structureGuard of
+ * that structure's edge, or to one of its harvesters on its own half of the map, within harvesterGuard; ties go to the
+ * lower index. NONE when there is none. Counts those enemies in state.threatCount.
  */
-function nearestThreat(turn: Turn): number {
+function nearestThreat(state: BrainState, turn: Turn): number {
   const { world } = turn;
   const { roles, scan } = turn.bound;
+  if (scan.enemyCombatCount === 0) return NONE;
+  // Only the harvesters on the own half (nearer to the own start than to the enemy's): one that mines next to the
+  // enemy base would otherwise call the attack back for good.
+  const enemy = enemyStartPlayer(state, world);
+  const { startX, startY } = turn.bound;
+  const harvesters: number[] = [];
+  for (let i = 0; i < world.highWater; i++) {
+    if (world.alive[i] !== 1 || world.owner[i] !== state.player || world.typeIndex[i] !== roles.harvesterType) continue;
+    if (enemy !== NONE && distSq(world, i, startX[enemy], startY[enemy]) <= distSq(world, i, startX[state.player], startY[state.player])) continue;
+    harvesters.push(i);
+  }
   let best = NONE;
   let bestDistSq = 0;
+  let counted = NONE;
+  state.threatCount = 0;
+  const consider = (e: number, d: number, reach: number): void => {
+    if (d > reach * reach) return;
+    if (counted !== e) state.threatCount += 1;
+    counted = e;
+    if (best === NONE || d < bestDistSq) {
+      best = e;
+      bestDistSq = d;
+    }
+  };
   for (let k = 0; k < scan.enemyCombatCount; k++) {
     const e = scan.enemyCombat[k];
+    // An aircraft is left to the anti-air: an army sent after one it cannot hit would wait under it for good.
+    if (turn.bound.isAir[world.typeIndex[e]] === 1) continue;
     for (let m = 0; m < scan.structureCount; m++) {
       const s = scan.structures[m];
-      const reach = DEFENCE_RADIUS + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1);
-      const d = distSq(world, e, world.x[s], world.y[s]);
-      if (d > reach * reach) continue;
-      if (best === NONE || d < bestDistSq) {
-        best = e;
-        bestDistSq = d;
-      }
+      consider(e, distSq(world, e, world.x[s], world.y[s]), AI_HABITS.structureGuard + ((roles.footprint[world.typeIndex[s]] * FP_ONE) >> 1));
     }
+    for (const h of harvesters) consider(e, distSq(world, e, world.x[h], world.y[h]), AI_HABITS.harvesterGuard);
   }
   return best;
 }
 
-/** The whole army answers a new threat; while it lasts, idle units join it. */
+/** Without an attack, the whole army answers a new threat; while it lasts, idle units join it. */
 function defend(state: BrainState, turn: Turn, threat: number): void {
   const { scan } = turn.bound;
   const { x, y } = turn.world;
   if (state.defending) attackMove(state, turn, scan.idle, scan.idleCount, x[threat], y[threat]);
   else attackMove(state, turn, scan.combat, scan.combatCount, x[threat], y[threat]);
+  state.defending = true;
+}
+
+/**
+ * Rule 11 during an attack: at a new threat, the members of the attack within recallReach of it leave the attack and
+ * turn back, and every unit outside the attack (new ones included) goes to the threat; while it lasts, idle units
+ * outside the attack join it. The rest of the attack goes on; once the threat is gone, the defenders regroup (rule 10).
+ */
+function defendDuringAttack(state: BrainState, turn: Turn, threat: number): void {
+  const { world } = turn;
+  const { memberSerial } = turn.bound;
+  const tx = world.x[threat];
+  const ty = world.y[threat];
+  if (!state.defending) {
+    for (const i of armySplit(turn).members) {
+      if (distSq(world, i, tx, ty) > AI_HABITS.recallReach * AI_HABITS.recallReach) continue;
+      memberSerial[i] = 0;
+      state.launchSize -= 1;
+    }
+    const defenders = armySplit(turn).reserves;
+    attackMove(state, turn, defenders, defenders.length, tx, ty);
+  } else {
+    const idle = idleOf(world, armySplit(turn).reserves);
+    attackMove(state, turn, idle, idle.length, tx, ty);
+  }
   state.defending = true;
 }
 

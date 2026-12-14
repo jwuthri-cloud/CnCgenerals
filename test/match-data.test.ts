@@ -127,10 +127,11 @@ test('power of section 4.2: supply and demand, power structures count for surviv
 test('harvester shapes of section 4.1: load, gather time, speed, armour', () => {
   const rows: [string, number, number, number, string, number][] = [
     ['usa_cargo_hauler', 300, 75, 80, 'light', 700],
-    // Slice 11 balance pass: Ore Loader load 150 -> 200, Ore Runner 200 -> 170.
-    ['china_ore_loader', 200, 45, 96, 'light', 350],
+    // Slice 11 balance pass: Ore Loader load 150 -> 200, Ore Runner 200 -> 170; AI habits: Ore Loader 200 -> 170,
+    // Ore Runner 170 -> 200 (docs/unity/round-log.md, "AI habits").
+    ['china_ore_loader', 170, 45, 96, 'light', 350],
     ['soviet_ore_carrier', 500, 120, 56, 'heavy', 1000],
-    ['iraq_ore_runner', 170, 60, 110, 'light', 550],
+    ['iraq_ore_runner', 200, 60, 110, 'light', 550],
   ];
   for (const [id, capacity, gatherTicks, speed, armour, cost] of rows) {
     const type = MATCH_UNIT_TYPES[matchTypeIndex(id)];
@@ -186,7 +187,8 @@ test('repair units and the faction mechanisms come out as the simulation shapes'
       { ...off, powerGraceTicks: 600, contractsPercent: 50 },
       { ...off, learningEvery: 5, learningPercent: 4, learningMaxPercent: 20, powerSurplusPercent: 150, powerSurplusSpeed: 115 },
       { ...off, fieldRepairCapPercent: 50, fieldRepairDelayTicks: 150, fieldRepairPercentPerSecond: 2, hardeningPercent: 50 },
-      { ...off, refundPercent: 15, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
+      // The refund: 25, 15 after the slice 11 balance pass, 25 again with the AI habits.
+      { ...off, refundPercent: 25, sharedXpPercent: 25, sharedXpRadius: 4 * TILE, powerParkTicks: 90 },
     ],
   );
 });
