@@ -24,6 +24,8 @@ export type FactionPlan = {
   readonly incomeCount: number;
   /** The superweapon structure (section 3.6), built after the income buildings; -1 for none. */
   readonly superweapon: number;
+  /** The rank powers to buy, in order (indices of config.powers, section 3.4); none when absent. */
+  readonly powerOrder?: readonly number[];
 };
 
 export type Roles = {

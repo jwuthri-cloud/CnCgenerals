@@ -18,11 +18,14 @@ import { takeHarvesterCommand } from './harvesters.ts';
 import { airOrder, arrivalRadius, executeAttack, executeHold, executePointOrder, executeWaypoint, isCommandable } from './orders.ts';
 import { executeBuild, executeCancel, executeTrain } from './production.ts';
 import { isInfantry, pointCentre } from './capture.ts';
+import { executeBuy, executeCast } from './powers.ts';
 import { executeFire } from './superweapons.ts';
 import type {
   AnyCommand,
   AttackCommand,
   BuildCommand,
+  BuyPowerCommand,
+  CastCommand,
   CancelCommand,
   CaptureCommand,
   Command,
@@ -56,6 +59,8 @@ const COMMAND_TYPES: readonly AnyCommand['type'][] = [
   'patrol',
   'attackGround',
   'waypoint',
+  'buyPower',
+  'cast',
 ];
 
 export function commandTypeCode(type: AnyCommand['type']): number {
@@ -75,7 +80,14 @@ export function issueCommand(world: World, command: AnyCommand): void {
   }
   pending.splice(at, 0, scheduled);
   // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-  if (scheduled.type === 'build' || scheduled.type === 'train' || scheduled.type === 'cancel' || scheduled.type === 'fire') {
+  if (
+    scheduled.type === 'build' ||
+    scheduled.type === 'train' ||
+    scheduled.type === 'cancel' ||
+    scheduled.type === 'fire' ||
+    scheduled.type === 'buyPower' ||
+    scheduled.type === 'cast'
+  ) {
     state.matchRules = true;
   }
 }
@@ -99,6 +111,8 @@ function validateCommand(state: WorldState, command: AnyCommand): AnyCommand {
   if (command.type === 'hold') return { tick, player, seq, type: 'hold', units: validateUnitList(state, command.units) };
   if (isPointOrder(command)) return validatePointOrder(state, command, tick, player, seq);
   if (command.type === 'waypoint') return validateWaypoint(state, command, tick, player, seq);
+  if (command.type === 'buyPower') return { tick, player, seq, type: 'buyPower', power: validatePower(state, command.power) };
+  if (command.type === 'cast') return validateCast(state, command, tick, player, seq);
   return validateUnitCommand(state, command, tick, player, seq);
 }
 
@@ -153,6 +167,19 @@ function validateFire(state: WorldState, command: FireCommand, tick: number, pla
   const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
   const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
   return { tick, player, seq, type: 'fire', structure, x, y };
+}
+
+function validatePower(state: WorldState, power: number): number {
+  if (state.powerCount === 0) throw new Error('command.power: the world has no powers');
+  return requireInt(power, 0, state.powerCount - 1, 'command.power');
+}
+
+function validateCast(state: WorldState, command: CastCommand, tick: number, player: number, seq: number): CastCommand {
+  const { map } = state;
+  const power = validatePower(state, command.power);
+  const x = requireInt(command.x, 0, (map.width << FP_SHIFT) - 1, 'command.x');
+  const y = requireInt(command.y, 0, (map.height << FP_SHIFT) - 1, 'command.y');
+  return { tick, player, seq, type: 'cast', power, x, y, units: validateUnitList(state, command.units) };
 }
 
 function isPointOrder(command: AnyCommand): command is PointOrderCommand {
@@ -248,6 +275,8 @@ function executeCommand(state: WorldState, command: AnyCommand): void {
   else if (command.type === 'cancel') executeCancel(state, command);
   else if (command.type === 'rally') executeRally(state, command);
   else if (command.type === 'fire') executeFire(state, command);
+  else if (command.type === 'buyPower') executeBuy(state, command);
+  else if (command.type === 'cast') executeCast(state, command);
   // The units of a defeated player were removed; its unit commands are ignored.
   else if (state.defeated[command.player] === 1) return;
   else if (command.type === 'capture') executeCapture(state, command);

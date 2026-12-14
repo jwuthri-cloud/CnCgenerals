@@ -323,6 +323,22 @@ export const RAW_CHINA = {
       air: null,
       build: { cost: 4500, ticks: 2700, requires: ['china_planning_bureau'] },
     },
+    {
+      // Summoned by the Air Cover power (section 3.4): the Strike Drone's rocket on a hovering drone; no structure trains it.
+      id: 'china_cover_drone',
+      name: 'Cover Drone',
+      armorClass: 'air',
+      maxHp: 200,
+      radius: 448,
+      speed: 220,
+      sight: 10 * T,
+      weapon: { damage: 70, damageType: 'rocket', targets: 'ground', range: 7 * T, cooldownTicks: 12, minRange: 0, splash: 0, indirect: false },
+      structure: null,
+      harvester: null,
+      repair: null,
+      air: { kind: 'helicopter', clip: 0, rearmTicks: 0, runSpacing: 0 },
+      build: { cost: 900, ticks: 1, requires: [] },
+    },
   ],
   // Tech building and upgrades (section 3.3), and the income building (section 3.10).
   tech: 'china_planning_bureau',
@@ -334,11 +350,20 @@ export const RAW_CHINA = {
   income: { structure: 'china_coal_mine', credits: 15, perMinute: 0, cap: 15, bountyPercent: 0, onSeep: false },
   // Superweapon (section 3.6): 24 munitions over 12 s, each 120 Rocket on a seeded enemy unit within 8 tiles.
   superweapon: { structure: 'china_swarm_launcher', aim: 'unit', shots: 24, intervalTicks: 15, damage: 120, damageType: 'rocket', targets: 'ground', radius: 0, spread: 8 * T, units: [], anchors: [] },
+  // Rank powers (section 3.4): bought with command points, ready at once; cooldowns in ticks (30 per second).
+  powers: [
+    { id: 'china_militia_call_up', name: 'Militia Call-up', text: '6 Rifle Troopers appear at the Headquarters', rank: 2, cooldownTicks: 170 * 30, kind: 'spawn', aim: 'none', stat: null, amount: 0, radius: 0, durationTicks: 0, delayTicks: 0, damage: 0, damageType: null, targets: null, units: ['china_rifle_trooper', 'china_rifle_trooper', 'china_rifle_trooper', 'china_rifle_trooper', 'china_rifle_trooper', 'china_rifle_trooper'], count: 0 },
+    { id: 'china_rush_order', name: 'Rush Order', text: 'All queues and construction at double speed for 30 s', rank: 2, cooldownTicks: 210 * 30, kind: 'boost', aim: 'none', stat: 'production', amount: 100, radius: 0, durationTicks: 30 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'china_signal_jam', name: 'Signal Jam', text: 'Enemy units and defences within 8 tiles of a known point cannot fire for 12 s', rank: 3, cooldownTicks: 230 * 30, kind: 'jam', aim: 'known', stat: null, amount: 0, radius: 8 * T, durationTicks: 12 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'china_air_cover', name: 'Air Cover', text: '4 Cover Drones appear over a known point, attack for 30 s, then leave', rank: 4, cooldownTicks: 330 * 30, kind: 'air_cover', aim: 'known', stat: null, amount: 0, radius: 0, durationTicks: 30 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: ['china_cover_drone', 'china_cover_drone', 'china_cover_drone', 'china_cover_drone'], count: 0 },
+  ],
   ai: {
     buildOrder: ['china_infantry_hall', 'china_vehicle_works', 'china_planning_bureau', 'china_drone_hangar'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
     upgrades: ['china_refining_line', 'china_hardened_hulls', 'china_datalink'],
     incomeCount: 1,
+    // Rank powers bought in this order as command points come (section 3.4).
+    powers: ['china_rush_order', 'china_signal_jam', 'china_air_cover'],
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: 'china_grid_station',
     defence: 'china_cannon_tower',

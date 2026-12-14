@@ -33,6 +33,8 @@ export type PlayerIntent =
   | { type: 'fire'; structure: EntityRef; x: number; y: number } // a superweapon at a fixed-point point
   | { type: 'attack'; units: readonly EntityRef[]; target: EntityRef } // an own target is a force-fire
   | { type: 'hold'; units: readonly EntityRef[] }
+  | { type: 'buyPower'; power: number } // power: index into the match's powers (section 3.4)
+  | { type: 'cast'; power: number; x: number; y: number; units: readonly EntityRef[] } // x, y: fixed point (0 when unaimed)
   | { type: 'guard' | 'patrol' | 'attackGround'; units: readonly EntityRef[]; x: number; y: number } // x, y: fixed point
   /**
    * A shift-queued order: order WAYPOINT_MOVE or WAYPOINT_ATTACK_MOVE to (x, y) (target null, point -1);
@@ -155,7 +157,32 @@ export type Snapshot = {
   strikes?: Int32Array;
   /** The match option `superweapons` is off: no superweapon can be built. Left out = on. */
   superweaponsOff?: boolean;
+  /**
+   * Player rank (src/sim/powers.ts, section 3.4), RANK_FIELDS numbers per player: merit, rank (1 up),
+   * command points not spent. Left out of hand-made snapshots; then every player is rank 1.
+   */
+  ranks?: Int32Array;
+  /**
+   * Rank powers, POWER_STATE_FIELDS numbers per player and power (at (player * powers + power) *
+   * POWER_STATE_FIELDS): owned (0 or 1), cooldown ticks left (0 = ready). Left out: none owned.
+   */
+  powers?: Int32Array;
+  /** Per player and boost stat (BOOST_* of the simulation): ticks left of the boost; 0 = off. */
+  boosts?: Int32Array;
+  /**
+   * The power effects at a point under way (strikes before they land, jam, smoke and heal areas),
+   * public to every player, ZONE_FIELDS numbers each: caster, power, x, y (fixed point), ticks to
+   * the end (a strike: to its landing), ticks since the cast.
+   */
+  zones?: Int32Array;
 };
+
+/** Numbers per player of Snapshot.ranks. */
+export const RANK_FIELDS = 3;
+/** Numbers per player and power of Snapshot.powers. */
+export const POWER_STATE_FIELDS = 2;
+/** Numbers per effect of Snapshot.zones. */
+export const ZONE_FIELDS = 6;
 
 /** Steps per row of Snapshot.path: the current order and WAYPOINT_LIMIT queued ones. */
 export const PATH_STEPS = 9;

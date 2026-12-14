@@ -222,6 +222,10 @@ function snapshotLines(t, prefix, snapshot) {
   t.line(`${prefix} points ${list(s.points)}`);
   t.line(`${prefix} superweapons ${s.superweapons === undefined ? '-' : list(s.superweapons)}`);
   t.line(`${prefix} strikes ${s.strikes === undefined ? '-' : list(s.strikes)}`);
+  t.line(`${prefix} ranks ${s.ranks === undefined ? '-' : list(s.ranks)}`);
+  t.line(`${prefix} powers ${s.powers === undefined ? '-' : list(s.powers)}`);
+  t.line(`${prefix} boosts ${s.boosts === undefined ? '-' : list(s.boosts)}`);
+  t.line(`${prefix} zones ${s.zones === undefined ? '-' : list(s.zones)}`);
 }
 
 /** The rows of Snapshot.path with orders: row=kind/x/y,... joined by ";"; "-" when none or left out. */

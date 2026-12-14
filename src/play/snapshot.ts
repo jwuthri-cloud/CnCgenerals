@@ -26,10 +26,17 @@ import {
   rememberedStructures,
   superweaponCharge,
   superweaponStrikes,
+  BOOST_STATS,
+  boostTicksLeft,
+  commandPoints,
+  ownsPower,
+  playerRank,
+  powerCooldown,
+  powerZones,
   unitCost,
   writeVision,
 } from '../sim/index.ts';
-import { MEMORY_FIELDS, PATH_CAPTURE, PATH_FIELDS, POINT_FIELDS, POWER_FIELDS, STRIKE_FIELDS, type Snapshot } from './protocol.ts';
+import { MEMORY_FIELDS, PATH_CAPTURE, PATH_FIELDS, POINT_FIELDS, POWER_FIELDS, POWER_STATE_FIELDS, RANK_FIELDS, STRIKE_FIELDS, ZONE_FIELDS, type Snapshot } from './protocol.ts';
 import type { Session } from './session.ts';
 
 const NO_ROW = -1;
@@ -78,6 +85,10 @@ export function takeSnapshot(session: Session): Snapshot {
     points: pointsOf(session),
     superweapons: superweaponsOf(session),
     strikes: strikesOf(session),
+    ranks: ranksOf(session),
+    powers: powerStatesOf(session),
+    boosts: boostsOf(session),
+    zones: zonesOf(session),
   };
   if (world.config.superweapons === false) snapshot.superweaponsOff = true;
   for (let i = 0; i < world.highWater; i++) {
@@ -147,6 +158,43 @@ function strikesOf(session: Session): Int32Array {
   const strikes = superweaponStrikes(world);
   const out = new Int32Array(strikes.length * STRIKE_FIELDS);
   strikes.forEach((s, k) => out.set([s.player, s.typeIndex, s.x, s.y, s.nextTick - world.tick, s.shotsLeft], k * STRIKE_FIELDS));
+  return out;
+}
+
+/** Merit, rank and command points of every player, RANK_FIELDS numbers each. */
+function ranksOf(session: Session): Int32Array {
+  const { world } = session;
+  const out = new Int32Array(world.credits.length * RANK_FIELDS);
+  for (let p = 0; p < world.credits.length; p++) out.set([world.merit[p], playerRank(world, p), commandPoints(world, p)], p * RANK_FIELDS);
+  return out;
+}
+
+/** Owned flag and cooldown of every player's every power, POWER_STATE_FIELDS numbers each. */
+function powerStatesOf(session: Session): Int32Array {
+  const { world } = session;
+  const count = world.config.powers?.length ?? 0;
+  const out = new Int32Array(world.credits.length * count * POWER_STATE_FIELDS);
+  for (let p = 0; p < world.credits.length; p++) {
+    for (let k = 0; k < count; k++) out.set([ownsPower(world, p, k) ? 1 : 0, powerCooldown(world, p, k)], (p * count + k) * POWER_STATE_FIELDS);
+  }
+  return out;
+}
+
+/** Ticks left of every player's boosts, BOOST_STATS numbers each. */
+function boostsOf(session: Session): Int32Array {
+  const { world } = session;
+  const out = new Int32Array(world.credits.length * BOOST_STATS);
+  if ((world.config.powers?.length ?? 0) === 0) return out;
+  for (let p = 0; p < world.credits.length; p++) for (let b = 0; b < BOOST_STATS; b++) out[p * BOOST_STATS + b] = boostTicksLeft(world, p, b);
+  return out;
+}
+
+/** The power effects at a point, ZONE_FIELDS numbers each, in cast order. */
+function zonesOf(session: Session): Int32Array {
+  const { world } = session;
+  const zones = powerZones(world);
+  const out = new Int32Array(zones.length * ZONE_FIELDS);
+  zones.forEach((z, k) => out.set([z.player, z.power, z.x, z.y, z.endTick - world.tick, world.tick - z.startTick], k * ZONE_FIELDS));
   return out;
 }
 
@@ -270,6 +318,10 @@ export function snapshotBuffers(snapshot: Snapshot): ArrayBuffer[] {
     snapshot.points,
     ...(snapshot.superweapons === undefined ? [] : [snapshot.superweapons]),
     ...(snapshot.strikes === undefined ? [] : [snapshot.strikes]),
+    ...(snapshot.ranks === undefined ? [] : [snapshot.ranks]),
+    ...(snapshot.powers === undefined ? [] : [snapshot.powers]),
+    ...(snapshot.boosts === undefined ? [] : [snapshot.boosts]),
+    ...(snapshot.zones === undefined ? [] : [snapshot.zones]),
   ];
   return arrays.map((array) => {
     if (!(array.buffer instanceof ArrayBuffer)) throw new Error('snapshot arrays must use plain ArrayBuffers');

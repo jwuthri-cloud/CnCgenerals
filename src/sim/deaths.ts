@@ -3,6 +3,7 @@ import { AIR_NONE, HARVEST_NONE, INT32_MAX, NO_ENTITY, NO_NODE, NO_PAD, NO_RALLY
 import { clearLostHomes, killDockedJets } from './air.ts';
 import { applyGroundChange, setFootprintBlocked } from './ground.ts';
 import { bountyPercent } from './income.ts';
+import { awardMerit, isLeaving } from './powers.ts';
 import { awardKillXp, isLiveArmedUnit } from './veterancy.ts';
 import { clearOrder, setTarget } from './world.ts';
 import type { WorldState } from './world.ts';
@@ -10,7 +11,7 @@ import type { WorldState } from './world.ts';
 /**
  * Frees dead entities in ascending index order, so the highest index that died this tick is
  * the next one reused. Before it goes, each dead entity pays its killer's XP and its owner's
- * recovery refund (awardDeath). Then clears every reference to a freed index, so that a later spawn
+ * recovery refund and its killer's owner merit (awardDeath). Then clears every reference to a freed index, so that a later spawn
  * into that index is never mistaken for the old entity. When a structure died, its tiles are
  * free again and flow fields and orders follow at once (section 4.1). The jets docked on an air
  * building that dies die with it; a jet whose building died loses its pad (milestone-1 section 3.5).
@@ -37,6 +38,8 @@ export function removeDead(state: WorldState): void {
  * returns refundPercent of its cost to its owner (section 2.1).
  */
 function awardDeath(state: WorldState, victim: number): void {
+  // A summoned unit that leaves (rank powers, section 3.4) is not destroyed: it gives nothing.
+  if (isLeaving(state, victim)) return;
   const { types, typeIndex, owner } = state;
   const victimType = typeIndex[victim];
   const cost = types.buildCost[victimType];
@@ -52,6 +55,7 @@ function awardDeath(state: WorldState, victim: number): void {
     if (share > 0) state.credits[owner[killer]] = Math.min(INT32_MAX, state.credits[owner[killer]] + Math.trunc((cost * share) / 100));
   }
   if (killer !== NO_ENTITY && isLiveArmedUnit(state, killer)) awardKillXp(state, killer, victim);
+  awardMerit(state, victim);
 }
 
 function isEnemy(state: WorldState, a: number, b: number): boolean {

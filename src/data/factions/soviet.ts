@@ -311,11 +311,20 @@ export const RAW_SOVIET = {
   income: { structure: 'soviet_crypto_farm', credits: 10, perMinute: 2, cap: 30, bountyPercent: 0, onSeep: false },
   // Superweapon (section 3.6): 3 shells, 4 s apart, each 500 Blast within 3 tiles of a seeded point within 3 tiles.
   superweapon: { structure: 'soviet_siege_cannon', aim: 'point', shots: 3, intervalTicks: 4 * 30, damage: 2500, damageType: 'blast', targets: 'ground', radius: 3 * T, spread: 3 * T, units: [], anchors: [] },
+  // Rank powers (section 3.4): bought with command points, ready at once; cooldowns in ticks (30 per second).
+  powers: [
+    { id: 'soviet_road_march', name: 'Road March', text: 'All own units +40% speed for 20 s', rank: 2, cooldownTicks: 170 * 30, kind: 'boost', aim: 'none', stat: 'speed', amount: 40, radius: 0, durationTicks: 20 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'soviet_field_promotion', name: 'Field Promotion', text: 'Up to 6 selected units gain one level', rank: 2, cooldownTicks: 330 * 30, kind: 'promote', aim: 'units', stat: null, amount: 0, radius: 0, durationTicks: 0, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 6 },
+    { id: 'soviet_smoke_screen', name: 'Smoke Screen', text: 'For 20 s, tiles within 6 tiles of a known point cannot be seen by the enemy, and units inside cannot be targeted from outside', rank: 3, cooldownTicks: 230 * 30, kind: 'smoke', aim: 'known', stat: null, amount: 0, radius: 6 * T, durationTicks: 20 * 30, delayTicks: 0, damage: 0, damageType: null, targets: null, units: [], count: 0 },
+    { id: 'soviet_armoured_reserve', name: 'Armoured Reserve', text: '2 Breakthrough Tanks appear at the Headquarters', rank: 4, cooldownTicks: 330 * 30, kind: 'spawn', aim: 'none', stat: null, amount: 0, radius: 0, durationTicks: 0, delayTicks: 0, damage: 0, damageType: null, targets: null, units: ['soviet_breakthrough_tank', 'soviet_breakthrough_tank'], count: 0 },
+  ],
   ai: {
     buildOrder: ['soviet_muster_hall', 'soviet_tank_works', 'soviet_engineering_bureau', 'soviet_rotor_pad'],
     // Upgrades researched in this order once the tech building stands; income buildings built after the build order.
     upgrades: ['soviet_heavy_shells', 'soviet_thick_armour', 'soviet_field_kits'],
     incomeCount: 1,
+    // Rank powers bought in this order as command points come (section 3.4).
+    powers: ['soviet_road_march', 'soviet_smoke_screen', 'soviet_armoured_reserve'],
     // Power source (section 3.8, rule 4) and the defences built once the build order is complete.
     power: null,
     defence: 'soviet_gun_emplacement',

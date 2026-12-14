@@ -5,7 +5,7 @@
 // simulation (all factions, faction by faction, in file order), and per faction its mechanisms
 // (as the simulation's FactionDef), its start types and the computer player's plan.
 
-import type { AirDef, BuildDef, FactionDef, HarvesterDef, IncomeDef, RepairDef, StructureDef, SuperweaponDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
+import type { AirDef, BuildDef, FactionDef, HarvesterDef, IncomeDef, PowerDef, RepairDef, StructureDef, SuperweaponDef, UnitTypeDef, UpgradeDef, UpgradeStat, WeaponDef } from '../sim/index.ts';
 import { RAW_CHINA } from './factions/china.ts';
 import { RAW_IRAQ } from './factions/iraq.ts';
 import { RAW_SOVIET } from './factions/soviet.ts';
@@ -45,14 +45,49 @@ const MAX_POWER = 10_000;
 const MAX_POWER_PERCENT = 1000;
 const MAX_DEFENCES = 20;
 
-const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'superweapons', 'factions'] as const;
+const DATA_KEYS = ['damageTypes', 'armorClasses', 'armorTable', 'start', 'superweapons', 'ranks', 'factions'] as const;
+// Player rank (section 3.4): the merit each rank needs, rank 1 first (0); each rank above 1 gives one command point.
+const RANK_KEYS = ['merit'] as const;
+const MAX_RANK_COUNT = 16;
+const MAX_MERIT = 100_000_000;
+// Rank powers (section 3.4). Each kind, aim and boost stat in the order of the simulation's POWER_*, POWER_AIM_* and BOOST_* constants.
+const POWER_KEYS = ['id', 'name', 'text', 'rank', 'cooldownTicks', 'kind', 'aim', 'stat', 'amount', 'radius', 'durationTicks', 'delayTicks', 'damage', 'damageType', 'targets', 'units', 'count'] as const;
+const POWER_KIND_NAMES = ['credits', 'strike', 'boost', 'spawn', 'scout', 'air_cover', 'jam', 'promote', 'smoke', 'heal'] as const;
+const POWER_AIM_NAMES = ['none', 'any', 'known', 'units'] as const;
+const BOOST_STAT_NAMES = ['speed', 'reach', 'production', 'harvest', 'raid', 'survey'] as const;
+// Per kind: the fields it uses (others are 0, null or []), and its aims.
+const POWER_KIND_FIELDS: Record<(typeof POWER_KIND_NAMES)[number], readonly string[]> = {
+  credits: ['amount'],
+  strike: ['radius', 'delayTicks', 'damage'],
+  boost: ['stat', 'amount', 'durationTicks'],
+  spawn: ['units'],
+  scout: ['units', 'durationTicks'],
+  air_cover: ['units', 'durationTicks'],
+  jam: ['radius', 'durationTicks'],
+  promote: ['count'],
+  smoke: ['radius', 'durationTicks'],
+  heal: ['amount', 'radius', 'durationTicks'],
+};
+const POWER_KIND_AIMS: Record<(typeof POWER_KIND_NAMES)[number], readonly string[]> = {
+  credits: ['none'],
+  strike: ['known', 'any'],
+  boost: ['none'],
+  spawn: ['none'],
+  scout: ['known', 'any'],
+  air_cover: ['known', 'any'],
+  jam: ['known', 'any'],
+  promote: ['units'],
+  smoke: ['known', 'any'],
+  heal: ['known', 'any'],
+};
+const MAX_POWER_COUNT = 8;
 // Superweapons (section 3.6): the charge and warning shared by every faction, and each faction's effect.
 const SUPERWEAPON_TIMING_KEYS = ['firstTicks', 'rechargeTicks', 'warningTicks'] as const;
 const SUPERWEAPON_KEYS = ['structure', 'aim', 'shots', 'intervalTicks', 'damage', 'damageType', 'targets', 'radius', 'spread', 'units', 'anchors'] as const;
 const SUPERWEAPON_AIMS = ['point', 'unit', 'reinforce'] as const;
 const MAX_SHOTS = 1000;
 const START_KEYS = ['credits', 'maxUnitsPerPlayer', 'harvesterCount'] as const;
-const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'tech', 'upgrades', 'income', 'superweapon', 'ai'] as const;
+const FACTION_KEYS = ['id', 'name', 'mechanisms', 'start', 'types', 'tech', 'upgrades', 'income', 'superweapon', 'powers', 'ai'] as const;
 const UPGRADE_KEYS = ['id', 'name', 'text', 'cost', 'ticks', 'stat', 'amount', 'applies', 'to'] as const;
 const UPGRADE_STATS: readonly UpgradeStat[] = ['max_hp', 'damage', 'speed', 'range', 'sight', 'power', 'harvest', 'repair_cap'];
 // Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
@@ -87,7 +122,7 @@ const MAX_CLIP = 100;
 const HARVESTER_KEYS = ['capacity', 'gatherTicks'] as const;
 const REPAIR_KEYS = ['range', 'hpPerSecond', 'targets'] as const;
 const BUILD_KEYS = ['cost', 'ticks', 'requires'] as const;
-const AI_KEYS = ['buildOrder', 'armyMix', 'power', 'defence', 'defenceCount', 'upgrades', 'incomeCount'] as const;
+const AI_KEYS = ['buildOrder', 'armyMix', 'power', 'defence', 'defenceCount', 'upgrades', 'incomeCount', 'powers'] as const;
 const DROP_OFF_RULES = ['listed', 'any_structure'] as const;
 const REPAIR_TARGETS = ['all', 'one'] as const;
 const INFANTRY_CLASS = 'infantry';
@@ -128,6 +163,10 @@ export type FactionData = {
   readonly upgradeOrder: readonly number[];
   /** The superweapon structure (section 3.6); the computer player builds it after its income buildings. */
   readonly superweapon: number;
+  /** The faction's rank powers (section 3.4), as indices of MatchData.powers, in file order. */
+  readonly powers: readonly number[];
+  /** The powers the computer player buys, in order (indices of MatchData.powers). */
+  readonly powerOrder: readonly number[];
 };
 
 /** The charge and warning of every superweapon, in ticks (section 3.6). */
@@ -136,6 +175,8 @@ export type SuperweaponTiming = { firstTicks: number; rechargeTicks: number; war
 export type MatchData = UnitData & {
   start: MatchStart;
   superweaponTiming: SuperweaponTiming;
+  /** Merit needed per rank, rank 1 first (section 3.4). */
+  rankMerit: readonly number[];
   factions: readonly FactionData[];
   /** The name shown for each type, by type index. */
   typeNames: readonly string[];
@@ -143,6 +184,10 @@ export type MatchData = UnitData & {
   upgrades: readonly UpgradeDef[];
   upgradeNames: readonly string[];
   upgradeTexts: readonly string[];
+  /** Every faction's rank powers, faction by faction, and the name and effect text of each. */
+  powers: readonly PowerDef[];
+  powerNames: readonly string[];
+  powerTexts: readonly string[];
 };
 
 /** The shared damage table, the match constants and the four factions. */
@@ -153,6 +198,8 @@ export const RAW_MATCH_DATA = {
   start: { credits: 3000, maxUnitsPerPlayer: 80, harvesterCount: 2 },
   // First charge 320 s after completion, 280 s after each use; a 3 s warning marker before the effect.
   superweapons: { firstTicks: 320 * 30, rechargeTicks: 280 * 30, warningTicks: 3 * 30 },
+  // Player rank (section 3.4): ranks 2, 3 and 4 at 2,000, 6,000 and 12,000 merit, one command point each.
+  ranks: { merit: [0, 2000, 6000, 12000] },
   factions: [RAW_USA, RAW_CHINA, RAW_SOVIET, RAW_IRAQ],
 };
 
@@ -370,8 +417,11 @@ function expectZero(value: unknown, path: string): number {
   return 0;
 }
 
-/** Local type references: produces names units, requires names structures; every unit is produced by a structure. */
-function checkFactionReferences(types: readonly UnitTypeDef[], path: string): void {
+/**
+ * Local type references: produces names units, requires names structures; every unit is produced by
+ * a structure, but a summoned one (a scout or air cover power's unit), which no structure may produce.
+ */
+function checkFactionReferences(types: readonly UnitTypeDef[], path: string, summoned: ReadonlySet<number>): void {
   const produced = new Uint8Array(types.length);
   types.forEach((type, i) => {
     type.structure?.produces.forEach((t, j) => {
@@ -385,7 +435,9 @@ function checkFactionReferences(types: readonly UnitTypeDef[], path: string): vo
     });
   });
   types.forEach((type, i) => {
-    if (type.structure === undefined && produced[i] === 0) fail(`${path}.types[${i}]`, `no structure of the faction produces ${type.id}; an unused type`);
+    if (summoned.has(i)) {
+      if (produced[i] === 1) fail(`${path}.types[${i}]`, `${type.id} is summoned by a power; no structure may produce it`);
+    } else if (type.structure === undefined && produced[i] === 0) fail(`${path}.types[${i}]`, `no structure of the faction produces ${type.id}; an unused type`);
   });
 }
 
@@ -528,6 +580,14 @@ function expectNull(value: unknown, path: string): number {
   return 0;
 }
 
+/** Rank 1 at 0 merit, each next rank higher; at most MAX_RANK_COUNT ranks. */
+function validateRanks(value: unknown): readonly number[] {
+  const raw = expectRecord(value, 'ranks', RANK_KEYS);
+  const merit = expectNonEmptyArray(raw.merit, 'ranks.merit');
+  if (merit.length > MAX_RANK_COUNT) fail('ranks.merit', `at most ${MAX_RANK_COUNT} ranks`);
+  return merit.map((m, k) => expectInteger(m, `ranks.merit[${k}]`, k === 0 ? 0 : (merit[k - 1] as number) + 1, k === 0 ? 0 : MAX_MERIT));
+}
+
 function validateTiming(value: unknown): SuperweaponTiming {
   const raw = expectRecord(value, 'superweapons', SUPERWEAPON_TIMING_KEYS);
   return {
@@ -537,7 +597,79 @@ function validateTiming(value: unknown): SuperweaponTiming {
   };
 }
 
-function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>, upgradeOffset: number, timing: SuperweaponTiming) {
+type RawPower = { def: PowerDef; name: string; text: string };
+
+/**
+ * One rank power (section 3.4). Times in ticks, distances fixed point. A kind uses its own fields;
+ * the others are 0, null or []. Spawned and scout units start from the faction's start structure
+ * (`anchor`); scout and air cover units are helicopters that no structure trains (summoned).
+ */
+function validatePower(value: unknown, path: string, factionId: string, faction: number, local: readonly UnitTypeDef[], typeIds: readonly string[], names: Names, anchor: number): RawPower {
+  const raw = expectRecord(value, path, POWER_KEYS);
+  const id = expectName(raw.id, `${path}.id`);
+  if (!id.startsWith(`${factionId}_`)) fail(`${path}.id`, `expected an id that starts with "${factionId}_"`);
+  const kindName = POWER_KIND_NAMES[expectNameIndex(raw.kind, `${path}.kind`, POWER_KIND_NAMES)];
+  const fields = POWER_KIND_FIELDS[kindName];
+  const uses = (field: string) => fields.includes(field);
+  const aimName = POWER_AIM_NAMES[expectNameIndex(raw.aim, `${path}.aim`, POWER_AIM_NAMES)];
+  if (!POWER_KIND_AIMS[kindName].includes(aimName)) fail(`${path}.aim`, `a ${kindName} power aims at ${POWER_KIND_AIMS[kindName].join(' or ')}`);
+  const stat = uses('stat') ? expectNameIndex(raw.stat, `${path}.stat`, BOOST_STAT_NAMES) : expectNullValue(raw.stat, `${path}.stat`);
+  const unused = (field: string, read: (v: unknown, p: string) => number): number => (uses(field) ? read(raw[field], `${path}.${field}`) : expectZeroValue(raw[field], `${path}.${field}`));
+  const fixedPoint = kindName === 'boost' && BOOST_STAT_NAMES[stat] === 'reach';
+  const damage = uses('damage');
+  if (!Array.isArray(raw.units)) fail(`${path}.units`, 'expected an array');
+  const units = raw.units.map((entry, k) => {
+    const t = expectNameIndex(entry, `${path}.units[${k}]`, typeIds);
+    if (local[t].structure !== undefined) fail(`${path}.units[${k}]`, `${typeIds[t]} is a structure`);
+    if ((kindName === 'scout' || kindName === 'air_cover') && local[t].air?.jet !== false) fail(`${path}.units[${k}]`, `${typeIds[t]} must be a helicopter`);
+    return t;
+  });
+  if (uses('units') !== (units.length > 0)) fail(`${path}.units`, uses('units') ? 'expected at least one unit' : `a ${kindName} power names no units`);
+  const def: PowerDef = {
+    id,
+    faction,
+    rank: expectInteger(raw.rank, `${path}.rank`, 1, MAX_RANK_COUNT),
+    cooldownTicks: expectInteger(raw.cooldownTicks, `${path}.cooldownTicks`, 1, MAX_TICKS),
+    kind: POWER_KIND_NAMES.indexOf(kindName),
+    aim: POWER_AIM_NAMES.indexOf(aimName),
+    stat: uses('stat') ? stat : 0,
+    amount: unused('amount', (v, p) => expectInteger(v, p, 1, fixedPoint ? MAX_DISTANCE : MAX_START_CREDITS)),
+    radius: unused('radius', (v, p) => expectInteger(v, p, 1, MAX_DISTANCE)),
+    durationTicks: unused('durationTicks', (v, p) => expectInteger(v, p, 1, MAX_TICKS)),
+    delayTicks: unused('delayTicks', (v, p) => expectInteger(v, p, 0, MAX_TICKS)),
+    damage: unused('damage', (v, p) => expectInteger(v, p, 1, MAX_HP)),
+    damageType: damage ? expectNameIndex(raw.damageType, `${path}.damageType`, names.damageTypes) : expectNullValue(raw.damageType, `${path}.damageType`),
+    targets: damage ? targetMask(raw.targets, `${path}.targets`, names.armorClasses) : expectNullValue(raw.targets, `${path}.targets`),
+    units,
+    count: unused('count', (v, p) => expectInteger(v, p, 1, MAX_UNITS_CAP)),
+    anchor: kindName === 'spawn' || kindName === 'scout' ? anchor : -1,
+  };
+  return { def, name: expectText(raw.name, `${path}.name`), text: expectText(raw.text, `${path}.text`) };
+}
+
+function expectNullValue(value: unknown, path: string): number {
+  if (value !== null) fail(path, 'this power kind does not use it; expected null');
+  return 0;
+}
+
+function expectZeroValue(value: unknown, path: string): number {
+  if (value !== 0) fail(path, 'this power kind does not use it; expected 0');
+  return 0;
+}
+
+/** The units of the faction's scout and air cover powers (local indices): summoned, never trained. */
+function summonedTypes(value: unknown, path: string, typeIds: readonly string[]): Set<number> {
+  const summoned = new Set<number>();
+  if (!Array.isArray(value)) return summoned;
+  value.forEach((entry, k) => {
+    const raw = entry as RawRecord;
+    if (raw === null || typeof raw !== 'object' || (raw.kind !== 'scout' && raw.kind !== 'air_cover') || !Array.isArray(raw.units)) return;
+    raw.units.forEach((id, u) => summoned.add(expectNameIndex(id, `${path}[${k}].units[${u}]`, typeIds)));
+  });
+  return summoned;
+}
+
+function validateFaction(value: unknown, path: string, names: Names, offset: number, faction: number, usedIds: Set<string>, upgradeOffset: number, timing: SuperweaponTiming, powerOffset: number) {
   const raw = expectRecord(value, path, FACTION_KEYS);
   const id = expectName(raw.id, `${path}.id`);
   const name = expectText(raw.name, `${path}.name`);
@@ -552,7 +684,8 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const context: FactionContext = { names, typeIds, faction, anyStructureDropOff };
   const validated = entries.map((entry, i) => validateType(entry, `${path}.types[${i}]`, context));
   const local = validated.map((v) => v.def);
-  checkFactionReferences(local, path);
+  const summoned = summonedTypes(raw.powers, `${path}.powers`, typeIds);
+  checkFactionReferences(local, path, summoned);
   applyPowerModel(power, local, typeIds, path);
   const tech = expectNameIndex(raw.tech, `${path}.tech`, typeIds);
   if (local[tech].structure?.survival !== true || local[tech].structure!.produces.length !== 0) {
@@ -579,14 +712,23 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   }
   if (local[startHarvester].harvester === undefined) fail(`${path}.start.harvester`, `${typeIds[startHarvester]} is not a harvester`);
 
+  const powerEntries = expectNonEmptyArray(raw.powers, `${path}.powers`);
+  if (powerEntries.length > MAX_POWER_COUNT) fail(`${path}.powers`, `at most ${MAX_POWER_COUNT} powers`);
+  const powers = powerEntries.map((entry, k) => validatePower(entry, `${path}.powers[${k}]`, id, faction, local, typeIds, names, startStructure));
+  const powerIds = powers.map((p) => p.def.id);
+  powerIds.forEach((powerId, k) => {
+    if (usedIds.has(powerId)) fail(`${path}.powers[${k}].id`, `duplicate id ${JSON.stringify(powerId)}`);
+    usedIds.add(powerId);
+  });
+
   const ai = expectRecord(raw.ai, `${path}.ai`, AI_KEYS);
   const buildOrder = expectIdList(ai.buildOrder, `${path}.ai.buildOrder`, typeIds);
   buildOrder.forEach((t, k) => {
     if (local[t].structure === undefined || t === startStructure) fail(`${path}.ai.buildOrder[${k}]`, `${typeIds[t]} is not a structure to build`);
   });
-  const armyIds = typeIds.filter((_, t) => isArmyType(local[t]));
+  const armyIds = typeIds.filter((_, t) => isArmyType(local[t]) && !summoned.has(t));
   const mix = expectRecord(ai.armyMix, `${path}.ai.armyMix`, armyIds);
-  const armyWeight = local.map((type, t) => (isArmyType(type) ? expectInteger(mix[typeIds[t]], `${path}.ai.armyMix.${typeIds[t]}`, 0, MAX_WEIGHT) : 0));
+  const armyWeight = local.map((type, t) => (isArmyType(type) && !summoned.has(t) ? expectInteger(mix[typeIds[t]], `${path}.ai.armyMix.${typeIds[t]}`, 0, MAX_WEIGHT) : 0));
   const powerSource = ai.power === null ? -1 : expectNameIndex(ai.power, `${path}.ai.power`, typeIds);
   if ((powerSource === -1) !== (power.model === 'none')) fail(`${path}.ai.power`, 'a faction with a power layer names its power source, and only such a faction');
   if (powerSource !== -1 && !((local[powerSource].power ?? 0) > 0 && local[powerSource].build !== undefined)) {
@@ -599,6 +741,7 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const defenceCount = expectInteger(ai.defenceCount, `${path}.ai.defenceCount`, defence === -1 ? 0 : 1, defence === -1 ? 0 : MAX_DEFENCES);
   const upgradeOrder = expectIdList(ai.upgrades, `${path}.ai.upgrades`, upgradeIds).map((u) => upgradeOffset + u);
   const incomeCount = expectInteger(ai.incomeCount, `${path}.ai.incomeCount`, 0, MAX_DEFENCES);
+  const powerOrder = expectIdList(ai.powers, `${path}.ai.powers`, powerIds).map((k) => powerOffset + k);
 
   // Shift the local indices to indices of the whole type list.
   const shift = (t: number) => t + offset;
@@ -610,6 +753,10 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
   const sw = local[superweapon].structure!.superweapon!;
   sw.units = sw.units.map(shift);
   sw.anchors = sw.anchors.map(shift);
+  for (const power of powers) {
+    power.def.units = power.def.units.map(shift);
+    if (power.def.anchor !== -1) power.def.anchor = shift(power.def.anchor);
+  }
   const data: Omit<FactionData, 'armyWeight'> & { localWeight: readonly number[] } = {
     id,
     name,
@@ -627,9 +774,11 @@ function validateFaction(value: unknown, path: string, names: Names, offset: num
     incomeCount,
     upgradeOrder,
     superweapon: shift(superweapon),
+    powers: powers.map((_, k) => powerOffset + k),
+    powerOrder,
     localWeight: armyWeight,
   };
-  return { data, types: local, typeNames: validated.map((v) => v.name), upgrades };
+  return { data, types: local, typeNames: validated.map((v) => v.name), upgrades, powers };
 }
 
 function validateStart(value: unknown): MatchStart {
@@ -652,15 +801,21 @@ export function validateMatchData(raw: unknown): MatchData {
   }
   const start = validateStart(data.start);
   const superweaponTiming = validateTiming(data.superweapons);
+  const rankMerit = validateRanks(data.ranks);
   const names: Names = { damageTypes, armorClasses };
   const usedIds = new Set<string>();
   const factionIds: string[] = [];
   const unitTypes: UnitTypeDef[] = [];
   const typeNames: string[] = [];
   const upgrades: RawUpgrade[] = [];
+  const powers: RawPower[] = [];
   const parts = expectNonEmptyArray(data.factions, 'factions').map((entry, f) => {
-    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds, upgrades.length, superweaponTiming);
+    const part = validateFaction(entry, `factions[${f}]`, names, unitTypes.length, f, usedIds, upgrades.length, superweaponTiming, powers.length);
     upgrades.push(...part.upgrades);
+    powers.push(...part.powers);
+    part.powers.forEach((p, k) => {
+      if (p.def.rank > rankMerit.length) fail(`factions[${f}].powers[${k}].rank`, `there are ${rankMerit.length} ranks`);
+    });
     if (factionIds.includes(part.data.id)) fail(`factions[${f}].id`, `duplicate faction id ${JSON.stringify(part.data.id)}`);
     factionIds.push(part.data.id);
     unitTypes.push(...part.types);
@@ -681,11 +836,15 @@ export function validateMatchData(raw: unknown): MatchData {
     unitTypes,
     start,
     superweaponTiming,
+    rankMerit,
     factions,
     typeNames,
     upgrades: upgrades.map((u) => u.def),
     upgradeNames: upgrades.map((u) => u.name),
     upgradeTexts: upgrades.map((u) => u.text),
+    powers: powers.map((p) => p.def),
+    powerNames: powers.map((p) => p.name),
+    powerTexts: powers.map((p) => p.text),
   };
 }
 
@@ -696,6 +855,7 @@ export const MATCH_START = MATCH_DATA.start;
 export const MATCH_FACTIONS = MATCH_DATA.factions;
 export const MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
 export const MATCH_UPGRADES = MATCH_DATA.upgrades;
+export const MATCH_POWERS = MATCH_DATA.powers;
 /** The faction ids in data order: 'usa', 'china', 'soviet', 'iraq'. */
 export const FACTION_IDS: readonly string[] = MATCH_FACTIONS.map((faction) => faction.id);
 /** The faction of every player when a match names none. */

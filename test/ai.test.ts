@@ -97,7 +97,12 @@ function assertOwnCommand(world: World, player: number, command: AnyCommand): vo
     assert.equal(world.owner[command.structure], player, `train at foreign structure ${command.structure}`);
     return;
   }
-  if (command.type === 'build' || command.type === 'rally' || command.type === 'cancel') return;
+  if (command.type === 'build' || command.type === 'rally' || command.type === 'cancel' || command.type === 'buyPower') return;
+  // Casts are checked by test/powers-ai.test.ts (known targets only); a cast names no units or own ones.
+  if (command.type === 'cast') {
+    for (const unit of command.units) assert.equal(world.owner[unit], player, `cast on foreign entity ${unit}`);
+    return;
+  }
   if (command.type === 'fire') {
     assert.equal(world.owner[command.structure], player, `fire from foreign structure ${command.structure}`);
     return;

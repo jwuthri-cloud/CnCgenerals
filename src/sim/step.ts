@@ -1,7 +1,8 @@
 // One simulation tick, in the order of match contract section 4.9 (power before construction,
 // milestone-1 section 3.1; aircraft clips, bombs and rearming after combat, section 3.5; repairs
 // after the deaths; capture points after the repairs, section 3.7; income buildings after the
-// capture points, section 3.10; superweapons after combat, section 3.6; last: vision).
+// capture points, section 3.10; superweapons after combat, section 3.6;
+// rank powers after the superweapons, section 3.4; last: vision).
 import { advanceAir } from './air.ts';
 import { advanceCapture } from './capture.ts';
 import { runCommands } from './commands.ts';
@@ -15,6 +16,7 @@ import { updatePower } from './power.ts';
 import { payIncome } from './income.ts';
 import { advanceStructures } from './production.ts';
 import { applyRepairs } from './repair.ts';
+import { advancePowers } from './powers.ts';
 import { advanceSuperweapons } from './superweapons.ts';
 import { rebuildGrid } from './spatial.ts';
 import { acquireTargets } from './targeting.ts';
@@ -36,6 +38,7 @@ export function step(world: World): void {
   resolveCombat(state);
   advanceAir(state);
   advanceSuperweapons(state);
+  advancePowers(state);
   moveUnits(state);
   removeDead(state);
   applyRepairs(state);

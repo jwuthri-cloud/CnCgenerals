@@ -128,6 +128,10 @@ export function createSession(options: SessionOptions, createAi: AiFactory): Ses
       case 'fire':
         if (!isCurrent(intent.structure)) return null;
         return { ...head, type: 'fire', structure: intent.structure.id, x: intent.x, y: intent.y };
+      case 'buyPower':
+        return { ...head, type: 'buyPower', power: intent.power };
+      case 'cast':
+        return { ...head, type: 'cast', power: intent.power, x: intent.x, y: intent.y, units: liveUnitsOf(intent.units, player) };
       case 'attack': {
         const units = liveUnitsOf(intent.units, player);
         return units.length === 0 || !isCurrent(intent.target) ? null : { ...head, type: 'attack', units, target: intent.target.id };
@@ -228,7 +232,14 @@ function copySources(sources: Readonly<Record<string, string>>): Record<string, 
 }
 
 function copyCommand(command: AnyCommand): AnyCommand {
-  if (command.type === 'build' || command.type === 'train' || command.type === 'cancel' || command.type === 'rally' || command.type === 'fire') {
+  if (
+    command.type === 'build' ||
+    command.type === 'train' ||
+    command.type === 'cancel' ||
+    command.type === 'rally' ||
+    command.type === 'fire' ||
+    command.type === 'buyPower'
+  ) {
     return { ...command };
   }
   return { ...command, units: command.units.slice() };
@@ -281,6 +292,15 @@ function validateIntent(world: World, intent: PlayerIntent): void {
     case 'hold':
       validateUnitRefs(world, intent.units);
       return;
+    case 'buyPower':
+      requireInteger(intent.power, 0, (world.config.powers?.length ?? 0) - 1, 'intent.power');
+      return;
+    case 'cast':
+      requireInteger(intent.power, 0, (world.config.powers?.length ?? 0) - 1, 'intent.power');
+      requireInteger(intent.x, 0, (width << FP_SHIFT) - 1, 'intent.x');
+      requireInteger(intent.y, 0, (height << FP_SHIFT) - 1, 'intent.y');
+      validateUnitRefs(world, intent.units);
+      return;
     case 'guard':
     case 'patrol':
     case 'attackGround':
@@ -293,7 +313,7 @@ function validateIntent(world: World, intent: PlayerIntent): void {
       return;
     default:
       throw new Error(
-        `intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got ${String((intent as { type: unknown }).type)}`,
+        `intent.type must be move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround, waypoint, buyPower or cast, got ${String((intent as { type: unknown }).type)}`,
       );
   }
 }

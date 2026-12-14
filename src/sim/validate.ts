@@ -19,6 +19,18 @@ import {
   MAX_SPEED,
   MAX_START_CREDITS,
   MAX_OIL_SEEPS,
+  MAX_POWERS,
+  MAX_RANKS,
+  BOOST_REACH,
+  BOOST_STATS,
+  POWER_AIM_ANY,
+  POWER_AIM_KNOWN,
+  POWER_AIM_NONE,
+  POWER_AIM_UNITS,
+  POWER_AIR_COVER,
+  POWER_BOOST,
+  POWER_KINDS,
+  POWER_SCOUT,
   MAX_UPGRADE_AMOUNT,
   MAX_UPGRADES,
   POINT_KINDS,
@@ -32,6 +44,7 @@ import type {
   HarvesterDef,
   IncomeDef,
   MapData,
+  PowerDef,
   RepairDef,
   ResourceNode,
   SimConfig,
@@ -73,6 +86,8 @@ export function validateConfig(config: SimConfig): void {
     validateResearches(config.unitTypes, config.upgrades.length);
   }
   if (config.oilSeeps !== undefined) validateSeeps(config.oilSeeps, config.map);
+  if (config.powers !== undefined) validatePowers(config.powers, config.unitTypes, config.armorTable.length, armorClasses, factionCount);
+  if (config.rankMerit !== undefined) validateRankMerit(config.rankMerit);
   if (config.superweapons !== undefined && typeof config.superweapons !== 'boolean') throw new Error('config.superweapons must be a boolean');
   if (config.startCredits !== undefined) requireInt(config.startCredits, 0, MAX_START_CREDITS, 'config.startCredits');
   if (config.maxUnitsPerPlayer !== undefined) {
@@ -469,3 +484,79 @@ function validatePlayerTeams(teams: readonly number[]): void {
   }
   for (let i = 0; i < teams.length; i++) requireInt(teams[i], 0, 255, `config.playerTeams[${i}]`);
 }
+
+/** Merit thresholds: 1 to MAX_RANKS ranks, rank 1 at 0, each next one higher. */
+function validateRankMerit(merit: readonly number[]): void {
+  if (!Array.isArray(merit) || merit.length === 0 || merit.length > MAX_RANKS) throw new Error(`config.rankMerit must list 1 to ${MAX_RANKS} thresholds`);
+  merit.forEach((value, k) => requireInt(value, k === 0 ? 0 : merit[k - 1] + 1, k === 0 ? 0 : INT32_MAX, `config.rankMerit[${k}]`));
+}
+
+/**
+ * At most MAX_POWERS powers, each of a faction of the config. Each kind uses its own fields; the
+ * others are 0 (or empty, or -1 for the anchor), so a power does exactly what its kind says.
+ */
+function validatePowers(powers: readonly PowerDef[], types: readonly UnitTypeDef[], damageTypes: number, armorClasses: number, factionCount: number): void {
+  if (!Array.isArray(powers) || powers.length > MAX_POWERS) throw new Error(`config.powers must be an array of at most ${MAX_POWERS} powers`);
+  if (powers.length > 0 && factionCount === 0) throw new Error('config.powers needs config.factions');
+  const distance = MAX_MAP_SIDE << 10;
+  powers.forEach((power, k) => {
+    const label = `config.powers[${k}]`;
+    requireObject(power, label);
+    if (typeof power.id !== 'string' || power.id.length === 0) throw new Error(`${label}.id must be a non-empty string`);
+    requireInt(power.faction, 0, factionCount - 1, `${label}.faction`);
+    requireInt(power.rank, 1, MAX_RANKS, `${label}.rank`);
+    requireInt(power.cooldownTicks, 1, MAX_BUILD_TICKS * 100, `${label}.cooldownTicks`);
+    const kind = requireInt(power.kind, 0, POWER_KINDS - 1, `${label}.kind`);
+    const uses = (field: string): boolean => POWER_FIELDS[kind].includes(field);
+    const aim = POWER_AIMS[kind];
+    requireInt(power.aim, aim === POWER_AIM_KNOWN ? POWER_AIM_ANY : aim, aim, `${label}.aim`);
+    requireInt(power.stat, 0, kind === POWER_BOOST ? BOOST_STATS - 1 : 0, `${label}.stat`);
+    requireInt(power.amount, uses('amount') ? 1 : 0, uses('amount') ? (kind === POWER_BOOST && power.stat === BOOST_REACH ? distance : MAX_START_CREDITS) : 0, `${label}.amount`);
+    requireInt(power.radius, uses('radius') ? 1 : 0, uses('radius') ? distance : 0, `${label}.radius`);
+    requireInt(power.durationTicks, uses('durationTicks') ? 1 : 0, uses('durationTicks') ? MAX_BUILD_TICKS : 0, `${label}.durationTicks`);
+    requireInt(power.delayTicks, 0, uses('delayTicks') ? MAX_BUILD_TICKS : 0, `${label}.delayTicks`);
+    requireInt(power.damage, uses('damage') ? 1 : 0, uses('damage') ? 1000000 : 0, `${label}.damage`);
+    requireInt(power.damageType, 0, uses('damage') ? damageTypes - 1 : 0, `${label}.damageType`);
+    requireInt(power.targets, uses('damage') ? 1 : 0, uses('damage') ? (1 << armorClasses) - 1 : 0, `${label}.targets`);
+    requireInt(power.count, uses('count') ? 1 : 0, uses('count') ? MAX_ENTITIES_LIMIT : 0, `${label}.count`);
+    const units = requireIndexList(power.units, `${label}.units`);
+    if (uses('units') !== (units.length > 0)) throw new Error(`${label}.units: ${uses('units') ? 'expected at least one type' : 'this kind names no units'}`);
+    units.forEach((value, u) => {
+      const t = requireInt(value, 0, types.length - 1, `${label}.units[${u}]`);
+      if (types[t].structure !== undefined) throw new Error(`${label}.units[${u}]: type ${t} is a structure`);
+      if ((kind === POWER_SCOUT || kind === POWER_AIR_COVER) && types[t].air?.jet !== false) throw new Error(`${label}.units[${u}]: type ${t} must be a helicopter`);
+    });
+    if (uses('anchor')) {
+      const t = requireInt(power.anchor, 0, types.length - 1, `${label}.anchor`);
+      if (types[t].structure === undefined) throw new Error(`${label}.anchor: type ${t} is not a structure`);
+    } else requireInt(power.anchor, -1, -1, `${label}.anchor`);
+  });
+}
+
+/** The fields each power kind uses (PowerDef), by kind (POWER_CREDITS first); every other number is 0. */
+const POWER_FIELDS: readonly (readonly string[])[] = [
+  ['amount'],
+  ['radius', 'delayTicks', 'damage'],
+  ['amount', 'durationTicks'],
+  ['units', 'anchor'],
+  ['units', 'anchor', 'durationTicks'],
+  ['units', 'durationTicks'],
+  ['radius', 'durationTicks'],
+  ['count'],
+  ['radius', 'durationTicks'],
+  ['amount', 'radius', 'durationTicks'],
+];
+
+/** The aim of each kind, by kind; POWER_AIM_KNOWN also allows POWER_AIM_ANY. */
+const POWER_AIMS: readonly number[] = [
+  POWER_AIM_NONE,
+  POWER_AIM_KNOWN,
+  POWER_AIM_NONE,
+  POWER_AIM_NONE,
+  POWER_AIM_KNOWN,
+  POWER_AIM_KNOWN,
+  POWER_AIM_KNOWN,
+  POWER_AIM_UNITS,
+  POWER_AIM_KNOWN,
+  POWER_AIM_KNOWN,
+];

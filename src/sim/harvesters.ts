@@ -1,5 +1,6 @@
 // Harvesters (match contract, section 4.7): the automatic gather cycle, tick step 4.
 import {
+  BOOST_HARVEST,
   FP_ONE,
   FP_SHIFT,
   HARVEST_ARRIVE_RADIUS,
@@ -23,7 +24,7 @@ import { acquireField } from './flowfield.ts';
 import { distSq } from './intmath.ts';
 import { isCompleteStructure, nearestRingTile } from './structures.ts';
 import { isFarPoint } from './symmetry.ts';
-import { deliveryOf } from './upgrades.ts';
+import { boostOf, deliveryOf } from './upgrades.ts';
 import { setOrder, tileOf } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -109,9 +110,12 @@ function arriveAtNode(state: WorldState, i: number): void {
   seek(state, i);
 }
 
-/** Gather: when the timer reaches 0, take what fits from the node, then return or seek. */
+/**
+ * Gather: when the timer reaches 0, take what fits from the node, then return or seek. A harvest
+ * boost (rank powers, section 3.4) of N percent counts the timer down 1 + N / 100 ticks per tick.
+ */
 function gather(state: WorldState, i: number): void {
-  state.harvestTimer[i] -= 1;
+  state.harvestTimer[i] -= 1 + Math.trunc(boostOf(state, state.owner[i], BOOST_HARVEST) / 100);
   if (state.harvestTimer[i] > 0) return;
   const node = state.harvestNode[i];
   const taken = Math.min(capacityOf(state, i) - state.cargo[i], state.resourceAmount[node]);

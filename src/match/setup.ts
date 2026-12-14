@@ -2,7 +2,7 @@
 // match data, one complete start structure per player and its start harvesters.
 
 import { FP_ONE, FP_SHIFT, createWorld, isFarPoint, spawnStructure, spawnUnit, type ResourceNode, type World } from '../sim/index.ts';
-import { DEFAULT_FACTION, MATCH_ARMOR_TABLE, MATCH_FACTIONS, MATCH_START, MATCH_UNIT_TYPES, MATCH_UPGRADES, factionIndex } from '../data/match-data.ts';
+import { DEFAULT_FACTION, MATCH_ARMOR_TABLE, MATCH_DATA, MATCH_FACTIONS, MATCH_POWERS, MATCH_START, MATCH_UNIT_TYPES, MATCH_UPGRADES, factionIndex } from '../data/match-data.ts';
 import { MAP_MAX_RESOURCE_AMOUNT, type MatchMap } from './map-file.ts';
 
 export const MATCH_PLAYER_COUNT = 2;
@@ -67,6 +67,9 @@ export function setupMatchWorld(
     oilSeeps: matchMap.seeps,
     // Match option `superweapons` (section 3.6): off = no superweapon can be built.
     superweapons,
+    // Player rank and rank powers (section 3.4).
+    powers: MATCH_POWERS,
+    rankMerit: MATCH_DATA.rankMerit,
   });
   // Every start structure is placed before any harvester, so no harvester can stand on
   // the footprint of a structure that is placed later.

@@ -5,6 +5,7 @@ import { distSq } from './intmath.ts';
 import { updateAttack } from './orders.ts';
 import { firstColumn, firstRow, lastColumn, lastRow } from './spatial.ts';
 import { isPoweredDown } from './power.ts';
+import { smokeHides } from './powers.ts';
 import { seesUnitNow } from './vision.ts';
 import { rangeOf, sightOf } from './upgrades.ts';
 import { setTarget } from './world.ts';
@@ -30,7 +31,7 @@ export function reachSq(state: WorldState, distance: number, target: number): nu
  * target; a docked jet is inside its building and cannot be a target.
  * Orders: an attack order keeps its own target (orders.ts updateAttack); an attack-ground order has
  * none; hold position reaches only as far as its weapon range; a guard takes and keeps only enemies
- * within GUARD_RADIUS of its point.
+ * within GUARD_RADIUS of its point. An entity inside an enemy smoke (section 3.4) cannot be targeted from outside it.
  */
 export function acquireTargets(state: WorldState): void {
   const { alive, typeIndex, order, target, ignoredTarget, constructionLeft, x, y, types, tick } = state;
@@ -80,7 +81,7 @@ function outsideGuard(state: WorldState, i: number, j: number): boolean {
 function canKeep(state: WorldState, i: number, type: number, j: number, reach: number): boolean {
   if (state.airState[j] === AIR_DOCKED) return false;
   const d = distSq(state.x[i], state.y[i], state.x[j], state.y[j]);
-  if (d > reachSq(state, reach, j) || tooClose(state, type, j, d) || outsideGuard(state, i, j)) return false;
+  if (d > reachSq(state, reach, j) || tooClose(state, type, j, d) || outsideGuard(state, i, j) || smokeHides(state, i, j)) return false;
   return state.types.indirect[type] !== 1 || seesUnitNow(state, state.owner[i], j);
 }
 
@@ -124,7 +125,7 @@ function nearestEnemy(state: WorldState, i: number): number {
           if (j === ignored && d > reachSq(state, range, j)) continue;
           if (tooClose(state, type, j, d)) continue;
           if (indirect && !seesUnitNow(state, owner[i], j)) continue;
-          if (outsideGuard(state, i, j)) continue;
+          if (outsideGuard(state, i, j) || smokeHides(state, i, j)) continue;
           best = j;
           bestDistSq = d;
         }

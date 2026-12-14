@@ -3,7 +3,8 @@ import { AIR_DOCKED, ENGAGE_CHASE, ENGAGE_HOLD, ENGAGE_NONE, NO_ENTITY, ORDER_GR
 import { angleOf, divTrunc } from './intmath.ts';
 import { isPoweredDown } from './power.ts';
 import { reachSq } from './targeting.ts';
-import { damageOf, rangeOf } from './upgrades.ts';
+import { isJammed } from './powers.ts';
+import { damageAgainstOf, rangeOf } from './upgrades.ts';
 import { harden } from './veterancy.ts';
 import type { WorldState } from './world.ts';
 
@@ -17,7 +18,7 @@ import type { WorldState } from './world.ts';
  * armour class its target flag allows, by ascending index (milestone-1 section 3.2). A jet fires
  * only while its clip holds a shot, and each shot takes one (section 3.5); a docked jet is inside
  * its building, so no splash reaches it. A unit on an attack-ground order fires at its goal point
- * instead (groundShot).
+ * instead (groundShot). A jammed entity (rank powers, section 3.4) aims but does not fire.
  */
 export function resolveCombat(state: WorldState): void {
   const { alive, typeIndex, target, x, y, hp, facing, cooldown, engagement, constructionLeft, types } = state;
@@ -42,7 +43,7 @@ export function resolveCombat(state: WorldState): void {
     }
     engagement[i] = ENGAGE_HOLD;
     if (dx !== 0 || dy !== 0) facing[i] = angleOf(dx, dy);
-    if (cooldown[i] !== 0 || hp[victim] <= 0 || tooClose(state, type, victim, d)) continue;
+    if (cooldown[i] !== 0 || hp[victim] <= 0 || tooClose(state, type, victim, d) || isJammed(state, i)) continue;
     if (types.isJet[type] === 1) {
       if (state.ammo[i] === 0) continue;
       state.ammo[i] -= 1;
@@ -71,7 +72,7 @@ function groundShot(state: WorldState, i: number): void {
   state.engagement[i] = ENGAGE_HOLD;
   if (dx !== 0 || dy !== 0) state.facing[i] = angleOf(dx, dy);
   const minRange = types.minRange[type];
-  if (state.cooldown[i] !== 0 || (minRange > 0 && d < minRange * minRange)) return;
+  if (state.cooldown[i] !== 0 || (minRange > 0 && d < minRange * minRange) || isJammed(state, i)) return;
   state.cooldown[i] = types.cooldownTicks[type];
   state.lastCombatTick[i] = state.tick;
   const radius = types.splash[type];
@@ -129,5 +130,5 @@ function hit(state: WorldState, shooter: number, victim: number): void {
 function shotDamage(state: WorldState, shooter: number, victimType: number): number {
   const { types } = state;
   const percent = state.armorPercent[types.damageType[state.typeIndex[shooter]] * state.armorClasses + types.armorClass[victimType]];
-  return Math.max(1, divTrunc(damageOf(state, shooter) * percent, 100));
+  return Math.max(1, divTrunc(damageAgainstOf(state, shooter, victimType) * percent, 100));
 }

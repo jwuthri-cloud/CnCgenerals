@@ -3,9 +3,10 @@
 // 12). Only indirect fire reads it (targeting.ts); it is a pure function of the hashed state of
 // earlier ticks, so it is not hashed; the computer player and the
 // play layer read it through the query functions below, so the picture and the rules agree.
-import { FP_SHIFT, NEUTRAL, NEVER_SEEN, POINT_RADAR, RADAR_SIGHT, VISION_LINGER_TICKS, VISION_REMEMBERED, VISION_SEEN, VISION_UNSEEN } from './constants.ts';
+import { BOOST_STATS, BOOST_SURVEY, FP_SHIFT, NEUTRAL, NEVER_SEEN, POINT_RADAR, RADAR_SIGHT, VISION_LINGER_TICKS, VISION_REMEMBERED, VISION_SEEN, VISION_UNSEEN } from './constants.ts';
 import type { StructureMemory, World } from './types.ts';
 import { pointCentre } from './capture.ts';
+import { anySmoke, smokedFor } from './powers.ts';
 import { requireInt } from './validate.ts';
 import { sightOf } from './upgrades.ts';
 import { isStructure, tileOf, toState } from './world.ts';
@@ -22,17 +23,31 @@ const HALF_TILE = 1 << (FP_SHIFT - 1);
 export function updateVision(world: World): void {
   const state = toState(world);
   const area = state.map.width * state.map.height;
+  // Smoke (section 3.4): its tiles are never seen now by the caster's enemies, so each reveal skips them.
+  const smoke = state.powerCount > 0 && anySmoke(state);
   for (let i = 0; i < state.highWater; i++) {
     if (state.alive[i] !== 1) continue;
     const type = state.typeIndex[i];
     if (state.types.isStructure[type] === 1 && state.constructionLeft[i] !== 0) continue;
-    reveal(state, state.owner[i] * area, state.x[i], state.y[i], sightOf(state, i) + state.types.edgeRadius[type]);
+    reveal(state, state.owner[i], state.x[i], state.y[i], sightOf(state, i) + state.types.edgeRadius[type], smoke);
+  }
+  // Route Survey (section 3.4): while a player's survey boost lasts, it sees the tile under every enemy harvester.
+  if (state.powerCount > 0) {
+    const teams = state.config.playerTeams;
+    for (let p = 0; p < state.playerCount; p++) {
+      if (state.tick >= state.boostUntil[p * BOOST_STATS + BOOST_SURVEY]) continue;
+      for (let i = 0; i < state.highWater; i++) {
+        if (state.alive[i] === 1 && state.types.isHarvester[state.typeIndex[i]] === 1 && teams[state.owner[i]] !== teams[p]) {
+          state.seenTick[p * area + tileOf(state, state.x[i], state.y[i])] = state.tick;
+        }
+      }
+    }
   }
   // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
   for (let k = 0; k < state.pointCount; k++) {
     const owner = state.pointOwner[k];
     if (owner === NEUTRAL || state.pointKind[k] !== POINT_RADAR) continue;
-    reveal(state, owner * area, pointCentre(state.pointTileX[k]), pointCentre(state.pointTileY[k]), RADAR_SIGHT);
+    reveal(state, owner, pointCentre(state.pointTileX[k]), pointCentre(state.pointTileY[k]), RADAR_SIGHT, smoke);
   }
   // Superweapons are public (section 3.6): every player sees each one's footprint from the moment it is placed.
   if (state.types.anySuperweapon) {
@@ -56,9 +71,10 @@ function revealFootprint(state: WorldState, area: number, i: number): void {
   }
 }
 
-/** Stamps every tile whose centre is within `reach` (fixed point) of the point (x, y). */
-function reveal(state: WorldState, base: number, x: number, y: number, reach: number): void {
+/** Stamps for `player` every tile whose centre is within `reach` (fixed point) of the point (x, y); with `smoke`, not the tiles an enemy smoke covers. */
+function reveal(state: WorldState, player: number, x: number, y: number, reach: number, smoke: boolean): void {
   const { width, height } = state.map;
+  const base = player * width * height;
   const reachSquared = reach * reach;
   const firstX = Math.max(0, (x - reach) >> FP_SHIFT);
   const lastX = Math.min(width - 1, (x + reach) >> FP_SHIFT);
@@ -70,7 +86,9 @@ function reveal(state: WorldState, base: number, x: number, y: number, reach: nu
     const row = base + tileY * width;
     for (let tileX = firstX; tileX <= lastX; tileX++) {
       const dx = (tileX << FP_SHIFT) + HALF_TILE - x;
-      if (dx * dx + dy * dy <= reachSquared) seen[row + tileX] = state.tick;
+      if (dx * dx + dy * dy > reachSquared) continue;
+      if (smoke && smokedFor(state, player, (tileX << FP_SHIFT) + HALF_TILE, (tileY << FP_SHIFT) + HALF_TILE)) continue;
+      seen[row + tileX] = state.tick;
     }
   }
 }
@@ -103,6 +121,11 @@ function refreshMemory(state: WorldState, player: number): void {
     );
   }
   state.memory[player] = kept;
+}
+
+/** The player sees the tile now (within the linger time). */
+export function tileSeenNow(state: WorldState, player: number, tile: number): boolean {
+  return seenNow(state, player, tile);
 }
 
 function seenNow(state: WorldState, player: number, tile: number): boolean {

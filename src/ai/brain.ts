@@ -22,6 +22,7 @@ import {
 } from '../sim/index.ts';
 import type { AnyCommand, StructureMemory, SuperweaponDef, World } from '../sim/index.ts';
 import { NO_SITE, findSeepSite, findSite } from './placement.ts';
+import { usePowers } from './powers.ts';
 import { createAiRandom, randomBelow } from './random.ts';
 import type { AiRandom } from './random.ts';
 import { findRoles } from './roles.ts';
@@ -222,6 +223,12 @@ function think(state: BrainState, starts: StartTiles, faction: FactionPlan, worl
   scoutEnemyStart(state, turn);
   capturePoints(state, turn);
   fireSuperweapon(state, turn);
+  // Rank powers (section 3.4): src/ai/powers.ts.
+  const enemy = enemyStartPlayer(state, world);
+  usePowers(
+    { world, player: state.player, order: faction.powerOrder ?? [], scan, attacking: state.attacking, enemyX: enemy === NONE ? 0 : bound.startX[enemy], enemyY: enemy === NONE ? 0 : bound.startY[enemy] },
+    (command) => send(state, turn, { ...command, seq: state.seq } as AnyCommand),
+  );
   commandArmy(state, turn);
   freeStuckHarvesters(state, turn);
 }

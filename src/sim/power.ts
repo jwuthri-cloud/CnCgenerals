@@ -1,6 +1,7 @@
 // The power grid (milestone-1 section 3.1): supply and demand per player, the clamped penalty
 // and its switch-offs. Tick step 2, before construction and production.
 import {
+  BOOST_PRODUCTION,
   POWER_BLACKOUT,
   POWER_NORMAL,
   POWER_SHORT,
@@ -11,7 +12,7 @@ import {
 } from './constants.ts';
 import type { World } from './types.ts';
 import { requireInt } from './validate.ts';
-import { powerOf } from './upgrades.ts';
+import { boostOf, powerOf } from './upgrades.ts';
 import { toState } from './world.ts';
 import type { WorldState } from './world.ts';
 
@@ -70,7 +71,9 @@ export function updatePower(state: WorldState): void {
     state.powerDeficitTicks[p] = level === POWER_NORMAL ? 0 : state.powerDeficitTicks[p] + 1;
     const effective = state.powerDeficitTicks[p] > faction.powerGraceTicks ? level : POWER_NORMAL;
     state.switchedOff[p] = effective === POWER_NORMAL ? 0 : 1;
-    state.speedPercent[p] = speedOf(effective, powerSupply[p], powerDemand[p], faction.powerSurplusPercent, faction.powerSurplusSpeed);
+    // A production boost (rank powers, section 3.4) adds its percent of this speed.
+    const speed = speedOf(effective, powerSupply[p], powerDemand[p], faction.powerSurplusPercent, faction.powerSurplusSpeed);
+    state.speedPercent[p] = speed + Math.trunc((speed * boostOf(state, p, BOOST_PRODUCTION)) / 100);
   }
 }
 

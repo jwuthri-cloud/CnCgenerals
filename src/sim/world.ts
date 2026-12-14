@@ -2,6 +2,7 @@
 import {
   ACQUISITION_CELL_TILES_SHIFT,
   AIR_FLYING,
+  BOOST_STATS,
   AIR_NONE,
   DEFAULT_MAX_ENTITIES,
   FP_SHIFT,
@@ -37,6 +38,7 @@ import type {
   FactionDef,
   HarvesterDef,
   MapData,
+  PowerDef,
   RepairDef,
   ResourceNode,
   SimConfig,
@@ -150,6 +152,17 @@ export type Strike = {
   shotsLeft: number;
 };
 
+/** A power effect at a point (powers.ts); the public view is PowerZone. A heal's next pulse is nextTick. */
+export type Zone = {
+  readonly player: number;
+  readonly power: number;
+  readonly x: number;
+  readonly y: number;
+  readonly startTick: number;
+  readonly endTick: number;
+  nextTick: number;
+};
+
 export type WorldState = World & {
   readonly [WORLD_BRAND]: true;
   /**
@@ -246,6 +259,20 @@ export type WorldState = World & {
   // Superweapons (superweapons.ts): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
   readonly swCharge: Int32Array;
   readonly strikes: Strike[];
+  // Rank powers (powers.ts): per player and power (at player * powerCount + power) 1 once bought and
+  // the tick from which it may be used again; per player and BOOST_* stat (at player * BOOST_STATS + stat)
+  // the tick at which a boost ends and its amount; per entity the tick until which it cannot fire
+  // (a jam) and the tick at which a summoned unit leaves (0 = never); the effects at a point under way.
+  readonly powerCount: number;
+  readonly powerOwned: Uint8Array;
+  readonly powerReady: Int32Array;
+  readonly boostUntil: Int32Array;
+  readonly boostAmount: Int32Array;
+  readonly jamUntil: Int32Array;
+  readonly leaveTick: Int32Array;
+  readonly zones: Zone[];
+  /** Merit needed per rank (config.rankMerit, default [0]). */
+  readonly rankMerit: readonly number[];
   // Private per-point fields (capture.ts).
   readonly pointKind: Int32Array;
   readonly pointTileX: Int32Array;
@@ -297,6 +324,7 @@ export function createWorld(config: SimConfig): World {
   const resources = own.resources ?? [];
   const points = own.capturePoints ?? [];
   const upgrades = own.upgrades ?? [];
+  const powers = own.powers ?? [];
   const seeps = own.oilSeeps ?? [];
   const typeSlots = players * own.unitTypes.length;
   const startCredits = own.startCredits ?? 0;
@@ -348,6 +376,7 @@ export function createWorld(config: SimConfig): World {
     wpX: new Int32Array(capacity * WAYPOINT_LIMIT),
     wpY: new Int32Array(capacity * WAYPOINT_LIMIT),
     wpRef: new Int32Array(capacity * WAYPOINT_LIMIT),
+    merit: new Int32Array(players),
     map,
     ground,
     groundChanged: false,
@@ -364,7 +393,8 @@ export function createWorld(config: SimConfig): World {
       points.length > 0 ||
       startCredits > 0 ||
       factions.length > 0 ||
-      upgrades.length > 0,
+      upgrades.length > 0 ||
+      powers.length > 0,
     order: new Uint8Array(capacity),
     goalX: new Int32Array(capacity),
     goalY: new Int32Array(capacity),
@@ -412,6 +442,15 @@ export function createWorld(config: SimConfig): World {
     seepAtTile: seepTileIndex(map, seeps),
     swCharge: new Int32Array(capacity),
     strikes: [],
+    powerCount: powers.length,
+    powerOwned: new Uint8Array(players * powers.length),
+    powerReady: new Int32Array(players * powers.length),
+    boostUntil: new Int32Array(players * BOOST_STATS),
+    boostAmount: new Int32Array(players * BOOST_STATS),
+    jamUntil: new Int32Array(capacity),
+    leaveTick: new Int32Array(capacity),
+    zones: [],
+    rankMerit: own.rankMerit ?? [0],
     pointKind: Int32Array.from(points, (point) => point.kind),
     pointTileX: Int32Array.from(points, (point) => point.tileX),
     pointTileY: Int32Array.from(points, (point) => point.tileY),
@@ -463,6 +502,8 @@ function copyConfig(config: SimConfig): SimConfig {
   if (config.upgrades !== undefined) copy.upgrades = Object.freeze(config.upgrades.map(copyUpgrade));
   if (config.oilSeeps !== undefined) copy.oilSeeps = Object.freeze(config.oilSeeps.map((s) => Object.freeze({ tileX: s.tileX, tileY: s.tileY })));
   if (config.superweapons !== undefined) copy.superweapons = config.superweapons;
+  if (config.powers !== undefined) copy.powers = Object.freeze(config.powers.map(copyPower));
+  if (config.rankMerit !== undefined) copy.rankMerit = Object.freeze(config.rankMerit.slice());
   return Object.freeze(copy);
 }
 
@@ -513,6 +554,10 @@ function copyStructure(def: StructureDef): StructureDef {
 function copyUpgrade(def: UpgradeDef): UpgradeDef {
   const { id, cost, ticks, stat, amount } = def;
   return Object.freeze({ id, cost, ticks, stat, amount, types: Object.freeze(def.types.slice()) });
+}
+
+function copyPower(def: PowerDef): PowerDef {
+  return Object.freeze({ ...def, units: Object.freeze(def.units.slice()) });
 }
 
 function copyRepair(def: RepairDef): RepairDef {
@@ -772,6 +817,8 @@ export function addEntity(state: WorldState, typeIndex: number, owner: number, x
   state.runStepX[index] = 0;
   state.runStepY[index] = 0;
   state.swCharge[index] = 0;
+  state.jamUntil[index] = 0;
+  state.leaveTick[index] = 0;
   state.rallyX[index] = NO_RALLY;
   state.rallyY[index] = 0;
   state.attackTarget[index] = NO_ENTITY;

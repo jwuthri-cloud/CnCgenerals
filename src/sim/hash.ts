@@ -34,7 +34,8 @@ function mixWord(hash: number, value: number): number {
  * capture. A world with upgrades adds per player and upgrade the researched flag (the bonus
  * channel follows from it). A world with aircraft adds per live entity the jet state, clip, home,
  * pad, rearm timer and bomb run (flag and step). A world with superweapon types adds per live entity
- * its charge and the uses under way (superweapons.ts). A world without match features hashes as before.
+ * its charge and the uses under way (superweapons.ts). A world with rank powers adds the powers'
+ * state (mixPowers). A world without match features hashes as before.
  */
 export function hashWorld(world: World): number {
   const state = toState(world);
@@ -89,6 +90,37 @@ function mixMatchState(hash: number, state: WorldState): number {
       h = mixWord(h, s.nextTick);
       h = mixWord(h, s.shotsLeft);
     }
+  }
+  if (state.powerCount > 0) h = mixPowers(h, state);
+  return h;
+}
+
+/** Rank powers (powers.ts): per player its merit; the bought flags and ready ticks; the boosts; per live entity its jam and leave ticks; the effects at a point. */
+function mixPowers(hash: number, state: WorldState): number {
+  let h = hash;
+  for (let p = 0; p < state.playerCount; p++) h = mixWord(h, state.merit[p]);
+  for (let k = 0; k < state.powerOwned.length; k++) {
+    h = mixWord(h, state.powerOwned[k]);
+    h = mixWord(h, state.powerReady[k]);
+  }
+  for (let k = 0; k < state.boostUntil.length; k++) {
+    h = mixWord(h, state.boostUntil[k]);
+    h = mixWord(h, state.boostAmount[k]);
+  }
+  for (let i = 0; i < state.highWater; i++) {
+    if (state.alive[i] !== 1) continue;
+    h = mixWord(h, state.jamUntil[i]);
+    h = mixWord(h, state.leaveTick[i]);
+  }
+  h = mixWord(h, state.zones.length);
+  for (const z of state.zones) {
+    h = mixWord(h, z.player);
+    h = mixWord(h, z.power);
+    h = mixWord(h, z.x);
+    h = mixWord(h, z.y);
+    h = mixWord(h, z.startTick);
+    h = mixWord(h, z.endTick);
+    h = mixWord(h, z.nextTick);
   }
   return h;
 }
@@ -156,6 +188,13 @@ function mixPending(hash: number, state: WorldState): number {
       h = mixWord(h, command.target);
       h = mixUnits(h, command.units);
     } else if (command.type === 'hold') {
+      h = mixUnits(h, command.units);
+    } else if (command.type === 'buyPower') {
+      h = mixWord(h, command.power);
+    } else if (command.type === 'cast') {
+      h = mixWord(h, command.power);
+      h = mixWord(h, command.x);
+      h = mixWord(h, command.y);
       h = mixUnits(h, command.units);
     } else if (command.type === 'waypoint') {
       h = mixWord(h, command.order);

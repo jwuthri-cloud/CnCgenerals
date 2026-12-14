@@ -173,6 +173,38 @@ export const SW_AIM_POINT = 0;
 export const SW_AIM_UNIT = 1;
 export const SW_AIM_REINFORCE = 2;
 export const NO_ANCHOR = -1;
+// Rank powers (milestone-1 section 3.4). What a power does (PowerDef.kind).
+export const POWER_CREDITS = 0; // amount credits at once
+export const POWER_STRIKE = 1; // after delayTicks, damage within radius of the point
+export const POWER_BOOST = 2; // a player-wide boost of `stat` by amount for durationTicks
+export const POWER_SPAWN = 3; // units appear at the player's Headquarters
+export const POWER_SCOUT = 4; // units fly from the Headquarters to the point, stay durationTicks there, then leave
+export const POWER_AIR_COVER = 5; // units appear over the point, guard it for durationTicks, then leave
+export const POWER_JAM = 6; // enemy armed entities within radius cannot fire for durationTicks
+export const POWER_PROMOTE = 7; // up to `count` listed own units gain one level
+export const POWER_SMOKE = 8; // tiles within radius are never seen now by the caster's enemies for durationTicks
+export const POWER_HEAL = 9; // own units within radius regain amount percent of max HP over durationTicks
+export const POWER_KINDS = 10;
+// What a power is aimed at (PowerDef.aim).
+export const POWER_AIM_NONE = 0; // no target
+export const POWER_AIM_ANY = 1; // any point of the map
+export const POWER_AIM_KNOWN = 2; // a point the player sees now or a remembered enemy structure (section 3.4)
+export const POWER_AIM_UNITS = 3; // a list of own units
+// Boost stats (POWER_BOOST): per player, one slot each.
+export const BOOST_SPEED = 0; // unit speed, percent in the bonus channel
+export const BOOST_REACH = 1; // sight and weapon range, fixed point
+export const BOOST_PRODUCTION = 2; // production speed, percent of the power step's speed
+export const BOOST_HARVEST = 3; // harvesters gather this many times faster
+export const BOOST_RAID = 4; // damage against harvesters and structures, percent in the bonus channel
+export const BOOST_SURVEY = 5; // every enemy harvester is seen
+export const BOOST_STATS = 6;
+export const MAX_POWERS = 64;
+export const MAX_RANKS = 16;
+// A heal pulse every this many ticks (POWER_HEAL).
+export const HEAL_PULSE_TICKS = TICKS_PER_SECOND;
+// Air cover and scouts spawn this far apart around their point (fixed point).
+export const SUMMON_SPACING = FP_ONE;
+
 // Unit veterancy (milestone-1 section 3.4). Levels 1 to 3 (Seasoned, Proven, Ace) at these multiples
 // of the unit's own cost in XP; each level adds to the bonus channel; a promotion heals.
 export const VETERANCY_XP_MULTIPLES: readonly number[] = [1, 3, 6];

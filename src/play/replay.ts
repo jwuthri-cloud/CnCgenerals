@@ -50,6 +50,8 @@ const COMMAND_KEYS: Readonly<Record<AnyCommand['type'], readonly string[]>> = {
   patrol: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
   attackGround: [...COMMAND_HEAD_KEYS, 'units', 'x', 'y'],
   waypoint: [...COMMAND_HEAD_KEYS, 'units', 'order', 'x', 'y', 'target'],
+  buyPower: [...COMMAND_HEAD_KEYS, 'power'],
+  cast: [...COMMAND_HEAD_KEYS, 'power', 'x', 'y', 'units'],
 };
 
 export function runReplay(
@@ -178,7 +180,7 @@ function readCommands(values: readonly unknown[], humanPlayer: number | null, en
     if (typeof type !== 'string' || !Object.hasOwn(COMMAND_KEYS, type)) {
       fail(
         `${path}.type`,
-        `expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround or waypoint, got ${describe(type)}`,
+        `expected move, attackMove, stop, build, train, cancel, capture, rally, fire, attack, hold, guard, patrol, attackGround, waypoint, buyPower or cast, got ${describe(type)}`,
       );
     }
     const command = expectRecord(value, path, COMMAND_KEYS[type as AnyCommand['type']]);
@@ -264,6 +266,17 @@ function readCommandBody(command: Record<string, unknown>, path: string, head: C
       };
     case 'waypoint':
       return readWaypoint(command, path, head, world);
+    case 'buyPower':
+      return { ...head, type: 'buyPower', power: expectInteger(command.power, `${path}.power`, 0, (world.config.powers?.length ?? 0) - 1) };
+    case 'cast':
+      return {
+        ...head,
+        type: 'cast',
+        power: expectInteger(command.power, `${path}.power`, 0, (world.config.powers?.length ?? 0) - 1),
+        x: expectInteger(command.x, `${path}.x`, 0, (width << FP_SHIFT) - 1),
+        y: expectInteger(command.y, `${path}.y`, 0, (height << FP_SHIFT) - 1),
+        units: readUnits(command.units, `${path}.units`, world.capacity),
+      };
     case 'stop':
       return {
         ...head,

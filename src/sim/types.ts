@@ -97,6 +97,47 @@ export type UpgradeDef = {
 
 export type UpgradeStat = 'max_hp' | 'damage' | 'speed' | 'range' | 'sight' | 'power' | 'harvest' | 'repair_cap';
 
+/**
+ * A rank power (milestone-1 section 3.4). A player of `faction` buys it with one command point once
+ * its rank is at least `rank`; it is ready at once, and after each use it cools down for
+ * cooldownTicks (the player's cooldown, not a building's). `kind` is a POWER_* constant; the fields
+ * a kind does not use are 0 (or empty):
+ * - POWER_CREDITS: `amount` credits at once.
+ * - POWER_STRIKE: after delayTicks, `damage` of `damageType` to every enemy entity of an armour class in
+ *   `targets` within `radius` of the point (to a structure's edge).
+ * - POWER_BOOST: boost `stat` (a BOOST_* constant) by `amount` for durationTicks.
+ * - POWER_SPAWN: `units` appear on the exit tiles of the player's first complete `anchor` structure (the Headquarters).
+ * - POWER_SCOUT: `units` take off from that structure, fly to the point, stay durationTicks there, then leave.
+ * - POWER_AIR_COVER: `units` appear over the point and guard it for durationTicks, then leave.
+ * - POWER_JAM: enemy armed entities within `radius` of the point cannot fire for durationTicks.
+ * - POWER_PROMOTE: the first `count` listed own armed units below the top level gain one level.
+ * - POWER_SMOKE: for durationTicks the tiles within `radius` are never seen now by the caster's
+ *   enemies, and an enemy outside cannot target an entity of the caster's team inside.
+ * - POWER_HEAL: own units within `radius` regain `amount` percent of max HP over durationTicks, one
+ *   pulse every HEAL_PULSE_TICKS.
+ * `aim` (POWER_AIM_*) says what the cast names: nothing, any point, a known point (seen now, or on a
+ * remembered enemy structure), or a list of own units.
+ */
+export type PowerDef = {
+  id: string; // unique name, for tools only
+  faction: number; // index into SimConfig.factions
+  rank: number; // the lowest rank (1 = the start rank) that may buy it
+  cooldownTicks: number;
+  kind: number;
+  aim: number;
+  stat: number;
+  amount: number;
+  radius: number; // fixed point
+  durationTicks: number;
+  delayTicks: number;
+  damage: number;
+  damageType: number;
+  targets: number; // armour class bit mask
+  units: readonly number[]; // type indices
+  count: number;
+  anchor: number; // POWER_SPAWN and POWER_SCOUT: the structure type they start from (the Headquarters); else -1
+};
+
 /** Present on a unit that repairs own vehicles near it (Repair Truck, Recovery Crew). */
 export type RepairDef = {
   range: number; // fixed point, centre to centre
@@ -191,6 +232,9 @@ export type SimConfig = {
   upgrades?: readonly UpgradeDef[]; // default: none
   oilSeeps?: readonly { tileX: number; tileY: number }[]; // tiles where only an onSeep structure may stand; default: none
   superweapons?: boolean; // match option (section 3.6): false = no superweapon can be built; default true
+  powers?: readonly PowerDef[]; // rank powers (section 3.4); default: none
+  /** Merit needed for each rank, from rank 1 (0) up; each rank above 1 gives one command point. Default [0]. */
+  rankMerit?: readonly number[];
 };
 
 export type CommandType = 'move' | 'attackMove' | 'stop';
@@ -337,6 +381,30 @@ export type WaypointCommand = {
   target: number;
 };
 
+/** Buys power `power` (an index into config.powers) with one command point (section 3.4). */
+export type BuyPowerCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'buyPower';
+  power: number;
+};
+
+/**
+ * Uses power `power`: at the fixed-point point (x, y) for an aimed power (0, 0 otherwise), and on
+ * `units` for POWER_AIM_UNITS (empty otherwise).
+ */
+export type CastCommand = {
+  tick: number;
+  player: number;
+  seq: number;
+  type: 'cast';
+  power: number;
+  x: number;
+  y: number;
+  units: readonly number[];
+};
+
 export type AnyCommand =
   | Command
   | BuildCommand
@@ -348,7 +416,9 @@ export type AnyCommand =
   | AttackCommand
   | HoldCommand
   | PointOrderCommand
-  | WaypointCommand;
+  | WaypointCommand
+  | BuyPowerCommand
+  | CastCommand;
 
 /** A superweapon use under way (section 3.6): public, every player sees its marker. */
 export type SuperweaponStrike = {
@@ -376,6 +446,25 @@ export type StructureMemory = {
 
 /** Why a build command would fail now: the first failed check of match-spec section 4.4, in that order. */
 export type BuildRefusal = 'defeated' | 'not-buildable' | 'limit' | 'requires' | 'credits' | 'placement';
+
+/** Why a buyPower command would fail now (section 3.4), in the order of the checks. */
+export type BuyRefusal = 'defeated' | 'faction' | 'owned' | 'rank' | 'points';
+
+/** Why a cast command would fail now (section 3.4), in the order of the checks. */
+export type CastRefusal = 'defeated' | 'not-owned' | 'cooldown' | 'headquarters' | 'target' | 'units';
+
+/**
+ * A power effect under way at a point (section 3.4), public to every player: a strike before it
+ * lands, a jam, smoke or heal area while it lasts.
+ */
+export type PowerZone = {
+  readonly player: number;
+  readonly power: number; // index into config.powers
+  readonly x: number; // fixed point
+  readonly y: number;
+  readonly startTick: number; // the tick of the cast
+  readonly endTick: number; // a strike lands at this tick; an area lasts while tick < endTick
+};
 
 /** Why a fire command would fail now (section 3.6), in the order of the checks. */
 export type FireRefusal = 'defeated' | 'structure' | 'charging' | 'target';
@@ -456,5 +545,7 @@ export type World = {
   readonly wpX: Int32Array;
   readonly wpY: Int32Array;
   readonly wpRef: Int32Array;
+  // Rank powers (milestone-1 section 3.4, powers.ts).
+  readonly merit: Int32Array; // per player: the cost of every enemy entity its forces destroyed
   // further fields are private to the simulation
 };
