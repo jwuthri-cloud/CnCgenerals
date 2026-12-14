@@ -365,7 +365,7 @@ namespace Rts.Port.Tests
             hud.ShowDragBox(true, 100, 200, 300, 260);
             HudFrame frame = hud.Build(2500, WIDTH, RUNNING);
             CheckItem(report, "person: drag box fill", FindRect(frame, HudStyle.DRAG_FILL), 100, 200, 200, 60, HudStyle.DRAG_FILL);
-            CheckPointer(report, hud, 150, 230, false);
+            CheckPointer(report, hud, 280, 230, false); // inside the drag box, right of the power panel (HudPowers.cs)
             hud.ShowDragBox(false, 0, 0, 0, 0);
             frame = hud.Build(2550, WIDTH, RUNNING);
             report.Check(FindRect(frame, HudStyle.DRAG_FILL) == null, "person: drag box hidden", "");

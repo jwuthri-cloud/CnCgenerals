@@ -597,6 +597,8 @@ namespace Rts.Tests.Play
                 }
             }
 
+            if (boot.app != null && run.fault == null) yield return PowerPictures(run);
+
             FrameOutput end = boot.lastOutput;
             run.details.AddNumber("frames", boot.frames);
             run.details.AddNumber("tick", end.tick);
@@ -1369,6 +1371,106 @@ namespace Rts.Tests.Play
             {
                 run.Fail("a right click on the enemy did not order the attack of that one");
             }
+        }
+
+        /// Milestone-1 slice 9, the rank powers. The test gives the person the merit of rank 3 (two command points); through
+        /// the controller it buys a power with no aim and an aimed one, and uses the first: the rank panel shows rank 3,
+        /// the first power cooling down and the second ready (powers-rank-panel.png). Then the aimed power is started at a
+        /// point in the person's view, 7 tiles from its first structure toward the map centre, next to an enemy tank put
+        /// there by the test: the power mode with its circle and cursor (powers-targeting.png). A left click casts it; the
+        /// picture of the effect is taken just after a strike lands (its marker goes), else 2 s after the cast
+        /// (powers-effect.png).
+        private IEnumerator PowerPictures(PlayRun run)
+        {
+            MatchApp app = boot.app;
+            WorldState world = WorldOf(app);
+            Controller controller = app.controller;
+            int player = app.viewer ?? 0;
+            world.merit[player] = world.rankMerit[Math.Min(2, world.rankMerit.Length - 1)];
+            for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            PowerButton now = null, aimed = null;
+            foreach (PowerButton b in HudModelModule.PowerButtons(app.view.latest, player))
+            {
+                if (b.state != "buy") continue;
+                if (now == null && b.aim == "none") now = b;
+                if (aimed == null && (b.aim == "known" || b.aim == "any") && b.radius > 0) aimed = b;
+            }
+            if (now == null || aimed == null)
+            {
+                run.Fail("rank 3 gives no power with no aim and no aimed power to buy");
+                yield break;
+            }
+            controller.BuyPower(now.power);
+            controller.BuyPower(aimed.power);
+            for (int i = 0; i < 200 && boot.app != null && StateOf(app, player, now.power) != "ready"; i++) yield return null;
+            if (boot.app == null) yield break;
+            controller.UsePower(now.power);
+            for (int i = 0; i < 200 && boot.app != null && StateOf(app, player, now.power) != "cooldown"; i++) yield return null;
+            if (boot.app == null) yield break;
+            if (StateOf(app, player, now.power) != "cooldown" || StateOf(app, player, aimed.power) != "ready")
+            {
+                run.Fail("after the buys and the cast: " + now.label + " is " + StateOf(app, player, now.power) + ", " + aimed.label + " is " + StateOf(app, player, aimed.power));
+            }
+            for (int i = 0; i < 10 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            Picture(run, "powers-rank-panel.png");
+
+            int home = FirstStructureOf(world, player);
+            double hx = world.x[home] / (double)ConstantsModule.FP_ONE, hz = world.y[home] / (double)ConstantsModule.FP_ONE;
+            double cx = world.map.width / 2.0 - hx, cz = world.map.height / 2.0 - hz, length = Math.Max(1, Math.Sqrt(cx * cx + cz * cz));
+            double tx = Math.Round(hx + 7 * cx / length) + 0.5, tz = Math.Round(hz + 7 * cz / length) + 0.5;
+            WorldModule.SpawnUnit(world, Rts.Data.MatchDataModule.MatchTypeIndex("usa_strike_tank"), 1 - player, (int)(tx * ConstantsModule.FP_ONE), (int)(tz * ConstantsModule.FP_ONE));
+            MatchCamera camera = app.camera;
+            double watchX = camera.target.x, watchZ = camera.target.z, watchRadius = camera.radius;
+            CameraPose pose = new CameraPose();
+            camera.LookAt(tx, tz);
+            camera.SetRadius(30);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+            for (int i = 0; i < 5 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            controller.UsePower(aimed.power);
+            if (controller.mode.kind != "power") run.Fail("the ready " + aimed.label + " does not start the power mode: mode " + controller.mode.kind);
+            app.aimAt = new GroundPoint { x = tx, z = tz };
+            for (int i = 0; i < 5 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            string path = Path.Combine(PlayFolder(), "powers-targeting.png");
+            FrameCapture.WritePng(boot.matchCamera, WIDTH, HEIGHT, path);
+            ScreenPoint at = camera.Project(tx, app.ground.HeightAt(tx, tz), tz);
+            float toPixels = HEIGHT / (float)InputFrame.CLIENT_HEIGHT;
+            if (at != null) PickingTests.DrawCursor(path, MatchApp.CURSOR_TARGET, (float)at.x * toPixels, (float)at.y * toPixels, MatchCursors.SIZE * toPixels);
+            run.pictures.Add("play/powers-targeting.png");
+            app.aimAt = null;
+
+            controller.LeftClick(new Hit { kind = "ground", x = tx, z = tz }, false);
+            if (controller.mode.kind != "idle") run.Fail("the left click did not cast " + aimed.label + ": mode " + controller.mode.kind);
+            int cast = app.view.latest.tick;
+            bool strike = Rts.Data.MatchDataModule.MATCH_POWERS[aimed.power].kind == ConstantsModule.POWER_STRIKE;
+            bool marked = false;
+            for (int i = 0; i < 900 && boot.app != null && app.view.latest.tick < cast + 10 * ConstantsModule.TICKS_PER_SECOND; i++)
+            {
+                bool shows = HudModelModule.PowerMarkers(app.view.latest).Count > 0;
+                marked |= shows;
+                if (strike ? marked && !shows : app.view.latest.tick >= cast + 2 * ConstantsModule.TICKS_PER_SECOND) break;
+                yield return null;
+            }
+            if (boot.app == null) yield break;
+            if (!marked) run.Fail(aimed.label + " showed no marker");
+            for (int i = 0; i < 6 && boot.app != null; i++) yield return null;
+            if (boot.app == null) yield break;
+            Picture(run, "powers-effect.png");
+            camera.LookAt(watchX, watchZ);
+            camera.SetRadius(watchRadius);
+            camera.WritePose(pose);
+            boot.ApplyPose(pose);
+        }
+
+        /// The state of the player's button of `power` in the latest snapshot, or null.
+        private static string StateOf(MatchApp app, int player, int power)
+        {
+            foreach (PowerButton b in HudModelModule.PowerButtons(app.view.latest, player)) if (b.power == power) return b.state;
+            return null;
         }
 
         /// The command bar follows the selection: the person's Training Ground shows only what it trains, the

@@ -408,7 +408,7 @@ namespace Rts.Run
             Run(command);
         }
 
-        /// new, the Unity build's own keys: F2 or Ctrl/Cmd+A select the army, F3 centres on the selection, Backspace
+        /// new, the Unity build's own keys: F2 or Ctrl/Cmd+A select the army, F3 centres on the selection, F5 to F8 buy or use the rank powers, Backspace
         /// jumps to the last alert. None of them is a command-bar letter. True when the key was one of them.
         private bool UnityKey(string code, InputFrame frame)
         {
@@ -416,6 +416,7 @@ namespace Rts.Run
             if (code == "F2" || (modifier && !frame.alt && code == "KeyA")) hud.SelectArmy();
             else if (code == "F3" && !modifier) hud.CentreOnSelection();
             else if (code == "Backspace" && !modifier) hud.JumpToLastAlert();
+            else if ((code == "F5" || code == "F6" || code == "F7" || code == "F8") && !modifier && !frame.alt) hud.PressHotkey(code); // the rank powers
             else return false;
             return true;
         }

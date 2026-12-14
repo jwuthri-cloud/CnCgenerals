@@ -78,6 +78,8 @@
     "iraq_jet_apron": "iraq-jet-apron-codex",
     "iraq_ground_attack_jet": "iraq-ground-attack-jet-codex",
     "iraq_pursuit_jet": "iraq-pursuit-jet-codex",
-    "iraq_scout_helicopter": "iraq-scout-helicopter-codex"
+    "iraq_scout_helicopter": "iraq-scout-helicopter-codex",
+    "usa_kite": "china-spotter-drone-codex",
+    "china_cover_drone": "china-strike-drone-codex"
   }
 }

@@ -202,11 +202,12 @@ The controls are those of the browser build, with the Unity build's own addition
 | K, then left click | Force fire at the ground or at any unit, as Ctrl and right click |
 | Z, X, C, V, B, N, M, Q, W, E, R, T, Y | The train and build buttons, in the order the command bar shows them |
 | Left click after a build button | Places the structure. With Shift: you can place another one. While placing, a see-through copy of the building shows green or red, a dotted line shows your build range (14 tiles from your finished structures), and a note at the pointer says why it cannot go there |
-| Escape, or right click | Cancels the attack move, patrol, guard or force-fire mode, the placing or the targeting. With none of them, Escape clears the selection; with nothing selected, it opens the pause menu |
+| Escape, or right click | Cancels the attack move, patrol, guard or force-fire mode, the placing, the targeting or an aimed power. With none of them, Escape clears the selection; with nothing selected, it opens the pause menu |
 | Ctrl and 1 to 9 | Stores the selection as a group. Cmd works too, but not in the Unity editor on a Mac (see below) |
 | 1 to 9 | Selects the group. The same digit twice quickly centres the camera on it. With nothing selected, the panel lists the groups; a click selects one |
 | H or Space | Centres the camera on your base and goes back to the start zoom |
 | F3 | Centres the camera on the selection |
+| F5, F6, F7, F8 | The four rank powers of your faction, in the order of the power buttons under the top bar on the left: buys the power when its button says "Buy" (a command point), uses it when it says "Ready". A power with no aim acts at once; Field Promotion acts on the selected units; an aimed power shows a circle of its reach at the pointer, then a left click casts it (Marked Strike, Signal Jam, Air Cover, Smoke Screen and Field Workshop only on a point you see or a remembered enemy structure). A click on the button does the same |
 | Backspace | Moves the camera to the last alert that has a place. A click on an alert does the same for that alert |
 | Arrow keys | Pan the camera, relative to the screen |
 | Pointer at a screen edge | Pans, in full screen and in a window, when the pointer is in the view and not over a HUD panel. Settings > Screen edge scroll turns it off |

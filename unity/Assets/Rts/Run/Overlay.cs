@@ -21,6 +21,7 @@ namespace Rts.Run
         public CameraPose camera;       // after this frame's camera step
         public int hoverRow = -1;       // MatchApp.HoverRow: the entity under the pointer gets a faint ring; -1 none
         public bool hoverHostile;       // the hovered entity is not the viewer's: the ring is red
+        public GroundPoint aim;         // power mode: the ground point under the pointer (MatchApp.AimPoint); null none
     }
 
     /// The overlay part. MatchApp makes one, wires AddMarker into ControllerDeps.marker, calls OnSnapshot after each
@@ -40,6 +41,7 @@ namespace Rts.Run
         private readonly MarkList hiddenMarks = new MarkList(INITIAL_MARKS);
         private readonly OrderMarkers orderMarkers;
         private readonly StrikeMarks strikeMarks = new StrikeMarks();
+        private readonly PowerMarks powerMarks = new PowerMarks();
 
         /// modelHeights from OverlayStyle.StructureModelHeight for structure types, 0 for units. Bounds: x in
         /// [-BOUNDS_MARGIN, ground.width + BOUNDS_MARGIN], z likewise with ground.height, y in
@@ -124,6 +126,8 @@ namespace Rts.Run
             orderMarkers.Update(input.stepMs, ground, marks);
             // The public 3 s markers of superweapon uses (slice 10).
             strikeMarks.Update(input.stepMs, input.view.latest, ground, marks);
+            // The rank powers (slice 9): the aim circle and the public markers.
+            powerMarks.Update(input.stepMs, input.view.latest, input.aim, controller != null && controller.mode.kind == "power" ? controller.mode.radius : 0, ground, marks);
             effects.Update(input.stepMs, input.view, input.sight, ground, drawEffects ? marks : hiddenMarks);
             hiddenMarks.Clear();
             healthBars.Structures(input.sight.structures, ground, marks, input.view.latest);

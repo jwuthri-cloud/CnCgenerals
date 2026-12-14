@@ -50,7 +50,7 @@ namespace Rts.Run
             return table[player];
         }
 
-        /// notice: "rejected" or "cannot-place". C#: any other text throws (the TS returns undefined).
+        /// notice: "rejected", "cannot-place", "cannot-target" or "not-known". C#: any other text throws (the TS returns undefined).
         public static string NoticeText(string notice)
         {
             switch (notice)
@@ -58,6 +58,7 @@ namespace Rts.Run
                 case "rejected": return "Order rejected";
                 case "cannot-place": return "Cannot build here";
                 case "cannot-target": return "Target an own Headquarters or Forward Post";
+                case "not-known": return "Target a point you see or a remembered enemy structure";
                 default: throw new SimException("hud: unknown notice \"" + notice + "\"");
             }
         }

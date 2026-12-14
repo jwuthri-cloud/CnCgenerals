@@ -223,6 +223,7 @@ namespace Rts.Game
                 { "CTRL/CMD + 1-9", "Store a group" },
                 { "1-9", "Select a group" },
                 { "F2, CTRL/CMD + A", "Select the whole army" },
+                { "F5 F6 F7 F8", "Buy or use a rank power" },
                 { "CLICK A UNIT PICTURE", "Select only it; Shift: drop it" },
             };
             string[,] right =
