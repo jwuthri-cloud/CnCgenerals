@@ -124,6 +124,40 @@ namespace Rts.Sim
         public int[] types; // type indices it changes; empty for a player stat
     }
 
+    /// A rank power (milestone-1 section 3.4), as PowerDef of src/sim/types.ts: a POWER_* kind, a
+    /// POWER_AIM_* aim and the fields its kind uses (the others are 0, empty or -1 for the anchor).
+    public sealed class PowerDef
+    {
+        public string id; // unique name, for tools only
+        public int faction; // index into SimConfig.factions
+        public int rank; // the lowest rank (1 = the start rank) that may buy it
+        public int cooldownTicks;
+        public int kind;
+        public int aim;
+        public int stat;
+        public int amount;
+        public int radius; // fixed point
+        public int durationTicks;
+        public int delayTicks;
+        public int damage;
+        public int damageType;
+        public int targets; // armour class bit mask
+        public int[] units; // type indices
+        public int count;
+        public int anchor; // POWER_SPAWN and POWER_SCOUT: the structure type they start from (the Headquarters); else -1
+    }
+
+    /// A power effect at a point under way (section 3.4), public to every player.
+    public sealed class PowerZone
+    {
+        public int player;
+        public int power; // index into config.powers
+        public int x; // fixed point
+        public int y;
+        public int startTick; // the tick of the cast
+        public int endTick; // a strike lands at this tick; an area lasts while tick < endTick
+    }
+
     /// An oil seep tile (section 3.10).
     public sealed class SeepTile
     {
@@ -228,6 +262,8 @@ namespace Rts.Sim
         public UpgradeDef[] upgrades; // default: none; TS optional: null = undefined
         public SeepTile[] oilSeeps; // tiles where only an onSeep structure may stand; default: none; TS optional: null = undefined
         public bool? superweapons; // match option (section 3.6): false = no superweapon can be built; default true
+        public PowerDef[] powers; // rank powers (section 3.4); default: none; TS optional: null = undefined
+        public int[] rankMerit; // merit per rank from rank 1 (0); each rank above 1 gives one command point; default [0]
     }
 
     /// TS: AnyCommand = Command | BuildCommand | TrainCommand | CaptureCommand | CancelCommand | RallyCommand | FireCommand. `type` says which fields are used.
@@ -255,6 +291,7 @@ namespace Rts.Sim
         public int slot; // cancel: index into the queue of `structure`, 0 = the entry in production
         public int target; // attack: entity index (an own one is a force-fire); waypoint: entity (attack), point (capture), else 0
         public int order; // waypoint: WAYPOINT_MOVE, WAYPOINT_ATTACK_MOVE, WAYPOINT_ATTACK or WAYPOINT_CAPTURE
+        public int power; // buyPower, cast: index into config.powers (cast also uses x, y and units)
     }
 
     /// An enemy structure as a player last saw it (milestone-1 section 3.8, vision.ts). TS freezes it;

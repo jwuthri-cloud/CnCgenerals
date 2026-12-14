@@ -156,10 +156,15 @@ export type Mode =
    * The next left click fires the selected superweapon (milestone-1 section 3.6) at the point; a
    * reinforce (Reserve Depot) only on an own Headquarters or Forward Post.
    */
-  | { kind: 'target'; structure: EntityRef; reinforce: boolean };
+  | { kind: 'target'; structure: EntityRef; reinforce: boolean }
+  /**
+   * The next left click uses rank power `power` (milestone-1 section 3.4) at the point; `radius` in
+   * world units for the circle at the pointer; `known`: only a point the viewer sees or remembers.
+   */
+  | { kind: 'power'; power: number; radius: number; known: boolean };
 
 /** Short messages for the player. */
-export type Notice = 'rejected' | 'cannot-place' | 'cannot-target';
+export type Notice = 'rejected' | 'cannot-place' | 'cannot-target' | 'not-known';
 
 export type ControllerDeps = {
   /** The human player. */
@@ -210,6 +215,13 @@ export type Controller = {
   startPlacing(typeIndex: number): void;
   /** Starts the targeting mode when the selection is the viewer's charged superweapon. */
   startTargeting(): void;
+  /** Buys rank power `power` (an index into the match's powers) when its button says 'buy'. */
+  buyPower(power: number): void;
+  /**
+   * Uses rank power `power` when it is ready: at once without an aim; on the selected own units for
+   * Field Promotion; else starts the power mode (the next left click aims it).
+   */
+  usePower(power: number): void;
   /** Queues one unit at the selected structure. */
   train(typeIndex: number): void;
   /** Cancels entry `slot` of the selected structure's queue; its cost comes back in full. */
@@ -255,6 +267,56 @@ export type StrikeMarker = {
   readonly shotsLeft: number;
   /** The effect has started (the warning is over). */
   readonly started: boolean;
+};
+
+/** The rank panel (milestone-1 section 3.4): the viewer's rank, merit and command points. */
+export type RankPanel = {
+  readonly rank: number;
+  readonly topRank: number;
+  readonly merit: number;
+  /** Merit of the next rank; null at the top rank. */
+  readonly nextMerit: number | null;
+  readonly points: number;
+};
+
+/** One rank power of the viewer's faction, in data order. */
+export type PowerButton = {
+  readonly power: number; // index into the match's powers
+  readonly id: string;
+  readonly label: string;
+  readonly text: string;
+  readonly hotkey: string;
+  /** The rank it needs. */
+  readonly rank: number;
+  /**
+   * 'ready' and 'cooldown' (owned); 'buy' (a command point and the rank are there); 'rank' (the
+   * rank is not); 'points' (no point left).
+   */
+  readonly state: 'ready' | 'cooldown' | 'buy' | 'rank' | 'points';
+  /** Seconds of cooldown left, rounded up; 0 otherwise. */
+  readonly seconds: number;
+  readonly cooldownSeconds: number;
+  /** What a use names: nothing, any point, a known point, or the selected units. */
+  readonly aim: 'none' | 'any' | 'known' | 'units';
+  /** World units: the circle of an aimed power (0 for none). */
+  readonly radius: number;
+};
+
+/** A power effect at a point under way (public): a strike before it lands, a jam, smoke or heal area. */
+export type PowerMarker = {
+  readonly owner: number;
+  readonly power: number;
+  readonly label: string;
+  readonly kind: 'strike' | 'jam' | 'smoke' | 'heal';
+  readonly x: number;
+  readonly z: number;
+  /** World units. */
+  readonly radius: number;
+  /** Seconds to the landing (a strike) or to the end, rounded up. */
+  readonly seconds: number;
+  /** Ticks since the cast and ticks it lasts in all, for the drawing. */
+  readonly age: number;
+  readonly length: number;
 };
 
 /** The fire button of a selected own superweapon. */

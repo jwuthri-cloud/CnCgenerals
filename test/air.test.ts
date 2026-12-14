@@ -84,10 +84,13 @@ test('the match data: 15 aircraft and air buildings, jets only from buildings wi
   assert.deepEqual(air, [
     'usa_attack_helicopter',
     'usa_strike_jet',
+    // Summoned by rank powers (slice 9): the Survey Kite and the Cover Drone.
+    'usa_kite',
     'china_strike_drone',
     'china_escort_drone',
     'china_spotter_drone',
     'china_drone_bomber',
+    'china_cover_drone',
     'soviet_assault_helicopter',
     'soviet_heavy_gunship',
     'iraq_ground_attack_jet',

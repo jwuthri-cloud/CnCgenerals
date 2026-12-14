@@ -47,6 +47,7 @@ namespace Rts.Sim
             ResolveCombat(state);
             AdvanceAir(state);
             SuperweaponsModule.AdvanceSuperweapons(state);
+            PowersModule.AdvancePowers(state);
             MoveUnits(state);
             RemoveDead(state);
             ApplyRepairs(state);

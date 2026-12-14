@@ -26,19 +26,37 @@ namespace Rts.Sim
         {
             WorldState state = ToState(world);
             int area = state.map.width * state.map.height;
+            // Smoke (section 3.4): its tiles are never seen now by the caster's enemies, so each reveal skips them.
+            bool smoke = state.powerCount > 0 && PowersModule.AnySmoke(state);
             for (int i = 0; i < state.highWater; i++)
             {
                 if (state.alive[i] != 1) continue;
                 int type = state.typeIndex[i];
                 if (state.types.isStructure[type] == 1 && state.constructionLeft[i] != 0) continue;
-                Reveal(state, state.owner[i] * area, state.x[i], state.y[i], SightOf(state, i) + state.types.edgeRadius[type]);
+                Reveal(state, state.owner[i], state.x[i], state.y[i], SightOf(state, i) + state.types.edgeRadius[type], smoke);
+            }
+            // Route Survey (section 3.4): while a player's survey boost lasts, it sees the tile under every enemy harvester.
+            if (state.powerCount > 0)
+            {
+                int[] teams = state.config.playerTeams;
+                for (int p = 0; p < state.playerCount; p++)
+                {
+                    if (state.tick >= state.boostUntil[p * BOOST_STATS + BOOST_SURVEY]) continue;
+                    for (int i = 0; i < state.highWater; i++)
+                    {
+                        if (state.alive[i] == 1 && state.types.isHarvester[state.typeIndex[i]] == 1 && teams[state.owner[i]] != teams[p])
+                        {
+                            state.seenTick[p * area + TileOf(state, state.x[i], state.y[i])] = state.tick;
+                        }
+                    }
+                }
             }
             // A Radar Mast reveals RADAR_SIGHT around its centre to its owner (section 3.7).
             for (int k = 0; k < state.pointCount; k++)
             {
                 int owner = state.pointOwner[k];
                 if (owner == NEUTRAL || state.pointKind[k] != POINT_RADAR) continue;
-                Reveal(state, owner * area, CaptureModule.PointCentre(state.pointTileX[k]), CaptureModule.PointCentre(state.pointTileY[k]), RADAR_SIGHT);
+                Reveal(state, owner, CaptureModule.PointCentre(state.pointTileX[k]), CaptureModule.PointCentre(state.pointTileY[k]), RADAR_SIGHT, smoke);
             }
             // Superweapons are public (section 3.6): every player sees each one's footprint from the moment it is placed.
             if (state.types.anySuperweapon)
@@ -67,11 +85,12 @@ namespace Rts.Sim
             }
         }
 
-        /// Stamps every tile whose centre is within `reach` (fixed point) of the point (x, y).
-        private static void Reveal(WorldState state, int baseSlot, int x, int y, int reach)
+        /// Stamps for `player` every tile whose centre is within `reach` (fixed point) of the point (x, y); with `smoke`, not the tiles an enemy smoke covers.
+        private static void Reveal(WorldState state, int player, int x, int y, int reach, bool smoke)
         {
             int width = state.map.width;
             int height = state.map.height;
+            int baseSlot = player * width * height;
             // long: reach * reach passes 2^31 for a sight above 45 tiles (JavaScript keeps it exact).
             long reachSquared = (long)reach * reach;
             // >> on an int is the arithmetic shift of JavaScript: a floor for negative values too.
@@ -87,7 +106,9 @@ namespace Rts.Sim
                 for (int tileX = firstX; tileX <= lastX; tileX++)
                 {
                     long dx = (tileX << FP_SHIFT) + HALF_TILE - x;
-                    if (dx * dx + dy * dy <= reachSquared) seen[row + tileX] = state.tick;
+                    if (dx * dx + dy * dy > reachSquared) continue;
+                    if (smoke && PowersModule.SmokedFor(state, player, (tileX << FP_SHIFT) + HALF_TILE, (tileY << FP_SHIFT) + HALF_TILE)) continue;
+                    seen[row + tileX] = state.tick;
                 }
             }
         }
@@ -120,6 +141,12 @@ namespace Rts.Sim
                 });
             }
             state.memory[player] = kept;
+        }
+
+        /// The player sees the tile now (within the linger time).
+        public static bool TileSeenNow(WorldState state, int player, int tile)
+        {
+            return SeenNow(state, player, tile);
         }
 
         private static bool SeenNow(WorldState state, int player, int tile)

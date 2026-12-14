@@ -182,6 +182,38 @@ namespace Rts.Sim
         public const int SW_AIM_UNIT = 1;
         public const int SW_AIM_REINFORCE = 2;
         public const int NO_ANCHOR = -1;
+        // Rank powers (milestone-1 section 3.4). What a power does (PowerDef.kind).
+        public const int POWER_CREDITS = 0; // amount credits at once
+        public const int POWER_STRIKE = 1; // after delayTicks, damage within radius of the point
+        public const int POWER_BOOST = 2; // a player-wide boost of `stat` by amount for durationTicks
+        public const int POWER_SPAWN = 3; // units appear at the player's Headquarters
+        public const int POWER_SCOUT = 4; // units fly from the Headquarters to the point, stay durationTicks there, then leave
+        public const int POWER_AIR_COVER = 5; // units appear over the point, guard it for durationTicks, then leave
+        public const int POWER_JAM = 6; // enemy armed entities within radius cannot fire for durationTicks
+        public const int POWER_PROMOTE = 7; // up to `count` listed own units gain one level
+        public const int POWER_SMOKE = 8; // tiles within radius are never seen now by the caster's enemies for durationTicks
+        public const int POWER_HEAL = 9; // own units within radius regain amount percent of max HP over durationTicks
+        public const int POWER_KINDS = 10;
+        // What a power is aimed at (PowerDef.aim).
+        public const int POWER_AIM_NONE = 0; // no target
+        public const int POWER_AIM_ANY = 1; // any point of the map
+        public const int POWER_AIM_KNOWN = 2; // a point the player sees now or a remembered enemy structure (section 3.4)
+        public const int POWER_AIM_UNITS = 3; // a list of own units
+        // Boost stats (POWER_BOOST): per player, one slot each.
+        public const int BOOST_SPEED = 0; // unit speed, percent in the bonus channel
+        public const int BOOST_REACH = 1; // sight and weapon range, fixed point
+        public const int BOOST_PRODUCTION = 2; // production speed, percent of the power step's speed
+        public const int BOOST_HARVEST = 3; // harvesters gather this many times faster
+        public const int BOOST_RAID = 4; // damage against harvesters and structures, percent in the bonus channel
+        public const int BOOST_SURVEY = 5; // every enemy harvester is seen
+        public const int BOOST_STATS = 6;
+        public const int MAX_POWERS = 64;
+        public const int MAX_RANKS = 16;
+        // A heal pulse every this many ticks (POWER_HEAL).
+        public const int HEAL_PULSE_TICKS = TICKS_PER_SECOND;
+        // Air cover and scouts spawn this far apart around their point (fixed point).
+        public const int SUMMON_SPACING = FP_ONE;
+
         // Unit veterancy (milestone-1 section 3.4). Levels 1 to 3 (Seasoned, Proven, Ace) at these multiples
         // of the unit's own cost in XP; each level adds to the bonus channel; a promotion heals.
         public static readonly int[] VETERANCY_XP_MULTIPLES = { 1, 3, 6 };

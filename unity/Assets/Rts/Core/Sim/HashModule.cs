@@ -103,6 +103,42 @@ namespace Rts.Sim
                     h = MixWord(h, s.shotsLeft);
                 }
             }
+            if (state.powerCount > 0) h = MixPowers(h, state);
+            return h;
+        }
+
+        /// Rank powers (PowersModule): per player its merit; the bought flags and ready ticks; the boosts; per live entity its jam and leave ticks; the effects at a point.
+        private static uint MixPowers(uint hash, WorldState state)
+        {
+            uint h = hash;
+            for (int p = 0; p < state.playerCount; p++) h = MixWord(h, state.merit[p]);
+            for (int k = 0; k < state.powerOwned.Length; k++)
+            {
+                h = MixWord(h, state.powerOwned[k]);
+                h = MixWord(h, state.powerReady[k]);
+            }
+            for (int k = 0; k < state.boostUntil.Length; k++)
+            {
+                h = MixWord(h, state.boostUntil[k]);
+                h = MixWord(h, state.boostAmount[k]);
+            }
+            for (int i = 0; i < state.highWater; i++)
+            {
+                if (state.alive[i] != 1) continue;
+                h = MixWord(h, state.jamUntil[i]);
+                h = MixWord(h, state.leaveTick[i]);
+            }
+            h = MixWord(h, state.zones.Count);
+            foreach (Zone z in state.zones)
+            {
+                h = MixWord(h, z.player);
+                h = MixWord(h, z.power);
+                h = MixWord(h, z.x);
+                h = MixWord(h, z.y);
+                h = MixWord(h, z.startTick);
+                h = MixWord(h, z.endTick);
+                h = MixWord(h, z.nextTick);
+            }
             return h;
         }
 
@@ -188,6 +224,17 @@ namespace Rts.Sim
                 }
                 else if (command.type == "hold")
                 {
+                    h = MixUnits(h, command.units);
+                }
+                else if (command.type == "buyPower")
+                {
+                    h = MixWord(h, command.power);
+                }
+                else if (command.type == "cast")
+                {
+                    h = MixWord(h, command.power);
+                    h = MixWord(h, command.x);
+                    h = MixWord(h, command.y);
                     h = MixUnits(h, command.units);
                 }
                 else if (command.type == "waypoint")

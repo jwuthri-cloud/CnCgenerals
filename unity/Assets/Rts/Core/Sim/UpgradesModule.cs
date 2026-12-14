@@ -24,6 +24,25 @@ namespace Rts.Sim
             return (int)((long)value * (100 + percent) / 100);
         }
 
+        /// The player's boost of `stat` (a BOOST_* constant) now: its amount while a power's boost lasts,
+        /// else 0 (rank powers, section 3.4). Speed and raid add percents to the bonus channel, reach adds
+        /// fixed point to sight and weapon range.
+        public static int BoostOf(WorldState state, int player, int stat)
+        {
+            int b = player * BOOST_STATS + stat;
+            return state.tick < state.boostUntil[b] ? state.boostAmount[b] : 0;
+        }
+
+        /// Weapon damage of entity i before armour against a victim of type `victimType`: DamageOf, plus the
+        /// owner's raid boost in the same channel when the victim is a harvester or a structure.
+        public static int DamageAgainstOf(WorldState state, int i, int victimType)
+        {
+            int raid = state.types.isHarvester[victimType] == 1 || state.types.isStructure[victimType] == 1 ? BoostOf(state, state.owner[i], BOOST_RAID) : 0;
+            if (raid == 0) return DamageOf(state, i);
+            int type = state.typeIndex[i];
+            return WithPercent(state.types.damage[type], state.bonusDamage[Slot(state, state.owner[i], type)] + VETERANCY_DAMAGE_PERCENT * LevelOf(state, i) + raid);
+        }
+
         private static int Slot(WorldState state, int player, int type)
         {
             return player * state.types.maxHp.Length + type;
@@ -62,13 +81,13 @@ namespace Rts.Sim
         public static int SpeedOf(WorldState state, int i)
         {
             int type = state.typeIndex[i];
-            return WithPercent(state.types.speed[type], state.bonusSpeed[Slot(state, state.owner[i], type)]);
+            return WithPercent(state.types.speed[type], state.bonusSpeed[Slot(state, state.owner[i], type)] + BoostOf(state, state.owner[i], BOOST_SPEED));
         }
 
         public static int RangeOf(WorldState state, int i)
         {
             int type = state.typeIndex[i];
-            return state.types.range[type] + state.bonusRange[Slot(state, state.owner[i], type)];
+            return state.types.range[type] + state.bonusRange[Slot(state, state.owner[i], type)] + BoostOf(state, state.owner[i], BOOST_REACH);
         }
 
         /// Sight of entity i; a structure with a weapon sees exactly its range (section 3.8), also after a range upgrade.
@@ -76,7 +95,7 @@ namespace Rts.Sim
         {
             int type = state.typeIndex[i];
             if (state.types.isStructure[type] == 1 && state.types.hasWeapon[type] == 1) return RangeOf(state, i);
-            return state.types.sight[type] + state.bonusSight[Slot(state, state.owner[i], type)];
+            return state.types.sight[type] + state.bonusSight[Slot(state, state.owner[i], type)] + BoostOf(state, state.owner[i], BOOST_REACH);
         }
 
         /// Supply (> 0) or demand (< 0) of entity i; a bonus changes only a type with power.

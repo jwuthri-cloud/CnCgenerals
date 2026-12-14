@@ -24,7 +24,7 @@ namespace Rts.Sim
         private static readonly string[] COMMAND_TYPES =
         {
             "move", "attackMove", "stop", "build", "train", "capture", "cancel", "rally", "fire",
-            "attack", "hold", "guard", "patrol", "attackGround", "waypoint",
+            "attack", "hold", "guard", "patrol", "attackGround", "waypoint", "buyPower", "cast",
         };
 
         public static int CommandTypeCode(string type)
@@ -48,7 +48,7 @@ namespace Rts.Sim
             }
             pending.Insert(at, scheduled);
             // A build or train command makes the world use the match rules, so its match state is hashed (section 4.10).
-            if (scheduled.type == "build" || scheduled.type == "train" || scheduled.type == "cancel" || scheduled.type == "fire") state.matchRules = true;
+            if (scheduled.type == "build" || scheduled.type == "train" || scheduled.type == "cancel" || scheduled.type == "fire" || scheduled.type == "buyPower" || scheduled.type == "cast") state.matchRules = true;
         }
 
         private static Command ValidateCommand(WorldState state, Command command)
@@ -79,6 +79,8 @@ namespace Rts.Sim
             if (command.type == "hold") return new Command { tick = tick, player = player, seq = seq, type = "hold", units = ValidateUnitList(state, command.units) };
             if (IsPointOrder(command)) return ValidatePointOrder(state, command, tick, player, seq);
             if (command.type == "waypoint") return ValidateWaypoint(state, command, tick, player, seq);
+            if (command.type == "buyPower") return new Command { tick = tick, player = player, seq = seq, type = "buyPower", power = ValidatePower(state, command.power) };
+            if (command.type == "cast") return ValidateCast(state, command, tick, player, seq);
             return ValidateUnitCommand(state, command, tick, player, seq);
         }
 
@@ -187,6 +189,21 @@ namespace Rts.Sim
             return new Command { tick = tick, player = player, seq = seq, type = "fire", structure = structure, x = x, y = y };
         }
 
+        private static int ValidatePower(WorldState state, int power)
+        {
+            if (state.powerCount == 0) throw new SimException("command.power: the world has no powers");
+            return RequireInt(power, 0, state.powerCount - 1, "command.power");
+        }
+
+        private static Command ValidateCast(WorldState state, Command command, int tick, int player, int seq)
+        {
+            MapData map = state.map;
+            int power = ValidatePower(state, command.power);
+            int x = RequireInt(command.x, 0, (map.width << FP_SHIFT) - 1, "command.x");
+            int y = RequireInt(command.y, 0, (map.height << FP_SHIFT) - 1, "command.y");
+            return new Command { tick = tick, player = player, seq = seq, type = "cast", power = power, x = x, y = y, units = ValidateUnitList(state, command.units) };
+        }
+
         private static int[] ValidateUnitList(WorldState state, int[] units)
         {
             // TS: !Array.isArray(units)
@@ -261,6 +278,8 @@ namespace Rts.Sim
             else if (command.type == "cancel") ExecuteCancel(state, command);
             else if (command.type == "rally") ExecuteRally(state, command);
             else if (command.type == "fire") SuperweaponsModule.ExecuteFire(state, command);
+            else if (command.type == "buyPower") PowersModule.ExecuteBuy(state, command);
+            else if (command.type == "cast") PowersModule.ExecuteCast(state, command);
             // The units of a defeated player were removed; its unit commands are ignored.
             else if (state.defeated[command.player] == 1) return;
             else if (command.type == "capture") ExecuteCapture(state, command);

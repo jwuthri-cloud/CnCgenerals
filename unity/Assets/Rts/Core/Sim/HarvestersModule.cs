@@ -117,7 +117,8 @@ namespace Rts.Sim
         /// Gather: when the timer reaches 0, take what fits from the node, then return or seek.
         private static void Gather(WorldState state, int i)
         {
-            state.harvestTimer[i] -= 1;
+            // A harvest boost (rank powers, section 3.4) of N percent counts the timer down 1 + N / 100 ticks per tick.
+            state.harvestTimer[i] -= 1 + UpgradesModule.BoostOf(state, state.owner[i], BOOST_HARVEST) / 100;
             if (state.harvestTimer[i] > 0) return;
             int node = state.harvestNode[i];
             int taken = Min(CapacityOf(state, i) - state.cargo[i], state.resourceAmount[node]);

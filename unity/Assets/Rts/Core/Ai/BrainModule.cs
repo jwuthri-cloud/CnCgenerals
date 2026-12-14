@@ -157,6 +157,15 @@ namespace Rts.Ai
             ScoutEnemyStart(state, turn);
             CapturePoints(state, turn);
             FireSuperweapon(state, turn);
+            // Rank powers (section 3.4): Ai/PowersModule.cs.
+            int enemy = EnemyStartPlayer(state, world);
+            PowersModule.UsePowers(
+                new PowerContext { world = world, player = state.player, order = faction.powerOrder ?? new int[0], scan = scan, attacking = state.attacking, enemyX = enemy == NONE ? 0 : bound.startX[enemy], enemyY = enemy == NONE ? 0 : bound.startY[enemy] },
+                command =>
+                {
+                    command.seq = state.seq;
+                    Send(state, turn, command);
+                });
             CommandArmy(state, turn);
             FreeStuckHarvesters(state, turn);
         }

@@ -31,14 +31,51 @@ namespace Rts.Data
         private const int MAX_POWER_PERCENT = 1000;
         private const int MAX_DEFENCES = 20;
 
-        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "superweapons", "factions" };
+        private static readonly string[] DATA_KEYS = { "damageTypes", "armorClasses", "armorTable", "start", "superweapons", "ranks", "factions" };
+        // Player rank (section 3.4): the merit each rank needs, rank 1 first (0); each rank above 1 gives one command point.
+        private static readonly string[] RANK_KEYS = { "merit" };
+        private const int MAX_RANK_COUNT = 16;
+        private const int MAX_MERIT = 100_000_000;
+        // Rank powers (section 3.4). Each kind, aim and boost stat in the order of the simulation's POWER_*, POWER_AIM_* and BOOST_* constants.
+        private static readonly string[] POWER_KEYS = { "id", "name", "text", "rank", "cooldownTicks", "kind", "aim", "stat", "amount", "radius", "durationTicks", "delayTicks", "damage", "damageType", "targets", "units", "count" };
+        private static readonly string[] POWER_KIND_NAMES = { "credits", "strike", "boost", "spawn", "scout", "air_cover", "jam", "promote", "smoke", "heal" };
+        private static readonly string[] POWER_AIM_NAMES = { "none", "any", "known", "units" };
+        private static readonly string[] BOOST_STAT_NAMES = { "speed", "reach", "production", "harvest", "raid", "survey" };
+        // Per kind (in POWER_KIND_NAMES order): the fields it uses (others are 0, null or []), and its aims.
+        private static readonly string[][] POWER_KIND_FIELDS =
+        {
+            new[] { "amount" },
+            new[] { "radius", "delayTicks", "damage" },
+            new[] { "stat", "amount", "durationTicks" },
+            new[] { "units" },
+            new[] { "units", "durationTicks" },
+            new[] { "units", "durationTicks" },
+            new[] { "radius", "durationTicks" },
+            new[] { "count" },
+            new[] { "radius", "durationTicks" },
+            new[] { "amount", "radius", "durationTicks" },
+        };
+        private static readonly string[][] POWER_KIND_AIMS =
+        {
+            new[] { "none" },
+            new[] { "known", "any" },
+            new[] { "none" },
+            new[] { "none" },
+            new[] { "known", "any" },
+            new[] { "known", "any" },
+            new[] { "known", "any" },
+            new[] { "units" },
+            new[] { "known", "any" },
+            new[] { "known", "any" },
+        };
+        private const int MAX_POWER_COUNT = 8;
         // Superweapons (section 3.6): the charge and warning shared by every faction, and each faction's effect.
         private static readonly string[] SUPERWEAPON_TIMING_KEYS = { "firstTicks", "rechargeTicks", "warningTicks" };
         private static readonly string[] SUPERWEAPON_KEYS = { "structure", "aim", "shots", "intervalTicks", "damage", "damageType", "targets", "radius", "spread", "units", "anchors" };
         private static readonly string[] SUPERWEAPON_AIMS = { "point", "unit", "reinforce" };
         private const int MAX_SHOTS = 1000;
         private static readonly string[] START_KEYS = { "credits", "maxUnitsPerPlayer", "harvesterCount" };
-        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "tech", "upgrades", "income", "superweapon", "ai" };
+        private static readonly string[] FACTION_KEYS = { "id", "name", "mechanisms", "start", "types", "tech", "upgrades", "income", "superweapon", "powers", "ai" };
         private static readonly string[] UPGRADE_KEYS = { "id", "name", "text", "cost", "ticks", "stat", "amount", "applies", "to" };
         private static readonly string[] UPGRADE_STATS = { "max_hp", "damage", "speed", "range", "sight", "power", "harvest", "repair_cap" };
         // Which types an upgrade changes (section 3.3): named types, every unit, vehicles, vehicles and
@@ -75,7 +112,7 @@ namespace Rts.Data
         private static readonly string[] HARVESTER_KEYS = { "capacity", "gatherTicks" };
         private static readonly string[] REPAIR_KEYS = { "range", "hpPerSecond", "targets" };
         private static readonly string[] BUILD_KEYS = { "cost", "ticks", "requires" };
-        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix", "power", "defence", "defenceCount", "upgrades", "incomeCount" };
+        private static readonly string[] AI_KEYS = { "buildOrder", "armyMix", "power", "defence", "defenceCount", "upgrades", "incomeCount", "powers" };
         private static readonly string[] DROP_OFF_RULES = { "listed", "any_structure" };
         private static readonly string[] REPAIR_TARGETS = { "all", "one" };
         private const string INFANTRY_CLASS = "infantry";
@@ -347,8 +384,9 @@ namespace Rts.Data
             return 0;
         }
 
-        /// Local type references: produces names units, requires names structures; every unit is produced by a structure.
-        private static void CheckFactionReferences(UnitTypeDef[] types, string path)
+        /// Local type references: produces names units, requires names structures; every unit is produced by
+        /// a structure, but a summoned one (a scout or air cover power's unit), which no structure may produce.
+        private static void CheckFactionReferences(UnitTypeDef[] types, string path, HashSet<int> summoned)
         {
             byte[] produced = new byte[types.Length];
             for (int i = 0; i < types.Length; i++)
@@ -377,7 +415,11 @@ namespace Rts.Data
             }
             for (int i = 0; i < types.Length; i++)
             {
-                if (types[i].structure == null && produced[i] == 0) throw Fail(path + ".types[" + i + "]", "no structure of the faction produces " + types[i].id + "; an unused type");
+                if (summoned.Contains(i))
+                {
+                    if (produced[i] == 1) throw Fail(path + ".types[" + i + "]", types[i].id + " is summoned by a power; no structure may produce it");
+                }
+                else if (types[i].structure == null && produced[i] == 0) throw Fail(path + ".types[" + i + "]", "no structure of the faction produces " + types[i].id + "; an unused type");
             }
         }
 
@@ -550,6 +592,105 @@ namespace Rts.Data
             return 0;
         }
 
+        private sealed class RawPower
+        {
+            public PowerDef def;
+            public string name;
+            public string text;
+        }
+
+        /// One rank power (section 3.4). Times in ticks, distances fixed point. A kind uses its own fields;
+        /// the others are 0, null or []. Spawned and scout units start from the faction's start structure
+        /// (`anchor`); scout and air cover units are helicopters that no structure trains (summoned).
+        private static RawPower ValidatePower(JsonValue value, string path, string factionId, int faction, UnitTypeDef[] local, string[] typeIds, TypeNames names, int anchor)
+        {
+            JsonValue raw = ExpectRecord(value, path, POWER_KEYS);
+            string id = ExpectName(raw.Get("id"), path + ".id");
+            if (!id.StartsWith(factionId + "_", StringComparison.Ordinal)) throw Fail(path + ".id", "expected an id that starts with \"" + factionId + "_\"");
+            int kind = ExpectNameIndex(raw.Get("kind"), path + ".kind", POWER_KIND_NAMES);
+            string kindName = POWER_KIND_NAMES[kind];
+            string[] fields = POWER_KIND_FIELDS[kind];
+            bool Uses(string field) => Array.IndexOf(fields, field) >= 0;
+            int aim = ExpectNameIndex(raw.Get("aim"), path + ".aim", POWER_AIM_NAMES);
+            string aimName = POWER_AIM_NAMES[aim];
+            if (Array.IndexOf(POWER_KIND_AIMS[kind], aimName) < 0) throw Fail(path + ".aim", "a " + kindName + " power aims at " + string.Join(" or ", POWER_KIND_AIMS[kind]));
+            int stat = Uses("stat") ? ExpectNameIndex(raw.Get("stat"), path + ".stat", BOOST_STAT_NAMES) : ExpectNullValue(raw.Get("stat"), path + ".stat");
+            bool fixedPoint = kindName == "boost" && BOOST_STAT_NAMES[stat] == "reach";
+            bool damage = Uses("damage");
+            JsonValue rawUnits = raw.Get("units");
+            if (rawUnits == null || rawUnits.kind != JsonKind.Array) throw Fail(path + ".units", "expected an array");
+            int[] units = new int[rawUnits.items.Count];
+            for (int k = 0; k < units.Length; k++)
+            {
+                int t = ExpectNameIndex(rawUnits.items[k], path + ".units[" + k + "]", typeIds);
+                if (local[t].structure != null) throw Fail(path + ".units[" + k + "]", typeIds[t] + " is a structure");
+                if ((kindName == "scout" || kindName == "air_cover") && (local[t].air == null || local[t].air.jet)) throw Fail(path + ".units[" + k + "]", typeIds[t] + " must be a helicopter");
+                units[k] = t;
+            }
+            if (Uses("units") != (units.Length > 0)) throw Fail(path + ".units", Uses("units") ? "expected at least one unit" : "a " + kindName + " power names no units");
+            PowerDef def = new PowerDef
+            {
+                id = id,
+                faction = faction,
+                rank = ExpectInteger(raw.Get("rank"), path + ".rank", 1, MAX_RANK_COUNT),
+                cooldownTicks = ExpectInteger(raw.Get("cooldownTicks"), path + ".cooldownTicks", 1, MAX_TICKS),
+                kind = kind,
+                aim = aim,
+                stat = Uses("stat") ? stat : 0,
+                amount = Uses("amount") ? ExpectInteger(raw.Get("amount"), path + ".amount", 1, fixedPoint ? MAX_DISTANCE : MAX_START_CREDITS) : ExpectZeroValue(raw.Get("amount"), path + ".amount"),
+                radius = Uses("radius") ? ExpectInteger(raw.Get("radius"), path + ".radius", 1, MAX_DISTANCE) : ExpectZeroValue(raw.Get("radius"), path + ".radius"),
+                durationTicks = Uses("durationTicks") ? ExpectInteger(raw.Get("durationTicks"), path + ".durationTicks", 1, MAX_TICKS) : ExpectZeroValue(raw.Get("durationTicks"), path + ".durationTicks"),
+                delayTicks = Uses("delayTicks") ? ExpectInteger(raw.Get("delayTicks"), path + ".delayTicks", 0, MAX_TICKS) : ExpectZeroValue(raw.Get("delayTicks"), path + ".delayTicks"),
+                damage = damage ? ExpectInteger(raw.Get("damage"), path + ".damage", 1, MAX_HP) : ExpectZeroValue(raw.Get("damage"), path + ".damage"),
+                damageType = damage ? ExpectNameIndex(raw.Get("damageType"), path + ".damageType", names.damageTypes) : ExpectNullValue(raw.Get("damageType"), path + ".damageType"),
+                targets = damage ? TargetMask(raw.Get("targets"), path + ".targets", names.armorClasses) : ExpectNullValue(raw.Get("targets"), path + ".targets"),
+                units = units,
+                count = Uses("count") ? ExpectInteger(raw.Get("count"), path + ".count", 1, MAX_UNITS_CAP) : ExpectZeroValue(raw.Get("count"), path + ".count"),
+                anchor = kindName == "spawn" || kindName == "scout" ? anchor : -1,
+            };
+            return new RawPower { def = def, name = ExpectText(raw.Get("name"), path + ".name"), text = ExpectText(raw.Get("text"), path + ".text") };
+        }
+
+        private static int ExpectNullValue(JsonValue value, string path)
+        {
+            if (!IsNull(value)) throw Fail(path, "this power kind does not use it; expected null");
+            return 0;
+        }
+
+        private static int ExpectZeroValue(JsonValue value, string path)
+        {
+            if (value == null || value.kind != JsonKind.Number || !value.isInteger || value.intValue != 0) throw Fail(path, "this power kind does not use it; expected 0");
+            return 0;
+        }
+
+        /// The units of the faction's scout and air cover powers (local indices): summoned, never trained.
+        private static HashSet<int> SummonedTypes(JsonValue value, string path, string[] typeIds)
+        {
+            HashSet<int> summoned = new HashSet<int>();
+            if (value == null || value.kind != JsonKind.Array) return summoned;
+            for (int k = 0; k < value.items.Count; k++)
+            {
+                JsonValue raw = value.items[k];
+                if (raw == null || raw.kind != JsonKind.Object) continue;
+                JsonValue kind = raw.Get("kind");
+                JsonValue units = raw.Get("units");
+                if (kind == null || kind.kind != JsonKind.String || (kind.stringValue != "scout" && kind.stringValue != "air_cover") || units == null || units.kind != JsonKind.Array) continue;
+                for (int u = 0; u < units.items.Count; u++) summoned.Add(ExpectNameIndex(units.items[u], path + "[" + k + "].units[" + u + "]", typeIds));
+            }
+            return summoned;
+        }
+
+        /// Rank 1 at 0 merit, each next rank higher; at most MAX_RANK_COUNT ranks.
+        private static int[] ValidateRanks(JsonValue value)
+        {
+            JsonValue raw = ExpectRecord(value, "ranks", RANK_KEYS);
+            List<JsonValue> merit = ExpectNonEmptyArray(raw.Get("merit"), "ranks.merit");
+            if (merit.Count > MAX_RANK_COUNT) throw Fail("ranks.merit", "at most " + MAX_RANK_COUNT + " ranks");
+            int[] values = new int[merit.Count];
+            for (int k = 0; k < values.Length; k++) values[k] = ExpectInteger(merit[k], "ranks.merit[" + k + "]", k == 0 ? 0 : values[k - 1] + 1, k == 0 ? 0 : MAX_MERIT);
+            return values;
+        }
+
         private static SuperweaponTiming ValidateTiming(JsonValue value)
         {
             JsonValue raw = ExpectRecord(value, "superweapons", SUPERWEAPON_TIMING_KEYS);
@@ -562,7 +703,8 @@ namespace Rts.Data
         }
 
         private static FactionData ValidateFaction(JsonValue value, string path, TypeNames names, int offset, int faction, List<string> usedIds,
-            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight, int upgradeOffset, List<RawUpgrade> allUpgrades, SuperweaponTiming timing)
+            List<UnitTypeDef> unitTypes, List<string> typeNames, out int[] localWeight, int upgradeOffset, List<RawUpgrade> allUpgrades, SuperweaponTiming timing,
+            int powerOffset, List<RawPower> allPowers)
         {
             JsonValue raw = ExpectRecord(value, path, FACTION_KEYS);
             string id = ExpectName(raw.Get("id"), path + ".id");
@@ -588,7 +730,8 @@ namespace Rts.Data
             UnitTypeDef[] local = new UnitTypeDef[entries.Count];
             string[] localNames = new string[entries.Count];
             for (int i = 0; i < entries.Count; i++) local[i] = ValidateType(entries[i], path + ".types[" + i + "]", names, typeIds, faction, anyStructureDropOff, out localNames[i]);
-            CheckFactionReferences(local, path);
+            HashSet<int> summoned = SummonedTypes(raw.Get("powers"), path + ".powers", typeIds);
+            CheckFactionReferences(local, path, summoned);
             ApplyPowerModel(power, local, typeIds, path);
             int tech = ExpectNameIndex(raw.Get("tech"), path + ".tech", typeIds);
             if (local[tech].structure == null || local[tech].structure.survival != true || local[tech].structure.produces.Length != 0)
@@ -621,6 +764,18 @@ namespace Rts.Data
             }
             if (local[startHarvester].harvester == null) throw Fail(path + ".start.harvester", typeIds[startHarvester] + " is not a harvester");
 
+            List<JsonValue> powerEntries = ExpectNonEmptyArray(raw.Get("powers"), path + ".powers");
+            if (powerEntries.Count > MAX_POWER_COUNT) throw Fail(path + ".powers", "at most " + MAX_POWER_COUNT + " powers");
+            RawPower[] powers = new RawPower[powerEntries.Count];
+            for (int k = 0; k < powers.Length; k++) powers[k] = ValidatePower(powerEntries[k], path + ".powers[" + k + "]", id, faction, local, typeIds, names, startStructure);
+            string[] powerIds = new string[powers.Length];
+            for (int k = 0; k < powers.Length; k++)
+            {
+                powerIds[k] = powers[k].def.id;
+                if (usedIds.Contains(powerIds[k])) throw Fail(path + ".powers[" + k + "].id", "duplicate id \"" + powerIds[k] + "\"");
+                usedIds.Add(powerIds[k]);
+            }
+
             JsonValue ai = ExpectRecord(raw.Get("ai"), path + ".ai", AI_KEYS);
             int[] buildOrder = ExpectIdList(ai.Get("buildOrder"), path + ".ai.buildOrder", typeIds);
             for (int k = 0; k < buildOrder.Length; k++)
@@ -631,13 +786,13 @@ namespace Rts.Data
             List<string> armyIds = new List<string>();
             for (int t = 0; t < local.Length; t++)
             {
-                if (IsArmyType(local[t])) armyIds.Add(typeIds[t]);
+                if (IsArmyType(local[t]) && !summoned.Contains(t)) armyIds.Add(typeIds[t]);
             }
             JsonValue mix = ExpectRecord(ai.Get("armyMix"), path + ".ai.armyMix", armyIds.ToArray());
             localWeight = new int[local.Length];
             for (int t = 0; t < local.Length; t++)
             {
-                localWeight[t] = IsArmyType(local[t]) ? ExpectInteger(mix.Get(typeIds[t]), path + ".ai.armyMix." + typeIds[t], 0, MAX_WEIGHT) : 0;
+                localWeight[t] = IsArmyType(local[t]) && !summoned.Contains(t) ? ExpectInteger(mix.Get(typeIds[t]), path + ".ai.armyMix." + typeIds[t], 0, MAX_WEIGHT) : 0;
             }
             int powerSource = IsNull(ai.Get("power")) ? -1 : ExpectNameIndex(ai.Get("power"), path + ".ai.power", typeIds);
             if ((powerSource == -1) != (power.model == "none")) throw Fail(path + ".ai.power", "a faction with a power layer names its power source, and only such a faction");
@@ -654,6 +809,8 @@ namespace Rts.Data
             int[] upgradeOrder = ExpectIdList(ai.Get("upgrades"), path + ".ai.upgrades", upgradeIds);
             for (int k = 0; k < upgradeOrder.Length; k++) upgradeOrder[k] += upgradeOffset;
             int incomeCount = ExpectInteger(ai.Get("incomeCount"), path + ".ai.incomeCount", 0, MAX_DEFENCES);
+            int[] powerOrder = ExpectIdList(ai.Get("powers"), path + ".ai.powers", powerIds);
+            for (int k = 0; k < powerOrder.Length; k++) powerOrder[k] += powerOffset;
 
             // Shift the local indices to indices of the whole type list.
             int[] types = new int[local.Length];
@@ -678,6 +835,14 @@ namespace Rts.Data
             SuperweaponDef sw = local[superweapon].structure.superweapon;
             for (int k = 0; k < sw.units.Length; k++) sw.units[k] += offset;
             for (int k = 0; k < sw.anchors.Length; k++) sw.anchors[k] += offset;
+            foreach (RawPower rawPower in powers)
+            {
+                for (int k = 0; k < rawPower.def.units.Length; k++) rawPower.def.units[k] += offset;
+                if (rawPower.def.anchor != -1) rawPower.def.anchor += offset;
+                allPowers.Add(rawPower);
+            }
+            int[] factionPowers = new int[powers.Length];
+            for (int k = 0; k < powers.Length; k++) factionPowers[k] = powerOffset + k;
             int[] factionUpgrades = new int[upgrades.Length];
             for (int u = 0; u < upgrades.Length; u++) factionUpgrades[u] = upgradeOffset + u;
             return new FactionData
@@ -698,6 +863,8 @@ namespace Rts.Data
                 incomeCount = incomeCount,
                 upgradeOrder = upgradeOrder,
                 superweapon = superweapon + offset,
+                powers = factionPowers,
+                powerOrder = powerOrder,
             };
         }
 
@@ -725,18 +892,25 @@ namespace Rts.Data
             }
             MatchStart start = ValidateStart(data.Get("start"));
             SuperweaponTiming superweaponTiming = ValidateTiming(data.Get("superweapons"));
+            int[] rankMerit = ValidateRanks(data.Get("ranks"));
             TypeNames names = new TypeNames { damageTypes = damageTypes, armorClasses = armorClasses };
             List<string> usedIds = new List<string>();
             List<string> factionIds = new List<string>();
             List<UnitTypeDef> unitTypes = new List<UnitTypeDef>();
             List<string> typeNames = new List<string>();
             List<RawUpgrade> upgrades = new List<RawUpgrade>();
+            List<RawPower> powers = new List<RawPower>();
             List<JsonValue> entries = ExpectNonEmptyArray(data.Get("factions"), "factions");
             FactionData[] factions = new FactionData[entries.Count];
             int[][] localWeights = new int[entries.Count][];
             for (int f = 0; f < entries.Count; f++)
             {
-                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f], upgrades.Count, upgrades, superweaponTiming);
+                int firstPower = powers.Count;
+                factions[f] = ValidateFaction(entries[f], "factions[" + f + "]", names, unitTypes.Count, f, usedIds, unitTypes, typeNames, out localWeights[f], upgrades.Count, upgrades, superweaponTiming, powers.Count, powers);
+                for (int k = firstPower; k < powers.Count; k++)
+                {
+                    if (powers[k].def.rank > rankMerit.Length) throw Fail("factions[" + f + "].powers[" + (k - firstPower) + "].rank", "there are " + rankMerit.Length + " ranks");
+                }
                 if (factionIds.Contains(factions[f].id)) throw Fail("factions[" + f + "].id", "duplicate faction id \"" + factions[f].id + "\"");
                 factionIds.Add(factions[f].id);
             }
@@ -754,12 +928,30 @@ namespace Rts.Data
                 unitTypes = unitTypes.ToArray(),
                 start = start,
                 superweaponTiming = superweaponTiming,
+                rankMerit = rankMerit,
                 factions = factions,
                 typeNames = typeNames.ToArray(),
                 upgrades = UpgradeField(upgrades),
                 upgradeNames = UpgradeTextField(upgrades, false),
                 upgradeTexts = UpgradeTextField(upgrades, true),
+                powers = PowerField(powers),
+                powerNames = PowerTextField(powers, false),
+                powerTexts = PowerTextField(powers, true),
             };
+        }
+
+        private static PowerDef[] PowerField(List<RawPower> powers)
+        {
+            PowerDef[] defs = new PowerDef[powers.Count];
+            for (int k = 0; k < defs.Length; k++) defs[k] = powers[k].def;
+            return defs;
+        }
+
+        private static string[] PowerTextField(List<RawPower> powers, bool text)
+        {
+            string[] values = new string[powers.Count];
+            for (int k = 0; k < values.Length; k++) values[k] = text ? powers[k].text : powers[k].name;
+            return values;
         }
 
         private static UpgradeDef[] UpgradeField(List<RawUpgrade> upgrades)
@@ -784,6 +976,7 @@ namespace Rts.Data
         public static readonly FactionData[] MATCH_FACTIONS = MATCH_DATA.factions;
         public static readonly string[] MATCH_TYPE_NAMES = MATCH_DATA.typeNames;
         public static readonly UpgradeDef[] MATCH_UPGRADES = MATCH_DATA.upgrades;
+        public static readonly PowerDef[] MATCH_POWERS = MATCH_DATA.powers;
         /// The faction ids in data order: "usa", "china", "soviet", "iraq".
         public static readonly string[] FACTION_IDS = FactionIds();
         /// The faction of every player when a match names none.
@@ -856,6 +1049,10 @@ namespace Rts.Data
         public int[] upgradeOrder;
         /// The superweapon structure (section 3.6); the computer player builds it after its income buildings.
         public int superweapon;
+        /// The faction's rank powers (section 3.4), as indices of MatchData.powers, in file order.
+        public int[] powers;
+        /// The powers the computer player buys, in order (indices of MatchData.powers).
+        public int[] powerOrder;
     }
 
     /// The charge and warning of every superweapon, in ticks (section 3.6).
@@ -876,6 +1073,8 @@ namespace Rts.Data
         public UnitTypeDef[] unitTypes;
         public MatchStart start;
         public SuperweaponTiming superweaponTiming;
+        /// Merit needed per rank, rank 1 first (section 3.4).
+        public int[] rankMerit;
         public FactionData[] factions;
         /// The name shown for each type, by type index.
         public string[] typeNames;
@@ -883,6 +1082,10 @@ namespace Rts.Data
         public UpgradeDef[] upgrades;
         public string[] upgradeNames;
         public string[] upgradeTexts;
+        /// Every faction's rank powers, faction by faction, and the name and effect text of each.
+        public PowerDef[] powers;
+        public string[] powerNames;
+        public string[] powerTexts;
     }
 
     /// TS: type Names (not exported).

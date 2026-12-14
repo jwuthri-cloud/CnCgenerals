@@ -6,7 +6,7 @@ import { WAYPOINT_ATTACK, WAYPOINT_ATTACK_MOVE, WAYPOINT_CAPTURE, WAYPOINT_MOVE,
 import { POINT_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type { Controller, ControllerDeps, GroundPoint, Hit, MarkerKind, Mode } from './types.ts';
 import { toFixedPoint, toWorld } from './convert.ts';
-import { buildButtons, fireButton, trainButtons } from './hud-model.ts';
+import { buildButtons, fireButton, knowsPoint, powerButtons, trainButtons } from './hud-model.ts';
 
 const GROUP_COUNT = 9;
 /** The placement probe is repeated after this many ticks, because credits and units change. */
@@ -317,6 +317,23 @@ export function createController(deps: ControllerDeps): Controller {
     toIdle();
   }
 
+  // --- Rank powers (milestone-1 section 3.4) ----------------------------------------------------
+
+  /** Casts the power of the mode at the clicked point; a known-point power on an unknown point tells the player and keeps the mode. */
+  function powerClick(power: Extract<Mode, { kind: 'power' }>, hit: Hit): void {
+    const point = pointOf(hit);
+    if (point === null) return;
+    const x = toFixedPoint(point.x, map.width);
+    const y = toFixedPoint(point.z, map.height);
+    if (power.known && !knowsPoint(requireLatest(), viewer, x, y, map.width, map.height)) {
+      deps.notify('not-known');
+      return;
+    }
+    deps.send({ type: 'cast', power: power.power, x, y, units: [] });
+    deps.marker(point.x, point.z, 'attack');
+    toIdle();
+  }
+
   // --- Selection rules -------------------------------------------------------------------------
 
   /** The row of an entity hit on one of the viewer's entities, else -1. */
@@ -411,6 +428,10 @@ export function createController(deps: ControllerDeps): Controller {
         targetClick(mode, hit);
         return;
       }
+      if (mode.kind === 'power') {
+        powerClick(mode, hit);
+        return;
+      }
       if (isUnitMode(mode)) {
         unitModeClick(hit, shift);
         return;
@@ -501,6 +522,20 @@ export function createController(deps: ControllerDeps): Controller {
       const button = fireButton(requireLatest(), viewer, row);
       if (button === null || !button.enabled) return;
       setMode({ kind: 'target', structure: { ...selection[0] }, reinforce: button.reinforce });
+    },
+
+    buyPower(power) {
+      const button = powerButtons(requireLatest(), viewer).find((b) => b.power === power);
+      if (button !== undefined && button.state === 'buy') deps.send({ type: 'buyPower', power });
+    },
+
+    usePower(power) {
+      const button = powerButtons(requireLatest(), viewer).find((b) => b.power === power);
+      if (button === undefined || button.state !== 'ready') return;
+      if (button.aim === 'none') deps.send({ type: 'cast', power, x: 0, y: 0, units: [] });
+      else if (button.aim === 'units') {
+        if (selectionKind === 'units') deps.send({ type: 'cast', power, x: 0, y: 0, units: copyRefs(selection) });
+      } else setMode({ kind: 'power', power, radius: button.radius, known: button.aim === 'known' });
     },
 
     train(typeIndex) {

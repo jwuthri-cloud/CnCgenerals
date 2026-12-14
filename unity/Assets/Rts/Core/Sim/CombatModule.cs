@@ -63,7 +63,7 @@ namespace Rts.Sim
                 engagement[i] = (byte)ENGAGE_HOLD;
                 // AngleOf gives 0..1023: no wrap in the ushort store.
                 if (dx != 0 || dy != 0) facing[i] = (ushort)AngleOf(dx, dy);
-                if (cooldown[i] != 0 || hp[victim] <= 0 || TooClose(state, type, victim, d)) continue;
+                if (cooldown[i] != 0 || hp[victim] <= 0 || TooClose(state, type, victim, d) || PowersModule.IsJammed(state, i)) continue;
                 if (types.isJet[type] == 1)
                 {
                     if (state.ammo[i] == 0) continue;
@@ -93,7 +93,7 @@ namespace Rts.Sim
             state.engagement[i] = (byte)ENGAGE_HOLD;
             if (dx != 0 || dy != 0) state.facing[i] = (ushort)AngleOf(dx, dy);
             int minRange = types.minRange[type];
-            if (state.cooldown[i] != 0 || (minRange > 0 && d < (long)minRange * minRange)) return;
+            if (state.cooldown[i] != 0 || (minRange > 0 && d < (long)minRange * minRange) || PowersModule.IsJammed(state, i)) return;
             state.cooldown[i] = types.cooldownTicks[type];
             state.lastCombatTick[i] = state.tick;
             int radius = types.splash[type];
@@ -160,7 +160,7 @@ namespace Rts.Sim
             UnitTypeTable types = state.types;
             int percent = state.armorPercent[types.damageType[state.typeIndex[shooter]] * state.armorClasses + types.armorClass[victimType]];
             // damage <= 1e6 and percent <= 1e5: the product passes 2^31, so long; the quotient (<= 1e9) fits an int.
-            return (int)Js.Max(1L, DivTrunc((long)DamageOf(state, shooter) * percent, 100));
+            return (int)Js.Max(1L, DivTrunc((long)DamageAgainstOf(state, shooter, victimType) * percent, 100));
         }
     }
 }

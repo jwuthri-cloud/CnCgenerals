@@ -47,8 +47,9 @@ const MATCH_HASH_INTERVAL_TICKS = 300;
 // with slice 10 (superweapons and the Iraq Forward Post; was c226bdbbace6): "Slice 10". And with slice 8
 // (aircraft and anti-air; was c693e6d3c58c): "Slice 8". And with slice 11 (the balance pass: new numbers in the
 // faction data, the AI search past an empty enemy start and the mirrored Siege Cannon offsets; was 6587090e92ae):
-// "Balance pass".
-const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': '5bf497712dab' };
+// "Balance pass". And with slice 9 (player rank and the 16 rank powers, bought and cast by the computer player;
+// was 5bf497712dab): "Slice 9".
+const EXPECTED_SHA = { 'engine-hashes.jsonl': 'cda4701011d1', 'engine-match-hashes.jsonl': 'f2881080850c' };
 
 const mapJson = JSON.parse(readFileSync(join(root, 'maps/spike-crossing/map.json'), 'utf8'));
 

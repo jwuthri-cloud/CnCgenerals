@@ -39,6 +39,7 @@ export function noticeText(notice: Notice): string {
     case 'rejected': return 'Order rejected';
     case 'cannot-place': return 'Cannot build here';
     case 'cannot-target': return 'Target an own Headquarters or Forward Post';
+    case 'not-known': return 'Target a point you see or a remembered enemy structure';
   }
 }
 

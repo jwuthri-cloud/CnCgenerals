@@ -35,6 +35,7 @@ namespace Rts.Sim
             ResourceNode[] resources = own.resources ?? new ResourceNode[0];
             CapturePoint[] points = own.capturePoints ?? new CapturePoint[0];
             UpgradeDef[] upgrades = own.upgrades ?? new UpgradeDef[0];
+            PowerDef[] powers = own.powers ?? new PowerDef[0];
             SeepTile[] seeps = own.oilSeeps ?? new SeepTile[0];
             int typeSlots = players * own.unitTypes.Length;
             int startCredits = own.startCredits ?? 0;
@@ -122,6 +123,7 @@ namespace Rts.Sim
                 wpX = new int[capacity * WAYPOINT_LIMIT],
                 wpY = new int[capacity * WAYPOINT_LIMIT],
                 wpRef = new int[capacity * WAYPOINT_LIMIT],
+                merit = new int[players],
                 map = map,
                 ground = ground,
                 groundChanged = false,
@@ -138,7 +140,8 @@ namespace Rts.Sim
                     points.Length > 0 ||
                     startCredits > 0 ||
                     factions.Length > 0 ||
-                    upgrades.Length > 0,
+                    upgrades.Length > 0 ||
+                    powers.Length > 0,
                 order = new byte[capacity],
                 goalX = new int[capacity],
                 goalY = new int[capacity],
@@ -188,6 +191,15 @@ namespace Rts.Sim
                 seepAtTile = SeepTileIndex(map, seeps),
                 swCharge = new int[capacity],
                 strikes = new List<Strike>(),
+                powerCount = powers.Length,
+                powerOwned = new byte[players * powers.Length],
+                powerReady = new int[players * powers.Length],
+                boostUntil = new int[players * BOOST_STATS],
+                boostAmount = new int[players * BOOST_STATS],
+                jamUntil = new int[capacity],
+                leaveTick = new int[capacity],
+                zones = new List<Zone>(),
+                rankMerit = own.rankMerit ?? new[] { 0 },
                 pointKind = pointKind,
                 pointTileX = pointTileX,
                 pointTileY = pointTileY,
@@ -291,7 +303,38 @@ namespace Rts.Sim
                 copy.oilSeeps = seeps;
             }
             if (config.superweapons != null) copy.superweapons = config.superweapons;
+            if (config.powers != null)
+            {
+                PowerDef[] powers = new PowerDef[config.powers.Length];
+                for (int k = 0; k < powers.Length; k++) powers[k] = CopyPower(config.powers[k]);
+                copy.powers = powers;
+            }
+            if (config.rankMerit != null) copy.rankMerit = Js.Copy(config.rankMerit);
             return copy;
+        }
+
+        private static PowerDef CopyPower(PowerDef def)
+        {
+            return new PowerDef
+            {
+                id = def.id,
+                faction = def.faction,
+                rank = def.rank,
+                cooldownTicks = def.cooldownTicks,
+                kind = def.kind,
+                aim = def.aim,
+                stat = def.stat,
+                amount = def.amount,
+                radius = def.radius,
+                durationTicks = def.durationTicks,
+                delayTicks = def.delayTicks,
+                damage = def.damage,
+                damageType = def.damageType,
+                targets = def.targets,
+                units = Js.Copy(def.units),
+                count = def.count,
+                anchor = def.anchor,
+            };
         }
 
         /// A map object with its own passable array.
@@ -706,6 +749,8 @@ namespace Rts.Sim
             state.runStepX[index] = 0;
             state.runStepY[index] = 0;
             state.swCharge[index] = 0;
+            state.jamUntil[index] = 0;
+            state.leaveTick[index] = 0;
             state.rallyX[index] = NO_RALLY;
             state.rallyY[index] = 0;
             state.attackTarget[index] = NO_ENTITY;
@@ -867,6 +912,18 @@ namespace Rts.Sim
         public int shotsLeft;
     }
 
+    /// A power effect at a point (PowersModule); the public view is PowerZone. A heal's next pulse is nextTick.
+    public sealed class Zone
+    {
+        public int player;
+        public int power;
+        public int x;
+        public int y;
+        public int startTick;
+        public int endTick;
+        public int nextTick;
+    }
+
     /// TS: World (public) and WorldState (private) are one class in C# (conventions 4.1).
     /// The brand symbol has no twin. Fields are plain public fields (no readonly) so that
     /// CreateWorld can use an object initializer in the order of the TypeScript literal.
@@ -929,6 +986,8 @@ namespace Rts.Sim
         public int[] wpX;
         public int[] wpY;
         public int[] wpRef;
+        // Rank powers (milestone-1 section 3.4, PowersModule).
+        public int[] merit; // per player: the cost of every enemy entity its forces destroyed
         // ---- private part (world.ts) ----
         /// A private copy of config.map. config.map.passable can still be written from outside;
         /// the blocked-tile state (ground) is restored from this copy, which nothing outside the
@@ -1021,6 +1080,20 @@ namespace Rts.Sim
         // Superweapons (SuperweaponsModule): per entity, ticks of charge left (0 = ready); the uses under way, in firing order.
         public int[] swCharge;
         public List<Strike> strikes;
+        // Rank powers (PowersModule): per player and power (at player * powerCount + power) 1 once bought and
+        // the tick from which it may be used again; per player and BOOST_* stat (at player * BOOST_STATS + stat)
+        // the tick at which a boost ends and its amount; per entity the tick until which it cannot fire
+        // (a jam) and the tick at which a summoned unit leaves (0 = never); the effects at a point under way.
+        public int powerCount;
+        public byte[] powerOwned;
+        public int[] powerReady;
+        public int[] boostUntil;
+        public int[] boostAmount;
+        public int[] jamUntil;
+        public int[] leaveTick;
+        public List<Zone> zones;
+        /// Merit needed per rank (config.rankMerit, default [0]).
+        public int[] rankMerit;
         // Private per-point fields (capture.ts).
         public int[] pointKind;
         public int[] pointTileX;

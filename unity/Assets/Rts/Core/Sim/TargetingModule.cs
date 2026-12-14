@@ -106,7 +106,7 @@ namespace Rts.Sim
         {
             if (state.airState[j] == AIR_DOCKED) return false;
             long d = DistSq(state.x[i], state.y[i], state.x[j], state.y[j]);
-            if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d) || OutsideGuard(state, i, j)) return false;
+            if (d > ReachSq(state, reach, j) || TooClose(state, type, j, d) || OutsideGuard(state, i, j) || PowersModule.SmokeHides(state, i, j)) return false;
             return state.types.indirect[type] != 1 || SeesUnitNow(state, state.owner[i], j);
         }
 
@@ -165,7 +165,7 @@ namespace Rts.Sim
                             if (j == ignored && d > ReachSq(state, range, j)) continue;
                             if (TooClose(state, type, j, d)) continue;
                             if (indirect && !SeesUnitNow(state, owner[i], j)) continue;
-                            if (OutsideGuard(state, i, j)) continue;
+                            if (OutsideGuard(state, i, j) || PowersModule.SmokeHides(state, i, j)) continue;
                             best = j;
                             bestDistSq = d;
                         }

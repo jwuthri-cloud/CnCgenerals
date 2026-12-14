@@ -24,7 +24,8 @@ test('the four factions in file order, each with its own types, all on the share
   assert.deepEqual(MATCH_ARMOR_TABLE, ARMOR_TABLE);
   assert.deepEqual(
     MATCH_FACTIONS.map((faction) => faction.types.length),
-    [20, 20, 18, 21],
+    // Slice 9: USA and China each gain a type summoned by a rank power.
+    [21, 21, 18, 21],
   );
   MATCH_FACTIONS.forEach((faction, f) => {
     for (const t of faction.types) {

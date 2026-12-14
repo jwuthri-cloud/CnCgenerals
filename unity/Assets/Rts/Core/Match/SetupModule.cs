@@ -83,6 +83,9 @@ namespace Rts.Matches
                 oilSeeps = SeepTiles(matchMap.seeps),
                 // Match option `superweapons` (section 3.6): off = no superweapon can be built.
                 superweapons = superweapons,
+                // Player rank and rank powers (section 3.4).
+                powers = MATCH_POWERS,
+                rankMerit = MATCH_DATA.rankMerit,
             });
             // Every start structure is placed before any harvester, so no harvester can stand on
             // the footprint of a structure that is placed later.

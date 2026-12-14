@@ -43,6 +43,8 @@ namespace Rts.Sim
         /// returns refundPercent of its cost to its owner (section 2.1).
         private static void AwardDeath(WorldState state, int victim)
         {
+            // A summoned unit that leaves (rank powers, section 3.4) is not destroyed: it gives nothing.
+            if (PowersModule.IsLeaving(state, victim)) return;
             UnitTypeTable types = state.types;
             int victimType = state.typeIndex[victim];
             int cost = types.buildCost[victimType];
@@ -65,6 +67,7 @@ namespace Rts.Sim
                 }
             }
             if (killer != NO_ENTITY && VeterancyModule.IsLiveArmedUnit(state, killer)) VeterancyModule.AwardKillXp(state, killer, victim);
+            PowersModule.AwardMerit(state, victim);
         }
 
         private static bool IsEnemy(WorldState state, int a, int b)

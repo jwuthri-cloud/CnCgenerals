@@ -77,7 +77,9 @@ namespace Rts.Sim
                 state.powerDeficitTicks[p] = level == POWER_NORMAL ? 0 : state.powerDeficitTicks[p] + 1;
                 int effective = state.powerDeficitTicks[p] > faction.powerGraceTicks ? level : POWER_NORMAL;
                 state.switchedOff[p] = (byte)(effective == POWER_NORMAL ? 0 : 1);
-                state.speedPercent[p] = SpeedOf(effective, powerSupply[p], powerDemand[p], faction.powerSurplusPercent, faction.powerSurplusSpeed);
+                // A production boost (rank powers, section 3.4) adds its percent of this speed.
+                int speed = SpeedOf(effective, powerSupply[p], powerDemand[p], faction.powerSurplusPercent, faction.powerSurplusSpeed);
+                state.speedPercent[p] = speed + (int)(((long)speed * UpgradesModule.BoostOf(state, p, BOOST_PRODUCTION)) / 100);
             }
         }
 

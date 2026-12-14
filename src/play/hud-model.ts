@@ -3,17 +3,26 @@
 
 import {
   FP_ONE,
+  FP_SHIFT,
   QUEUE_LIMIT,
   RESEARCH_DONE,
   RESEARCH_NONE,
   RESEARCH_QUEUED,
+  POWER_AIM_ANY,
+  POWER_AIM_KNOWN,
+  POWER_AIM_UNITS,
+  POWER_HEAL,
+  POWER_JAM,
+  POWER_SMOKE,
+  POWER_STRIKE,
   SW_AIM_REINFORCE,
   TICKS_PER_SECOND,
+  VISION_SEEN,
   type BuildDef,
   type UnitTypeDef,
 } from '../sim/index.ts';
-import { MATCH_DATA, MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
-import { POWER_FIELDS, STRIKE_FIELDS, SUPERWEAPON_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
+import { MATCH_DATA, MATCH_POWERS, MATCH_TYPE_NAMES, MATCH_UNIT_TYPES } from '../data/match-data.ts';
+import { MEMORY_FIELDS, POWER_FIELDS, POWER_STATE_FIELDS, RANK_FIELDS, STRIKE_FIELDS, SUPERWEAPON_FIELDS, ZONE_FIELDS, type EntityRef, type Snapshot } from './protocol.ts';
 import type {
   ButtonReason,
   ButtonState,
@@ -21,8 +30,11 @@ import type {
   GroundPoint,
   MatchView,
   PlayerStats,
+  PowerButton,
+  PowerMarker,
   PowerView,
   QueueView,
+  RankPanel,
   RingItem,
   SelectionSummary,
   StrikeMarker,
@@ -483,6 +495,119 @@ export function fireButton(snapshot: Snapshot, player: number, row: number): Fir
     reason: state === 'ready' ? null : state,
     reinforce: sw.aim === SW_AIM_REINFORCE,
   };
+}
+
+// ---- Player rank and rank powers (section 3.4) ----
+
+/** Hotkeys of the four power buttons, in data order (docs/unity/README.md, controls). */
+export const POWER_HOTKEYS: readonly string[] = ['F5', 'F6', 'F7', 'F8'];
+
+/** The viewer's rank panel; rank 1 with nothing when the snapshot has no ranks. */
+export function rankPanel(snapshot: Snapshot, player: number): RankPanel {
+  checkPlayer(snapshot, player);
+  const merits = MATCH_DATA.rankMerit;
+  const ranks = snapshot.ranks;
+  const merit = ranks === undefined ? 0 : ranks[player * RANK_FIELDS];
+  const rank = ranks === undefined ? 1 : ranks[player * RANK_FIELDS + 1];
+  return {
+    rank,
+    topRank: merits.length,
+    merit,
+    nextMerit: rank < merits.length ? merits[rank] : null,
+    points: ranks === undefined ? 0 : ranks[player * RANK_FIELDS + 2],
+  };
+}
+
+const AIM_NAMES: readonly PowerButton['aim'][] = ['none', 'any', 'known', 'units'];
+
+/** The rank powers of the viewer's faction, in data order; none while the viewer has no entity. */
+export function powerButtons(snapshot: Snapshot, player: number): PowerButton[] {
+  checkPlayer(snapshot, player);
+  const faction = factionOf(snapshot, player, MATCH_UNIT_TYPES);
+  if (faction === null || faction === undefined) return [];
+  const panel = rankPanel(snapshot, player);
+  const buttons: PowerButton[] = [];
+  MATCH_POWERS.forEach((def, power) => {
+    if (def.faction !== faction) return;
+    const at = (player * MATCH_POWERS.length + power) * POWER_STATE_FIELDS;
+    const owned = snapshot.powers !== undefined && snapshot.powers[at] === 1;
+    const cooldown = owned ? snapshot.powers![at + 1] : 0;
+    let state: PowerButton['state'];
+    if (owned) state = cooldown === 0 ? 'ready' : 'cooldown';
+    else if (panel.rank < def.rank) state = 'rank';
+    else state = panel.points > 0 ? 'buy' : 'points';
+    const aimed = def.aim === POWER_AIM_ANY || def.aim === POWER_AIM_KNOWN;
+    buttons.push({
+      power,
+      id: def.id,
+      label: MATCH_DATA.powerNames[power],
+      text: MATCH_DATA.powerTexts[power],
+      hotkey: POWER_HOTKEYS[buttons.length] ?? '',
+      rank: def.rank,
+      state,
+      seconds: Math.ceil(cooldown / TICKS_PER_SECOND),
+      cooldownSeconds: Math.ceil(def.cooldownTicks / TICKS_PER_SECOND),
+      aim: AIM_NAMES[def.aim],
+      radius: aimed ? markerRadius(power) : 0,
+    });
+  });
+  return buttons;
+}
+
+/** World units of the circle drawn for power `power`: its radius, or the spread of the units it summons. */
+function markerRadius(power: number): number {
+  const def = MATCH_POWERS[power];
+  return (def.radius > 0 ? def.radius : 2 * FP_ONE) / FP_ONE;
+}
+
+const ZONE_KINDS: Readonly<Record<number, PowerMarker['kind']>> = { [POWER_STRIKE]: 'strike', [POWER_JAM]: 'jam', [POWER_SMOKE]: 'smoke', [POWER_HEAL]: 'heal' };
+
+/** Every power effect at a point under way, in cast order: public to every player. */
+export function powerMarkers(snapshot: Snapshot): PowerMarker[] {
+  const list = snapshot.zones;
+  const markers: PowerMarker[] = [];
+  if (list === undefined) return markers;
+  for (let k = 0; k < list.length; k += ZONE_FIELDS) {
+    const [owner, power, x, y, left, age] = list.subarray(k, k + ZONE_FIELDS);
+    const def = MATCH_POWERS[power];
+    const kind = ZONE_KINDS[def.kind];
+    if (kind === undefined) throw new Error(`hud: power ${def.id} leaves no zone`);
+    markers.push({
+      owner,
+      power,
+      label: MATCH_DATA.powerNames[power],
+      kind,
+      x: x / FP_ONE,
+      z: y / FP_ONE,
+      radius: def.radius / FP_ONE,
+      seconds: Math.ceil(Math.max(0, left) / TICKS_PER_SECOND),
+      age,
+      length: age + Math.max(0, left),
+    });
+  }
+  return markers;
+}
+
+/**
+ * The viewer knows the fixed-point point (x, y) as the simulation's targeting rule reads it: the
+ * tile under it is seen now, or it lies on a remembered enemy structure. The page checks before it
+ * sends; the simulation decides. A point on a tile boundary counts on its lower tile here.
+ */
+export function knowsPoint(snapshot: Snapshot, player: number, x: number, y: number, width: number, height: number): boolean {
+  const tileX = x >> FP_SHIFT;
+  const tileY = y >> FP_SHIFT;
+  if (tileX < 0 || tileY < 0 || tileX >= width || tileY >= height) return false;
+  if (snapshot.vision[player * width * height + tileY * width + tileX] === VISION_SEEN) return true;
+  const memory = snapshot.memory;
+  for (let k = 0; k < memory.length; k += MEMORY_FIELDS) {
+    if (memory[k] !== player) continue;
+    const type = typeAt(MATCH_UNIT_TYPES, memory[k + 3]);
+    const side = type.structure?.footprint ?? 0;
+    const left = (memory[k + 5] - type.radius) >> FP_SHIFT;
+    const top = (memory[k + 6] - type.radius) >> FP_SHIFT;
+    if (tileX >= left && tileX < left + side && tileY >= top && tileY < top + side) return true;
+  }
+  return false;
 }
 
 /** Game time as "m:ss". */

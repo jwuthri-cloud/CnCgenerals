@@ -122,7 +122,7 @@ const EXPECTED: Record<string, { faction: string; named: RegExp; changes: (reado
   usa_reactive_plating: {
     faction: 'usa',
     named: /\+15% max HP/,
-    changes: ['usa_cargo_hauler', 'usa_recon_car', 'usa_strike_tank', 'usa_repair_truck', 'usa_missile_car', 'usa_guided_howitzer', 'usa_attack_helicopter', 'usa_strike_jet'].map((id) => hp(id, 15)),
+    changes: ['usa_cargo_hauler', 'usa_recon_car', 'usa_strike_tank', 'usa_repair_truck', 'usa_missile_car', 'usa_guided_howitzer', 'usa_attack_helicopter', 'usa_strike_jet', 'usa_kite'].map((id) => hp(id, 15)),
   },
   usa_precision_munitions: {
     faction: 'usa',

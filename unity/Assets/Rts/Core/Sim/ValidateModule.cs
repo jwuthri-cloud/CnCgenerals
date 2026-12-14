@@ -61,6 +61,8 @@ namespace Rts.Sim
                 ValidateResearches(config.unitTypes, config.upgrades.Length);
             }
             if (config.oilSeeps != null) ValidateSeeps(config.oilSeeps, config.map);
+            if (config.powers != null) ValidatePowers(config.powers, config.unitTypes, config.armorTable.Length, armorClasses, factionCount);
+            if (config.rankMerit != null) ValidateRankMerit(config.rankMerit);
             // config.superweapons is a bool? in C#: the TS type check has no twin.
             if (config.startCredits.HasValue) RequireInt(config.startCredits.Value, 0, MAX_START_CREDITS, "config.startCredits");
             if (config.maxUnitsPerPlayer.HasValue)
@@ -208,6 +210,82 @@ namespace Rts.Sim
             RequireInt(sw.targets, reinforce ? 0 : 1, reinforce ? 0 : (1L << armorClasses) - 1, label + ".targets");
             RequireInt(sw.radius, 0, MAX_MAP_SIDE << 10, label + ".radius");
             RequireInt(sw.spread, 0, MAX_MAP_SIDE << 10, label + ".spread");
+        }
+
+        /// Merit thresholds: 1 to MAX_RANKS ranks, rank 1 at 0, each next one higher.
+        private static void ValidateRankMerit(int[] merit)
+        {
+            if (merit.Length == 0 || merit.Length > MAX_RANKS) throw new SimException("config.rankMerit must list 1 to " + MAX_RANKS + " thresholds");
+            for (int k = 0; k < merit.Length; k++) RequireInt(merit[k], k == 0 ? 0 : (long)merit[k - 1] + 1, k == 0 ? 0 : INT32_MAX, "config.rankMerit[" + k + "]");
+        }
+
+        /// The fields each power kind uses (PowerDef), by kind (POWER_CREDITS first); every other number is 0.
+        private static readonly string[][] POWER_FIELDS =
+        {
+            new[] { "amount" },
+            new[] { "radius", "delayTicks", "damage" },
+            new[] { "amount", "durationTicks" },
+            new[] { "units", "anchor" },
+            new[] { "units", "anchor", "durationTicks" },
+            new[] { "units", "durationTicks" },
+            new[] { "radius", "durationTicks" },
+            new[] { "count" },
+            new[] { "radius", "durationTicks" },
+            new[] { "amount", "radius", "durationTicks" },
+        };
+
+        /// The aim of each kind, by kind; POWER_AIM_KNOWN also allows POWER_AIM_ANY.
+        private static readonly int[] POWER_AIMS =
+        {
+            POWER_AIM_NONE, POWER_AIM_KNOWN, POWER_AIM_NONE, POWER_AIM_NONE, POWER_AIM_KNOWN,
+            POWER_AIM_KNOWN, POWER_AIM_KNOWN, POWER_AIM_UNITS, POWER_AIM_KNOWN, POWER_AIM_KNOWN,
+        };
+
+        /// At most MAX_POWERS powers, each of a faction of the config. Each kind uses its own fields; the
+        /// others are 0 (or empty, or -1 for the anchor), so a power does exactly what its kind says.
+        private static void ValidatePowers(PowerDef[] powers, UnitTypeDef[] types, int damageTypes, int armorClasses, int factionCount)
+        {
+            if (powers.Length > MAX_POWERS) throw new SimException("config.powers must be an array of at most " + MAX_POWERS + " powers");
+            if (powers.Length > 0 && factionCount == 0) throw new SimException("config.powers needs config.factions");
+            int distance = MAX_MAP_SIDE << 10;
+            for (int k = 0; k < powers.Length; k++)
+            {
+                PowerDef power = powers[k];
+                string label = "config.powers[" + k + "]";
+                RequireObject(power, label);
+                if (power.id == null || power.id.Length == 0) throw new SimException(label + ".id must be a non-empty string");
+                RequireInt(power.faction, 0, factionCount - 1, label + ".faction");
+                RequireInt(power.rank, 1, MAX_RANKS, label + ".rank");
+                RequireInt(power.cooldownTicks, 1, MAX_BUILD_TICKS * 100, label + ".cooldownTicks");
+                int kind = RequireInt(power.kind, 0, POWER_KINDS - 1, label + ".kind");
+                string[] fields = POWER_FIELDS[kind];
+                bool Uses(string field) => Array.IndexOf(fields, field) >= 0;
+                int aim = POWER_AIMS[kind];
+                RequireInt(power.aim, aim == POWER_AIM_KNOWN ? POWER_AIM_ANY : aim, aim, label + ".aim");
+                RequireInt(power.stat, 0, kind == POWER_BOOST ? BOOST_STATS - 1 : 0, label + ".stat");
+                RequireInt(power.amount, Uses("amount") ? 1 : 0, Uses("amount") ? (kind == POWER_BOOST && power.stat == BOOST_REACH ? distance : MAX_START_CREDITS) : 0, label + ".amount");
+                RequireInt(power.radius, Uses("radius") ? 1 : 0, Uses("radius") ? distance : 0, label + ".radius");
+                RequireInt(power.durationTicks, Uses("durationTicks") ? 1 : 0, Uses("durationTicks") ? MAX_BUILD_TICKS : 0, label + ".durationTicks");
+                RequireInt(power.delayTicks, 0, Uses("delayTicks") ? MAX_BUILD_TICKS : 0, label + ".delayTicks");
+                RequireInt(power.damage, Uses("damage") ? 1 : 0, Uses("damage") ? 1000000 : 0, label + ".damage");
+                RequireInt(power.damageType, 0, Uses("damage") ? damageTypes - 1 : 0, label + ".damageType");
+                RequireInt(power.targets, Uses("damage") ? 1 : 0, Uses("damage") ? (1L << armorClasses) - 1 : 0, label + ".targets");
+                RequireInt(power.count, Uses("count") ? 1 : 0, Uses("count") ? MAX_ENTITIES_LIMIT : 0, label + ".count");
+                int[] units = RequireIndexList(power.units, label + ".units");
+                if (Uses("units") != (units.Length > 0)) throw new SimException(label + ".units: " + (Uses("units") ? "expected at least one type" : "this kind names no units"));
+                for (int u = 0; u < units.Length; u++)
+                {
+                    int t = RequireInt(units[u], 0, types.Length - 1, label + ".units[" + u + "]");
+                    if (types[t].structure != null) throw new SimException(label + ".units[" + u + "]: type " + t + " is a structure");
+                    if ((kind == POWER_SCOUT || kind == POWER_AIR_COVER) && (types[t].air == null || types[t].air.jet)) throw new SimException(label + ".units[" + u + "]: type " + t + " must be a helicopter");
+                }
+                if (Uses("anchor"))
+                {
+                    int t = RequireInt(power.anchor, 0, types.Length - 1, label + ".anchor");
+                    if (types[t].structure == null) throw new SimException(label + ".anchor: type " + t + " is not a structure");
+                }
+                else RequireInt(power.anchor, -1, -1, label + ".anchor");
+            }
         }
 
         private static void RequireObject(object value, string label)

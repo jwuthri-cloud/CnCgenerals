@@ -52,7 +52,10 @@ import {
   isHeadquarters,
   labelOf,
   playerStats,
+  powerButtons,
+  powerMarkers,
   powerView,
+  rankPanel,
   queueOf,
   selectionRings,
   shownBuildButtons,
@@ -715,6 +718,18 @@ function powerText(v) {
   return `shown=${bool(v.shown)} ${v.supply}/${v.demand} ${v.level} grace=${v.graceSeconds} speed=${v.speed} off=${v.switchedOff.length === 0 ? '-' : v.switchedOff.join('/')} minimap=${bool(v.minimap)}`;
 }
 
+function rankText(r) {
+  return `${r.rank}/${r.topRank} merit=${r.merit} next=${r.nextMerit === null ? '-' : r.nextMerit} points=${r.points}`;
+}
+
+function powerButtonText(b) {
+  return `${b.id}:${b.hotkey}:${b.rank}:${b.state}:${b.seconds}/${b.cooldownSeconds}:${b.aim}:${R(b.radius)}`;
+}
+
+function markerText(m) {
+  return `${m.owner}/${m.power}/${m.kind}/${R(m.x)},${R(m.z)}/${R(m.radius)}/${m.seconds}/${m.age}/${m.length}`;
+}
+
 function hudSample(t, view, snapshot, players, alphas) {
   const T = snapshot.tick;
   t.line(`h ${T} clock ${formatClock(T)}`);
@@ -723,6 +738,8 @@ function hudSample(t, view, snapshot, players, alphas) {
     t.line(`${p} stats ${statsText(playerStats(snapshot, player, MATCH_UNIT_TYPES, CAP))}`);
     t.line(`${p} cap ${unitsTowardCap(snapshot, player, MATCH_UNIT_TYPES)}`);
     t.line(`${p} power ${powerText(powerView(snapshot, player))}`);
+    t.line(`${p} rank ${rankText(rankPanel(snapshot, player))}`);
+    t.line(`${p} powers ${powerButtons(snapshot, player).map(powerButtonText).join(' ') || '-'}`);
     t.line(`${p} build ${buttonsText(buildButtons(snapshot, player, MATCH_UNIT_TYPES))}`);
     const units = [];
     let firstUnit = -1;
@@ -740,6 +757,7 @@ function hudSample(t, view, snapshot, players, alphas) {
     t.line(`${p} units ${summaryText(summarize(snapshot, units, MATCH_UNIT_TYPES))}`);
     if (firstUnit >= 0) t.line(`${p} single ${firstUnit} ${summaryText(summarize(snapshot, [firstUnit], MATCH_UNIT_TYPES))}`);
   }
+  t.line(`h ${T} markers ${powerMarkers(snapshot).map(markerText).join(' ') || '-'}`);
   // Rings: every entity of the first player, and a ref that is gone (its serial + 1).
   const selection = [];
   for (let row = 0; row < snapshot.count; row++) {
