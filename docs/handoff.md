@@ -1,5 +1,7 @@
 # Handoff: continue this project on another machine
 
+> **Out of date (2026-12-25).** The current handoff is [AGENTS.md](../AGENTS.md). This file is kept for its history and details.
+
 Date: 2026-12-07. Code state: the code of commit `d4686fb` on `main`, the first commit. A later commit that changes only documents, such as the one that adds this file, keeps the build's source hash `d3edc408c7b3`. Check the source hash, not the commit id.
 
 This file is for an AI coding agent that starts with no memory of the earlier work, and for the developer. Everything that the next session needs is in this repository.
